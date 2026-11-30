@@ -22,5 +22,5 @@ def get_context(context):
 	login_page.get_context(context)  # raises Redirect for a signed-in user
 	context.pwa = head_tags()
 	# Tells the login app to offer the install popup (frontend/src/login/App.vue)
-	context.config["pwa"] = {"app_name": context.pwa["app_name"], "icon": f"{context.pwa['icon_dir']}/icon-192.png"}
+	context.config["pwa"] = {"key": "parent", "app_name": context.pwa["app_name"], "icon": f"{context.pwa['icon_dir']}/icon-192.png"}
 	return context

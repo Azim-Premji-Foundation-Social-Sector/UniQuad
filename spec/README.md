@@ -36,6 +36,8 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 ## Portal
 - [Student Portal — Design System Guidelines](portal/portal_theme.md)
 - [Parent Portal — Vue app, settings, API and installable app (PWA)](portal/parent_portal.md)
+- [Faculty Portal — Vue app, settings, API and installable app (PWA)](portal/faculty_portal.md)
+- [Faculty Portal — audit before the Vue rebuild (bugs and gaps)](portal/faculty_portal_audit.md)
 
 ## Campus & Support
 - [IT Team workspace home](campus_support/it_team_workspace_home.md)

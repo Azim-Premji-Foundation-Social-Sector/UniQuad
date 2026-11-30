@@ -859,9 +859,10 @@ scheduler_events = {
 # whichever portal role_home_page entry is checked first instead of /app.
 get_website_user_home_page = "slcm.utils.auth_routing.get_website_user_home_page"
 
-# Parent Portal app (PWA): /parent-portal.webmanifest and /parent-portal-sw.js, served from the
-# site root so the service worker can control /parent (sign-in) and /parent-portal.
-page_renderer = ["slcm.parent_portal.pwa.ParentPortalPWAPage"]
+# Parent / Faculty Portal apps (PWA): /parent-portal.webmanifest + /parent-portal-sw.js and
+# /faculty-portal.webmanifest + /faculty-portal-sw.js, served from the site root so each service
+# worker can control its sign-in page and portal (/parent + /parent-portal, /faculty + /faculty-portal).
+page_renderer = ["slcm.parent_portal.pwa.ParentPortalPWAPage", "slcm.faculty_portal.pwa.FacultyPortalPWAPage"]
 
 # Role-based home page — portal users must not land on /desk (no desk_access)
 role_home_page = {
@@ -907,14 +908,8 @@ website_route_rules = [
     # {"from_route": "/paceadmissions/application-form", "to_route": "pace-application-form"},
     {"from_route": "/paceadmissions/login", "to_route": "paceadmissions/login"},
     {"from_route": "/paceadmissions/forgot_password", "to_route": "paceadmissions/forgot_password"},
-    # Faculty Portal
-    {"from_route": "/faculty-portal", "to_route": "faculty-portal/index"},
-    {"from_route": "/faculty-portal/my-classes", "to_route": "faculty-portal/my-classes"},
-    {"from_route": "/faculty-portal/attendance", "to_route": "faculty-portal/attendance"},
-    {"from_route": "/faculty-portal/marks", "to_route": "faculty-portal/marks"},
-    {"from_route": "/faculty-portal/communication", "to_route": "faculty-portal/communication"},
-    {"from_route": "/faculty-portal/profile", "to_route": "faculty-portal/profile"},
-    {"from_route": "/faculty-portal/venue-booking", "to_route": "faculty-portal/venue-booking"},
+    # Faculty Portal: one Vue app (www/faculty-portal.html + faculty_portal.py) for every page under it
+    {"from_route": "/faculty-portal/<path:app_path>", "to_route": "faculty-portal"},
 ]
 
 # Old admission URLs (already sent in emails / bookmarked) → current routes.
@@ -961,6 +956,9 @@ update_website_context = [
 #     "Entrance Test Seat Allocation": "slcm.permissions.seat_allocation_query_conditions",
 # }
 permission_query_conditions = {
+
+    # Student Course Marks - faculty (slcm_Faculty only) see marks of the courses they teach
+    "Student Course Marks": "slcm.faculty_portal.marks_permissions.query_conditions",
 
     # Applicant - see only their own Applicant document
     "Applicant": "slcm.permissions.applicant_query_conditions",
@@ -1019,6 +1017,8 @@ permission_query_conditions = {
 }
 
 has_permission = {
+    # Student Course Marks - faculty (slcm_Faculty only) open / edit marks of the courses they teach
+    "Student Course Marks": "slcm.faculty_portal.marks_permissions.has_permission",
     # Exam Plan - only the plan's team when Exam Planner Access is on (slcm/slcm/utils/exam_plan_access.py)
     "Exam Plan": "slcm.slcm.utils.exam_plan_access.exam_plan_has_permission",
     "PACE Document Verification": "slcm.pace.doctype.pace_document_verification.pace_document_verification.has_permission",

@@ -1,0 +1,266 @@
+/* frappe-ui's typeface (by path: the package's `exports` only publish ./style.css) */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Theme ───────────────────────────────────────────────────────────────────
+   utils/theme.js puts the Faculty Portal Settings values on <body> as --fp-*-base / *-light.
+   These rules turn them into the variables the app uses (tailwind `fp-*` colours), and lift
+   them for dark mode so the admin's colours stay readable on dark surfaces.
+   <body> is the .slcm-fui scope root, so selectors name `.slcm-fui.fp-app`. */
+.slcm-fui.fp-app {
+	--fp-accent: var(--fp-primary-base);
+	--fp-accent-strong: color-mix(in srgb, var(--fp-primary-base) 82%, black);
+	--fp-on-accent: #ffffff; /* text on accent / status fills; dark mode lifts those, so it turns dark */
+	--fp-secondary: var(--fp-secondary-base);
+	--fp-bg: var(--fp-bg-light);
+	--fp-card: var(--fp-card-light);
+	--fp-nav-bg: var(--fp-nav-bg-light);
+	--fp-nav-text: var(--fp-nav-text-light);
+	--fp-nav-hover: color-mix(in srgb, var(--fp-nav-text-light) 10%, transparent);
+	--fp-sidebar-bg: var(--fp-card-light);
+	--fp-menu-text: var(--fp-menu-text-light);
+	--fp-menu-hover-bg: var(--fp-menu-hover-bg-light);
+	--fp-menu-hover-text: var(--fp-menu-hover-text-light);
+	--fp-menu-active-bg: var(--fp-primary-base);
+	--fp-menu-active-text: var(--fp-menu-active-text-light);
+	--fp-border: #e2e8f0;
+	--fp-success: var(--fp-success-base);
+	--fp-warning: var(--fp-warning-base);
+	--fp-danger: var(--fp-danger-base);
+	--fp-info: var(--fp-info-base);
+	--fp-grade-excellent: var(--fp-grade-excellent-base);
+	--fp-grade-good: var(--fp-grade-good-base);
+	--fp-grade-average: var(--fp-grade-average-base);
+	--fp-grade-fail: var(--fp-grade-fail-base);
+	--fp-grade-default: var(--fp-grade-default-base);
+	--fp-pad: 20px;
+	--fp-gap: 20px;
+	--fp-main-pad: 28px;
+
+	/* Soft tints for chips, active rows and highlights */
+	--fp-accent-soft: color-mix(in srgb, var(--fp-accent) 8%, transparent);
+	--fp-accent-mid: color-mix(in srgb, var(--fp-accent) 18%, transparent);
+	--fp-success-soft: color-mix(in srgb, var(--fp-success) 12%, transparent);
+	--fp-warning-soft: color-mix(in srgb, var(--fp-warning) 14%, transparent);
+	--fp-danger-soft: color-mix(in srgb, var(--fp-danger) 10%, transparent);
+	--fp-info-soft: color-mix(in srgb, var(--fp-info) 12%, transparent);
+
+	background: var(--fp-bg);
+	color: var(--ink-gray-8);
+	font-family: var(--fp-font);
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Sidebar Theme: Dark — a deep navy sidebar with light menu text (as the old portal) */
+.slcm-fui.fp-app.fp-sidebar-dark {
+	--fp-sidebar-bg: #0d1b2e;
+	--fp-menu-text: rgba(255, 255, 255, 0.68);
+	--fp-menu-hover-bg: rgba(255, 255, 255, 0.08);
+	--fp-menu-hover-text: #ffffff;
+	--fp-menu-active-bg: rgba(255, 255, 255, 0.14);
+	--fp-menu-active-text: #ffffff;
+	--fp-sidebar-border: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .slcm-fui.fp-app {
+	--fp-accent: color-mix(in srgb, var(--fp-primary-base) 55%, white);
+	--fp-accent-strong: color-mix(in srgb, var(--fp-primary-base) 70%, white);
+	--fp-on-accent: #111111;
+	--fp-secondary: color-mix(in srgb, var(--fp-secondary-base) 70%, white);
+	--fp-bg: var(--surface-base);
+	--fp-card: var(--surface-elevation-1);
+	--fp-nav-bg: var(--surface-base);
+	--fp-nav-text: var(--fp-accent);
+	--fp-nav-hover: var(--surface-gray-2);
+	--fp-sidebar-bg: var(--surface-base);
+	--fp-menu-text: var(--ink-gray-7);
+	--fp-menu-hover-bg: var(--surface-gray-2);
+	--fp-menu-hover-text: var(--ink-gray-9);
+	--fp-menu-active-bg: var(--fp-accent);
+	--fp-menu-active-text: #111111;
+	--fp-border: var(--outline-gray-2);
+	--fp-success: color-mix(in srgb, var(--fp-success-base) 55%, white);
+	--fp-warning: color-mix(in srgb, var(--fp-warning-base) 60%, white);
+	--fp-danger: color-mix(in srgb, var(--fp-danger-base) 50%, white);
+	--fp-info: color-mix(in srgb, var(--fp-info-base) 55%, white);
+	--fp-grade-excellent: color-mix(in srgb, var(--fp-grade-excellent-base) 55%, white);
+	--fp-grade-good: color-mix(in srgb, var(--fp-grade-good-base) 55%, white);
+	--fp-grade-average: color-mix(in srgb, var(--fp-grade-average-base) 60%, white);
+	--fp-grade-fail: color-mix(in srgb, var(--fp-grade-fail-base) 55%, white);
+	--fp-grade-default: var(--ink-gray-9);
+	/* frappe-ui's dark gray-1 equals the card colour, so inset boxes vanished inside cards */
+	--surface-gray-1: var(--surface-gray-2);
+	color-scheme: dark;
+}
+
+/* Layout Density: Compact */
+.slcm-fui.fp-app.fp-compact {
+	--fp-pad: 14px;
+	--fp-gap: 14px;
+	--fp-main-pad: 18px;
+}
+
+@media (max-width: 767px) {
+	.slcm-fui.fp-app {
+		--fp-main-pad: 14px;
+		--fp-pad: 16px;
+		--fp-gap: 14px;
+	}
+}
+
+@layer components {
+/* ── Shell ──────────────────────────────────────────────────────────────────
+   Class names match the old portal (fp-nav, fp-sidebar, fp-main, fp-card, fp-card-header,
+   fp-stat-card, fp-nav-item…), so a site's Custom CSS written for it keeps applying. */
+.slcm-fui .fp-nav {
+	height: var(--fp-nav-h);
+	background: var(--fp-nav-bg);
+	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.1);
+}
+[data-theme="dark"] .slcm-fui .fp-nav {
+	box-shadow: none;
+	border-bottom: 1px solid var(--fp-border);
+}
+.slcm-fui .fp-sidebar {
+	top: var(--fp-nav-h);
+	width: var(--fp-sidebar-w);
+	background: var(--fp-sidebar-bg);
+	border-right: 1px solid var(--fp-sidebar-border, var(--fp-border));
+	left: 0;
+}
+.slcm-fui .fp-sidebar.fp-mini {
+	width: 68px;
+}
+.slcm-fui .fp-body {
+	padding-top: var(--fp-nav-h);
+}
+@media (min-width: 768px) {
+	.slcm-fui .fp-main {
+		margin-left: var(--fp-sidebar-w);
+	}
+	.slcm-fui .fp-main.fp-main-mini {
+		margin-left: 68px;
+	}
+	/* Sidebar Position: Right */
+	.slcm-fui.fp-right-sidebar .fp-sidebar {
+		left: auto;
+		right: 0;
+		border-right: none;
+		border-left: 1px solid var(--fp-sidebar-border, var(--fp-border));
+	}
+	.slcm-fui.fp-right-sidebar .fp-main,
+	.slcm-fui.fp-right-sidebar .fp-main.fp-main-mini {
+		margin-left: 0;
+		margin-right: var(--fp-sidebar-w);
+	}
+	.slcm-fui.fp-right-sidebar .fp-main.fp-main-mini {
+		margin-right: 68px;
+	}
+}
+.slcm-fui .fp-main-inner {
+	padding: var(--fp-main-pad);
+	zoom: var(--fp-zoom, 1);
+}
+.slcm-fui .fp-zoom {
+	zoom: var(--fp-zoom, 1);
+}
+
+/* Menu items */
+.slcm-fui .fp-nav-item {
+	color: var(--fp-menu-text);
+}
+.slcm-fui .fp-nav-item:hover:not(.active) {
+	background: var(--fp-menu-hover-bg);
+	color: var(--fp-menu-hover-text);
+}
+.slcm-fui .fp-nav-item.active {
+	background: var(--fp-menu-active-bg);
+	color: var(--fp-menu-active-text);
+	font-weight: 600;
+}
+/* Dark sidebar: the active item's icon in the Secondary Colour (not in site-wide dark mode) */
+html:not([data-theme="dark"]) .slcm-fui.fp-sidebar-dark .fp-nav-item.active .fp-nav-icon {
+	color: var(--fp-secondary);
+}
+.slcm-fui.fp-compact .fp-nav-item {
+	padding-top: 6px;
+	padding-bottom: 6px;
+}
+
+/* Cards: Corner Style and Layout Density from the settings */
+.slcm-fui .fp-card {
+	background: var(--fp-card);
+	border: 1px solid var(--fp-border);
+	border-radius: var(--fp-radius);
+	box-shadow: 0 1px 4px rgba(16, 24, 40, 0.05);
+}
+.slcm-fui .fp-card-pad {
+	padding: var(--fp-pad);
+}
+.slcm-fui .fp-card-header {
+	padding: calc(var(--fp-pad) - 4px) var(--fp-pad);
+	border-bottom: 1px solid var(--fp-border);
+}
+.slcm-fui .fp-radius {
+	border-radius: var(--fp-radius);
+}
+.slcm-fui .fp-radius-sm {
+	border-radius: var(--fp-radius-sm);
+}
+.slcm-fui .fp-gap {
+	gap: var(--fp-gap);
+}
+.slcm-fui .fp-stack > * + * {
+	margin-top: var(--fp-gap);
+}
+
+/* Brand button: frappe-ui's solid button in the portal's Primary Colour */
+.slcm-fui .fp-btn-brand {
+	background-color: var(--fp-accent) !important;
+	color: var(--fp-on-accent) !important;
+}
+.slcm-fui .fp-btn-brand:hover:not(:disabled) {
+	background-color: var(--fp-accent-strong) !important;
+}
+.slcm-fui .install-brand-button {
+	background-color: var(--install-brand) !important;
+	color: #fff !important;
+}
+
+/* Grade colours (Faculty Portal Settings > Grading Colours), by band */
+.slcm-fui .fp-grade-excellent { color: var(--fp-grade-excellent); background: color-mix(in srgb, var(--fp-grade-excellent) 12%, transparent); }
+.slcm-fui .fp-grade-good { color: var(--fp-grade-good); background: color-mix(in srgb, var(--fp-grade-good) 12%, transparent); }
+.slcm-fui .fp-grade-average { color: var(--fp-grade-average); background: color-mix(in srgb, var(--fp-grade-average) 14%, transparent); }
+.slcm-fui .fp-grade-fail { color: var(--fp-grade-fail); background: color-mix(in srgb, var(--fp-grade-fail) 12%, transparent); }
+.slcm-fui .fp-grade-default { color: var(--fp-grade-default); background: var(--surface-gray-2); }
+.slcm-fui .fp-grade-pending { color: var(--ink-gray-5); background: var(--surface-gray-2); }
+
+/* Bottom tab bar (phones) clears the iPhone home indicator */
+.slcm-fui .fp-tabbar {
+	padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Wide tables scroll inside their own box, never the page */
+.slcm-fui .fp-scroll-x {
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.slcm-fui.fp-app *,
+	.slcm-fui .fp-fade {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+@keyframes fp-fade-up {
+	from { opacity: 0; transform: translateY(8px); }
+	to { opacity: 1; transform: none; }
+}
+.slcm-fui .fp-fade {
+	animation: fp-fade-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}

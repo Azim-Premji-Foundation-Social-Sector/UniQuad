@@ -311,7 +311,7 @@ class AttendanceSession(Document):
 	# or can be called manually followed by save() 
 
 @frappe.whitelist()
-def activate_rfid(session_name):
+def activate_rfid(session_name: str):
 	"""Faculty presses 'Activate RFID' in the Faculty Portal.
 	Records who/when, and opens a 10-minute window (rfid_active_until).
 	Activation is advisory for the UI freeze/timer — RFID matching itself
@@ -319,6 +319,12 @@ def activate_rfid(session_name):
 	attendance capture; it only affects what faculty sees in the portal."""
 	session = frappe.get_doc("Attendance Session", session_name)
 	_check_instructor_or_admin(session)
+	return open_rfid_window(session)
+
+
+def open_rfid_window(session):
+	"""Open the RFID window of `session` (a loaded Attendance Session). The caller checks who may
+	(activate_rfid: instructor or System Manager; the Faculty Portal: the class's faculty or instructor)."""
 	assert_session_editable(session)
 	user = frappe.session.user
 

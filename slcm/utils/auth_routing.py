@@ -101,9 +101,16 @@ def intercept_login():
             portal_type = "International" if frappe.form_dict.get("foriegn_national") == "Yes" else None
             raise AuthRedirect(f"{get_portal_login_url(portal_type)}?redirect-to={encoded_url}#register")
 
-        if path.startswith("/student-portal") or path.startswith("/faculty-portal"):
+        if path.startswith("/student-portal"):
             encoded_url = urllib.parse.quote(path, safe='')
             raise AuthRedirect(f"/login?tab=faculty-student&redirect-to={encoded_url}")
+
+        # Same for the Faculty Portal app: exact portal paths only, so /faculty-portal.webmanifest
+        # and /faculty-portal-sw.js stay public; /faculty is its sign-in page (Faculty & Student
+        # tab) inside the installed app's scope (slcm/faculty_portal/pwa.py).
+        if path == "/faculty-portal" or path.startswith("/faculty-portal/"):
+            encoded_url = urllib.parse.quote(path, safe='')
+            raise AuthRedirect(f"/faculty?redirect-to={encoded_url}")
 
         # Exact portal paths only: /parent-portal.webmanifest and /parent-portal-sw.js (the
         # installable app) must stay public. /parent is the sign-in page on the Parent tab, inside

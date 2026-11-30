@@ -1,5 +1,5 @@
 <template>
-	<!-- "Install the Parent Portal" popup (shared/pwa.js), as in the Pathways app. Shown shortly after
+	<!-- "Install the Parent / Faculty Portal" popup (shared/pwa.js), as in the Pathways app. Shown shortly after
 	     the page opens until the app is installed. Install opens the browser's own install dialog
 	     when the browser offers one, otherwise it expands the steps for this browser (a web page
 	     cannot start an install by itself, e.g. on iOS). "Not now" hides it for this visit.
@@ -22,8 +22,7 @@
 				<div class="min-w-0 flex-1">
 					<h2 id="pwa-install-title" class="text-base-semibold text-ink-gray-9">Install {{ appName }}</h2>
 					<p class="mt-1 text-p-sm text-ink-gray-6">
-						Open it from your {{ onPhone ? "home screen" : "desktop or taskbar" }} in its own window: attendance,
-						grades and fees in one tap.
+						Open it from your {{ onPhone ? "home screen" : "desktop or taskbar" }} in its own window: {{ blurb }}
 					</p>
 				</div>
 				<button
@@ -64,6 +63,8 @@ import { dismissInstall, initPWA, installAvailable, promptInstall, pwa, recently
 const props = defineProps({
 	appName: { type: String, default: "Parent Portal" },
 	icon: { type: String, default: "/assets/slcm/pwa/parent/icon-192.png" },
+	// What the app gives, after "in its own window: "
+	blurb: { type: String, default: "attendance, grades and fees in one tap." },
 	// Brand colour for the buttons and step numbers
 	brand: { type: String, default: "#920c24" },
 	// Room to leave below the popup (e.g. a phone bottom navigation bar)

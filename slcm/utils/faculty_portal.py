@@ -108,6 +108,9 @@ def is_admin_preview(user=None):
     """
     Return True when the current user is viewing the portal in admin-preview mode
     (i.e. they are an admin/system manager with no personal Faculty record).
+
+    "Personal record" uses the same matches as get_faculty_name() (user_id, official
+    email, email); before, an admin linked only by official email was taken for a preview.
     """
     if user is None:
         user = frappe.session.user
@@ -115,9 +118,9 @@ def is_admin_preview(user=None):
         return False
     if not _is_admin_user(user):
         return False
-    # They have a real faculty record — not preview mode
     direct = (
         frappe.db.get_value("Faculty", {"user_id": user}, "name")
+        or frappe.db.get_value("Faculty", {"official_email_id": user}, "name")
         or frappe.db.get_value("Faculty", {"email": user}, "name")
     )
     return not direct

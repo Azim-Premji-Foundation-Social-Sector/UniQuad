@@ -1,17 +1,35 @@
-// Installable app (PWA) helpers, shared by the Parent Portal (/parent-portal) and its sign-in
-// page (/parent, the login app). Same behaviour as the Pathways app (apps/pathways
-// frontend/src/utils/pwa.js): the page's HTML links the manifest and stashes Chrome's install
-// event in window.__pwaInstallEvent in case it fires before this module loads; the manifest and
-// the service worker are served from the site root by slcm/parent_portal/pwa.py.
+// Installable app (PWA) helpers, shared by the Parent Portal (/parent-portal) and the Faculty
+// Portal (/faculty-portal) and their sign-in pages (/parent, /faculty: the login app). Same
+// behaviour as the Pathways app (apps/pathways frontend/src/utils/pwa.js): the page's HTML links
+// the manifest and stashes Chrome's install event in window.__pwaInstallEvent in case it fires
+// before this module loads; the manifest and the service worker are served from the site root
+// (slcm/parent_portal/pwa.py, slcm/faculty_portal/pwa.py).
+//
+// One page belongs to one app: call configurePWA() before anything else here (the parent app's
+// values are the defaults).
 
 import { reactive } from "vue";
 
-const SW_URL = "/parent-portal-sw.js";
-const SW_SCOPE = "/parent";
+let started = false;
+
+const APPS = {
+	parent: { swUrl: "/parent-portal-sw.js", scope: "/parent" },
+	faculty: { swUrl: "/faculty-portal-sw.js", scope: "/faculty" },
+};
+
+const config = { key: "parent", ...APPS.parent };
+
+/** Pick the app this page belongs to: "parent" or "faculty". */
+export function configurePWA(key) {
+	if (!APPS[key] || started) return;
+	Object.assign(config, { key }, APPS[key]);
+	pwa.installed = storageGet("localStorage", installedKey()) === "1";
+}
+
 // "Not now" lasts for this visit (tab session); the popup is back next time.
-const DISMISS_KEY = "slcm-parent-install-dismissed";
+const dismissKey = () => `slcm-${config.key}-install-dismissed`;
 // Set when this browser installs the app, so the popup isn't shown again.
-const INSTALLED_KEY = "slcm-parent-installed";
+const installedKey = () => `slcm-${config.key}-installed`;
 
 const ua = navigator.userAgent || "";
 // iPadOS reports itself as a Mac; touch support tells them apart.
@@ -60,7 +78,7 @@ export const pwa = reactive({
 	// Fallback steps for the browser menu / Share sheet.
 	platform: detectPlatform(),
 	isStandalone: standalone(),
-	installed: storageGet("localStorage", INSTALLED_KEY) === "1",
+	installed: storageGet("localStorage", installedKey()) === "1",
 	// Install needs HTTPS (or localhost); on plain http there is nothing to offer.
 	supported: window.isSecureContext,
 	// The account menu's "Install app" reopens the popup.
@@ -68,7 +86,6 @@ export const pwa = reactive({
 });
 
 let deferredEvent = null;
-let started = false;
 
 function onInstallEvent(event) {
 	event.preventDefault(); // keep Chrome's mini-infobar from racing our popup
@@ -76,7 +93,7 @@ function onInstallEvent(event) {
 	pwa.canInstall = !pwa.isStandalone;
 	// The browser only offers this when the app is NOT installed: clear a stale flag.
 	pwa.installed = false;
-	storageSet("localStorage", INSTALLED_KEY, null);
+	storageSet("localStorage", installedKey(), null);
 }
 
 function markInstalled() {
@@ -84,7 +101,7 @@ function markInstalled() {
 	pwa.canInstall = false;
 	pwa.installed = true;
 	pwa.forceOpen = false;
-	storageSet("localStorage", INSTALLED_KEY, "1");
+	storageSet("localStorage", installedKey(), "1");
 }
 
 export function initPWA() {
@@ -107,8 +124,8 @@ export function initPWA() {
 
 	if ("serviceWorker" in navigator && window.isSecureContext) {
 		const register = () =>
-			navigator.serviceWorker.register(SW_URL, { scope: SW_SCOPE }).catch((err) => {
-				console.warn("Parent Portal: service worker registration failed", err);
+			navigator.serviceWorker.register(config.swUrl, { scope: config.scope }).catch((err) => {
+				console.warn(`${config.key} portal: service worker registration failed`, err);
 			});
 		if (document.readyState === "complete") register();
 		else window.addEventListener("load", register, { once: true });
@@ -143,9 +160,9 @@ export function openInstallGuide() {
 
 export function dismissInstall() {
 	pwa.forceOpen = false;
-	storageSet("sessionStorage", DISMISS_KEY, "1");
+	storageSet("sessionStorage", dismissKey(), "1");
 }
 
 export function recentlyDismissed() {
-	return storageGet("sessionStorage", DISMISS_KEY) === "1";
+	return storageGet("sessionStorage", dismissKey()) === "1";
 }

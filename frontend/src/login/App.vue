@@ -91,8 +91,8 @@
 				Cookies must be enabled in your browser to sign in.
 			</p>
 		</main>
-		<!-- /parent (the Parent Portal app's sign-in page): offer to install the app -->
-		<InstallPrompt v-if="pwa" :app-name="pwa.app_name" :icon="pwa.icon" :brand="brand.primary" />
+		<!-- /parent and /faculty (the Parent / Faculty Portal apps' sign-in pages): offer to install the app -->
+		<InstallPrompt v-if="pwa" :app-name="pwa.app_name" :icon="pwa.icon" :blurb="pwa.blurb" :brand="brand.primary" />
 	</div>
 </template>
 
@@ -110,7 +110,7 @@ const props = defineProps({
 const brand = props.config.brand;
 const tabs = props.config.tabs;
 const redirectTo = props.config.redirect_to || "";
-// Set by www/parent/index.py only: this page is the installable Parent Portal app's front door
+// Set by www/parent/index.py and www/faculty/index.py only: this page is an installable app's front door
 const pwa = props.config.pwa || null;
 
 // Split a long institution name at the space nearest its middle: two even lines.

@@ -6,19 +6,20 @@ no_cache = 1
 
 
 def get_context(context):
-    # Student/Faculty/Parent login has been unified onto /login (with a
-    # role tab). This page is kept only so old bookmarks/links still work.
-    redirect_to = (
-        frappe.local.request.args.get("redirect-to", "") or
-        frappe.local.request.args.get("redirect_to", "") or
-        frappe.local.request.args.get("redirect", "") or
-        frappe.local.request.args.get("next", "")
-    )
-    error = frappe.local.request.args.get("error", "")
+	# Old faculty login URL, kept so bookmarks and links still work: the sign-in page is now
+	# /faculty (the unified sign-in on the Faculty & Student tab, and the installable app's start).
+	args = frappe.local.request.args
+	redirect_to = args.get("redirect-to") or args.get("redirect_to") or args.get("redirect") or args.get("next") or ""
+	error = args.get("error", "")
 
-    target = f"/login?tab=faculty-student&redirect-to={quote(redirect_to, safe='')}"
-    if error:
-        target += f"&error={quote(error, safe='')}"
+	target = "/faculty"
+	params = []
+	if redirect_to:
+		params.append(f"redirect-to={quote(redirect_to, safe='')}")
+	if error:
+		params.append(f"error={quote(error, safe='')}")
+	if params:
+		target += "?" + "&".join(params)
 
-    frappe.local.flags.redirect_location = target
-    raise frappe.Redirect
+	frappe.local.flags.redirect_location = target
+	raise frappe.Redirect

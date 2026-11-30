@@ -20,6 +20,11 @@
   "number_of_hours",
   "final_status",
   "submitted_date",
+  "faculty_section",
+  "faculty_recommendation",
+  "column_break_facrec",
+  "faculty_recommended_on",
+  "faculty_remarks",
   "aad_section",
   "aad_approver",
   "column_break_nqod",
@@ -149,6 +154,40 @@
    "read_only": 1
   },
   {
+   "fieldname": "faculty_section",
+   "fieldtype": "Section Break",
+   "label": "Faculty Recommendation"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Pending",
+   "fieldname": "faculty_recommendation",
+   "fieldtype": "Select",
+   "label": "Faculty Recommendation",
+   "options": "Pending\nRecommended\nNot Recommended",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Set by the course faculty in the Faculty Portal (Attendance > Condonation)."
+  },
+  {
+   "fieldname": "column_break_facrec",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "faculty_recommended_on",
+   "fieldtype": "Datetime",
+   "label": "Recommended On",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "faculty_remarks",
+   "fieldtype": "Small Text",
+   "label": "Faculty Remarks",
+   "read_only": 1
+  },
+  {
    "fieldname": "aad_section",
    "fieldtype": "Section Break",
    "label": "AAD"
@@ -260,7 +299,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-02 14:26:53.094048",
+ "modified": "2026-11-30 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Student Attendance Condonation",
