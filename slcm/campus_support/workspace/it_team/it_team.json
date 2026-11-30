@@ -9,9 +9,14 @@
    "label": "ID Cards Generated Over Time"
   }
  ],
- "content": "[{\"id\": \"ws-hdr-overview\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cb\\u003eOverview\\u003c/b\\u003e\", \"col\": 12}}, {\"id\": \"ws-nc-students\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Students\", \"col\": 3}}, {\"id\": \"ws-nc-total\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Total ID Cards\", \"col\": 3}}, {\"id\": \"ws-nc-active\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active ID Cards\", \"col\": 3}}, {\"id\": \"ws-nc-draft\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Pending (Draft) Cards\", \"col\": 3}}, {\"id\": \"ws-hdr-rfid\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cb\\u003eRFID Management\\u003c/b\\u003e\", \"col\": 12}}, {\"id\": \"ws-sc-rfid-device\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"RFID Device\", \"col\": 6}}, {\"id\": \"ws-sc-device-mapping\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Device Mapping\", \"col\": 6}}, {\"id\": \"ws-sc-rfid-card-management\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"RFID Card Management\", \"col\": 6}}, {\"id\": \"ws-sc-rfid-attendance-report\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"RFID Attendance Report\", \"col\": 6}}, {\"id\": \"ws-sc-rfid-agent-dashboard\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"RFID Agent Dashboard\", \"col\": 6}}, {\"id\": \"ws-sc-rfid-configuration\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"RFID Configuration\", \"col\": 6}}, {\"id\": \"ws-hdr-idcard\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cb\\u003eID Card Management\\u003c/b\\u003e\", \"col\": 12}}, {\"id\": \"ws-sc-generate-id-cards\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Generate ID Cards\", \"col\": 6}}, {\"id\": \"ws-sc-id-card-generation\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"ID Card Generation\", \"col\": 6}}, {\"id\": \"ws-sc-id-card-template\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"ID Card Template\", \"col\": 6}}, {\"id\": \"ws-hdr-student\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cb\\u003eStudent Management\\u003c/b\\u003e\", \"col\": 12}}, {\"id\": \"ws-sc-student-master\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Student Master\", \"col\": 6}}, {\"id\": \"ws-sc-student-rfid-card\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Student RFID Card\", \"col\": 6}}, {\"id\": \"ws-hdr-charts\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cb\\u003eAnalytics\\u003c/b\\u003e\", \"col\": 12}}, {\"id\": \"ws-chart-status\", \"type\": \"chart\", \"data\": {\"chart_name\": \"ID Card Status Distribution\", \"col\": 6}}, {\"id\": \"ws-chart-trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"ID Cards Generated Over Time\", \"col\": 6}}, {\"id\": \"ws-hdr-logs\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cb\\u003eLogs &amp; Audit\\u003c/b\\u003e\", \"col\": 12}}, {\"id\": \"ws-sc-id-card-generation-log\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"ID Card Generation Log\", \"col\": 6}}, {\"id\": \"ws-sc-id-card-print-log\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"ID Card Print Log\", \"col\": 6}}, {\"id\": \"ws-sc-rfid-punch-log\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"RFID Punch Log\", \"col\": 6}}, {\"id\": \"ws-nc-print-log\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Print Log Entries\", \"col\": 6}}, {\"id\": \"ws-nc-cancelled\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Cancelled Cards\", \"col\": 6}}]",
+ "content": "[{\"id\": \"it-home\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"IT Team Home\", \"col\": 12}}, {\"id\": \"ws-hdr-charts\", \"type\": \"header\", \"data\": {\"text\": \"<b>Analytics</b>\", \"col\": 12}}, {\"id\": \"ws-chart-status\", \"type\": \"chart\", \"data\": {\"chart_name\": \"ID Card Status Distribution\", \"col\": 6}}, {\"id\": \"ws-chart-trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"ID Cards Generated Over Time\", \"col\": 6}}]",
  "creation": "2026-11-30 10:39:15.997516",
- "custom_blocks": [],
+ "custom_blocks": [
+  {
+   "custom_block_name": "IT Team Home",
+   "label": "IT Team Home"
+  }
+ ],
  "docstatus": 0,
  "doctype": "Workspace",
  "for_user": "",
@@ -22,154 +27,18 @@
  "is_hidden": 0,
  "label": "IT Team",
  "links": [],
- "modified": "2026-11-30 10:50:42.601125",
+ "modified": "2026-11-30 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Campus Support",
  "name": "IT Team",
- "number_cards": [
-  {
-   "label": "Active Students",
-   "number_card_name": "Active Students"
-  },
-  {
-   "label": "Total ID Cards",
-   "number_card_name": "Total ID Cards"
-  },
-  {
-   "label": "Active ID Cards",
-   "number_card_name": "Active ID Cards"
-  },
-  {
-   "label": "Pending (Draft) Cards",
-   "number_card_name": "Pending (Draft) Cards"
-  },
-  {
-   "label": "Cancelled Cards",
-   "number_card_name": "Cancelled Cards"
-  },
-  {
-   "label": "Print Log Entries",
-   "number_card_name": "Print Log Entries"
-  }
- ],
+ "number_cards": [],
  "owner": "Administrator",
  "parent_page": "",
  "public": 1,
  "quick_lists": [],
  "roles": [],
  "sequence_id": 6.0,
- "shortcuts": [
-  {
-   "color": "Cyan",
-   "doc_view": "List",
-   "label": "RFID Device",
-   "link_to": "RFID Device",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Cyan",
-   "doc_view": "List",
-   "label": "Device Mapping",
-   "link_to": "RFID Device Room Mapping",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Cyan",
-   "doc_view": "",
-   "label": "RFID Card Management",
-   "link_to": "rfid-mapping",
-   "type": "Page"
-  },
-  {
-   "color": "Cyan",
-   "doc_view": "",
-   "label": "RFID Attendance Report",
-   "link_to": "RFID Attendance Report",
-   "report_ref_doctype": "Attendance Log",
-   "type": "Report"
-  },
-  {
-   "color": "Cyan",
-   "doc_view": "",
-   "label": "RFID Agent Dashboard",
-   "link_to": "rfid-sql-agent-dashboard",
-   "type": "Page"
-  },
-  {
-   "color": "Cyan",
-   "doc_view": "List",
-   "label": "RFID Configuration",
-   "link_to": "RFID SQL Agent Settings",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Blue",
-   "doc_view": "List",
-   "label": "Generate ID Cards",
-   "link_to": "ID Card Generation Tool",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Blue",
-   "doc_view": "List",
-   "label": "ID Card Generation",
-   "link_to": "ID Card Generation",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Blue",
-   "doc_view": "List",
-   "label": "ID Card Template",
-   "link_to": "ID Card Template",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Green",
-   "doc_view": "List",
-   "label": "Student Master",
-   "link_to": "Student Master",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Green",
-   "doc_view": "List",
-   "label": "Student RFID Card",
-   "link_to": "Student RFID Card",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "doc_view": "List",
-   "label": "ID Card Generation Log",
-   "link_to": "ID Card Generation Tool Log",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "doc_view": "List",
-   "label": "ID Card Print Log",
-   "link_to": "ID Card Print Log",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "doc_view": "List",
-   "label": "RFID Punch Log",
-   "link_to": "RFID SQL Punch Log",
-   "stats_filter": "[]",
-   "type": "DocType"
-  }
- ],
+ "shortcuts": [],
  "standard": 0,
  "title": "IT Team",
  "type": "Workspace"

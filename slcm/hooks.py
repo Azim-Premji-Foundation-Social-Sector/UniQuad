@@ -371,7 +371,7 @@ fixtures = [
     # --- Workspace home blocks ---
     {
         "doctype": "Custom HTML Block",
-        "filters": [["name", "in", ["Examination Home", "Attendance Home", "Fees Home"]]]
+        "filters": [["name", "in", ["Examination Home", "Attendance Home", "Fees Home", "IT Team Home"]]]
     },
     # --- Workspace Sidebars ---
     {
