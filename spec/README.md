@@ -30,6 +30,9 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [ERPNext Coexistence — Test Checklist](erpnext_bridge/erpnext_coexistence_test_checklist.md)
 - [SLCM Fees → ERPNext Accounting — Design and Test Checklist](erpnext_bridge/erpnext_fee_bridge_test_checklist.md)
 
+## Examinations
+- [Exam Planner: workspace and plan access](examinations/exam_planner_workspace_and_access.md)
+
 ## Portal
 - [Student Portal — Design System Guidelines](portal/portal_theme.md)
 

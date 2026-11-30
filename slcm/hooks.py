@@ -665,6 +665,8 @@ before_request = [
     # Domain home pages, set in Site Domain Settings (e.g. nlsatadmissions.nls.ac.in → /nlsatadmissions)
     "slcm.utils.domain_routing.redirect_domain_home",
     "slcm.security.api_guard.guard",
+    # Exam page APIs: the exam plan's team, read/write and programme rules (Exam Planner Access)
+    "slcm.slcm.utils.exam_plan_access.gate",
     "slcm.utils.auth_routing.intercept_login",
     # Roles allowed into the student/faculty/parent portals (Roles & Permissions > Portals)
     "slcm.utils.portal_access.guard",
@@ -993,9 +995,14 @@ permission_query_conditions = {
     "Transcript Request": "slcm.security.student_scope.query_conditions",
     "Student Leave Applications": "slcm.security.student_scope.query_conditions",
     "Office Hours Attendance": "slcm.security.student_scope.query_conditions",
+
+    # Exam Plan - with Examination Settings › Exam Planner Access on, only the plan's team
+    "Exam Plan": "slcm.slcm.utils.exam_plan_access.exam_plan_query_conditions",
 }
 
 has_permission = {
+    # Exam Plan - only the plan's team when Exam Planner Access is on (slcm/slcm/utils/exam_plan_access.py)
+    "Exam Plan": "slcm.slcm.utils.exam_plan_access.exam_plan_has_permission",
     "PACE Document Verification": "slcm.pace.doctype.pace_document_verification.pace_document_verification.has_permission",
     "Student Attendance Condonation": "slcm.slcm.doctype.student_attendance_condonation.student_attendance_condonation.has_permission",
     # Applicants: only records linked to their own application (single-record reads, prints, REST)
