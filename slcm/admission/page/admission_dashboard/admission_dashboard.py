@@ -27,6 +27,7 @@ from frappe.query_builder.functions import Coalesce, Count
 from pypika.terms import Case
 from frappe.utils import add_days, cint, flt, get_datetime, getdate, nowdate
 
+from slcm.admission.utils.submitted_device import DEVICES
 from slcm.utils.vite_assets import get_entry_assets
 
 DOMESTIC = "Domestic"
@@ -41,7 +42,9 @@ SETTINGS_EDITOR_ROLES = ("System Manager", "Admission Admin")
 BUNDLE_ENTRY = "src/admission_dashboard/main.js"  # key in slcm/public/frontend/manifest.json
 
 SETTLED_STATES = ("Settled", "processed")  # some records carry Razorpay's raw "processed"
+REGISTRATION_REPORT = "Applicant Registration Status"
 NOT_SET = "Not set"
+NOT_RECORDED = "Not recorded"
 
 # --------------------------------------------------------------------------- #
 # Admission pipeline
@@ -200,6 +203,8 @@ def get_bootstrap():
 		"cycles": get_admission_cycles(),
 		"settings": get_settings(),
 		"can_edit_settings": _can_edit_settings(),
+		# The registration cards open this report, which fewer roles than the page may open.
+		"can_open_registration_report": frappe.get_cached_doc("Report", REGISTRATION_REPORT).is_permitted(),
 		"today": nowdate(),
 	}
 
@@ -243,7 +248,7 @@ def get_admission_cycles():
 # --------------------------------------------------------------------------- #
 
 
-CYCLE_PARTS = ("applications", "fees")
+CYCLE_PARTS = ("applications", "fees", "registrations")
 
 # Dashboard figures are kept in Redis for this long, so several people opening the page (or one
 # person switching tabs back and forth) don't each re-run the queries. The page's Refresh button
@@ -280,9 +285,10 @@ def get_cycle_overview(
 ):
 	"""Summary cards, programme cards with their numbers, and the two cross-programme charts.
 
-	`part` returns one slice, so the page can load both in parallel and show real progress:
-	  applications  -> programmes (application counts), by_programme, source, unlisted
+	`part` returns one slice, so the page can load them in parallel and show real progress:
+	  applications  -> programmes (application counts), by_programme, source, device, unlisted
 	  fees          -> fee_stats (per programme), fee_daily
+	  registrations -> registrations (candidate accounts and whether they applied)
 	Without `part` everything comes back in one response, with the fee figures inside each programme.
 	"""
 	_check_access()
@@ -304,6 +310,8 @@ def _cycle_overview(cycle, applicant_type, window, part):
 		out.update(_cycle_applications(cycle, applicant_type, window))
 	if part in (None, "fees"):
 		out.update(_cycle_fees(cycle, applicant_type, window))
+	if part in (None, "registrations"):
+		out["registrations"] = _cycle_registrations(cycle, applicant_type, window)
 	if part is None:
 		for p in out["programmes"]:
 			p["stats"].update(out["fee_stats"].get(p["name"], _empty_fee_stats()))
@@ -361,6 +369,7 @@ def _cycle_applications(cycle, applicant_type, window):
 	return {
 		"programmes": programmes,
 		"source": _source_counts(cycle.name, window, list(labels)),
+		"device": _device_counts(cycle.name, window, list(labels)),
 		"unlisted": {
 			"count": sum(unlisted.values()),
 			"programmes": [{"label": k, "count": v} for k, v in unlisted.most_common()],
@@ -380,29 +389,51 @@ def _cycle_applications(cycle, applicant_type, window):
 
 
 def _source_counts(cycle, window, programs):
-	"""'Where did you hear about the programme?' for the list page's radar: one row per answer
+	"""'Where did you hear about the programme?' for the list page's bars: one row per answer
 	with the Domestic and International counts, over all of the cycle's programmes."""
+	counts = _counts_by_type(cycle, window, programs, "source_of_information", NOT_SET)
+	return _type_rows(counts, _source_answers(counts[DOMESTIC] + counts[INTERNATIONAL]))
+
+
+def _device_counts(cycle, window, programs):
+	"""Device used to submit, for the list page's bars: submitted applications only (a draft has
+	no device yet). Applications submitted before the device was recorded are "Not recorded"."""
+	counts = _counts_by_type(cycle, window, programs, "submitted_device", NOT_RECORDED, submitted_only=True)
+	present = counts[DOMESTIC] + counts[INTERNATIONAL]
+	return _type_rows(counts, [d for d in (*DEVICES, NOT_RECORDED) if present[d]])
+
+
+def _counts_by_type(cycle, window, programs, field, blank, submitted_only=False):
+	"""Applications per value of `field`, split Domestic / International, over `programs`."""
 	counts = {DOMESTIC: Counter(), INTERNATIONAL: Counter()}
-	if programs:
-		A = DocType("Applicant")
-		is_international = Case().when(A.foriegn_national == "Yes", 1).else_(0)
-		query = (
-			frappe.qb.from_(A)
-			.select(A.source_of_information.as_("label"), is_international.as_("international"), Count("*").as_("n"))
-			.where(A.admission_cycle == cycle)
-			.where(A.program.isin(programs))
-			.groupby(A.source_of_information, is_international)
-		)
-		if window.start:
-			query = query.where(A.creation >= window.start)
-		if window.end:
-			query = query.where(A.creation < window.end)
-		for row in query.run(as_dict=True):
-			row_type = INTERNATIONAL if cint(row.international) else DOMESTIC
-			counts[row_type][(row.label or "").strip() or NOT_SET] += cint(row.n)
+	if not programs:
+		return counts
+	A = DocType("Applicant")
+	column = getattr(A, field)  # a DocType table reads any attribute as that column
+	is_international = Case().when(A.foriegn_national == "Yes", 1).else_(0)
+	query = (
+		frappe.qb.from_(A)
+		.select(column.as_("label"), is_international.as_("international"), Count("*").as_("n"))
+		.where(A.admission_cycle == cycle)
+		.where(A.program.isin(programs))
+		.groupby(column, is_international)
+	)
+	if submitted_only:
+		query = query.where(Coalesce(A.status, "Draft") != "Draft")
+	if window.start:
+		query = query.where(A.creation >= window.start)
+	if window.end:
+		query = query.where(A.creation < window.end)
+	for row in query.run(as_dict=True):
+		row_type = INTERNATIONAL if cint(row.international) else DOMESTIC
+		counts[row_type][(row.label or "").strip() or blank] += cint(row.n)
+	return counts
+
+
+def _type_rows(counts, labels):
 	return [
-		{"label": answer, "domestic": counts[DOMESTIC][answer], "international": counts[INTERNATIONAL][answer]}
-		for answer in _source_answers(counts[DOMESTIC] + counts[INTERNATIONAL])
+		{"label": label, "domestic": counts[DOMESTIC][label], "international": counts[INTERNATIONAL][label]}
+		for label in labels
 	]
 
 
@@ -451,6 +482,43 @@ def _cycle_fees(cycle, applicant_type, window):
 	return {
 		"fee_stats": stats,
 		"fee_daily": _fill_days(fee_daily, window, ("collected", "collected_count", "settled", "settled_count")),
+	}
+
+
+def _cycle_registrations(cycle, applicant_type, window):
+	"""Candidate accounts (role Applicant) that signed up on this tab's NLSAT portal, and whether
+	they applied in this cycle, counted by the Applicant Registration Status report's own rules
+	so a card and the report it opens show the same users.
+
+	"Entire cycle" means sign-ups from the cycle's start date to its end date. `filters` are the
+	report filters for the cards' drill-down.
+	"""
+	from slcm.admission.report.applicant_registration_status.applicant_registration_status import (
+		NOT_APPLIED,
+		get_registered_users,
+	)
+
+	dates = _Window(
+		window.from_date or _iso(cycle.cycle_start_date), window.to_date or _iso(cycle.cycle_end_date)
+	)
+	filters = {
+		"from_date": dates.from_date,
+		"to_date": dates.to_date,
+		"admission_cycle": cycle.name,
+		"nlsat_portal": applicant_type,
+	}
+	daily = {}
+	for user in get_registered_users(filters, sort=False):
+		day = daily.setdefault(getdate(user.creation).isoformat(), {"total": 0, "applied": 0, "not_applied": 0})
+		day["total"] += 1
+		day["not_applied" if user.application_status == NOT_APPLIED else "applied"] += 1
+
+	return {
+		"filters": filters,
+		"total": sum(d["total"] for d in daily.values()),
+		"applied": sum(d["applied"] for d in daily.values()),
+		"not_applied": sum(d["not_applied"] for d in daily.values()),
+		"daily": _fill_days(daily, dates, ("total", "applied", "not_applied")),
 	}
 
 
@@ -873,14 +941,17 @@ def _get_cycle(name):
 	return frappe.db.get_value(
 		"Admission Cycle",
 		name,
-		["name", "application_start_date", "cycle_start_date"],
+		["name", "application_start_date", "cycle_start_date", "cycle_end_date"],
 		as_dict=True,
 	)
 
 
 def _cycle_start(cycle):
-	start = cycle.application_start_date or cycle.cycle_start_date
-	return getdate(start).isoformat() if start else None
+	return _iso(cycle.application_start_date or cycle.cycle_start_date)
+
+
+def _iso(date):
+	return getdate(date).isoformat() if date else None
 
 
 def _as_list(value):
