@@ -1,0 +1,36 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"fees-home\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Fees Home\", \"col\": 12}}]",
+ "creation": "2026-11-30 10:39:16.233374",
+ "custom_blocks": [
+  {
+   "custom_block_name": "Fees Home",
+   "label": "Fees Home"
+  }
+ ],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "indian-rupee",
+ "idx": 0,
+ "indicator_color": "green",
+ "is_hidden": 0,
+ "label": "Fees Management",
+ "links": [],
+ "modified": "2026-11-30 10:50:42.083828",
+ "modified_by": "Administrator",
+ "module": "Fees Management",
+ "name": "Fees Management",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 5.5,
+ "shortcuts": [],
+ "standard": 0,
+ "title": "Fees Management",
+ "type": "Workspace"
+}

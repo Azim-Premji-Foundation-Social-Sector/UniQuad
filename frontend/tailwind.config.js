@@ -18,4 +18,35 @@ export default {
 	important: ".slcm-fui",
 	// Desk (Bootstrap) has its own `.container`.
 	corePlugins: { container: false },
+	theme: {
+		extend: {
+			// Parent Portal colours: CSS variables set from Parent Portal Settings at runtime
+			// (src/parent_portal/utils/theme.js + index.css), so they follow the admin's theme
+			// and dark mode. Unused by the other apps.
+			colors: {
+				pp: {
+					accent: "var(--pp-accent)",
+					"accent-strong": "var(--pp-accent-strong)",
+					"accent-soft": "var(--pp-accent-soft)",
+					"accent-mid": "var(--pp-accent-mid)",
+					"on-accent": "var(--pp-on-accent)",
+					secondary: "var(--pp-secondary)",
+					bg: "var(--pp-bg)",
+					card: "var(--pp-card)",
+					border: "var(--pp-border)",
+					"nav-text": "var(--pp-nav-text)",
+					"sidebar-bg": "var(--pp-sidebar-bg)",
+					"sidebar-text": "var(--pp-sidebar-text)",
+					success: "var(--pp-success)",
+					"success-soft": "var(--pp-success-soft)",
+					warning: "var(--pp-warning)",
+					"warning-soft": "var(--pp-warning-soft)",
+					danger: "var(--pp-danger)",
+					"danger-soft": "var(--pp-danger-soft)",
+					info: "var(--pp-info)",
+					"info-soft": "var(--pp-info-soft)",
+				},
+			},
+		},
+	},
 };

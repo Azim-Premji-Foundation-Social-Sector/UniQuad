@@ -18,7 +18,8 @@ const outDir = path.resolve(root, "../slcm/public/frontend");
 // name -> entry file. The manifest key is the path relative to frontend/.
 const entries = {
 	admission_dashboard: "src/admission_dashboard/main.js", // desk page /app/admission-dashboard
-	login: "src/login/main.js", // web page /login (slcm/www/login.py)
+	login: "src/login/main.js", // web page /login (slcm/www/login.py) and /parent (www/parent/index.py)
+	parent_portal: "src/parent_portal/main.js", // web page /parent-portal (slcm/www/parent-portal.py)
 };
 
 export default defineConfig(({ mode }) => ({

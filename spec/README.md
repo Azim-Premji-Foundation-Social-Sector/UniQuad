@@ -35,6 +35,10 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 
 ## Portal
 - [Student Portal — Design System Guidelines](portal/portal_theme.md)
+- [Parent Portal — Vue app, settings, API and installable app (PWA)](portal/parent_portal.md)
+
+## Desk navigation
+- [The SLCM dock and area modules (Frappe v16.61)](navigation/desk_dock_and_area_modules.md)
 
 ## Other READMEs (kept in place)
 - [App README](../README.md) — used by `pyproject.toml`

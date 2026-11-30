@@ -39,6 +39,30 @@
    },
    {
     "module": "Workflow"
+   },
+   {
+    "module": "Programme Management"
+   },
+   {
+    "module": "Attendance"
+   },
+   {
+    "module": "Examinations"
+   },
+   {
+    "module": "Faculty Management"
+   },
+   {
+    "module": "Student Services"
+   },
+   {
+    "module": "Fees Management"
+   },
+   {
+    "module": "Campus Support"
+   },
+   {
+    "module": "Master"
    }
   ],
   "docstatus": 0,

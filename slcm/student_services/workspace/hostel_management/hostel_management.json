@@ -1,0 +1,64 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"IBb9W2MaYV\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003eHostel Management\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"aLCUZUju4P\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hostel\", \"col\": 3}}, {\"id\": \"qB9nktU76b\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hostel Room\", \"col\": 3}}, {\"id\": \"J8KirQRj1T\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hostel Bed\", \"col\": 3}}, {\"id\": \"2EOBgM3p_B\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Hostel Allocation\", \"col\": 3}}]",
+ "creation": "2026-11-30 10:39:15.838780",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "organization",
+ "idx": 0,
+ "indicator_color": "",
+ "is_hidden": 0,
+ "label": "Hostel Management",
+ "links": [],
+ "modified": "2026-11-30 10:50:41.653809",
+ "modified_by": "Administrator",
+ "module": "Student Services",
+ "name": "Hostel Management",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 5.0,
+ "shortcuts": [
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Hostel",
+   "link_to": "Hostel",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Hostel Bed",
+   "link_to": "Hostel Bed",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Hostel Room",
+   "link_to": "Hostel Room",
+   "stats_filter": "[]",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Hostel Allocation",
+   "link_to": "Hostel Allocation",
+   "stats_filter": "[]",
+   "type": "DocType"
+  }
+ ],
+ "standard": 0,
+ "title": "Hostel Management",
+ "type": "Workspace"
+}

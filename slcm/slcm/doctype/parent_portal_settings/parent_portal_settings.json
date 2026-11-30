@@ -161,7 +161,7 @@
   },
   {
    "default": "Normal",
-   "description": "Base font size: Small (13px), Normal (14px), Large (15px)",
+   "description": "Scales the whole portal: Small 93%, Normal 100%, Large 107%.",
    "fieldname": "font_size",
    "fieldtype": "Select",
    "label": "Font Size",
@@ -173,14 +173,14 @@
    "label": "Theme Colors"
   },
   {
-   "default": "#e11d48",
-   "description": "Main color for the top navbar and parent card background",
+   "default": "#920c24",
+   "description": "Buttons, the active menu item, links, highlights and the brand name. Lightened automatically in dark mode.",
    "fieldname": "primary_color",
    "fieldtype": "Color",
-   "label": "Primary Color (Navbar)"
+   "label": "Primary Color"
   },
   {
-   "default": "#c8a14b",
+   "default": "#c9a84c",
    "description": "Accent color used for active ward pills and key highlights",
    "fieldname": "secondary_color",
    "fieldtype": "Color",
@@ -191,7 +191,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "default": "#f3f6f5",
+   "default": "#f0f2f5",
    "description": "Main page content background color",
    "fieldname": "background_color",
    "fieldtype": "Color",
@@ -209,8 +209,8 @@
    "fieldtype": "Column Break"
   },
   {
-   "default": "#ffffff",
-   "description": "Color of text and icons in the top navbar (white works on dark navbars)",
+   "default": "#920c24",
+   "description": "Brand name and icons on the (light) navbar. A colour too light to read there, such as white, falls back to the Primary Color.",
    "fieldname": "nav_text_color",
    "fieldtype": "Color",
    "label": "Navbar Text / Icon Color"
@@ -223,7 +223,7 @@
    "label": "Sidebar Background Color"
   },
   {
-   "default": "#374151",
+   "default": "#475569",
    "description": "Text color for sidebar nav items. Use a light color (e.g. #e2e8f0) when the sidebar background is dark.",
    "fieldname": "sidebar_text_color",
    "fieldtype": "Color",
@@ -237,7 +237,7 @@
    "label": "Status Colors"
   },
   {
-   "default": "#16a34a",
+   "default": "#008000",
    "description": "Good attendance, paid fees, passing grade",
    "fieldname": "success_color",
    "fieldtype": "Color",
@@ -255,7 +255,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "default": "#dc2626",
+   "default": "#920c24",
    "description": "Low attendance, overdue fees, failing grade",
    "fieldname": "danger_color",
    "fieldtype": "Color",
@@ -284,7 +284,7 @@
    "hidden": 1
   },
   {
-   "default": "A+ / A",
+   "default": "A+ / A / S",
    "description": "Label for this grade band shown in the Results legend",
    "fieldname": "grade_excellent_label",
    "fieldtype": "Data",
@@ -346,7 +346,7 @@
    "label": "Fail Grade Color"
   },
   {
-   "default": "F / AB / AS",
+   "default": "D / F",
    "description": "Label for this grade band",
    "fieldname": "grade_fail_label",
    "fieldtype": "Data",
@@ -573,7 +573,7 @@
    "label": "Advanced \u2014 Custom CSS"
   },
   {
-   "description": "Raw CSS injected at the end of every parent portal page. Use CSS variables like --pp-primary for consistency.",
+   "description": "Applied after the portal's own styles. Class names: pp-nav, pp-sidebar, pp-main, pp-card, pp-card-header, pp-stat-card, pp-ward-banner.",
    "fieldname": "custom_css",
    "fieldtype": "Code",
    "label": "Custom CSS",
@@ -582,7 +582,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-05-06 10:00:00.000000",
+ "modified": "2026-11-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Parent Portal Settings",

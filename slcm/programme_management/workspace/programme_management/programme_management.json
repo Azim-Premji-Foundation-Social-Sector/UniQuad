@@ -1,0 +1,135 @@
+{
+ "charts": [
+  {
+   "chart_name": "Batch Status Distribution",
+   "label": "Batch Status Distribution"
+  },
+  {
+   "chart_name": "Classes by Term",
+   "label": "Classes by Term"
+  }
+ ],
+ "content": "[{\"id\": \"pm_h1\", \"type\": \"paragraph\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003eOverview\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"pm_nc1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Programmes\", \"col\": 3}}, {\"id\": \"pm_nc2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Batches\", \"col\": 3}}, {\"id\": \"pm_nc3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Classes\", \"col\": 3}}, {\"id\": \"pm_nc4\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Enrollments\", \"col\": 3}}, {\"id\": \"pm_sp1\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_h3\", \"type\": \"paragraph\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003eAcademic Calendar\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"pm_sc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Academic Year\", \"col\": 3}}, {\"id\": \"pm_sc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Academic Term\", \"col\": 3}}, {\"id\": \"pm_sp3\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_h4\", \"type\": \"paragraph\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003eProgramme Structure\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"pm_sc3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Programme\", \"col\": 3}}, {\"id\": \"pm_sc4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Section\", \"col\": 3}}, {\"id\": \"pm_sc5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Batch\", \"col\": 3}}, {\"id\": \"pm_sc6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Course\", \"col\": 3}}, {\"id\": \"pm_sp4\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_h5\", \"type\": \"paragraph\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003eEnrollment &amp; Classes\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"pm_sc7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Student Master\", \"col\": 3}}, {\"id\": \"pm_sc8\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Student Enrollment\", \"col\": 3}}, {\"id\": \"pm_sc9\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Classes\", \"col\": 3}}, {\"id\": \"pm_sc10\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Time Table\", \"col\": 3}}, {\"id\": \"pm_sc11\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Promotion Run\", \"col\": 3}}, {\"id\": \"pm_sp_an\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"pm_h2\", \"type\": \"paragraph\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003eAnalytics\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"pm_ch2\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Batch Status Distribution\", \"col\": 4}}, {\"id\": \"pm_ch3\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Classes by Term\", \"col\": 4}}]",
+ "creation": "2026-11-30 10:39:15.859287",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "graduation-cap",
+ "idx": 0,
+ "indicator_color": "blue",
+ "is_hidden": 0,
+ "label": "Programme Management",
+ "links": [],
+ "modified": "2026-11-30 10:50:39.948125",
+ "modified_by": "Administrator",
+ "module": "Programme Management",
+ "name": "Programme Management",
+ "number_cards": [
+  {
+   "label": "Active Programmes",
+   "number_card_name": "Active Programmes"
+  },
+  {
+   "label": "Active Batches",
+   "number_card_name": "Active Batches"
+  },
+  {
+   "label": "Active Classes",
+   "number_card_name": "Active Classes"
+  },
+  {
+   "label": "Active Enrollments",
+   "number_card_name": "Active Enrollments"
+  }
+ ],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 4.0,
+ "shortcuts": [
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Academic Year",
+   "link_to": "Academic Year",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Academic Term",
+   "link_to": "Academic Term",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Programme",
+   "link_to": "Programme",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Section",
+   "link_to": "Section",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Batch",
+   "link_to": "SLCM Batch",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Course",
+   "link_to": "Course",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Student Master",
+   "link_to": "Student Master",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Student Enrollment",
+   "link_to": "Student Enrollment",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Classes",
+   "link_to": "Classes",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Time Table",
+   "link_to": "Time Table",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Promotion Run",
+   "link_to": "Promotion Run",
+   "type": "DocType"
+  }
+ ],
+ "standard": 0,
+ "title": "Programme Management",
+ "type": "Workspace"
+}

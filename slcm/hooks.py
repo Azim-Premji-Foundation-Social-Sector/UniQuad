@@ -37,6 +37,23 @@ add_to_apps_screen = [
 	}
 ]
 
+# Desk navigation (Frappe v16.61 dock). Each area is a module holding its workspaces and its
+# sidebar, because the desk opens a workspace in its module's sidebar. The DocTypes, pages and
+# reports stay in SLCM, which ships no navigation of its own: they open in whichever area sidebar
+# lists them, else the first area. The dock itself is slcm/dock/slcm/slcm.json.
+# (underscore: not read as a hook)
+_SLCM_AREA_MODULES = [
+	"Programme Management",
+	"Attendance",
+	"Examinations",
+	"Faculty Management",
+	"Student Services",
+	"Fees Management",
+	"Campus Support",
+	"Master",
+]
+code_only_modules = {"SLCM": _SLCM_AREA_MODULES}
+
 # Includes in <head>
 web_include_js = ["/assets/slcm/js/fle_theme.js"]
 # ------------------
@@ -344,10 +361,10 @@ fixtures = [
     # --- Workspaces ---
     {
         "doctype": "Workspace",
-        # Workspaces listed here ship only as module JSON (slcm/slcm/workspace/<name>/).
+        # Workspaces listed here ship only as module JSON (slcm/<module>/workspace/<name>/).
         # A fixture copy would be force-imported after it on every migrate and win.
         "filters": [
-            ["module", "in", ["SLCM", "Admission", "PACE"]],
+            ["module", "in", ["SLCM", "Admission", "PACE", *_SLCM_AREA_MODULES]],
             ["name", "not in", ["Student Portal", "Master", "FLE"]],
         ]
     },
@@ -842,6 +859,10 @@ scheduler_events = {
 # whichever portal role_home_page entry is checked first instead of /app.
 get_website_user_home_page = "slcm.utils.auth_routing.get_website_user_home_page"
 
+# Parent Portal app (PWA): /parent-portal.webmanifest and /parent-portal-sw.js, served from the
+# site root so the service worker can control /parent (sign-in) and /parent-portal.
+page_renderer = ["slcm.parent_portal.pwa.ParentPortalPWAPage"]
+
 # Role-based home page — portal users must not land on /desk (no desk_access)
 role_home_page = {
     "slcm_Faculty": "/faculty-portal",
@@ -878,11 +899,8 @@ website_route_rules = [
     {"from_route": "/student-portal/support", "to_route": "student-portal/support"},
     {"from_route": "/student-portal/results", "to_route": "student-portal/results"},
     {"from_route": "/student-portal/venue-booking", "to_route": "student-portal/venue-booking"},
-    # Parent Portal
-    {"from_route": "/parent-portal", "to_route": "parent-portal/index"},
-    {"from_route": "/parent-portal/attendance", "to_route": "parent-portal/attendance"},
-    {"from_route": "/parent-portal/fees", "to_route": "parent-portal/fees"},
-    {"from_route": "/parent-portal/results", "to_route": "parent-portal/results"},
+    # Parent Portal: one Vue app (www/parent-portal.html + parent_portal.py) for every page under it
+    {"from_route": "/parent-portal/<path:app_path>", "to_route": "parent-portal"},
     # PACE (www/paceadmissions; application-card/ and progress-tracker/ are folder routes)
     {"from_route": "/paceadmissions/admission", "to_route": "paceadmissions/index"},
     {"from_route": "/paceadmissions/admission/<name>", "to_route": "paceadmissions/pace_programme_details"},

@@ -105,9 +105,13 @@ def intercept_login():
             encoded_url = urllib.parse.quote(path, safe='')
             raise AuthRedirect(f"/login?tab=faculty-student&redirect-to={encoded_url}")
 
-        if path.startswith("/parent-portal"):
+        # Exact portal paths only: /parent-portal.webmanifest and /parent-portal-sw.js (the
+        # installable app) must stay public. /parent is the sign-in page on the Parent tab, inside
+        # the installed app's scope (slcm/parent_portal/pwa.py), so an installed app never opens
+        # a browser tab to sign in.
+        if path == "/parent-portal" or path.startswith("/parent-portal/"):
             encoded_url = urllib.parse.quote(path, safe='')
-            raise AuthRedirect(f"/login?tab=parent&redirect-to={encoded_url}")
+            raise AuthRedirect(f"/parent?redirect-to={encoded_url}")
 
     elif frappe.session.user != "Guest":
         applicant_route = (frappe.get_cached_value("Web Form", "applicant-form", "route") or "nlsatadmissions/application-form").strip("/")
