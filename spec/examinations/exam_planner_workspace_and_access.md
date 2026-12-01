@@ -5,6 +5,7 @@
 The Exam Planner (`/desk/examination-planner`) is now a workspace instead of a five-step wizard.
 
 - **Left rail:** the exam plan picker and the sections, ending with **Team**. It stays put when you scroll or switch sections. A new section opens at its top and loads in place: the content keeps its height until the new content arrives, and only saves freeze the screen. The counts on a section show what is waiting there.
+- **Desk sidebar:** folds away while the planner is open, to give it the width, and comes back as you had it when you leave. It is folded for this page only (Frappe v16.61 `fold_for_page`) and never saved, so a reload, a typed URL or a new tab elsewhere always shows the sidebar. Ctrl+/ still opens it on the planner.
 - **Plan header:** term, course and student counts, whether the timetable is published, and a progress track.
   Clicking a progress step lists the courses that have not reached it yet.
 - **Overview:** key numbers, and **Needs attention** (most urgent first, each with a button to where it is done).

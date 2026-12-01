@@ -30,21 +30,27 @@ frappe.pages['examination-planner'].on_page_show = function (wrapper) {
 	else planner.refresh();
 };
 
-// The planner needs the width: the workspace sidebar collapses while it is open
-// and comes back as the user had it when they leave. The sidebar saves its own
-// state, so a marker remembers that the planner (not the user) collapsed it,
-// which also survives a browser refresh on this page.
+// The planner needs the width: the workspace sidebar folds while it is open and
+// comes back as the user had it when they leave.
+// Frappe v16.61+ folds it for this page only (fold_for_page), never touching the
+// user's saved choice, so a reload, a typed URL or a new tab can't leave every
+// page without a sidebar. close()/open() save the choice in the browser, so they
+// are only the fallback for older desks, with a marker saying the planner (not
+// the user) collapsed it. sidebar_toggle.js clears a marker left behind.
 const XP_SIDEBAR_KEY = 'xp-sidebar-collapsed-by-planner';
 function xp_collapse_sidebar() {
 	const sb = frappe.app && frappe.app.sidebar;
-	if (!sb || frappe.is_mobile() || !sb.sidebar_expanded) return;
+	if (!sb || frappe.is_mobile()) return;
+	if (sb.fold_for_page) return sb.fold_for_page();
+	if (!sb.sidebar_expanded) return;
 	try { localStorage.setItem(XP_SIDEBAR_KEY, '1'); } catch (e) { /* storage blocked */ }
 	sb.close();
 }
 function xp_restore_sidebar() {
+	const sb = frappe.app && frappe.app.sidebar;
+	if (sb && sb.unfold_after_leaving_page) return sb.unfold_after_leaving_page();
 	let ours = false;
 	try { ours = localStorage.getItem(XP_SIDEBAR_KEY) === '1'; localStorage.removeItem(XP_SIDEBAR_KEY); } catch (e) { /* storage blocked */ }
-	const sb = frappe.app && frappe.app.sidebar;
 	if (ours && sb && !frappe.is_mobile() && !sb.sidebar_expanded) sb.open();
 }
 

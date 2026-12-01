@@ -49,4 +49,59 @@
 		}
 		return result;
 	};
+
+	// ---- SLCM system pages (Frappe v16.61+) ----
+	// A system page (Course Results, Term Results, Fee Reminder Tool, ...) opens in no shell, so
+	// the desk keeps the sidebar on screen. On a reload, a shared link or a search jump from
+	// another app there is none of ours, and it fell back to the site's home shell (ERPNext
+	// Accounts), with ERPNext's dock. For a system page of this app, keep it in this app: the page's
+	// own area (PAGE_AREA), else the SLCM sidebar last used, else the first area. Moving between
+	// SLCM pages is untouched: the sidebar on screen is already ours.
+	if (!Sidebar.prototype.shell_for_current_route) return;
+
+	const LAST_SHELL_KEY = "slcm_last_shell";
+	const APP = "slcm";
+	// The area each page belongs to; pages not listed (wiki, module flow, programme dashboard)
+	// go back to the SLCM sidebar last used.
+	const PAGE_AREA = {
+		"examination-result": "Examinations",
+		"term-result": "Examinations",
+		"publish-result": "Examinations",
+		"result-settings": "Examinations",
+		"exam-barcode-sheet": "Examinations",
+		"transcript-management-page": "Examinations",
+		"transcript-template-page": "Examinations",
+		"fee-reminder-tool": "Fees Management",
+		"applicant-results": "Admission",
+	};
+
+	const is_ours = (sidebar, shell) => !!shell && sidebar.app_for_sidebar(shell) === APP;
+
+	const select_shell = Sidebar.prototype.setup;
+	Sidebar.prototype.setup = function () {
+		const result = select_shell.apply(this, arguments);
+		try {
+			if (is_ours(this, this.current_module)) localStorage.setItem(LAST_SHELL_KEY, this.current_module);
+		} catch (e) { /* storage blocked */ }
+		return result;
+	};
+
+	const shell_for_current_route = Sidebar.prototype.shell_for_current_route;
+	Sidebar.prototype.shell_for_current_route = function (route) {
+		const shell = shell_for_current_route.apply(this, arguments);
+		try {
+			const info = route && route.length && frappe.router.page_info_for(route);
+			if (!info || !info.system_page || !info.module) return shell;
+			if ((frappe.boot.module_app || {})[info.module.toLowerCase()] !== APP) return shell;
+			if (is_ours(this, shell)) return shell;
+			let last = null;
+			try { last = localStorage.getItem(LAST_SHELL_KEY); } catch (e) { /* storage blocked */ }
+			const heirs = ((frappe.boot.code_only_module_heirs || {}).SLCM || []);
+			const options = [PAGE_AREA[route[0]], last, info.module, ...heirs];
+			return options.find((s) => is_ours(this, s)) || shell;
+		} catch (e) {
+			console.log(e);
+			return shell;
+		}
+	};
 })();

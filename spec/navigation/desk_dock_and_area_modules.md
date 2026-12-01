@@ -45,7 +45,17 @@ The desk decides which sidebar to show from the **module**:
 - Pages that an area sidebar lists must have **System Page** off. In v16.61 a system page opens
   in no sidebar, so a reload or a shared link showed the home sidebar (Accounts). It was turned
   off for the attendance, exam, fee and consolidated dashboards and reports, the exam planner,
-  re-exam, improvement exam, promotion management, data map and roles pages.
+  re-exam, improvement exam, promotion management, data map and roles pages, and (2026-12-01)
+  the Admission Dashboard. That page is the Admission sidebar's first item, so the SLCM app
+  tile and the Admission dock entry land on it; as a system page it switched the desk to ERPNext
+  (Accounts sidebar and dock).
+- Pages that no sidebar lists and that stay system pages (Course Results, Term Results, Publish
+  Results, Result Settings, barcode sheet, transcript pages, Fee Reminder Tool, programme
+  dashboard, wiki, module flow, applicant results) are kept in SLCM by
+  `public/js/sidebar_fallback.js`: when the desk would show another app's sidebar for a system
+  page of the slcm app (a reload, a shared link, a jump from ERPNext), it shows the page's area
+  (`PAGE_AREA` there), else the SLCM sidebar last used, else the first area. Moving between SLCM
+  pages is unchanged. Add a new exam or fee system page to `PAGE_AREA`.
 
 ## Access
 
@@ -94,6 +104,11 @@ local site it added the stale `Exam` and `Fees & Payments` sidebars).
 - A sidebar title may differ from its module (`Campus & Support` lives in module
   `Campus Support`, because a module folder cannot contain `&`). A title may not be another
   module's name.
+- A page that wants the full width folds the sidebar with `frappe.app.sidebar.fold_for_page()` and
+  calls `unfold_after_leaving_page()` on its `hide` event. Never call `close()` for this: it saves
+  "collapsed" in the browser, and beside the pinned dock a collapsed sidebar is hidden, so every
+  later page opens without one. (The Exam Planner did this until 2026-12-01; `sidebar_toggle.js`
+  repairs browsers it left that way.)
 
 ## Deployment (UAT / live)
 
@@ -131,4 +146,3 @@ Sidebars and DocTypes are listed in **Deleted Document** with the migrate's time
   not list it); it opens by URL or search.
 - The Placement workspace links three Number Cards that were never shipped (Placement Applied,
   Placement Shortlisted, Placement Rejected); the desk skips them.
-- `admission-dashboard` is still a system page (Admission module, not changed here).

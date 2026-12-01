@@ -2,6 +2,21 @@
 // opens, with a button before the breadcrumbs to show or hide it. Every other page keeps
 // the normal sidebar and has no button. Phones keep Frappe's own menu (see sidebar_toggle.css).
 (function () {
+	// The Exam Planner used to collapse the sidebar with close(), which Frappe saves in the
+	// browser. On v16.61's dock a collapsed sidebar is hidden, so leaving the planner by a reload
+	// or a typed URL left every page without one. The planner now folds it for its own page
+	// (fold_for_page), so a leftover marker from the old code means the user had it open:
+	// put that back once. This runs before the desk draws the sidebar.
+	try {
+		const Sidebar = frappe.ui && frappe.ui.Sidebar;
+		if (Sidebar && Sidebar.prototype.fold_for_page && localStorage.getItem("xp-sidebar-collapsed-by-planner") === "1") {
+			localStorage.setItem("desk-sidebar-collapsed", "0");
+			localStorage.removeItem("xp-sidebar-collapsed-by-planner");
+		}
+	} catch (e) {
+		/* storage blocked: nothing was saved either */
+	}
+
 	const ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
 		stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>`;
 
