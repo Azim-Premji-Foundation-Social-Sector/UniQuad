@@ -37,8 +37,8 @@
 
 			<EmptyState v-if="!rows.length" compact icon="lucide-inbox" title="No records found." />
 			<template v-else>
-				<!-- Phones: one card per record -->
-				<ul class="space-y-2 sm:hidden">
+				<!-- Below 1024px: one card per record -->
+				<ul class="space-y-2 lg:hidden">
 					<li v-for="(r, i) in rows" :key="i" class="rounded-5 border border-fp-border p-3">
 						<dl class="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5 text-sm">
 							<template v-for="c in data.columns" :key="c.key">
@@ -48,7 +48,7 @@
 						</dl>
 					</li>
 				</ul>
-				<div class="hidden max-h-[60vh] overflow-auto rounded-5 border border-fp-border sm:block">
+				<div class="hidden max-h-[60vh] overflow-auto rounded-5 border border-fp-border lg:block">
 					<table class="w-full text-left text-sm">
 						<thead class="sticky top-0 z-[1] bg-surface-gray-1 text-xs uppercase tracking-wide text-ink-gray-6">
 							<tr>

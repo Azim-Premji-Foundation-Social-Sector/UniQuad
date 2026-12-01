@@ -104,6 +104,27 @@ local site it added the stale `Exam` and `Fees & Payments` sidebars).
 3. If the site has its own SLCM dock arrangement with stale entries, use **Reset for everyone**.
 4. `bench --site <site> clear-cache`; users reload the desk.
 
+## If the dock goes back to five entries
+
+Running `bench migrate` with an slcm branch that predates the area modules (for example
+`development` before it was merged) undoes this layout on that site:
+
+- it deletes the six area Sidebars that branch lacks (Attendance, Examinations, Faculty
+  Management, Student Services, Campus & Support, Master) and moves the area workspaces back to
+  module SLCM;
+- it can also delete or revert DocTypes that branch lacks (on 2026-11-30 locally: Exam Plan
+  Member and Exam Plan Admin Role were deleted; Exam Plan, Examination Settings and Student
+  Attendance Condonation lost fields). Their tables and data stay.
+
+Symptom: the Exam dock entry opens an empty "Welcome to the Exam workspace" page, or a
+Desk dock edit made then points an entry at an old custom sidebar (such as `Exam`). In developer mode
+that edit is written to `slcm/dock/slcm/slcm.json`, so check the file before committing.
+
+Fix: switch back to the right branch and run `bench migrate`. Because the reverted DocTypes now
+carry a newer `modified` than their files, also force-reload them, for example
+`bench --site <site> --force reload-doc slcm doctype exam_plan` (and the others above). The deleted
+Sidebars and DocTypes are listed in **Deleted Document** with the migrate's timestamp.
+
 ## Not covered
 
 - **FLE** workspace stays in module SLCM and is in no dock sidebar (the Admission sidebar does

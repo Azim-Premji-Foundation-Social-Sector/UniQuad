@@ -133,6 +133,17 @@ and no clipped content on any page or dialog.
 Navbar bell: Faculty Announcements plus pending attendance and condonation requests; the sidebar's
 Attendance pill and the dashboard's Attendance Tasks use the same count.
 
+## Responsive layout
+
+Checked page by page and in every dialog, drawer and menu at 320, 360, 390, 768, 1024 and 1366 px: no
+sideways page scroll. Phones (< 768 px) get the bottom tab bar and the menu drawer; tablets (768–1023 px)
+the icon sidebar. Tables switch to one card per row below 1024 px (attendance sessions, venue bookings,
+the dashboard and attendance drill-downs); from 1024 px they show a table, and the less important
+columns (session Type, booking Admin remarks, course Academic year / Credits) appear from 1280 px. The
+grade sheet is a spreadsheet: it scrolls sideways inside its box with the student column pinned (cards
+on phones). Table scrollers are `position: relative` (`.fp-scroll-x`), so screen-reader labels in cells
+can't widen the page.
+
 ## Installable app (PWA)
 
 Same approach as the Parent Portal. `slcm/faculty_portal/pwa.py` serves the manifest and the service
@@ -164,7 +175,8 @@ both apps (`configurePWA("faculty" | "parent")`).
 - Browser: `cd slcm/tests/faculty_portal/ui && FACULTY_PORTAL_SID=<sid> npx playwright test` (28 tests).
 
 Removed whitelisted methods nothing called any more: `drilldown_venue_bookings` (matched bookings by
-name, so it could list someone else's), and the single-cell grade saves `save_mark`, `save_grade`,
+name, so it could list someone else's), `drilldown_condonation`, `drilldown_student_groups`,
+`drilldown_weekly_hours` (drill-downs of the old Jinja dashboard), and the single-cell grade saves `save_mark`, `save_grade`,
 `save_remark`, `save_reexam_mark`, `save_improvement_mark` (they committed inside the request; the page
 saves everything through `save_changes`).
 

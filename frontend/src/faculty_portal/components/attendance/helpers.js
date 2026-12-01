@@ -3,14 +3,12 @@
 import { session } from "../../stores/session";
 import { attendanceBand as band } from "../../utils/attendance";
 
+export { TONE_TEXT } from "../../utils/attendance";
+
 /** One rule for the whole portal (utils/attendance.js); a missing % counts as 0 here. */
 export function attendanceBand(pct) {
 	return band(Number(pct) || 0, session.settings);
 }
-
-// Full class names, so Tailwind keeps them
-export const TONE_TEXT = { success: "text-fp-success", warning: "text-fp-warning", danger: "text-fp-danger" };
-export const TONE_BG = { success: "bg-fp-success", warning: "bg-fp-warning", danger: "bg-fp-danger" };
 
 /** Session status → badge tone + icon (Marked, Pending, Active, Upcoming, Cancelled, Postponed) */
 export const SESSION_STATUS = {

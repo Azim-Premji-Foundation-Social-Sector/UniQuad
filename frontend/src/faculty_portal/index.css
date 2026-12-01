@@ -245,6 +245,9 @@ html:not([data-theme="dark"]) .slcm-fui.fp-sidebar-dark .fp-nav-item.active .fp-
 
 /* Wide tables scroll inside their own box, never the page */
 .slcm-fui .fp-scroll-x {
+	/* relative: absolutely positioned children (sr-only labels in cells) stay inside the scroller
+	   instead of widening the page */
+	position: relative;
 	overflow-x: auto;
 	-webkit-overflow-scrolling: touch;
 }

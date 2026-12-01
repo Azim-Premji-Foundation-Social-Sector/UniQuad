@@ -32,10 +32,34 @@
   {
    "added": 0,
    "hidden": 0,
-   "icon": "notebook-pen",
-   "link_to": "Exam",
+   "icon": "calendar-check",
+   "link_to": "Attendance",
    "link_type": "Sidebar",
-   "title": "Exam Management"
+   "title": "Attendance"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "clipboard-check",
+   "link_to": "Examinations",
+   "link_type": "Sidebar",
+   "title": "Examinations"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "user",
+   "link_to": "Faculty Management",
+   "link_type": "Sidebar",
+   "title": "Faculty Management"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "users",
+   "link_to": "Student Services",
+   "link_type": "Sidebar",
+   "title": "Student Services"
   },
   {
    "added": 0,
@@ -44,10 +68,26 @@
    "link_to": "Fees Management",
    "link_type": "Sidebar",
    "title": "Fees Management"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "life-buoy",
+   "link_to": "Campus & Support",
+   "link_type": "Sidebar",
+   "title": "Campus & Support"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "database",
+   "link_to": "Master",
+   "link_type": "Sidebar",
+   "title": "Master"
   }
  ],
- "modified": "2026-11-30 17:44:59.688077",
- "modified_by": "nishanthaclinton@gmail.com",
+ "modified": "2026-12-01 12:00:00.000000",
+ "modified_by": "Administrator",
  "name": "slcm",
  "owner": "Administrator",
  "standard": 1,

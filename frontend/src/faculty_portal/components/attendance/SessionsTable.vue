@@ -1,16 +1,16 @@
 <template>
-	<!-- Sessions: a sortable table from 768px, cards on phones; 10 per page. -->
+	<!-- Sessions: a sortable table from 1024px (Type from 1280px), cards below; 10 per page. -->
 	<div>
 		<EmptyState v-if="!total" compact icon="lucide-calendar-off" title="No attendance sessions found" description="Attendance sessions will appear here once they are scheduled." />
 		<EmptyState v-else-if="!rows.length" compact icon="lucide-search-x" title="No matching sessions" description="Try changing your filters.">
 			<template #action><Button icon-left="lucide-rotate-ccw" label="Clear Filters" @click="$emit('clear')" /></template>
 		</EmptyState>
 		<template v-else>
-			<div class="fp-scroll-x hidden md:block">
-				<table class="w-full min-w-[760px] text-left text-sm">
+			<div class="fp-scroll-x hidden lg:block">
+				<table class="w-full min-w-[640px] text-left text-sm xl:min-w-[760px]">
 					<thead>
 						<tr class="border-b border-fp-border text-xs uppercase tracking-wide text-ink-gray-5">
-							<th v-for="h in headers" :key="h.label" scope="col" class="px-3 py-2.5 font-semibold" :aria-sort="ariaSort(h)">
+							<th v-for="h in headers" :key="h.label" scope="col" class="px-3 py-2.5 font-semibold" :class="h.cls" :aria-sort="ariaSort(h)">
 								<button v-if="h.sort" type="button" class="inline-flex items-center gap-1 uppercase hover:text-ink-gray-8" @click="$emit('sort', h.sort)">
 									{{ h.label }}<span :class="[sortIcon(h), 'size-3.5']" aria-hidden="true" />
 								</button>
@@ -27,7 +27,7 @@
 							:class="highlight === s.name ? 'bg-fp-accent-soft' : ''"
 							@click="$emit('open', s)"
 						>
-							<td class="max-w-[300px] px-3 py-3">
+							<td class="max-w-[220px] px-3 py-3 xl:max-w-[300px]">
 								<div class="truncate font-semibold text-ink-gray-9" :title="`${s.course_name} (${s.class_name})`">{{ s.course_name }}</div>
 								<div class="text-xs text-ink-gray-5">{{ seqLabel(s) }}</div>
 								<div v-if="s.programme_name" class="truncate text-xs text-ink-gray-5">{{ s.programme_name }}</div>
@@ -36,8 +36,8 @@
 								<div class="font-medium text-ink-gray-8">{{ s.session_date_fmt }}</div>
 								<div class="text-xs text-ink-gray-5">{{ s.from_time }} – {{ s.to_time }}</div>
 							</td>
-							<td class="px-3 py-3"><span class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs-semibold text-ink-gray-7">{{ s.session_type_label }}</span></td>
-							<td class="whitespace-nowrap px-3 py-3">
+							<td class="hidden px-3 py-3 xl:table-cell"><span class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs-semibold text-ink-gray-7">{{ s.session_type_label }}</span></td>
+							<td class="px-3 py-3 xl:whitespace-nowrap">
 								<div class="text-ink-gray-8">{{ s.total }} students</div>
 								<div class="text-xs text-ink-gray-5">Present: {{ s.present }} | Absent: {{ s.absent }}</div>
 							</td>
@@ -49,7 +49,7 @@
 					</tbody>
 				</table>
 			</div>
-			<ul class="space-y-2.5 md:hidden">
+			<ul class="space-y-2.5 lg:hidden">
 				<li v-for="s in rows" :key="s.name">
 					<button type="button" class="fp-radius-sm w-full border border-fp-border p-3.5 text-left" :class="highlight === s.name ? 'bg-fp-accent-soft' : 'bg-fp-card'" @click="$emit('open', s)">
 						<div class="flex items-start justify-between gap-2">
@@ -103,7 +103,7 @@ defineEmits(["open", "sort", "page", "clear"]);
 const headers = [
 	{ label: "Course", sort: "course" },
 	{ label: "Date & Time", sort: "date" },
-	{ label: "Type" },
+	{ label: "Type", cls: "hidden xl:table-cell" },
 	{ label: "Students", sort: "students" },
 	{ label: "Status" },
 	{ label: "Action" },

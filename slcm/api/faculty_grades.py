@@ -272,11 +272,6 @@ def _enrolled_students(ctx):
 	)
 
 
-def _assert_enrolled(ctx, student):
-	if student not in set(_enrolled_students(ctx)):
-		frappe.throw(_("This student is not enrolled in your class."), frappe.PermissionError)
-
-
 def _scm(ctx, student, create=False):
 	"""The student's Student Course Marks for this course + exam plan;
 	created on first save (faculty never need a manual sync)."""

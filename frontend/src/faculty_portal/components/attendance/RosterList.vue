@@ -10,14 +10,14 @@
 			<button
 				v-if="s.attendance_record"
 				type="button"
-				class="hidden rounded-3 p-1.5 text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8 sm:block"
+				class="shrink-0 rounded-3 p-1.5 text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8"
 				:aria-label="`Attendance history of ${s.student_name}`"
 				title="Attendance history"
 				@click="$emit('history', s)"
 			>
 				<span class="lucide-history size-4" aria-hidden="true" />
 			</button>
-			<span class="w-16 text-right text-xs font-bold tracking-wide" :class="s.present ? 'text-fp-success' : 'text-fp-danger'">
+			<span class="w-16 shrink-0 text-right text-xs font-bold tracking-wide max-[359px]:hidden" :class="s.present ? 'text-fp-success' : 'text-fp-danger'">
 				{{ s.present ? "PRESENT" : "ABSENT" }}
 			</span>
 			<Switch

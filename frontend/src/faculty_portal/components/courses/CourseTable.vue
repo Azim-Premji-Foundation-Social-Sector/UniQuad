@@ -1,14 +1,14 @@
 <template>
-	<!-- List view: a table on wide screens; it scrolls inside its own box on narrow ones -->
+	<!-- List view: a table on wide screens (Academic year, Credits from 1280px); it scrolls inside its own box on narrow ones -->
 	<div class="fp-card fp-scroll-x">
-		<table class="w-full min-w-[820px] text-left text-sm">
+		<table class="w-full min-w-[640px] text-left text-sm xl:min-w-[820px]">
 			<thead class="bg-surface-gray-1 text-2xs font-semibold uppercase tracking-wide text-ink-gray-5">
 				<tr>
 					<th class="px-4 py-2.5">Course</th>
 					<th class="px-3 py-2.5">Term</th>
-					<th class="px-3 py-2.5">Academic year</th>
+					<th class="hidden px-3 py-2.5 xl:table-cell">Academic year</th>
 					<th class="px-3 py-2.5 text-right">Students</th>
-					<th class="px-3 py-2.5 text-right">Credits</th>
+					<th class="hidden px-3 py-2.5 text-right xl:table-cell">Credits</th>
 					<th class="px-3 py-2.5 text-right">Sessions</th>
 					<th class="px-3 py-2.5">Status</th>
 					<th class="px-4 py-2.5 text-right">Actions</th>
@@ -26,9 +26,9 @@
 						<div class="font-mono text-xs text-ink-gray-5">{{ c.name }}<template v-if="c.programme"> · {{ c.programme }}</template></div>
 					</td>
 					<td class="px-3 py-2.5 text-ink-gray-7">{{ c.academic_term || "—" }}</td>
-					<td class="px-3 py-2.5 text-ink-gray-7">{{ c.academic_year || "—" }}</td>
+					<td class="hidden px-3 py-2.5 text-ink-gray-7 xl:table-cell">{{ c.academic_year || "—" }}</td>
 					<td class="px-3 py-2.5 text-right tabular-nums">{{ c.student_count }}</td>
-					<td class="px-3 py-2.5 text-right tabular-nums">{{ c.credits || "—" }}</td>
+					<td class="hidden px-3 py-2.5 text-right tabular-nums xl:table-cell">{{ c.credits || "—" }}</td>
 					<td class="px-3 py-2.5 text-right tabular-nums">{{ c.total_sessions }}</td>
 					<td class="px-3 py-2.5"><StatusBadge :status="c.status" :tone="c.status === 'Active' ? 'success' : 'neutral'" /></td>
 					<td class="px-4 py-2.5">

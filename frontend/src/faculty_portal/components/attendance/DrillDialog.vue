@@ -9,7 +9,7 @@
 			<Button size="sm" icon-left="lucide-download" label="Export CSV" :disabled="!shown.length" @click="exportCsv" />
 		</div>
 		<EmptyState v-if="!shown.length" compact icon="lucide-inbox" title="No records found." />
-		<!-- Phones: one card per session -->
+		<!-- Below 1024px: one card per session -->
 		<ul v-else-if="phone" class="mt-3 max-h-[60vh] space-y-2 overflow-y-auto">
 			<li v-for="r in shown" :key="r.name">
 				<button type="button" class="w-full space-y-1.5 rounded-5 border border-fp-border p-3 text-left hover:bg-surface-gray-1" @click="$emit('open', r.row)">
@@ -89,7 +89,7 @@ const COLUMNS = [
 const title = computed(() => TITLES[props.kind] || "Sessions");
 
 // Phones get cards instead of the nine-column table
-const phoneQuery = window.matchMedia("(max-width: 639px)");
+const phoneQuery = window.matchMedia("(max-width: 1023px)");
 const phone = ref(phoneQuery.matches);
 const onPhone = (e) => (phone.value = e.matches);
 phoneQuery.addEventListener("change", onPhone);

@@ -2,7 +2,7 @@
 	<!-- Course / type / date range / status filters of the sessions list (all applied in the browser),
 	     the dashboard's pending-task chip and Clear Filters. -->
 	<div class="flex flex-col gap-3">
-		<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1fr)]">
+		<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1fr)]">
 			<MultiSelect v-model="filters.courses" class="w-full" :options="courseOptions" placeholder="All Courses" aria-label="Course" />
 			<MultiSelect
 				v-model="filters.types"

@@ -19,7 +19,6 @@ from slcm.slcm.utils.attendance_lock import (
     compute_lock_state,
     get_lock_info_for_portal,
 )
-from slcm.utils.faculty_portal import get_faculty_name
 
 # ── Shell ─────────────────────────────────────────────────────────────────
 
@@ -778,23 +777,6 @@ def _class_label_map(class_names):
     }
 
 
-def _class_student_count(class_name):
-    """Number of Enrolled students in a class."""
-    return frappe.db.count(
-        "Class Enrolled Student",
-        {"parenttype": "Classes", "parent": class_name, "status": "Enrolled"},
-    )
-
-
-def _faculty_teaches_course(faculty_name, course, academic_term=None):
-    """True if the faculty is the faculty of any Classes for `course`
-    (in `academic_term`, when given)."""
-    filters = {"faculty": faculty_name, "course": course}
-    if academic_term:
-        filters["academic_term"] = academic_term
-    return bool(frappe.db.exists("Classes", filters))
-
-
 # ── Dashboard ────────────────────────────────────────────────────────────
 
 @frappe.whitelist(methods=["GET"])
@@ -1031,124 +1013,6 @@ def drilldown_pending_attendance() -> dict:
         "rows": rows,
         "count": len(rows),
         "filters": [{"key": "course_name", "label": _("Course"), "options": _filter_options(rows, "course_name")}],
-    }
-
-
-@frappe.whitelist(methods=["GET"])
-def drilldown_condonation() -> dict:
-    """Drill-down: pending condonation requests for this faculty's courses."""
-    faculty_name = require_faculty()
-
-    co_names = _get_faculty_class_names(faculty_name)
-    if not co_names:
-        return {"title": "Condonation Requests", "columns": [], "rows": [], "count": 0}
-
-    try:
-        raw = frappe.get_all(
-            "Student Attendance Condonation",
-            filters={
-                "class_name": ["in", co_names],
-                "final_status": "Pending",
-                "faculty_recommendation": ["in", ["", None, "Pending"]],
-            },
-            fields=["name", "student", "class_name",
-                    "reason", "faculty_recommendation", "final_status", "creation"],
-            order_by="creation desc",
-            ignore_permissions=True,
-        )
-    except Exception:
-        raw = []
-
-    co_map = _class_label_map(co_names)
-
-    rows = []
-    for r in raw:
-        student_name = frappe.db.get_value(
-            "Student Master", r.student,
-            "concat(first_name, ' ', last_name)"
-        ) or r.student
-
-        rows.append({
-            "request_id": r.name,
-            "student": r.student,
-            "student_name": student_name,
-            "course_name": co_map.get(r.class_name, r.class_name),
-            "reason": (r.reason or "—")[:80],
-            "faculty_recommendation": r.faculty_recommendation or "Pending",
-            "status": r.final_status or "Pending",
-            "submitted": frappe.utils.formatdate(r.creation, "dd MMM yyyy"),
-        })
-
-    return {
-        "title": "Condonation Requests",
-        "columns": [
-            {"key": "request_id",            "label": "Request ID",          "type": "text"},
-            {"key": "student_name",          "label": "Student",             "type": "text"},
-            {"key": "course_name",           "label": "Course",              "type": "text"},
-            {"key": "reason",                "label": "Reason",              "type": "text"},
-            {"key": "faculty_recommendation","label": "Your Recommendation", "type": "badge"},
-            {"key": "status",                "label": "Final Status",        "type": "badge"},
-            {"key": "submitted",             "label": "Submitted",           "type": "text"},
-        ],
-        "rows": rows,
-        "count": len(rows),
-    }
-
-
-@frappe.whitelist(methods=["GET"])
-def drilldown_student_groups() -> dict:
-    """Drill-down: course-wise student group summary."""
-    faculty_name = require_faculty()
-
-    classes = _get_faculty_classes(
-        faculty_name,
-        fields=["name", "course", "course_name", "class_type", "section", "group_name",
-                "academic_term", "academic_year"],
-    )
-    if not classes:
-        return {"title": "Classes", "columns": [], "rows": [], "count": 0}
-
-    rows = []
-    for cls in classes:
-        try:
-            students = _class_student_count(cls.name)
-        except Exception:
-            students = 0
-
-        if students > 0:
-            try:
-                att = frappe.db.sql(
-                    """SELECT AVG(attendance_percentage) AS avg_pct
-                       FROM `tabAttendance Session`
-                       WHERE class_name = %s AND attendance_marked = 1""",
-                    cls.name, as_dict=True,
-                )
-                avg_pct = round(float((att[0].avg_pct or 0) if att else 0), 1)
-            except Exception:
-                avg_pct = 0.0
-
-            rows.append({
-                "class_name": cls.name,
-                "course_name": _class_label(cls),
-                "term": cls.academic_term or "—",
-                "academic_year": cls.academic_year or "—",
-                "student_count": students,
-                "avg_attendance": avg_pct,
-            })
-
-    rows.sort(key=lambda x: x["student_count"], reverse=True)
-
-    return {
-        "title": "Classes",
-        "columns": [
-            {"key": "course_name",    "label": "Class",            "type": "text"},
-            {"key": "term",           "label": "Term",             "type": "text"},
-            {"key": "academic_year",  "label": "Academic Year",    "type": "text"},
-            {"key": "student_count",  "label": "Students",         "type": "number"},
-            {"key": "avg_attendance", "label": "Avg Attendance %", "type": "percent"},
-        ],
-        "rows": rows,
-        "count": len(rows),
     }
 
 
@@ -1434,68 +1298,3 @@ def get_faculty_calendar(start: str, end: str) -> dict:
     return {"start": str(start), "end": str(end), "today": str(today), "items": items, "errors": errors}
 
 
-@frappe.whitelist(methods=["GET"])
-def drilldown_weekly_hours() -> dict:
-    """Drill-down: this week's teaching sessions with duration."""
-    faculty_name = require_faculty()
-
-    co_names = _get_faculty_class_names(faculty_name)
-    today = frappe.utils.today()
-    week_start = frappe.utils.get_first_day_of_week(today)
-
-    if not co_names:
-        return {"title": "This Week's Teaching Hours", "columns": [], "rows": [], "count": 0}
-
-    raw = frappe.get_all(
-        "Attendance Session",
-        filters=[
-            ["class_name", "in", co_names],
-            ["session_date", ">=", week_start],
-            ["session_date", "<=", today],
-        ],
-        fields=["name", "class_name", "session_date",
-                "session_start_time", "session_end_time",
-                "room", "total_students", "present_count", "attendance_percentage"],
-        order_by="session_date asc, session_start_time asc",
-        ignore_permissions=True,
-    )
-
-    co_map = _class_label_map(co_names)
-
-    from slcm.utils.faculty_portal import fmt_time
-
-    rows = []
-    for s in raw:
-        duration_hrs = 0.0
-        if s.session_start_time and s.session_end_time:
-            secs = frappe.utils.time_diff_in_seconds(s.session_end_time, s.session_start_time)
-            if secs > 0:
-                duration_hrs = round(secs / 3600, 2)
-        rows.append({
-            "course_name": co_map.get(s.class_name, s.class_name),
-            "date": frappe.utils.formatdate(s.session_date, "dd MMM yyyy"),
-            "start_time": fmt_time(s.session_start_time),
-            "end_time": fmt_time(s.session_end_time),
-            "duration_hrs": duration_hrs,
-            "venue": s.room or "—",
-            "students": s.total_students or 0,
-            "present": s.present_count or 0,
-            "attendance_pct": round(float(s.attendance_percentage or 0), 1),
-        })
-
-    return {
-        "title": "This Week's Teaching Sessions",
-        "columns": [
-            {"key": "course_name",    "label": "Course",       "type": "text"},
-            {"key": "date",           "label": "Date",         "type": "text"},
-            {"key": "start_time",     "label": "Start",        "type": "text"},
-            {"key": "end_time",       "label": "End",          "type": "text"},
-            {"key": "duration_hrs",   "label": "Duration (h)", "type": "number"},
-            {"key": "venue",          "label": "Venue",        "type": "text"},
-            {"key": "students",       "label": "Students",     "type": "number"},
-            {"key": "present",        "label": "Present",      "type": "number"},
-            {"key": "attendance_pct", "label": "Att. %",       "type": "percent"},
-        ],
-        "rows": rows,
-        "count": len(rows),
-    }
