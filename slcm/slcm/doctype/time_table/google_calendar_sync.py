@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.utils import get_datetime
 
 
@@ -244,13 +245,11 @@ def _add_contact_to_time_tables(schedule_names, contact_name, error_title):
 	return {"synced": synced, "failed": failed, "error": first_error}
 
 
-def _get_faculty_for_session_user():
-	from slcm.utils.faculty_portal import get_faculty_name
+def _get_faculty_for_session_user(write=False):
+	# Faculty Portal gate: portal role + linked Faculty; writes refused in an admin preview
+	from slcm.faculty_portal.access import require_faculty
 
-	faculty_name = get_faculty_name()
-	if not faculty_name:
-		frappe.throw("No faculty record found for your account.")
-	return frappe.get_doc("Faculty", faculty_name)
+	return frappe.get_doc("Faculty", require_faculty(write=write))
 
 
 def _get_faculty_upcoming_schedule_names(faculty_name):
@@ -284,8 +283,8 @@ def _get_faculty_upcoming_schedule_names(faculty_name):
 	return sorted(schedule_names)
 
 
-@frappe.whitelist()
-def get_faculty_sync_classes():
+@frappe.whitelist(methods=["GET"])
+def get_faculty_sync_classes() -> dict:
 	"""List the upcoming classes `sync_faculty_calendar` would sync, so the
 	portal can sync them in batches and show progress."""
 	faculty = _get_faculty_for_session_user()
@@ -293,23 +292,23 @@ def get_faculty_sync_classes():
 	return {"names": _get_faculty_upcoming_schedule_names(faculty.name)}
 
 
-@frappe.whitelist()
-def sync_faculty_calendar(email, schedule_names=None):
+@frappe.whitelist(methods=["POST"])
+def sync_faculty_calendar(email: str, schedule_names: str | list | None = None) -> dict:
 	"""Add the requesting faculty member as a Google Calendar attendee on every
 	upcoming class they teach — Time Table entries where they are the
 	instructor or that belong to a Class assigned to them.
 
 	`schedule_names` (JSON list) limits the run to that batch; names outside
 	the faculty's own upcoming classes are ignored."""
-	faculty = _get_faculty_for_session_user()
+	faculty = _get_faculty_for_session_user(write=True)
 
 	allowed_emails = {e for e in [faculty.email, faculty.official_email_id] if e}
 	if email not in allowed_emails:
-		frappe.throw("You can only sync using your own registered email address.")
+		frappe.throw(_("You can only sync using your own registered email address."))
 
 	_ensure_google_calendar_ready()
 
-	full_name = " ".join(filter(None, [faculty.first_name, faculty.last_name]))
+	full_name = " ".join(n for n in (faculty.first_name, faculty.last_name) if n)
 	contact_name = _get_or_create_contact_for_email(email, full_name)
 
 	names = _get_faculty_upcoming_schedule_names(faculty.name)
@@ -318,7 +317,7 @@ def sync_faculty_calendar(email, schedule_names=None):
 		names = [n for n in names if n in requested]
 
 	if not names:
-		return {"synced": 0, "failed": 0, "message": "No upcoming classes found."}
+		return {"synced": 0, "failed": 0, "message": _("No upcoming classes found.")}
 
 	return _add_contact_to_time_tables(names, contact_name, "Faculty Calendar Sync Failed")
 

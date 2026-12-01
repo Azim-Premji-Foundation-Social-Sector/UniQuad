@@ -30,8 +30,20 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [ERPNext Coexistence — Test Checklist](erpnext_bridge/erpnext_coexistence_test_checklist.md)
 - [SLCM Fees → ERPNext Accounting — Design and Test Checklist](erpnext_bridge/erpnext_fee_bridge_test_checklist.md)
 
+## Examinations
+- [Exam Planner: workspace and plan access](examinations/exam_planner_workspace_and_access.md)
+
 ## Portal
 - [Student Portal — Design System Guidelines](portal/portal_theme.md)
+- [Parent Portal — Vue app, settings, API and installable app (PWA)](portal/parent_portal.md)
+- [Faculty Portal — Vue app, settings, API and installable app (PWA)](portal/faculty_portal.md)
+- [Faculty Portal — audit before the Vue rebuild (bugs and gaps)](portal/faculty_portal_audit.md)
+
+## Campus & Support
+- [IT Team workspace home](campus_support/it_team_workspace_home.md)
+
+## Desk navigation
+- [The SLCM dock and area modules (Frappe v16.61)](navigation/desk_dock_and_area_modules.md)
 
 ## Student Registration
 - [Student Registration: User Guide](student_registration/student_registration_guide.md)

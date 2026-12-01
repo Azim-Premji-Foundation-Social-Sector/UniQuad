@@ -1,7 +1,7 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
 
-"""Faculty portal Assessment Marks page (www/faculty-portal/assessment-marks).
+"""Faculty Portal Grades page, Assessment Marks view (/faculty-portal/marks?view=assessments).
 
 Faculty enter 1st and 2nd submission marks for each assessment set up in the
 Exam Assessment Schedule (Assessment 1, Assessment 2, Re-Exam ...). Marks are
@@ -13,7 +13,9 @@ Entry window, per assessment row of the schedule:
     else the 1st, else the assessment date;
   * closes at the row's Marks Entry Deadline (open-ended when blank).
 The course LOCK (Access Result Settings) and a student's own Locked /
-Submitted marks status also block entry, as on the Grades page.
+Submitted marks status also block entry, as on the Grades page, and so do the portal-wide rules
+of slcm.api.faculty_grades (Faculty Portal role, admin preview read-only, Enable Marks Entry).
+Writes are POST only.
 """
 
 import base64
@@ -26,12 +28,13 @@ from frappe import _
 from frappe.utils import cint, flt, get_datetime, now_datetime
 
 from slcm.api.faculty_grades import (
-	_assert_enrolled,
 	_context,
 	_enrolled_students,
+	_portal_edit_block,
 	_scm,
 	_student_rows,
 )
+from slcm.faculty_portal.access import require_write
 from slcm.slcm.utils.result_access import (
 	STATUS_DRAFT,
 	STATUS_LOCKED,
@@ -151,8 +154,8 @@ def _max_marks(ctx, item):
 	return same_component[0] if len(same_component) == 1 else None
 
 
-@frappe.whitelist()
-def get_assessments(course, academic_term):
+@frappe.whitelist(methods=["GET"])
+def get_assessments(course: str, academic_term: str) -> dict:
 	"""Scheduled assessments of a course (in a term) with their entry window."""
 	ctx = _ctx_for(course, academic_term)
 	return {
@@ -162,8 +165,8 @@ def get_assessments(course, academic_term):
 	}
 
 
-@frappe.whitelist()
-def get_marks_sheet(course, academic_term, schedule_item):
+@frappe.whitelist(methods=["GET"])
+def get_marks_sheet(course: str, academic_term: str, schedule_item: str) -> dict:
 	"""Enrolled students with their 1st / 2nd submission marks for one assessment."""
 	ctx = _ctx_for(course, academic_term)
 	item = _get_item(ctx, schedule_item)
@@ -177,9 +180,12 @@ def _sheet(ctx, item):
 	info["max_marks"] = _max_marks(ctx, item)
 	info["masked"] = bool(ctx.access.mask_student_info)
 	info["locked"] = bool(ctx.access.locked)
-	info["editable"] = info["window"] == WINDOW_OPEN and not info["locked"]
+	portal_block = _portal_edit_block()
+	info["editable"] = info["window"] == WINDOW_OPEN and not info["locked"] and not portal_block
 	if info["locked"]:
 		info["window_message"] = _("Result entry is locked for this course.")
+	elif portal_block:
+		info["window_message"] = portal_block
 
 	students = _enrolled_students(ctx)
 	existing = {}
@@ -219,8 +225,8 @@ def _sheet(ctx, item):
 	return {"info": info, "students": rows}
 
 
-@frappe.whitelist()
-def save_marks(course, academic_term, schedule_item, rows):
+@frappe.whitelist(methods=["POST"])
+def save_marks(course: str, academic_term: str, schedule_item: str, rows: str | list) -> dict:
 	"""Save 1st / 2nd submission marks for several students.
 	rows: [{student, first, second, remarks}] — only the changed students.
 	Each student is saved on its own; failures are returned, not raised."""
@@ -233,17 +239,21 @@ def save_marks(course, academic_term, schedule_item, rows):
 		rows = json.loads(rows)
 	max_marks = _max_marks(ctx, item)
 	has_second = bool(item.second_submission_deadline)
+	enrolled = set(_enrolled_students(ctx))
 
 	saved, errors = [], []
 	for row in rows or []:
 		student = row.get("student")
+		frappe.db.savepoint("am_row")
 		try:
-			_assert_enrolled(ctx, student)
+			if student not in enrolled:
+				frappe.throw(_("This student is not enrolled in your class."))
 			first = parse_marks(row.get("first"), max_marks, _("1st Submission Marks"))
 			second = parse_marks(row.get("second"), max_marks, _("2nd Submission Marks")) if has_second else None
-			_save_student(ctx, item, student, first, second, (row.get("remarks") or "").strip(), max_marks)
+			_save_student(ctx, item, student, first, second, (row.get("remarks") or "").strip()[:250], max_marks)
 			saved.append(student)
 		except Exception as e:
+			frappe.db.rollback(save_point="am_row")
 			errors.append({"student": student, "error": frappe.utils.strip_html(str(e))})
 			frappe.clear_messages()
 
@@ -252,6 +262,10 @@ def save_marks(course, academic_term, schedule_item, rows):
 
 
 def _require_open(ctx, item):
+	require_write()
+	block = _portal_edit_block()
+	if block:
+		frappe.throw(block, frappe.PermissionError)
 	if ctx.access.locked:
 		frappe.throw(_("Result entry is locked for this course."), title=_("Not Editable"))
 	state, opens, closes = _window(item)
@@ -326,8 +340,8 @@ def _sheet_filename(ctx, item):
 	return re.sub(r'[\\/:*?"<>|]+', "-", name).strip() + ".xlsx"
 
 
-@frappe.whitelist()
-def download_sheet(course, academic_term, schedule_item):
+@frappe.whitelist(methods=["GET"])
+def download_sheet(course: str, academic_term: str, schedule_item: str):
 	"""Excel sheet of the students listed for an assessment, with their
 	current marks — fill it in and upload it with import_sheet."""
 	import openpyxl
@@ -375,8 +389,8 @@ def download_sheet(course, academic_term, schedule_item):
 	frappe.response.type = "binary"
 
 
-@frappe.whitelist()
-def import_sheet(course, academic_term, schedule_item, filedata, filename="", apply=0):
+@frappe.whitelist(methods=["POST"])
+def import_sheet(course: str, academic_term: str, schedule_item: str, filedata: str, filename: str = "", apply: int = 0) -> dict:
 	"""Check an uploaded sheet (base64) and, with apply=1, save it.
 
 	Every row must be valid before anything is saved: the student is listed for

@@ -37,6 +37,23 @@ add_to_apps_screen = [
 	}
 ]
 
+# Desk navigation (Frappe v16.61 dock). Each area is a module holding its workspaces and its
+# sidebar, because the desk opens a workspace in its module's sidebar. The DocTypes, pages and
+# reports stay in SLCM, which ships no navigation of its own: they open in whichever area sidebar
+# lists them, else the first area. The dock itself is slcm/dock/slcm/slcm.json.
+# (underscore: not read as a hook)
+_SLCM_AREA_MODULES = [
+	"Programme Management",
+	"Attendance",
+	"Examinations",
+	"Faculty Management",
+	"Student Services",
+	"Fees Management",
+	"Campus Support",
+	"Master",
+]
+code_only_modules = {"SLCM": _SLCM_AREA_MODULES}
+
 # Includes in <head>
 web_include_js = ["/assets/slcm/js/fle_theme.js"]
 # ------------------
@@ -47,8 +64,8 @@ web_include_js = ["/assets/slcm/js/fle_theme.js"]
 app_include_js = [
     "/assets/slcm/js/student_workspace_redirect.js",
     "/assets/slcm/js/bulk_email_dialog.js",
-    "/assets/slcm/js/sidebar_toggle.js?v=7",
-    "/assets/slcm/js/sidebar_fallback.js?v=1",
+    "/assets/slcm/js/sidebar_toggle.js?v=8",
+    "/assets/slcm/js/sidebar_fallback.js?v=3",
     # Company > View > Cost Centers / Chart of Accounts: open the tree of that company, not the cached one
     "/assets/slcm/js/tree_route_filters.js?v=1"
 ]
@@ -344,17 +361,17 @@ fixtures = [
     # --- Workspaces ---
     {
         "doctype": "Workspace",
-        # Workspaces listed here ship only as module JSON (slcm/slcm/workspace/<name>/).
+        # Workspaces listed here ship only as module JSON (slcm/<module>/workspace/<name>/).
         # A fixture copy would be force-imported after it on every migrate and win.
         "filters": [
-            ["module", "in", ["SLCM", "Admission", "PACE"]],
+            ["module", "in", ["SLCM", "Admission", "PACE", *_SLCM_AREA_MODULES]],
             ["name", "not in", ["Student Portal", "Master", "FLE"]],
         ]
     },
     # --- Workspace home blocks ---
     {
         "doctype": "Custom HTML Block",
-        "filters": [["name", "in", ["Examination Home", "Attendance Home", "Fees Home"]]]
+        "filters": [["name", "in", ["Examination Home", "Attendance Home", "Fees Home", "IT Team Home"]]]
     },
     # --- Workspace Sidebars ---
     {
@@ -665,6 +682,8 @@ before_request = [
     # Domain home pages, set in Site Domain Settings (e.g. nlsatadmissions.nls.ac.in → /nlsatadmissions)
     "slcm.utils.domain_routing.redirect_domain_home",
     "slcm.security.api_guard.guard",
+    # Exam page APIs: the exam plan's team, read/write and programme rules (Exam Planner Access)
+    "slcm.slcm.utils.exam_plan_access.gate",
     "slcm.utils.auth_routing.intercept_login",
     # Roles allowed into the student/faculty/parent portals (Roles & Permissions > Portals)
     "slcm.utils.portal_access.guard",
@@ -842,6 +861,11 @@ scheduler_events = {
 # whichever portal role_home_page entry is checked first instead of /app.
 get_website_user_home_page = "slcm.utils.auth_routing.get_website_user_home_page"
 
+# Parent / Faculty Portal apps (PWA): /parent-portal.webmanifest + /parent-portal-sw.js and
+# /faculty-portal.webmanifest + /faculty-portal-sw.js, served from the site root so each service
+# worker can control its sign-in page and portal (/parent + /parent-portal, /faculty + /faculty-portal).
+page_renderer = ["slcm.parent_portal.pwa.ParentPortalPWAPage", "slcm.faculty_portal.pwa.FacultyPortalPWAPage"]
+
 # Role-based home page — portal users must not land on /desk (no desk_access)
 role_home_page = {
     "slcm_Faculty": "/faculty-portal",
@@ -878,25 +902,16 @@ website_route_rules = [
     {"from_route": "/student-portal/support", "to_route": "student-portal/support"},
     {"from_route": "/student-portal/results", "to_route": "student-portal/results"},
     {"from_route": "/student-portal/venue-booking", "to_route": "student-portal/venue-booking"},
-    # Parent Portal
-    {"from_route": "/parent-portal", "to_route": "parent-portal/index"},
-    {"from_route": "/parent-portal/attendance", "to_route": "parent-portal/attendance"},
-    {"from_route": "/parent-portal/fees", "to_route": "parent-portal/fees"},
-    {"from_route": "/parent-portal/results", "to_route": "parent-portal/results"},
+    # Parent Portal: one Vue app (www/parent-portal.html + parent_portal.py) for every page under it
+    {"from_route": "/parent-portal/<path:app_path>", "to_route": "parent-portal"},
     # PACE (www/paceadmissions; application-card/ and progress-tracker/ are folder routes)
     {"from_route": "/paceadmissions/admission", "to_route": "paceadmissions/index"},
     {"from_route": "/paceadmissions/admission/<name>", "to_route": "paceadmissions/pace_programme_details"},
     # {"from_route": "/paceadmissions/application-form", "to_route": "pace-application-form"},
     {"from_route": "/paceadmissions/login", "to_route": "paceadmissions/login"},
     {"from_route": "/paceadmissions/forgot_password", "to_route": "paceadmissions/forgot_password"},
-    # Faculty Portal
-    {"from_route": "/faculty-portal", "to_route": "faculty-portal/index"},
-    {"from_route": "/faculty-portal/my-classes", "to_route": "faculty-portal/my-classes"},
-    {"from_route": "/faculty-portal/attendance", "to_route": "faculty-portal/attendance"},
-    {"from_route": "/faculty-portal/marks", "to_route": "faculty-portal/marks"},
-    {"from_route": "/faculty-portal/communication", "to_route": "faculty-portal/communication"},
-    {"from_route": "/faculty-portal/profile", "to_route": "faculty-portal/profile"},
-    {"from_route": "/faculty-portal/venue-booking", "to_route": "faculty-portal/venue-booking"},
+    # Faculty Portal: one Vue app (www/faculty-portal.html + faculty_portal.py) for every page under it
+    {"from_route": "/faculty-portal/<path:app_path>", "to_route": "faculty-portal"},
 ]
 
 # Old admission URLs (already sent in emails / bookmarked) → current routes.
@@ -943,6 +958,9 @@ update_website_context = [
 #     "Entrance Test Seat Allocation": "slcm.permissions.seat_allocation_query_conditions",
 # }
 permission_query_conditions = {
+
+    # Student Course Marks - faculty (slcm_Faculty only) see marks of the courses they teach
+    "Student Course Marks": "slcm.faculty_portal.marks_permissions.query_conditions",
 
     # Applicant - see only their own Applicant document
     "Applicant": "slcm.permissions.applicant_query_conditions",
@@ -995,9 +1013,16 @@ permission_query_conditions = {
     "Transcript Request": "slcm.security.student_scope.query_conditions",
     "Student Leave Applications": "slcm.security.student_scope.query_conditions",
     "Office Hours Attendance": "slcm.security.student_scope.query_conditions",
+
+    # Exam Plan - with Examination Settings › Exam Planner Access on, only the plan's team
+    "Exam Plan": "slcm.slcm.utils.exam_plan_access.exam_plan_query_conditions",
 }
 
 has_permission = {
+    # Student Course Marks - faculty (slcm_Faculty only) open / edit marks of the courses they teach
+    "Student Course Marks": "slcm.faculty_portal.marks_permissions.has_permission",
+    # Exam Plan - only the plan's team when Exam Planner Access is on (slcm/slcm/utils/exam_plan_access.py)
+    "Exam Plan": "slcm.slcm.utils.exam_plan_access.exam_plan_has_permission",
     "PACE Document Verification": "slcm.pace.doctype.pace_document_verification.pace_document_verification.has_permission",
     "Student Attendance Condonation": "slcm.slcm.doctype.student_attendance_condonation.student_attendance_condonation.has_permission",
     # Applicants: only records linked to their own application (single-record reads, prints, REST)

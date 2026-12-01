@@ -1,0 +1,20 @@
+{% extends "slcm/www/login.html" %}
+
+{#- The sign-in page as the Faculty Portal app's start page: manifest + install event (www/faculty/index.py) -#}
+{% block page_head %}
+	<link rel="manifest" href="{{ pwa.manifest }}">
+	<meta name="theme-color" content="{{ pwa.theme_color }}">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="default">
+	<meta name="apple-mobile-web-app-title" content="{{ pwa.app_name }}">
+	<link rel="apple-touch-icon" href="{{ pwa.icon_dir }}/apple-touch-icon.png">
+	<link rel="icon" href="{{ pwa.icon_dir }}/favicon-32.png">
+	<script>
+		// Chrome can fire its install event before the app script loads; keep it.
+		window.addEventListener("beforeinstallprompt", function (e) {
+			e.preventDefault();
+			window.__pwaInstallEvent = e;
+		});
+	</script>
+{% endblock %}

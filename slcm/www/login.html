@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="robots" content="noindex">
 	<title>{{ title }}</title>
-	{% if brand.logo %}<link rel="icon" href="{{ brand.logo }}">{% endif %}
+	{% block page_head %}{% if brand.logo %}<link rel="icon" href="{{ brand.logo }}">{% endif %}{% endblock %}
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={{ brand.font | replace(' ', '+') | urlencode }}:wght@300;400;700&display=swap">

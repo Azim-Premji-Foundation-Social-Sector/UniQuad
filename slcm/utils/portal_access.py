@@ -39,6 +39,30 @@ def set_portal_roles(key, roles):
 	frappe.db.set_global(SETTINGS_KEY, json.dumps(saved))
 
 
+def has_portal_access(key, user=None):
+	"""May `user` open the portal `key` ("student" / "faculty" / "parent")? Administrator always may."""
+	user = user or frappe.session.user
+	if user == "Guest":
+		return False
+	if user == "Administrator":
+		return True
+	return bool(set(get_portal_roles()[key]) & set(frappe.get_roles(user)))
+
+
+def require_portal_access(key):
+	"""Raise PermissionError unless the session user may open portal `key`.
+
+	`guard` covers the portal's page URLs; a portal's own API calls this too, since its
+	/api/method/... URLs are not under the portal route."""
+	if not has_portal_access(key):
+		portal = next(p for p in PORTALS if p["key"] == key)
+		frappe.throw(
+			_("Your account does not have access to the {0}. Please contact the Registrar's office.").format(_(portal["label"])),
+			frappe.PermissionError,
+			title=_("Not Permitted"),
+		)
+
+
 def guard():
 	user = frappe.session.user
 	if user in ("Guest", "Administrator"):
@@ -53,10 +77,4 @@ def guard():
 	)
 	if not portal:
 		return
-	allowed = set(get_portal_roles()[portal["key"]])
-	if not allowed & set(frappe.get_roles(user)):
-		frappe.throw(
-			_("Your account does not have access to the {0}. Please contact the Registrar's office.").format(_(portal["label"])),
-			frappe.PermissionError,
-			title=_("Not Permitted"),
-		)
+	require_portal_access(portal["key"])

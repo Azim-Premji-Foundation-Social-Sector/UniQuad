@@ -49,7 +49,7 @@ No custom DocTypes are added. Configuration uses ERPNext's own records:
 | SLCM *University Bank Account* (e.g. "HDFC Bank General 50100508244465") → bank ledger | **Bank Account** (company account, matched by account number) |
 | Fee Component → income ledger | **Account** named like the component's *Ledger* (or its name if Ledger is blank). Any other component goes to the default fee income ledger and is flagged in Reconciliation |
 | Which SLCM document a posting came from | **Journal Entry → SLCM Reference** section (custom Data fields) |
-| Navigation | **Workspace**, **Workspace Sidebar** and **Desktop Icon** "SLCM Finance" (inside Accounting) |
+| Navigation | **Workspace** and **Sidebar** "SLCM Finance", on the ERPNext dock. Frappe v16.61's upgrade turned the site-made v16 Workspace Sidebar into a custom module of that name; it is site data, not shipped by the app |
 
 Code in SLCM is in `slcm/erpnext_bridge/`:
 

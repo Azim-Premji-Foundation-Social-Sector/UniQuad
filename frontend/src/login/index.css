@@ -45,3 +45,9 @@
 .slcm-fui .login-brand-button:hover:not(:disabled) {
 	filter: brightness(0.92);
 }
+
+/* Install popup on /parent (shared/InstallPrompt.vue): brand-coloured buttons */
+.slcm-fui .install-brand-button {
+	background-color: var(--install-brand) !important;
+	color: #fff !important;
+}

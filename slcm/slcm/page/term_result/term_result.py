@@ -3,6 +3,21 @@
 
 import frappe
 from collections import defaultdict
+from frappe import _
+
+from slcm.slcm.utils.exam_plan_access import check_request_plan, scope_plan_filters
+
+# same roles as the other exam pages (Examination Result, Publish Result, ...)
+TERM_RESULT_ROLES = {"System Manager", "Academics User", "AAD"}
+
+
+def _check_access():
+	"""Every RPC here returns or changes student results, so it enforces the
+	exam roles itself (they are directly callable via /api/method/), and the
+	exam plan it names must be one the user may see (Exam Planner Access)."""
+	if not TERM_RESULT_ROLES & set(frappe.get_roles()):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	check_request_plan()
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -227,6 +242,7 @@ def _compute_cumulative_stats(student_id):
 @frappe.whitelist()
 def generate_term_results(exam_plan, student_names, action, select_all=0,
                            exclude_students="[]", search="", inst_programmes="", inst_batches=""):
+	_check_access()
 	import json
 
 	if frappe.utils.cint(select_all):
@@ -310,6 +326,7 @@ def generate_term_results(exam_plan, student_names, action, select_all=0,
 @frappe.whitelist()
 def download_consolidated_report(exam_plan="", search="", inst_programmes="", inst_batches="",
 		course="", academic_year="", programme="", trimester="", batch="", year=""):
+	_check_access()
 
 	f_programmes = frappe.parse_json(inst_programmes) if inst_programmes else []
 	f_batches    = frappe.parse_json(inst_batches)    if inst_batches    else []
@@ -533,6 +550,7 @@ def download_consolidated_report(exam_plan="", search="", inst_programmes="", in
 @frappe.whitelist()
 def get_term_stats(exam_plan):
 	"""Return summary statistics for the exam plan."""
+	_check_access()
 	if not exam_plan:
 		return {}
 
@@ -585,12 +603,13 @@ def get_term_stats(exam_plan):
 @frappe.whitelist()
 def get_exam_plans(search=None):
 	"""Return exam plans for the plan selector."""
+	_check_access()
 	filters = {}
 	if search:
 		filters["exam_name"] = ["like", f"%{search}%"]
 	return frappe.get_all(
 		"Exam Plan",
-		filters=filters,
+		filters=scope_plan_filters(filters),
 		fields=["name", "exam_name", "term", "status"],
 		order_by="creation desc",
 	)
@@ -599,6 +618,7 @@ def get_exam_plans(search=None):
 @frappe.whitelist()
 def get_term_inst_filter_options(exam_plan):
 	"""Return distinct programmes and batches for students in this exam plan."""
+	_check_access()
 	if not exam_plan:
 		return {"programmes": [], "batches": []}
 	rows = frappe.db.sql(
@@ -621,6 +641,7 @@ def get_term_students(exam_plan, search="", page=1, page_length=20,
                       sort_by="registration_id", sort_order="asc",
                       inst_programmes="", inst_batches=""):
 	"""Return paginated students enrolled in the exam plan with term result data."""
+	_check_access()
 	if not exam_plan:
 		return {"students": [], "total": 0}
 
@@ -688,6 +709,7 @@ def get_term_students(exam_plan, search="", page=1, page_length=20,
 @frappe.whitelist()
 def get_student_courses(exam_plan, student):
 	"""Return detailed course marks for a student in the exam plan (View popup)."""
+	_check_access()
 	if not exam_plan or not student:
 		return {"courses": [], "student": {}}
 

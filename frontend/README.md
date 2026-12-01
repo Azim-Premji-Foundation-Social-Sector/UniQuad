@@ -1,11 +1,12 @@
 # slcm frontend: frappe-ui apps inside desk pages
 
-This folder holds the **Vue 3 + [frappe-ui](https://ui.frappe.io/docs/introduction)** apps of slcm. There are two:
+This folder holds the **Vue 3 + [frappe-ui](https://ui.frappe.io/docs/introduction)** apps of slcm. There are three:
 
 | App | URL | Kind of page |
 |---|---|---|
 | **Admission Dashboard** | `/app/admission-dashboard` | Inside a Frappe **desk page**: the desk sidebar and navbar stay, the page body is frappe-ui |
 | **Login** | `/login` | A **web page** (`slcm/www/login`) of its own: the sign-in page for staff, faculty, students and parents. See [section 10](#10-the-login-page-login) |
+| **Parent Portal** | `/parent-portal/...`, sign-in at `/parent` | A **web page** (`slcm/www/parent-portal.html`) that is a whole Vue app with its own router; installable (PWA). See [section 11](#11-the-parent-portal-parent-portal) and `spec/portal/parent_portal.md` |
 
 > **Why not a separate SPA like Helpdesk?** Helpdesk serves its frappe-ui app at its own route (`/helpdesk`), outside the desk. We wanted the dashboard inside the desk with the normal sidebar. ERPNext doesn't use frappe-ui at all. Its desk pages are plain JS.
 
@@ -283,3 +284,28 @@ The page signs in, then reloads `/login?tab=<tab>&redirect-to=...`. A signed-in 
 ### 10f. If the build is missing
 
 `login.html` falls back to a plain email/password form, so staff can still sign in and run `bench build --app slcm`.
+
+---
+
+## 11. The Parent Portal (`/parent-portal`)
+
+A full Vue app (its own router, layouts and pages) replacing the old server-rendered Jinja pages.
+The whole design, the settings it honours, the API and the PWA are described in
+[`spec/portal/parent_portal.md`](../spec/portal/parent_portal.md). Quick map:
+
+| What | Where |
+|---|---|
+| Page that serves the app (boot data, assets, PWA head tags) | `slcm/www/parent-portal.html` + `parent_portal.py` |
+| Route rule `/parent-portal/<path>` → that page; PWA renderer | `slcm/hooks.py` |
+| API (permission-checked, GET only) | `slcm/api/parent_portal.py` |
+| Data builders, one per page | `slcm/parent_portal/{dashboard,attendance,results,fees}.py` |
+| Manifest, service worker, app icons | `slcm/parent_portal/pwa.py`, `service-worker.js`, `slcm/public/pwa/parent/` |
+| Sign-in page / app start page | `slcm/www/parent/index.py` (the login page on the Parent tab + install popup) |
+| Vue app | `frontend/src/parent_portal/` (pages → composables → services → API) |
+| Install popup + PWA helpers (shared with the login app) | `frontend/src/shared/` |
+| Tests | `slcm/tests/test_parent_portal.py`, `slcm/tests/parent_portal/ui/` (Playwright) |
+
+Colours come from **Parent Portal Settings** as CSS variables (`--pp-*`, Tailwind `pp-*` colours in
+`tailwind.config.js`), so the app follows the admin's theme and dark mode. `<body>` carries
+`.slcm-fui`, so frappe-ui's overlays (dialogs, menus, toasts) are inside the CSS scope.
+

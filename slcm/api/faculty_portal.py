@@ -1,138 +1,169 @@
+"""Faculty Portal API, used by the Vue app in frontend/src/faculty_portal (served at /faculty-portal).
+
+Every whitelisted method starts with slcm.faculty_portal.access.require_faculty(): a signed-in user
+with the Faculty Portal role (Roles & Permissions > Portals) and a linked Faculty record. Writes
+are POST only and pass write=True, which refuses an administrator's read-only preview. Data is
+always limited to the faculty member's own classes.
+"""
+
 import datetime
 import json
 
 import frappe
+from frappe import _
+from frappe.rate_limiter import rate_limit
+
+from slcm.faculty_portal.access import require_faculty
 from slcm.slcm.utils.attendance_lock import (
     assert_session_editable,
     compute_lock_state,
     get_lock_info_for_portal,
 )
-from slcm.utils.faculty_portal import get_faculty_name
+
+# ── Shell ─────────────────────────────────────────────────────────────────
+
+@frappe.whitelist(methods=["GET"])
+def get_boot() -> dict:
+    """Signed-in faculty member, the portal's look (with their own preferences) and menu."""
+    from slcm.faculty_portal.boot import build_boot
+
+    require_faculty()
+    return build_boot()
 
 
-@frappe.whitelist()
-def get_faculty_notifications():
-    """Return notifications for the logged-in faculty member."""
-    user = frappe.session.user
-    if user == "Guest":
-        return {"notifications": [], "count": 0, "urgent_count": 0}
+@frappe.whitelist(methods=["GET"])
+def get_faculty_notifications() -> dict:
+    """Navbar bell: Faculty Announcements for this faculty member (newest 10, Urgent first), plus
+    pending attendance and condonation requests. `pending_sessions` feeds the sidebar pill and is
+    the same count as the dashboard's Attendance Tasks."""
+    from slcm.faculty_portal.announcements import visible_announcements
+    from slcm.faculty_portal.tasks import task_counts
 
+    faculty_name = require_faculty()
     notifications = []
 
-    # ── Portal Announcements ────────────────────────────────────────
-    try:
-        announcements = frappe.get_all(
-            "Portal Announcement",
-            filters={"is_published": 1},
-            fields=["name", "title", "category", "priority"],
-            order_by="creation desc",
-            limit=10,
-            ignore_permissions=True,
+    for ann in visible_announcements(faculty_name, limit=10, with_content=False):
+        notifications.append({
+            "type": "announcement",
+            "title": ann["title"],
+            "category": ann["announcement_type"],
+            "priority": ann["priority"],
+            "subtitle": ann["publish_fmt"],
+        })
+
+    co_names = _get_faculty_class_names(faculty_name)
+    pending = task_counts(co_names)["course_att"] if co_names else 0
+    if pending:
+        notifications.append({
+            "type": "attendance",
+            "title": _("{0} attendance session(s) pending").format(pending),
+            "category": _("Attendance"),
+            "priority": "Important" if pending > 2 else "Normal",
+            "subtitle": _("Mark attendance for completed sessions"),
+        })
+
+    if co_names and frappe.get_meta("Student Attendance Condonation").has_field("faculty_recommendation"):
+        cond_pending = frappe.db.count(
+            "Student Attendance Condonation",
+            filters={
+                "class_name": ["in", co_names],
+                "final_status": "Pending",
+                "faculty_recommendation": ["in", ["", None, "Pending"]],
+                "docstatus": ["<", 2],
+            },
         )
-        for ann in announcements:
+        if cond_pending:
             notifications.append({
-                "type": "announcement",
-                "title": ann.title,
-                "category": ann.category or "Announcement",
-                "priority": ann.priority or "Normal",
-                "icon": "priority_high" if ann.priority == "Urgent" else "campaign",
-                "link": "/faculty-portal/communication",
-                "subtitle": "",
+                "type": "condonation",
+                "title": _("{0} condonation request(s) pending").format(cond_pending),
+                "category": _("Condonation"),
+                "priority": "Important",
+                "subtitle": _("Awaiting your recommendation"),
             })
-    except Exception:
-        pass
-
-    # ── Pending attendance sessions ─────────────────────────────────
-    try:
-        faculty_name = get_faculty_name()
-        if faculty_name:
-            today = frappe.utils.today()
-            co_names = _get_faculty_class_names(faculty_name)
-            if co_names:
-                pending = frappe.db.count(
-                    "Attendance Session",
-                    filters={
-                        "class_name": ["in", co_names],
-                        "attendance_marked": 0,
-                        "session_date": ["<=", today],
-                        "session_status": "Scheduled",
-                    },
-                )
-                if pending:
-                    notifications.append({
-                        "type": "attendance",
-                        "title": f"{pending} attendance session{'s' if pending > 1 else ''} pending",
-                        "category": "Attendance",
-                        "priority": "Important" if pending > 2 else "Normal",
-                        "icon": "pending_actions",
-                        "link": "/faculty-portal/attendance",
-                        "subtitle": "Click to mark attendance",
-                    })
-    except Exception:
-        pass
-
-    # ── Pending condonation requests ────────────────────────────────
-    try:
-        faculty_name = faculty_name if 'faculty_name' in dir() else get_faculty_name()
-        if faculty_name:
-            co_names = co_names if 'co_names' in dir() else []
-            if co_names:
-                cond_pending = frappe.db.count(
-                    "Student Attendance Condonation",
-                    filters={
-                        "class_name": ["in", co_names],
-                        "final_status": "Pending",
-                        "faculty_recommendation": ["in", ["", None, "Pending"]],
-                    },
-                )
-                if cond_pending:
-                    notifications.append({
-                        "type": "condonation",
-                        "title": f"{cond_pending} condonation request{'s' if cond_pending > 1 else ''} pending",
-                        "category": "Condonation",
-                        "priority": "Important",
-                        "icon": "rate_review",
-                        "link": "/faculty-portal/attendance",
-                        "subtitle": "Awaiting your recommendation",
-                    })
-    except Exception:
-        pass
-
-    count = len(notifications)
-    urgent_count = sum(1 for n in notifications if n.get("priority") == "Urgent")
-
-    # Pending attendance sessions count (used by sidebar quick-stat)
-    pending_sessions = 0
-    try:
-        fn = get_faculty_name()
-        if fn:
-            _co = _get_faculty_class_names(fn)
-            if _co:
-                pending_sessions = frappe.db.count(
-                    "Attendance Session",
-                    filters={
-                        "class_name": ["in", _co],
-                        "attendance_marked": 0,
-                        "session_date": ["<=", frappe.utils.today()],
-                        "session_status": "Scheduled",
-                    },
-                )
-    except Exception:
-        pass
 
     return {
-        "notifications": notifications[:15],
-        "count": count,
-        "urgent_count": urgent_count,
-        "pending_sessions": pending_sessions,
+        "notifications": notifications,
+        "count": len(notifications),
+        "urgent_count": sum(1 for n in notifications if n.get("priority") == "Urgent"),
+        "pending_sessions": pending,
     }
 
 
+@frappe.whitelist(methods=["GET"])
+def get_announcements() -> dict:
+    """Faculty Announcements for this faculty member: Urgent first, then Important, then Normal."""
+    from slcm.faculty_portal.announcements import visible_announcements
+
+    rows = visible_announcements(require_faculty())
+    return {
+        "announcements": rows,
+        "types": sorted({r["announcement_type"] for r in rows}),
+        "counts": {
+            "total": len(rows),
+            "urgent": sum(1 for r in rows if r["priority"] == "Urgent"),
+            "important": sum(1 for r in rows if r["priority"] == "Important"),
+        },
+    }
+
+
+@frappe.whitelist(methods=["GET"])
+def get_my_courses() -> dict:
+    """My Courses: every class the faculty member teaches, with counts and the next session."""
+    from slcm.faculty_portal.courses import my_courses
+
+    return my_courses(require_faculty())
+
+
+@frappe.whitelist(methods=["GET"])
+def get_class_students(class_name: str) -> list:
+    """Enrolled students of one of the faculty member's own classes."""
+    from slcm.faculty_portal.courses import class_students
+
+    return class_students(require_faculty(), class_name)
+
+
 def _assert_session_owned_by_faculty(session, faculty_name):
-    """Raise PermissionError if the session's class does not belong to this faculty."""
+    """Raise PermissionError unless the faculty member may act on this Attendance Session: they
+    teach its class, or (a session with no class) they are its instructor. Before, a session with
+    no class passed for every faculty member."""
+    # The session's own instructor (a substitute, or a class reassigned later) may act on it too
+    if session.get("instructor") and str(session.get("instructor")) == str(faculty_name):
+        return
     class_name = session.get("class_name")
-    if class_name and frappe.db.get_value("Classes", class_name, "faculty") != faculty_name:
-        frappe.throw("Not permitted", frappe.PermissionError)
+    if class_name:
+        owner = frappe.db.get_value("Classes", class_name, "faculty")
+        if owner is not None and str(owner) == str(faculty_name):
+            return
+    frappe.throw(_("You can only open attendance sessions of your own classes."), frappe.PermissionError)
+
+
+# Attendance can be recorded as Present or Absent only (the mark dialog's two states)
+ATTENDANCE_STATUSES = ("Present", "Absent")
+
+
+def _assert_session_held(session):
+    """Refuse attendance for a session that hasn't happened: Cancelled / Postponed, or a later day.
+    The page makes these read-only; this stops a direct API call."""
+    from slcm.faculty_portal.attendance import NOT_HELD_STATUSES
+
+    if session.get("session_status") in NOT_HELD_STATUSES:
+        frappe.throw(_("This session was {0}: attendance can't be recorded.").format(_(session.session_status).lower()))
+    if session.get("session_date") and frappe.utils.getdate(session.session_date) > frappe.utils.getdate():
+        frappe.throw(_("This session is on a later day: attendance can be recorded once it has started."))
+
+
+def _get_owned_session(session_name, faculty_name):
+    if not session_name or not frappe.db.exists("Attendance Session", session_name):
+        frappe.throw(_("Attendance session not found."), frappe.DoesNotExistError)
+    # Read as a system action: ownership is checked right below
+    session = frappe.get_doc("Attendance Session", session_name)
+    _assert_session_owned_by_faculty(session, faculty_name)
+    return session
+
+
+def _attendance_marking_enabled():
+    value = frappe.db.get_single_value("Faculty Portal Settings", "enable_attendance_marking")
+    return value is None or bool(int(value))
 
 
 # Attendance Type shown to faculty: RFID/QR taps are "Biometric", everything
@@ -141,224 +172,204 @@ def _attendance_type_label(source):
     return "Biometric" if source in ("RFID", "QR") else "Class attendance"
 
 
-@frappe.whitelist()
-def get_session_students(session_name):
-    """Return students in an attendance session with their current status."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
+@frappe.whitelist(methods=["GET"])
+def get_attendance_page() -> dict:
+    """Attendance page: the faculty member's classes, sessions (all terms), terms and today."""
+    from slcm.faculty_portal.attendance import build_attendance_page
 
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
+    return build_attendance_page(require_faculty())
 
-    session = frappe.get_doc("Attendance Session", session_name, ignore_permissions=True)
-    _assert_session_owned_by_faculty(session, faculty_name)
+
+@frappe.whitelist(methods=["GET"])
+def get_session_students(session_name: str) -> dict:
+    """Roster of an attendance session with each student's current status and the session audit."""
+    faculty_name = require_faculty()
+    session = _get_owned_session(session_name, faculty_name)
     # OH rosters come from the OH Student Group; refresh in memory so sessions
     # saved before that rule (or before the group changed) list the right students.
     if session.session_type == "Office Hour":
         session.update_attendance_summary()
 
-    # Attendance Session Student (roster) has no source/who/when — that detail
-    # only lives on the actual Student Attendance record, when one exists.
     att_by_student = {
         r.student: r
         for r in frappe.get_all(
             "Student Attendance",
             filters={"attendance_session": session_name},
             fields=["name", "student", "source", "modified_by", "modified"],
-            ignore_permissions=True,
+            ignore_permissions=True,  # records of this (owned) session only
         )
     }
+    roster = [row for row in session.get("students", []) if row.student]
+    masters = {
+        m.name: m
+        for m in frappe.get_all(
+            "Student Master",
+            filters={"name": ["in", [r.student for r in roster] or [""]]},
+            fields=["name", "first_name", "last_name", "registration_id", "passport_size_photo"],
+            ignore_permissions=True,  # students of this (owned) session only
+        )
+    }
+    user_ids = {a.modified_by for a in att_by_student.values() if a.modified_by}
+    user_ids |= {u for u in (session.rfid_activated_by, session.modified_by) if u}
+    user_names = dict(frappe.get_all("User", filters={"name": ["in", list(user_ids) or [""]]},
+                                     fields=["name", "full_name"], as_list=True, ignore_permissions=True))
+
+    show_photos = frappe.db.get_single_value("Faculty Portal Settings", "show_student_photos_attendance")
+    show_photos = show_photos is None or bool(int(show_photos))
 
     students = []
-    for row in session.get("students", []):
-        student_doc = frappe.db.get_value(
-            "Student Master",
-            row.student,
-            ["first_name", "last_name", "registration_id", "passport_size_photo"],
-            as_dict=True,
-        ) or frappe._dict()
-        full_name = " ".join(filter(None, [student_doc.get("first_name"), student_doc.get("last_name")]))
+    for row in roster:
+        m = masters.get(row.student) or frappe._dict()
+        full_name = " ".join(n for n in (m.get("first_name"), m.get("last_name")) if n)
         att = att_by_student.get(row.student)
-        marked_by_name = frappe.db.get_value("User", att.modified_by, "full_name") if att else None
         students.append({
             "student": row.student,
             "student_name": full_name or row.student,
-            "reg_id": student_doc.get("registration_id") or row.student,
-            "student_image": student_doc.get("passport_size_photo"),
+            "reg_id": m.get("registration_id") or row.student,
+            "student_image": (m.get("passport_size_photo") or None) if show_photos else None,
             "status": row.status or "Absent",
             "source": (att.source if att else None) or "—",
-            "type_label": _attendance_type_label(att.source if att else None) if att else "Not marked",
-            "marked_by": marked_by_name or (att.modified_by if att else None) or "—",
+            "type_label": _attendance_type_label(att.source) if att else "Not marked",
+            "marked_by": (user_names.get(att.modified_by) or att.modified_by) if att else "—",
             "marked_on": frappe.utils.format_datetime(att.modified, "dd MMM yyyy, hh:mm a") if att and att.modified else "—",
             "attendance_record": att.name if att else None,
         })
 
-    # Session-level audit trail for the footer: when/who activated RFID,
-    # and when attendance was last touched (most recent Student Attendance
-    # edit — falls back to the session doc's own modified timestamp when no
-    # Student Attendance records exist yet).
-    rfid_activated_by_name = (
-        frappe.db.get_value("User", session.rfid_activated_by, "full_name")
-        if session.rfid_activated_by else None
-    )
-    last_updated_by = session.modified_by
-    last_updated_on = session.modified
+    # Footer audit: RFID activation, and the last attendance change (latest Student Attendance
+    # edit, else the session's own modified time)
+    last_updated_by, last_updated_on = session.modified_by, session.modified
     if att_by_student:
-        most_recent = max(att_by_student.values(), key=lambda r: r.modified or "")
-        if most_recent.modified and (not last_updated_on or most_recent.modified > last_updated_on):
-            last_updated_on = most_recent.modified
-            last_updated_by = most_recent.modified_by
-    last_updated_by_name = frappe.db.get_value("User", last_updated_by, "full_name") if last_updated_by else None
-
-    session_audit = {
-        "rfid_activated_by": rfid_activated_by_name or session.rfid_activated_by or None,
-        "rfid_activated_on": frappe.utils.format_datetime(session.rfid_activation_time, "dd MMM yyyy, hh:mm a")
-            if session.rfid_activation_time else None,
-        "last_updated_by": last_updated_by_name or last_updated_by or "—",
-        "last_updated_on": frappe.utils.format_datetime(last_updated_on, "dd MMM yyyy, hh:mm a")
-            if last_updated_on else "—",
-    }
+        latest = max(att_by_student.values(), key=lambda r: r.modified or "")
+        if latest.modified and (not last_updated_on or latest.modified > last_updated_on):
+            last_updated_by, last_updated_on = latest.modified_by, latest.modified
+    if last_updated_by and last_updated_by not in user_names:
+        user_names[last_updated_by] = frappe.db.get_value("User", last_updated_by, "full_name")
 
     return {
         "students": students,
         "session_name": session_name,
-        "session_audit": session_audit,
+        "session_audit": {
+            "rfid_activated_by": user_names.get(session.rfid_activated_by) or session.rfid_activated_by or None,
+            "rfid_activated_on": frappe.utils.format_datetime(session.rfid_activation_time, "dd MMM yyyy, hh:mm a")
+                if session.rfid_activation_time else None,
+            "last_updated_by": user_names.get(last_updated_by) or last_updated_by or "—",
+            "last_updated_on": frappe.utils.format_datetime(last_updated_on, "dd MMM yyyy, hh:mm a")
+                if last_updated_on else "—",
+        },
         "lock": get_lock_info_for_portal(session_name),
+        "can_mark": _attendance_marking_enabled(),
     }
 
 
-@frappe.whitelist()
-def get_attendance_history(attendance_record):
-    """Return the change history (status + source over time) for one
-    Student Attendance record, sourced from Frappe's Version log.
-    Requires track_changes to be enabled on Student Attendance — only
-    changes made after that was turned on will appear here."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    att = frappe.get_doc("Student Attendance", attendance_record, ignore_permissions=True)
+@frappe.whitelist(methods=["GET"])
+def get_attendance_history(attendance_record: str) -> dict:
+    """Change history (status + source over time) of one Student Attendance record of the faculty
+    member's own sessions, from Frappe's Version log."""
+    faculty_name = require_faculty()
+    if not attendance_record or not frappe.db.exists("Student Attendance", attendance_record):
+        frappe.throw(_("Attendance record not found."), frappe.DoesNotExistError)
+    att = frappe.get_doc("Student Attendance", attendance_record)
     if att.attendance_session:
-        session = frappe.get_doc("Attendance Session", att.attendance_session, ignore_permissions=True)
-        _assert_session_owned_by_faculty(session, faculty_name)
+        _get_owned_session(att.attendance_session, faculty_name)
+    else:
+        # No session: allowed only for the faculty member's own class
+        _assert_session_owned_by_faculty(frappe._dict(class_name=att.get("class_name")), faculty_name)
 
     versions = frappe.get_all(
         "Version",
         filters={"ref_doctype": "Student Attendance", "docname": attendance_record},
         fields=["name", "data", "owner", "creation"],
         order_by="creation asc",
-        ignore_permissions=True,
+        ignore_permissions=True,  # history of a record the faculty member owns (checked above)
     )
+    owners = {v.owner for v in versions} | {att.modified_by}
+    names = dict(frappe.get_all("User", filters={"name": ["in", list(owners)]}, fields=["name", "full_name"],
+                                as_list=True, ignore_permissions=True))
 
-    # Track running state so each entry shows the resulting status/source at
-    # that point in time, not just whichever field happened to change.
-    running_status = None
-    running_source = None
+    running_status = running_source = None
     raw_entries = []
-
     for v in versions:
         try:
             data = json.loads(v.data or "{}")
         except (ValueError, TypeError):
             continue
-        changed = data.get("changed") or []
-        field_changes = {row[0]: row[2] for row in changed if len(row) >= 3}
+        field_changes = {row[0]: row[2] for row in data.get("changed") or [] if len(row) >= 3}
         if "status" not in field_changes and "source" not in field_changes:
             continue
-
         running_status = field_changes.get("status", running_status)
         running_source = field_changes.get("source", running_source)
-        by_name = frappe.db.get_value("User", v.owner, "full_name") or v.owner
-
         raw_entries.append({
             "creation": v.creation,
             "status": running_status or "—",
-            "by": by_name,
-            "source": running_source or "—",
+            "by": names.get(v.owner) or v.owner,
             "type_label": _attendance_type_label(running_source),
         })
-
-    # Always include the current state as the most recent entry, even if no
-    # Version rows exist yet (e.g. track_changes was enabled after creation,
-    # or this is the very first save since it was turned on).
-    current_by = frappe.db.get_value("User", att.modified_by, "full_name") or att.modified_by
     raw_entries.append({
         "creation": att.modified,
         "status": att.status or "—",
-        "by": current_by or "—",
-        "source": att.source or "—",
+        "by": names.get(att.modified_by) or att.modified_by or "—",
         "type_label": _attendance_type_label(att.source),
     })
 
-    # Collapse consecutive entries that look identical to the faculty — same
-    # status and same displayed Type — even if the raw `source` values differ
-    # (e.g. "Manual" vs None both render as "Class attendance"). Saving the
-    # same attendance twice in a row (Mark then a no-op Edit) creates two
-    # real Version rows but no real second event worth showing. Keep the
-    # earliest timestamp of each such streak.
+    # Collapse consecutive entries that look the same to the faculty (same status and type)
     entries = []
     for entry in raw_entries:
         if entries and entries[-1]["status"] == entry["status"] and entries[-1]["type_label"] == entry["type_label"]:
             continue
         entries.append(entry)
-
     for entry in entries:
-        entry["date"] = frappe.utils.format_datetime(entry["creation"], "dd MMM yyyy, hh:mm a") if entry["creation"] else "—"
-        del entry["creation"]
-
-    entries.reverse()  # most recent first, matching the reference screenshot
+        entry["date"] = frappe.utils.format_datetime(entry.pop("creation"), "dd MMM yyyy, hh:mm a") \
+            if entry.get("creation") else "—"
+        entry.pop("creation", None)
+    entries.reverse()
     return {"entries": entries, "tracked": bool(versions)}
 
 
-@frappe.whitelist()
-def get_class_participation(session_name):
-    """Class Participants tab: the week's Class-Participation group for this
-    session, which hour slot this class records into, and each student's
-    already-saved participation/mark for that slot."""
+@frappe.whitelist(methods=["GET"])
+def get_class_participation(session_name: str) -> dict:
+    """Class / OH Participants tab: the week's group for this session, which hour slot it records
+    into, and each student's saved participation and mark for that slot."""
     from slcm.slcm.utils.class_participation import (
         get_participation_context,
         get_participation_roster,
     )
 
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    session = frappe.get_doc("Attendance Session", session_name, ignore_permissions=True)
-    _assert_session_owned_by_faculty(session, faculty_name)
-
+    faculty_name = require_faculty()
+    session = _get_owned_session(session_name, faculty_name)
     ctx = get_participation_context(session)
     if not ctx.available:
         return {"context": ctx, "students": [], "slot_recorded": False}
-
     return {"context": ctx, **get_participation_roster(ctx)}
 
 
-@frappe.whitelist()
-def save_attendance(session_name, attendance, participation=None):
-    """Save attendance for an attendance session, plus (optionally) class
-    participation marks for the session's week/slot - see
-    slcm.slcm.utils.class_participation."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
+@frappe.whitelist(methods=["POST"])
+def activate_session_rfid(session_name: str) -> dict:
+    """Open the RFID window of one of the faculty member's sessions (the Attendance Session rules
+    apply: instructor or System Manager, not locked, once only). Returns the seconds left."""
+    from slcm.slcm.doctype.attendance_session.attendance_session import open_rfid_window
 
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
+    faculty_name = require_faculty(write=True)
+    session = _get_owned_session(session_name, faculty_name)
+    _assert_session_held(session)
+    # Ownership is checked above (class faculty or the session's instructor)
+    open_rfid_window(session)
+    until = frappe.db.get_value("Attendance Session", session_name, "rfid_active_until")
+    left = int((until - frappe.utils.now_datetime()).total_seconds()) if until else 0
+    return {"rfid_seconds_left": max(left, 0)}
 
-    session = frappe.get_doc("Attendance Session", session_name, ignore_permissions=True)
-    _assert_session_owned_by_faculty(session, faculty_name)
+
+@frappe.whitelist(methods=["POST"])
+def save_attendance(session_name: str, attendance: str | list, participation: str | list | None = None) -> dict:
+    """Save attendance for an attendance session, plus (optionally) class participation marks for
+    the session's week/slot (slcm.slcm.utils.class_participation)."""
+    faculty_name = require_faculty(write=True)
+    if not _attendance_marking_enabled():
+        frappe.throw(_("Attendance marking is turned off in the Faculty Portal."), frappe.PermissionError)
+    session = _get_owned_session(session_name, faculty_name)
+    _assert_session_held(session)
     # Attendance and class participation both close at the lock time
     assert_session_editable(session)
-    # Edits made while AAD has the session reopened carry the reopen reason
-    # into the Attendance Edit Log.
+    # Edits made while AAD has the session reopened carry the reopen reason into the edit log
     edit_reason = None
     lock_state = compute_lock_state(session)
     if lock_state.reopened and lock_state.past_lock:
@@ -368,15 +379,25 @@ def save_attendance(session_name, attendance, participation=None):
         session.update_attendance_summary()
 
     if isinstance(attendance, str):
-        attendance = json.loads(attendance)
+        attendance = json.loads(attendance or "[]")
+    if not isinstance(attendance, list):
+        frappe.throw(_("Invalid attendance data."))
+    att_map = {}
+    for row in attendance:
+        if not isinstance(row, dict) or not row.get("student") or row.get("status") not in ATTENDANCE_STATUSES:
+            frappe.throw(_("Invalid attendance data."))
+        att_map[row["student"]] = row["status"]
 
-    # Build a lookup of submitted statuses
-    att_map = {row["student"]: row["status"] for row in attendance}
-
-    present_count = 0
-    absent_count = 0
-
-    for row in session.get("students", []):
+    present_count = absent_count = 0
+    roster = [row for row in session.get("students", []) if row.student]
+    existing_records = dict(frappe.get_all(
+        "Student Attendance",
+        filters={"attendance_session": session_name, "docstatus": ("<", 2)},
+        fields=["student", "name"],
+        as_list=True,
+        ignore_permissions=True,
+    ))
+    for row in roster:
         status = att_map.get(row.student, "Absent")
         row.status = status
         if status == "Present":
@@ -384,13 +405,9 @@ def save_attendance(session_name, attendance, participation=None):
         else:
             absent_count += 1
 
-        # Upsert the real Student Attendance record — Attendance Session
-        # Student (the roster row above) has no source/who/when, so without
-        # this, "who marked it / via what method" can never be shown later.
-        existing = frappe.db.exists(
-            "Student Attendance",
-            {"student": row.student, "attendance_session": session_name, "docstatus": ("<", 2)},
-        )
+        # Upsert the real Student Attendance record (who / how / when lives there).
+        # System action on the faculty member's own session (ownership checked above).
+        existing = existing_records.get(row.student)
         if existing:
             att_doc = frappe.get_doc("Student Attendance", existing)
             att_doc.status = status
@@ -414,15 +431,12 @@ def save_attendance(session_name, attendance, participation=None):
                 "hours_counted": session.duration_hours or 1.0,
             }).insert(ignore_permissions=True)
 
-    total = len(session.get("students", []))
+    total = len(roster)
     pct = round((present_count / total) * 100, 2) if total else 0
 
-    # Reload before this final save — the Student Attendance upserts above
-    # can touch the parent session's `modified` timestamp via controller
-    # hooks, and saving the stale in-memory `session` doc at that point
-    # trips Frappe's TimestampMismatchError ("has been modified after you
-    # have opened it").
-    session = frappe.get_doc("Attendance Session", session_name, ignore_permissions=True)
+    # Reload before the final save: the Student Attendance upserts can touch the session's
+    # `modified` (TimestampMismatchError on the stale doc otherwise)
+    session = frappe.get_doc("Attendance Session", session_name)
     for row in session.get("students", []):
         row.status = att_map.get(row.student, "Absent")
     session.present_count = present_count
@@ -431,10 +445,9 @@ def save_attendance(session_name, attendance, participation=None):
     session.attendance_percentage = pct
     session.attendance_marked = 1
     session.flags.ignore_validate = True
-
     session.save(ignore_permissions=True)
 
-    # Force the aggregate counters in DB in case the controller overrides them
+    # Keep the counters in case the controller recomputed them differently
     frappe.db.sql("""
         UPDATE `tabAttendance Session`
         SET present_count=%s, absent_count=%s, total_students=%s,
@@ -442,9 +455,7 @@ def save_attendance(session_name, attendance, participation=None):
         WHERE name=%s
     """, (present_count, absent_count, total, pct, session_name))
 
-    # Class participation goes in the same transaction, so a validation error
-    # (e.g. a mark out of range) rolls back the attendance save too instead of
-    # leaving the two half-saved.
+    # Class participation in the same transaction: a validation error rolls back attendance too
     from slcm.slcm.utils.class_participation import (
         get_participation_context,
         save_class_participation,
@@ -458,63 +469,83 @@ def save_attendance(session_name, attendance, participation=None):
         final_att_map = {row.student: row.status for row in session.get("students", [])}
         save_class_participation(session, ctx, participation, final_att_map)
     elif participation:
-        frappe.throw(ctx.reason or "Class participation cannot be recorded for this session.")
-
-    frappe.db.commit()
+        frappe.throw(ctx.reason or _("Class participation cannot be recorded for this session."))
 
     return {"success": True, "present": present_count, "absent": absent_count, "total": total}
 
 
-@frappe.whitelist()
-def save_condonation_recommendation(doc_name, recommendation):
-    """Save faculty recommendation on a condonation request."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
+@frappe.whitelist(methods=["GET"])
+def get_condonation_requests() -> list:
+    """Pending attendance condonation requests of the faculty member's classes."""
+    from slcm.faculty_portal.attendance import condonation_requests
 
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
+    return condonation_requests(require_faculty())
 
-    allowed = ["Recommended", "Not Recommended"]
-    if recommendation not in allowed:
-        frappe.throw("Invalid recommendation value")
 
-    doc = frappe.get_doc("Student Attendance Condonation", doc_name, ignore_permissions=True)
+@frappe.whitelist(methods=["POST"])
+def save_condonation_recommendation(doc_name: str, recommendation: str, remarks: str | None = None) -> dict:
+    """Record the course faculty's recommendation on a pending condonation request."""
+    faculty_name = require_faculty(write=True)
+    if recommendation not in ("Recommended", "Not Recommended"):
+        frappe.throw(_("Choose Recommended or Not Recommended."))
+    if not doc_name or not frappe.db.exists("Student Attendance Condonation", doc_name):
+        frappe.throw(_("Condonation request not found."), frappe.DoesNotExistError)
+    remarks = frappe.utils.strip_html(remarks or "").strip()
+    if len(remarks) > 1000:
+        frappe.throw(_("Remarks can be at most 1000 characters."))
 
-    # Verify ownership: the condonation's class must belong to this faculty.
-    class_name = doc.get("class_name")
-    if class_name and frappe.db.get_value("Classes", class_name, "faculty") != faculty_name:
-        frappe.throw("Not permitted", frappe.PermissionError)
+    doc = frappe.get_doc("Student Attendance Condonation", doc_name)
+    owner = frappe.db.get_value("Classes", doc.class_name, "faculty") if doc.class_name else None
+    if owner is None or str(owner) != str(faculty_name):
+        frappe.throw(_("You can only recommend requests of your own classes."), frappe.PermissionError)
+    if doc.docstatus == 2 or doc.final_status != "Pending":
+        frappe.throw(_("This request has already been decided."))
 
     doc.faculty_recommendation = recommendation
+    doc.faculty_remarks = remarks
+    doc.faculty_recommended_on = frappe.utils.now_datetime()
+    # System action on a request of the faculty member's own class (checked above);
+    # the fields are allowed on submit
     doc.save(ignore_permissions=True)
-    frappe.db.commit()
-
-    return {"success": True}
+    return {"success": True, "recommendation": recommendation}
 
 
-@frappe.whitelist()
-def create_venue_booking(event_name, venue_type, room, start_datetime, end_datetime,
-                         expected_attendees=0, reason=""):
-    """Create a Venue Booking record on behalf of the logged-in faculty."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
+# ── Venue booking ─────────────────────────────────────────────────────────
 
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
+@frappe.whitelist(methods=["POST"])
+def create_venue_booking(event_name: str, venue_type: str, room: str, start_datetime: str, end_datetime: str,
+                         expected_attendees: int = 0, reason: str = "") -> dict:
+    """Request a venue for the signed-in faculty member (Venue Booking, Pending Allotment).
+    Overlaps, past start times and inactive venues are refused by the Venue Booking controller."""
+    faculty_name = require_faculty(write=True)
 
+    event_name = (event_name or "").strip()
     if not event_name or not venue_type or not room or not start_datetime or not end_datetime:
-        frappe.throw("Event name, venue type, room, start and end date/time are all required")
+        frappe.throw(_("Event, venue type, venue, start and end date/time are all required."))
+    try:
+        attendees = int(expected_attendees or 0)
+    except (TypeError, ValueError):
+        frappe.throw(_("Enter a valid number of attendees."))
+    if attendees < 1:
+        frappe.throw(_("Enter a valid number of attendees."))
+    reason = (reason or "").strip()
+    if len(reason) > 500:
+        frappe.throw(_("Description can be at most 500 characters."))
 
-    # Resolve the faculty's full display name from the Faculty record
-    faculty_doc = frappe.db.get_value(
-        "Faculty", faculty_name, ["first_name", "last_name"], as_dict=True
+    # The same rules as the room picker (venue type, capacity, the venue's allowed roles, free at
+    # that time), so a direct call can't book a venue the page would not offer.
+    from slcm.slcm.doctype.venue_booking.venue_booking import get_venue_query
+
+    offered = get_venue_query(
+        doctype="Venue Master", txt=room, searchfield="name", start=0, page_len=50,
+        filters={"venue_type": venue_type, "expected_attendees": attendees, "include_booked": 0,
+                 "start_datetime": start_datetime, "end_datetime": end_datetime},
     )
-    if faculty_doc:
-        requester_display = " ".join(filter(None, [faculty_doc.first_name, faculty_doc.last_name]))
-    else:
-        requester_display = frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user
+    if room not in {v.get("value") for v in offered or []}:
+        frappe.throw(_("This venue can't be booked: it isn't of the chosen type, is too small, isn't open to you, or is taken at that time."))
+
+    faculty_doc = frappe.db.get_value("Faculty", faculty_name, ["first_name", "last_name"], as_dict=True)
+    requester_display = " ".join(x for x in (faculty_doc.first_name, faculty_doc.last_name) if x) if faculty_doc else ""
 
     doc = frappe.new_doc("Venue Booking")
     doc.event_name = event_name
@@ -522,209 +553,179 @@ def create_venue_booking(event_name, venue_type, room, start_datetime, end_datet
     doc.venue = room
     doc.start_datetime = start_datetime
     doc.end_datetime = end_datetime
-    doc.expected_attendees = int(expected_attendees or 0)
+    doc.expected_attendees = attendees
     doc.reason = reason
     doc.requester_type = "Faculty"
     doc.requester_name = requester_display or str(faculty_name)
     doc.status = "Pending Allotment"
+    # System action on the faculty member's behalf: the portal role has no desk create right
     doc.insert(ignore_permissions=True)
-    frappe.db.commit()
-
     return {"success": True, "name": doc.name}
 
 
-@frappe.whitelist()
-def update_profile(phone="", qualification="", specialization="", experience_years=None,
-                   highlights="", institution=""):
-    """Update editable fields on the Faculty record for the logged-in user."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
+@frappe.whitelist(methods=["GET"])
+def get_my_venue_bookings() -> dict:
+    """The signed-in faculty member's venue requests (newest first) with counts per status."""
+    from slcm.faculty_portal.venue import my_bookings
 
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
+    require_faculty()
+    return my_bookings()
 
-    doc = frappe.get_doc("Faculty", faculty_name, ignore_permissions=True)
+
+@frappe.whitelist(methods=["GET"])
+def get_venue_types() -> list:
+    require_faculty()
+    return frappe.get_all("Venue Type", pluck="name", order_by="name asc", ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def cancel_my_venue_booking(name: str) -> dict:
+    """Cancel one of the faculty member's own bookings while it is still Pending Allotment."""
+    from slcm.faculty_portal.venue import cancel_booking
+
+    require_faculty(write=True)
+    return cancel_booking(name)
+
+
+# ── Profile, password, preferences ────────────────────────────────────────
+
+@frappe.whitelist(methods=["GET"])
+def get_profile() -> dict:
+    from slcm.faculty_portal.profile import get_profile as build
+
+    return build(require_faculty())
+
+
+@frappe.whitelist(methods=["POST"])
+def update_profile(phone: str | None = None, qualification: str | None = None, specialization: str | None = None,
+                   experience_years: int | str | None = None, highlights: str | None = None,
+                   institution: str | None = None) -> dict:
+    """Update the fields a faculty member may edit on their own Faculty record."""
+    from frappe.utils import strip_html
+
+    faculty_name = require_faculty(write=True)
+    # System action: faculty have no desk write right on Faculty; only these fields are changed
+    doc = frappe.get_doc("Faculty", faculty_name)
+
+    def clean(value, limit):
+        value = strip_html(value or "").strip()
+        if len(value) > limit:
+            frappe.throw(_("Please keep each field under {0} characters.").format(limit))
+        return value
 
     if phone is not None:
-        doc.phone = phone.strip()
+        doc.phone = clean(phone, 40)
     if qualification is not None:
-        doc.qualification = qualification.strip()
+        doc.qualification = clean(qualification, 140)
     if specialization is not None:
-        doc.specialization = specialization.strip()
+        doc.specialization = clean(specialization, 140)
     if experience_years is not None and str(experience_years).strip() != "":
         try:
-            doc.experience_years = int(experience_years)
+            years = int(experience_years)
         except (ValueError, TypeError):
-            frappe.throw("Experience years must be a number")
+            frappe.throw(_("Years of experience must be a number."))
+        if years < 0 or years > 80:
+            frappe.throw(_("Years of experience must be between 0 and 80."))
+        doc.experience_years = years
     if highlights is not None:
-        doc.highlights = highlights.strip()
+        doc.highlights = clean(highlights, 2000)
     if institution is not None:
-        doc.institution = institution.strip()
+        doc.institution = clean(institution, 140)
 
     doc.save(ignore_permissions=True)
-    frappe.db.commit()
-
     return {"success": True}
 
 
-@frappe.whitelist()
-def change_password(old_password, new_password):
-    """Change the logged-in user's password after verifying the current one."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    if not old_password or not new_password:
-        frappe.throw("Both current and new password are required")
-
-    if len(new_password) < 8:
-        frappe.throw("New password must be at least 8 characters")
-
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=60 * 10)
+def change_password(old_password: str, new_password: str) -> dict:
+    """Change the signed-in user's password: the current password is checked and the new one must
+    pass the System Settings password policy. Other sessions are signed out."""
+    from frappe.core.doctype.user.user import test_password_strength
     from frappe.utils.password import check_password, update_password
 
-    try:
-        check_password(frappe.session.user, old_password)
-    except Exception:
-        frappe.throw("Current password is incorrect. Please try again.")
+    require_faculty()
+    user = frappe.session.user
+    if not old_password or not new_password:
+        frappe.throw(_("Enter your current and new password."))
+    if old_password == new_password:
+        frappe.throw(_("The new password must be different from the current one."))
+    if len(new_password) < 8:
+        frappe.throw(_("The new password must be at least 8 characters."))
 
     try:
-        update_password(frappe.session.user, new_password)
-        frappe.db.commit()
-    except Exception as e:
-        frappe.throw(f"Could not update password: {e}")
+        check_password(user, old_password, delete_tracker_cache=False)
+    except frappe.AuthenticationError:
+        frappe.throw(_("Current password is incorrect. Please try again."))
 
+    result = test_password_strength(new_password, user_data=frappe.db.get_value(
+        "User", user, ["first_name", "middle_name", "last_name", "email", "birth_date"]))
+    feedback = (result or {}).get("feedback") or {}
+    if feedback and not feedback.get("password_policy_validation_passed", True):
+        frappe.throw(_("This password is too weak. {0}").format(
+            " ".join(x for x in [feedback.get("warning"), *(feedback.get("suggestions") or [])] if x)))
+
+    update_password(user, new_password, logout_all_sessions=True)
     return {"success": True}
 
 
-@frappe.whitelist()
-def get_reset_password_url():
-    """Generate a password reset key for the logged-in user and return the
-    /update-password URL built from the actual request host — bypassing
-    Frappe's host_name site config which may not match the dev server port."""
+# Faculty Portal User Preferences the Settings page may change, and the setting that unlocks each
+_PREF_GATES = {
+    "theme_mode": "allow_theme_override",
+    "primary_color_override": "allow_theme_override",
+    "font_size_pref": "allow_font_size_override",
+    "layout_density_pref": "allow_density_override",
+    "hide_today_schedule": "allow_dashboard_customization",
+    "hide_pending_evaluations": "allow_dashboard_customization",
+    "hide_class_statistics": "allow_dashboard_customization",
+}
+_PREF_OPTIONS = {
+    "theme_mode": ("", "Follow Portal", "Light", "Dark"),
+    "font_size_pref": ("", "Small", "Normal", "Large"),
+    "layout_density_pref": ("", "Compact", "Normal"),
+}
+
+
+@frappe.whitelist(methods=["POST"])
+def save_preferences(**prefs) -> dict:
+    """Save the faculty member's own portal preferences (only the ones the admin has unlocked in
+    Faculty Portal Settings > Self-Service Permissions). Returns the fresh boot data."""
+    import re
+
+    from slcm.faculty_portal.boot import build_boot
+
+    require_faculty(write=True)
     user = frappe.session.user
-    if user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
+    settings = frappe.db.get_singles_dict("Faculty Portal Settings")
 
-    import hashlib, secrets
+    values = {}
+    for field, gate in _PREF_GATES.items():
+        if field not in prefs:
+            continue
+        if not int(settings.get(gate) if settings.get(gate) is not None else 1):
+            continue
+        value = prefs[field]
+        if field.startswith("hide_"):
+            value = 1 if str(value).lower() in ("1", "true") else 0
+        elif field == "primary_color_override":
+            value = (value or "").strip()
+            if value and not re.fullmatch(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", value):
+                frappe.throw(_("Choose a valid colour."))
+        else:
+            value = value or ""
+            if value not in _PREF_OPTIONS[field]:
+                frappe.throw(_("Invalid value for {0}.").format(field))
+        values[field] = value
 
-    key = secrets.token_hex(32)
-    hashed_key = hashlib.sha256(key.encode()).hexdigest()
-
-    frappe.db.set_value("User", user, {
-        "reset_password_key": hashed_key,
-        "last_reset_password_key_generated_on": frappe.utils.now_datetime(),
-    })
-    frappe.db.commit()
-
-    # Build URL from the actual incoming request host so it always works
-    # regardless of the site config host_name (fixes local dev port issues).
-    request = getattr(frappe.local, "request", None)
-    if request and getattr(request, "host", None):
-        proto = "https://" if frappe.get_request_header("X-Forwarded-Proto", "") == "https" else "http://"
-        base = proto + request.host
-    else:
-        base = frappe.utils.get_url()
-
-    return {"url": base + "/update-password?key=" + key}
-
-
-@frappe.whitelist()
-def save_preferences(
-    font_size_pref="Normal",
-    layout_density_pref="Normal",
-    notify_assignment_submission=1,
-    notify_attendance_discrepancy=1,
-    notify_student_query=1,
-    notify_leave_request_update=1,
-    notify_marks_due=1,
-    email_digest_frequency="Realtime",
-    hide_today_schedule=0,
-    hide_pending_evaluations=0,
-    hide_class_statistics=0,
-    hide_workload_summary=0,
-    hide_leave_status=0,
-    default_course_view="Grid",
-):
-    """Create or update Faculty Portal User Preferences for the logged-in user."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    def _int(v):
-        try:
-            return int(v)
-        except (TypeError, ValueError):
-            return 0
-
-    user = frappe.session.user
-
-    try:
+    if frappe.db.exists("Faculty Portal User Preferences", user):
         doc = frappe.get_doc("Faculty Portal User Preferences", user)
-    except frappe.DoesNotExistError:
+    else:
         doc = frappe.new_doc("Faculty Portal User Preferences")
         doc.faculty_user = user
-
-    doc.font_size_pref              = font_size_pref or "Normal"
-    doc.layout_density_pref         = layout_density_pref or "Normal"
-    doc.notify_assignment_submission = _int(notify_assignment_submission)
-    doc.notify_attendance_discrepancy= _int(notify_attendance_discrepancy)
-    doc.notify_student_query         = _int(notify_student_query)
-    doc.notify_leave_request_update  = _int(notify_leave_request_update)
-    doc.notify_marks_due             = _int(notify_marks_due)
-    doc.email_digest_frequency       = email_digest_frequency or "Realtime"
-    doc.hide_today_schedule          = _int(hide_today_schedule)
-    doc.hide_pending_evaluations     = _int(hide_pending_evaluations)
-    doc.hide_class_statistics        = _int(hide_class_statistics)
-    doc.hide_workload_summary        = _int(hide_workload_summary)
-    doc.hide_leave_status            = _int(hide_leave_status)
-    doc.default_course_view          = default_course_view or "Grid"
-
-    if doc.is_new():
-        doc.insert(ignore_permissions=True)
-    else:
-        doc.save(ignore_permissions=True)
-    frappe.db.commit()
-
-    return {"success": True}
-
-
-@frappe.whitelist()
-def get_dashboard_stats():
-    """Return faculty dashboard statistics."""
-    user = frappe.session.user
-    if user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found for this user", frappe.DoesNotExistError)
-
-    today = frappe.utils.today()
-
-    co_names = _get_faculty_class_names(faculty_name)
-
-    today_classes = frappe.db.count(
-        "Attendance Session",
-        filters={
-            "class_name": ["in", co_names] if co_names else ["in", ["__none__"]],
-            "session_date": today,
-        },
-    ) if co_names else 0
-
-    pending_att = frappe.db.count(
-        "Attendance Session",
-        filters={
-            "class_name": ["in", co_names] if co_names else ["in", ["__none__"]],
-            "attendance_marked": 0,
-            "session_date": ["<=", today],
-            "session_status": "Scheduled",
-        },
-    ) if co_names else 0
-
-    return {
-        "total_subjects": len(co_names),
-        "todays_class_count": today_classes,
-        "attendance_pending": pending_att,
-    }
+    doc.update(values)
+    # Own preferences only (the controller enforces the owner); the role has no desk right
+    doc.save(ignore_permissions=True) if not doc.is_new() else doc.insert(ignore_permissions=True)
+    return build_boot()
 
 
 # ── Drill-down helpers ─────────────────────────────────────────────────────
@@ -776,632 +777,242 @@ def _class_label_map(class_names):
     }
 
 
-def _class_student_count(class_name):
-    """Number of Enrolled students in a class."""
-    return frappe.db.count(
-        "Class Enrolled Student",
-        {"parenttype": "Classes", "parent": class_name, "status": "Enrolled"},
-    )
+# ── Dashboard ────────────────────────────────────────────────────────────
+
+@frappe.whitelist(methods=["GET"])
+def get_dashboard() -> dict:
+    """Dashboard: today's and the next 7 days' sessions, key figures and pending tasks."""
+    from slcm.faculty_portal.dashboard import build_dashboard
+
+    return build_dashboard(require_faculty())
 
 
-def _faculty_teaches_course(faculty_name, course, academic_term=None):
-    """True if the faculty is the faculty of any Classes for `course`
-    (in `academic_term`, when given)."""
-    filters = {"faculty": faculty_name, "course": course}
-    if academic_term:
-        filters["academic_term"] = academic_term
-    return bool(frappe.db.exists("Classes", filters))
+@frappe.whitelist(methods=["GET"])
+def get_announcement_ticker() -> list:
+    """The latest 5 announcements for the dashboard ticker (titles only)."""
+    from slcm.faculty_portal.announcements import visible_announcements
+
+    return visible_announcements(require_faculty(), limit=5, with_content=False)
 
 
-@frappe.whitelist()
-def get_student_marks_detail(scm_name):
-    """Return component-wise marks breakdown for a Student Course Marks record.
-    Only accessible to a faculty who teaches a class of the course."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    scm = frappe.get_doc("Student Course Marks", scm_name, ignore_permissions=True)
-
-    # Verify the course belongs to this faculty via a Class they teach
-    if not _faculty_teaches_course(faculty_name, scm.course, scm.get("academic_term")):
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    # Fetch the evaluation schema components with max marks so the edit form
-    # can show labels, current values, and enforce max-marks validation.
-    schema_components = []
-    if scm.evaluation_schema:
-        schema_rows = frappe.db.sql(
-            """
-            SELECT sac.component, sac.assessment_type, sac.label,
-                   sac.maximum_marks, ec.component_name, eat.type_name
-            FROM `tabSchema Assessment Config` sac
-            LEFT JOIN `tabExam Component` ec ON ec.name = sac.component
-            LEFT JOIN `tabExam Assessment Type` eat ON eat.name = sac.assessment_type
-            WHERE sac.parent = %(schema)s
-            ORDER BY sac.idx ASC
-            """,
-            {"schema": scm.evaluation_schema},
-            as_dict=True,
-        )
-        entry_map = {
-            (r.component, r.assessment_type): frappe.utils.flt(r.marks)
-            for r in scm.get("marks_entries", [])
-        }
-        for sr in schema_rows:
-            label = sr.label or sr.component_name or sr.component or ""
-            schema_components.append({
-                "component": sr.component,
-                "assessment_type": sr.assessment_type,
-                "label": label,
-                "max_marks": frappe.utils.flt(sr.maximum_marks),
-                "marks": entry_map.get((sr.component, sr.assessment_type), None),
-            })
-    else:
-        for row in scm.get("marks_entries", []):
-            label = row.label or (
-                frappe.db.get_value("Exam Component", row.component, "component_name")
-                if row.component else ""
-            ) or row.component or ""
-            schema_components.append({
-                "component": row.component,
-                "assessment_type": row.assessment_type,
-                "label": label,
-                "max_marks": None,
-                "marks": frappe.utils.flt(row.marks),
-            })
-
-    return {
-        "scm_name": scm.name,
-        "course": scm.course,
-        "exam_plan": scm.exam_plan,
-        "components": schema_components,
-        "total_marks": frappe.utils.flt(scm.total_marks),
-        "grade": scm.grade or "—",
-        "moderated_grade": scm.moderated_grade or "",
-        "updated_final_marks": frappe.utils.flt(scm.updated_final_marks) if scm.updated_final_marks else None,
-        "updated_grade": scm.updated_grade or "",
-        "remark": scm.remark or "",
-        "enrollment_status": scm.enrollment_status or "",
-        "attendance_status": scm.attendance_status or "",
-    }
+def _class_stats(class_names):
+    """{class: {students, sessions, avg_attendance}} in two grouped queries."""
+    stats = {c: {"students": 0, "sessions": 0, "avg_attendance": 0.0} for c in class_names}
+    if not class_names:
+        return stats
+    for r in frappe.db.sql(
+        """SELECT parent, COUNT(*) AS n FROM `tabClass Enrolled Student`
+           WHERE parenttype = 'Classes' AND parent IN %(classes)s AND status = 'Enrolled'
+           GROUP BY parent""",
+        {"classes": tuple(class_names)}, as_dict=True,
+    ):
+        stats[r.parent]["students"] = r.n
+    for r in frappe.db.sql(
+        """SELECT class_name, COUNT(*) AS n, AVG(attendance_percentage) AS avg_pct
+           FROM `tabAttendance Session`
+           WHERE class_name IN %(classes)s AND attendance_marked = 1
+           GROUP BY class_name""",
+        {"classes": tuple(class_names)}, as_dict=True,
+    ):
+        stats[r.class_name]["sessions"] = r.n
+        stats[r.class_name]["avg_attendance"] = round(float(r.avg_pct or 0), 1)
+    return stats
 
 
-@frappe.whitelist()
-def save_student_marks(scm_name, component, assessment_type, marks):
-    """Save a single component marks entry for a student. Faculty-only."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    scm = frappe.get_doc("Student Course Marks", scm_name, ignore_permissions=True)
-
-    # Verify ownership
-    if not _faculty_teaches_course(faculty_name, scm.course, scm.get("academic_term")):
-        frappe.throw("Not permitted", frappe.PermissionError)
-
-    # Check Access Result Settings lock + deadline
-    access = frappe.db.get_value(
-        "Access Result Settings",
-        {"exam_plan": scm.exam_plan, "course": scm.course},
-        ["edit_access", "edit_deadline", "status"],
-        as_dict=True,
-    ) or frappe._dict({"edit_access": 1, "edit_deadline": None, "status": "UNLOCKED"})
-
-    if access.get("status") == "LOCKED":
-        frappe.throw("Result entry is locked for this course.")
-    if not int(access.get("edit_access") or 1):
-        frappe.throw("Edit access is disabled for this course.")
-    edit_deadline = access.get("edit_deadline")
-    if edit_deadline and frappe.utils.now_datetime() > frappe.utils.get_datetime(edit_deadline):
-        frappe.throw("The edit deadline for this course has passed.")
-
-    fvalue = frappe.utils.flt(marks) if marks not in (None, "", "null") else None
-
-    sme_name = frappe.db.get_value(
-        "Student Marks Entry",
-        {"parent": scm_name, "component": component, "assessment_type": assessment_type},
-        "name",
-    )
-    if sme_name:
-        frappe.db.set_value("Student Marks Entry", sme_name, "marks", fvalue if fvalue is not None else 0.0)
-    else:
-        if fvalue is not None:
-            frappe.db.sql(
-                """INSERT INTO `tabStudent Marks Entry`
-                   (name, creation, modified, modified_by, owner,
-                    parent, parenttype, parentfield, component, assessment_type, marks)
-                   VALUES (%(n)s, NOW(), NOW(), %(u)s, %(u)s,
-                           %(p)s, 'Student Course Marks', 'marks_entries',
-                           %(c)s, %(a)s, %(v)s)""",
-                {"n": frappe.generate_hash("", 10), "u": frappe.session.user,
-                 "p": scm_name, "c": component, "a": assessment_type, "v": fvalue},
-            )
-
-    frappe.db.commit()
-
-    # Recalculate total + grade by delegating to examination_result module
-    from slcm.slcm.page.examination_result.examination_result import _recalculate_student_marks
-    return _recalculate_student_marks(scm_name, scm.course, scm.exam_plan)
+def _filter_options(rows, key):
+    return sorted({str(r.get(key)) for r in rows if r.get(key) not in (None, "", "—")})
 
 
-@frappe.whitelist()
-def drilldown_subjects():
-    """Drill-down: all classes this faculty teaches (active academic years)."""
+@frappe.whitelist(methods=["GET"])
+def drilldown_subjects() -> dict:
+    """Drill-down: the classes this faculty member teaches (Active academic years)."""
     import urllib.parse
 
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
+    faculty_name = require_faculty()
     classes = _get_faculty_classes(
         faculty_name,
         fields=["name", "course", "course_name", "class_type", "section", "group_name",
                 "academic_term", "academic_year", "credit"],
     )
+    stats = _class_stats([c.name for c in classes])
 
     rows = []
     for cls in classes:
-        try:
-            students = _class_student_count(cls.name)
-        except Exception:
-            students = 0
-
-        try:
-            att = frappe.db.sql(
-                """SELECT AVG(attendance_percentage) AS avg_pct, COUNT(*) AS sess
-                   FROM `tabAttendance Session`
-                   WHERE class_name = %s AND attendance_marked = 1""",
-                cls.name, as_dict=True,
-            )
-            avg_pct = round(float((att[0].avg_pct or 0) if att else 0), 1)
-            sessions = (att[0].sess or 0) if att else 0
-        except Exception:
-            avg_pct = 0.0
-            sessions = 0
-
+        st = stats.get(cls.name, {})
+        q = urllib.parse.quote(cls.name)
         rows.append({
             "class_name": cls.name,
             "course_name": _class_label(cls),
-            "course_link": f"/faculty-portal/my-classes?class_name={urllib.parse.quote(cls.name)}",
+            "course_link": f"/faculty-portal/my-classes?class_name={q}",
             "term": cls.academic_term or "—",
             "academic_year": cls.academic_year or "—",
             "credits": cls.credit or 0,
-            "students": students,
-            "sessions": sessions,
-            "avg_attendance": avg_pct,
-            "status": "Active",
-            "action_btn": "Mark Attendance",
-            "action_link": f"/faculty-portal/attendance?class_name={urllib.parse.quote(cls.name)}#attendance-sessions-card",
+            "students": st.get("students", 0),
+            "sessions": st.get("sessions", 0),
+            "avg_attendance": st.get("avg_attendance", 0.0) if st.get("sessions") else None,
+            "action_btn": _("Attendance"),
+            "action_link": f"/faculty-portal/attendance?class_name={q}",
         })
 
     return {
-        "title": "Classes",
-        "hide_count": True,
+        "title": _("Courses"),
+        "unit": "course",
         "columns": [
-            {"key": "course_name",    "label": "Class",            "type": "link", "link_key": "course_link"},
-            {"key": "term",           "label": "Term",             "type": "text"},
-            {"key": "academic_year",  "label": "Academic Year",    "type": "text"},
-            {"key": "credits",        "label": "Credits",          "type": "number"},
-            {"key": "students",       "label": "Students",         "type": "number"},
-            {"key": "sessions",       "label": "Sessions Held",    "type": "number"},
-            {"key": "avg_attendance", "label": "Avg Attendance %", "type": "percent"},
-            {"key": "status",         "label": "Status",           "type": "badge"},
-            {"key": "action_btn",     "label": "Action",           "type": "button", "link_key": "action_link"},
-        ],
-        "rows": rows,
-        "count": len(rows),
-    }
-
-
-@frappe.whitelist()
-def drilldown_students():
-    """Drill-down: all enrolled students across this faculty's courses."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    co_names = _get_faculty_class_names(faculty_name)
-    if not co_names:
-        return {"title": "Students", "columns": [], "rows": [], "count": 0}
-
-    try:
-        raw = frappe.db.sql(
-            """
-            SELECT DISTINCT
-                se.student,
-                sm.first_name, sm.last_name,
-                sm.registration_id,
-                sm.gender,
-                sm.passport_size_photo,
-                COALESCE(NULLIF(ces.section, ''), sm.section) as student_section,
-                pm.program_name,
-                c.name AS class_name,
-                c.course_name,
-                c.academic_term AS term_name,
-                c.academic_year
-            FROM `tabClass Enrolled Student` ces
-            JOIN `tabClasses` c ON c.name = ces.parent
-            JOIN `tabStudent Enrollment` se ON se.name = ces.student_enrollment
-            LEFT JOIN `tabStudent Master` sm ON sm.name = se.student
-            LEFT JOIN `tabProgramme` pm ON pm.name = se.program
-            WHERE ces.parenttype = 'Classes'
-              AND ces.parent IN %s
-              AND ces.status = 'Enrolled'
-            ORDER BY c.course_name, sm.last_name, sm.first_name
-            """,
-            (tuple(co_names),),
-            as_dict=True,
-        )
-    except Exception:
-        raw = []
-
-    rows = []
-    for r in raw:
-        full_name = " ".join(filter(None, [r.get("first_name"), r.get("last_name")])) or r.get("student", "")
-        rows.append({
-            "student_id": r.get("registration_id") or r.get("student", ""),
-            "student_name": full_name,
-            "student_image": r.get("passport_size_photo") or "",
-            "gender": r.get("gender") or "—",
-            "program": r.get("program_name") or r.get("program") or "—",
-            "course_name": r.get("course_name") or r.get("class_name", ""),
-            "term": r.get("term_name") or "—",
-            "academic_year": r.get("academic_year") or "—",
-            "section": r.get("student_section") or "—",
-        })
-        
-    active_ay = frappe.get_cached_value("Academic Year", {"status": "Active"}, "name")
-
-    return {
-        "title": "Enrolled Students",
-        "columns": [
-            {"key": "student_id",   "label": "Student ID",    "type": "text"},
-            {"key": "student_name", "label": "Name",          "type": "person", "image_key": "student_image"},
-            {"key": "gender",       "label": "Gender",        "type": "text"},
-            {"key": "program",      "label": "Programme",       "type": "text"},
-            {"key": "course_name",  "label": "Course",        "type": "text"},
-            {"key": "section",      "label": "Section",       "type": "text"},
+            {"key": "course_name",    "label": _("Class"),            "type": "link", "link_key": "course_link"},
+            {"key": "term",           "label": _("Term"),             "type": "text"},
+            {"key": "academic_year",  "label": _("Academic Year"),    "type": "text"},
+            {"key": "credits",        "label": _("Credits"),          "type": "number"},
+            {"key": "students",       "label": _("Students"),         "type": "number"},
+            {"key": "sessions",       "label": _("Sessions Held"),    "type": "number"},
+            {"key": "avg_attendance", "label": _("Avg Attendance"),   "type": "percent"},
+            {"key": "action_btn",     "label": _("Action"),           "type": "button", "link_key": "action_link"},
         ],
         "rows": rows,
         "count": len(rows),
         "filters": [
-            {"key": "academic_year", "label": "Academic Year"},
-            {"key": "term", "label": "Term"},
-            {"key": "program", "label": "Programme"},
-            {"key": "course_name", "label": "Course"},
-            {"key": "section", "label": "Section"},
+            {"key": "academic_year", "label": _("Academic Year"), "options": _filter_options(rows, "academic_year")},
+            {"key": "term", "label": _("Term"), "options": _filter_options(rows, "term")},
         ],
-        "default_ay": active_ay
     }
 
 
-@frappe.whitelist()
-def drilldown_todays_classes():
-    """Drill-down: today's scheduled sessions."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
+@frappe.whitelist(methods=["GET"])
+def drilldown_students() -> dict:
+    """Drill-down: the students enrolled in this faculty member's classes, one row per student
+    (their classes listed), so the count matches the dashboard's Students figure."""
+    faculty_name = require_faculty()
+    classes = _get_faculty_classes(
+        faculty_name, fields=["name", "course", "course_name", "class_type", "section", "group_name"]
+    )
+    labels = {c.name: _class_label(c) for c in classes}
+    empty = {"title": _("Students"), "unit": "student", "columns": [], "rows": [], "count": 0, "filters": []}
+    if not labels:
+        return empty
 
+    raw = frappe.db.sql(
+        """
+        SELECT se.student, sm.first_name, sm.last_name, sm.registration_id, sm.gender,
+               sm.passport_size_photo,
+               COALESCE(NULLIF(ces.section, ''), sm.section) AS student_section,
+               pm.program_name, ces.parent AS class_name
+        FROM `tabClass Enrolled Student` ces
+        JOIN `tabStudent Enrollment` se ON se.name = ces.student_enrollment
+        LEFT JOIN `tabStudent Master` sm ON sm.name = se.student
+        LEFT JOIN `tabProgramme` pm ON pm.name = se.program
+        WHERE ces.parenttype = 'Classes' AND ces.parent IN %(classes)s AND ces.status = 'Enrolled'
+        ORDER BY sm.first_name, sm.last_name
+        """,
+        {"classes": tuple(labels)},
+        as_dict=True,
+    )
+
+    by_student = {}
+    for r in raw:
+        row = by_student.get(r.student)
+        if not row:
+            row = by_student[r.student] = {
+                "student_id": r.registration_id or r.student,
+                "student_name": " ".join(n for n in (r.first_name, r.last_name) if n) or r.student,
+                "student_image": r.passport_size_photo or "",
+                "gender": r.gender or "—",
+                "program": r.program_name or "—",
+                "section": r.student_section or "—",
+                "_courses": [],
+            }
+        label = labels.get(r.class_name)
+        if label and label not in row["_courses"]:
+            row["_courses"].append(label)
+
+    rows = []
+    for row in by_student.values():
+        row["courses"] = ", ".join(row.pop("_courses"))
+        rows.append(row)
+
+    return {
+        "title": _("Students"),
+        "unit": "student",
+        "columns": [
+            {"key": "student_id",   "label": _("Student ID"), "type": "text"},
+            {"key": "student_name", "label": _("Name"),       "type": "person", "image_key": "student_image"},
+            {"key": "gender",       "label": _("Gender"),     "type": "text"},
+            {"key": "program",      "label": _("Programme"),  "type": "text"},
+            {"key": "section",      "label": _("Section"),    "type": "text"},
+            {"key": "courses",      "label": _("Courses"),    "type": "text"},
+        ],
+        "rows": rows,
+        "count": len(rows),
+        "filters": [
+            {"key": "program", "label": _("Programme"), "options": _filter_options(rows, "program")},
+            {"key": "section", "label": _("Section"), "options": _filter_options(rows, "section")},
+            {"key": "gender", "label": _("Gender"), "options": _filter_options(rows, "gender")},
+        ],
+    }
+
+
+@frappe.whitelist(methods=["GET"])
+def drilldown_pending_attendance() -> dict:
+    """Drill-down: sessions whose attendance is still to be marked — the same rule as the
+    dashboard's Attendance Tasks figure and the sidebar pill (slcm.faculty_portal.tasks)."""
+    import urllib.parse
+
+    from slcm.slcm.utils.class_participation import get_session_task_flags
+    from slcm.utils.faculty_portal import fmt_time
+
+    faculty_name = require_faculty()
     co_names = _get_faculty_class_names(faculty_name)
-    today = frappe.utils.today()
-
+    today = frappe.utils.getdate()
+    empty = {"title": _("Attendance Tasks"), "unit": "session", "columns": [], "rows": [], "count": 0, "filters": []}
     if not co_names:
-        return {"title": "Today's Sessions", "columns": [], "rows": [], "count": 0}
+        return empty
 
-    raw = frappe.get_all(
+    due = frappe.get_all(
         "Attendance Session",
         filters=[
             ["class_name", "in", co_names],
-            ["session_date", "=", today],
+            ["session_date", "<=", today],
+            ["docstatus", "<", 2],
+            ["session_status", "not in", ["Cancelled", "Postponed"]],
         ],
-        fields=["name", "class_name", "session_date",
-                "session_start_time", "session_end_time",
-                "room", "session_status", "total_students",
-                "present_count", "absent_count", "attendance_percentage", "attendance_marked"],
-        order_by="session_start_time asc",
-        ignore_permissions=True,
+        fields=["name", "class_name", "class_schedule", "session_date", "session_start_time",
+                "session_end_time", "session_type", "attendance_marked", "room", "total_students"],
+        order_by="session_date asc, session_start_time asc",
+        ignore_permissions=True,  # scoped to the faculty member's classes
     )
+    flags = get_session_task_flags(due)
+    pending = [s for s in due if "course_att" in flags.get(s.name, ())]
 
-    co_map = _class_label_map(co_names)
+    from slcm.faculty_portal.dashboard import session_venue_map
 
-    from slcm.utils.faculty_portal import fmt_time
-
+    labels = _class_label_map(co_names)
+    venues = session_venue_map(pending)
     rows = []
-    for s in raw:
+    for s in pending:
         rows.append({
             "session": s.name,
-            "course_name": co_map.get(s.class_name, s.class_name),
+            "course_name": labels.get(s.class_name, s.class_name),
             "date": frappe.utils.formatdate(s.session_date, "dd MMM yyyy"),
+            "date_sort": str(s.session_date),
             "start_time": fmt_time(s.session_start_time),
-            "end_time": fmt_time(s.session_end_time),
-            "venue": s.room or "—",
+            "venue": venues.get(s.name) or "—",
             "total_students": s.total_students or 0,
-            "present": s.present_count or 0,
-            "absent": s.absent_count or 0,
-            "attendance_pct": round(float(s.attendance_percentage or 0), 1),
-            "status": "Marked" if s.attendance_marked else "Pending",
+            "days_overdue": (today - frappe.utils.getdate(s.session_date)).days,
+            "action_link": f"/faculty-portal/attendance?mark={urllib.parse.quote(s.name)}&from=dashboard",
         })
 
     return {
-        "title": "Today's Sessions",
+        "title": _("Attendance Tasks"),
+        "unit": "session",
         "columns": [
-            {"key": "course_name",    "label": "Course",        "type": "text"},
-            {"key": "date",           "label": "Date",          "type": "text"},
-            {"key": "start_time",     "label": "Start Time",    "type": "text"},
-            {"key": "end_time",       "label": "End Time",      "type": "text"},
-            {"key": "venue",          "label": "Venue",         "type": "text"},
-            {"key": "total_students", "label": "Students",      "type": "number"},
-            {"key": "present",        "label": "Present",       "type": "number"},
-            {"key": "absent",         "label": "Absent",        "type": "number"},
-            {"key": "attendance_pct", "label": "Attendance %",  "type": "percent"},
-            {"key": "status",         "label": "Status",        "type": "badge"},
+            {"key": "course_name",    "label": _("Course"),        "type": "text"},
+            {"key": "date",           "label": _("Session Date"),  "type": "text", "sort_key": "date_sort"},
+            {"key": "start_time",     "label": _("Time"),          "type": "text"},
+            {"key": "venue",          "label": _("Venue"),         "type": "text"},
+            {"key": "total_students", "label": _("Students"),      "type": "number"},
+            {"key": "days_overdue",   "label": _("Overdue"),       "type": "overdue"},
         ],
         "rows": rows,
         "count": len(rows),
-    }
-
-
-@frappe.whitelist()
-def drilldown_pending_attendance():
-    """Drill-down: all unmarked (pending) attendance sessions."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    co_names = _get_faculty_class_names(faculty_name)
-    today = frappe.utils.today()
-
-    if not co_names:
-        return {"title": "Attendance Tasks", "columns": [], "rows": [], "count": 0}
-
-    raw = frappe.get_all(
-        "Attendance Session",
-        filters={
-            "class_name": ["in", co_names],
-            "attendance_marked": 0,
-            "session_date": ["<=", today],
-            "session_status": "Scheduled",
-        },
-        fields=["name", "class_name", "session_date",
-                "session_start_time", "session_end_time",
-                "room", "total_students"],
-        order_by="session_date asc",
-        ignore_permissions=True,
-    )
-
-    co_map = _class_label_map(co_names)
-
-    from slcm.utils.faculty_portal import fmt_time
-
-    rows = []
-    for s in raw:
-        date_obj = frappe.utils.getdate(s.session_date)
-        today_obj = frappe.utils.getdate(today)
-        days_overdue = (today_obj - date_obj).days
-        rows.append({
-            "session": s.name,
-            "course_name": co_map.get(s.class_name, s.class_name),
-            "date": frappe.utils.formatdate(s.session_date, "dd MMM yyyy"),
-            "start_time": fmt_time(s.session_start_time),
-            "venue": s.room or "—",
-            "total_students": s.total_students or 0,
-            "days_overdue": days_overdue,
-            "action_link": f"/faculty-portal/attendance?session={s.name}",
-        })
-
-    return {
-        "title": "Attendance Tasks",
-        "columns": [
-            {"key": "course_name",    "label": "Course",          "type": "text"},
-            {"key": "date",           "label": "Session Date",    "type": "text"},
-            {"key": "start_time",     "label": "Time",            "type": "text"},
-            {"key": "venue",          "label": "Venue",           "type": "text"},
-            {"key": "total_students", "label": "Students",        "type": "number"},
-            {"key": "days_overdue",   "label": "Days Overdue",    "type": "overdue"},
-        ],
-        "rows": rows,
-        "count": len(rows),
-    }
-
-
-@frappe.whitelist()
-def drilldown_venue_bookings():
-    """Drill-down: pending venue bookings by this faculty."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    faculty_doc = frappe.db.get_value(
-        "Faculty", faculty_name, ["first_name", "last_name", "email"], as_dict=True
-    ) or frappe._dict()
-    display_name = " ".join(filter(None, [faculty_doc.first_name, faculty_doc.last_name]))
-    email = faculty_doc.email or ""
-
-    name_filters = list(filter(None, [faculty_name, display_name, email]))
-
-    try:
-        raw = frappe.get_all(
-            "Venue Booking",
-            filters={"requester_name": ["in", name_filters], "status": "Pending Allotment"},
-            fields=["name", "event_name", "venue_type", "venue as room",
-                    "start_datetime", "end_datetime", "expected_attendees",
-                    "status", "creation"],
-            order_by="start_datetime asc",
-            ignore_permissions=True,
-        )
-    except Exception:
-        raw = []
-
-    rows = []
-    for b in raw:
-        rows.append({
-            "booking_id": b.name,
-            "event_name": b.event_name or "—",
-            "venue_type": b.venue_type or "—",
-            "room": b.room or "—",
-            "start": frappe.utils.format_datetime(b.start_datetime, "dd MMM yyyy HH:mm") if b.start_datetime else "—",
-            "end": frappe.utils.format_datetime(b.end_datetime, "dd MMM yyyy HH:mm") if b.end_datetime else "—",
-            "attendees": b.expected_attendees or 0,
-            "status": b.status or "Pending Allotment",
-        })
-
-    return {
-        "title": "Pending Venue Bookings",
-        "columns": [
-            {"key": "booking_id",  "label": "Booking ID",   "type": "text"},
-            {"key": "event_name",  "label": "Event",        "type": "text"},
-            {"key": "venue_type",  "label": "Venue Type",   "type": "text"},
-            {"key": "room",        "label": "Room",         "type": "text"},
-            {"key": "start",       "label": "Start",        "type": "text"},
-            {"key": "end",         "label": "End",          "type": "text"},
-            {"key": "attendees",   "label": "Attendees",    "type": "number"},
-            {"key": "status",      "label": "Status",       "type": "badge"},
-        ],
-        "rows": rows,
-        "count": len(rows),
-    }
-
-
-@frappe.whitelist()
-def drilldown_condonation():
-    """Drill-down: pending condonation requests for this faculty's courses."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    co_names = _get_faculty_class_names(faculty_name)
-    if not co_names:
-        return {"title": "Condonation Requests", "columns": [], "rows": [], "count": 0}
-
-    try:
-        raw = frappe.get_all(
-            "Student Attendance Condonation",
-            filters={
-                "class_name": ["in", co_names],
-                "final_status": "Pending",
-                "faculty_recommendation": ["in", ["", None, "Pending"]],
-            },
-            fields=["name", "student", "class_name",
-                    "reason", "faculty_recommendation", "final_status", "creation"],
-            order_by="creation desc",
-            ignore_permissions=True,
-        )
-    except Exception:
-        raw = []
-
-    co_map = _class_label_map(co_names)
-
-    rows = []
-    for r in raw:
-        student_name = frappe.db.get_value(
-            "Student Master", r.student,
-            "concat(first_name, ' ', last_name)"
-        ) or r.student
-
-        rows.append({
-            "request_id": r.name,
-            "student": r.student,
-            "student_name": student_name,
-            "course_name": co_map.get(r.class_name, r.class_name),
-            "reason": (r.reason or "—")[:80],
-            "faculty_recommendation": r.faculty_recommendation or "Pending",
-            "status": r.final_status or "Pending",
-            "submitted": frappe.utils.formatdate(r.creation, "dd MMM yyyy"),
-        })
-
-    return {
-        "title": "Condonation Requests",
-        "columns": [
-            {"key": "request_id",            "label": "Request ID",          "type": "text"},
-            {"key": "student_name",          "label": "Student",             "type": "text"},
-            {"key": "course_name",           "label": "Course",              "type": "text"},
-            {"key": "reason",                "label": "Reason",              "type": "text"},
-            {"key": "faculty_recommendation","label": "Your Recommendation", "type": "badge"},
-            {"key": "status",                "label": "Final Status",        "type": "badge"},
-            {"key": "submitted",             "label": "Submitted",           "type": "text"},
-        ],
-        "rows": rows,
-        "count": len(rows),
-    }
-
-
-@frappe.whitelist()
-def drilldown_student_groups():
-    """Drill-down: course-wise student group summary."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    classes = _get_faculty_classes(
-        faculty_name,
-        fields=["name", "course", "course_name", "class_type", "section", "group_name",
-                "academic_term", "academic_year"],
-    )
-    if not classes:
-        return {"title": "Classes", "columns": [], "rows": [], "count": 0}
-
-    rows = []
-    for cls in classes:
-        try:
-            students = _class_student_count(cls.name)
-        except Exception:
-            students = 0
-
-        if students > 0:
-            try:
-                att = frappe.db.sql(
-                    """SELECT AVG(attendance_percentage) AS avg_pct
-                       FROM `tabAttendance Session`
-                       WHERE class_name = %s AND attendance_marked = 1""",
-                    cls.name, as_dict=True,
-                )
-                avg_pct = round(float((att[0].avg_pct or 0) if att else 0), 1)
-            except Exception:
-                avg_pct = 0.0
-
-            rows.append({
-                "class_name": cls.name,
-                "course_name": _class_label(cls),
-                "term": cls.academic_term or "—",
-                "academic_year": cls.academic_year or "—",
-                "student_count": students,
-                "avg_attendance": avg_pct,
-            })
-
-    rows.sort(key=lambda x: x["student_count"], reverse=True)
-
-    return {
-        "title": "Classes",
-        "columns": [
-            {"key": "course_name",    "label": "Class",            "type": "text"},
-            {"key": "term",           "label": "Term",             "type": "text"},
-            {"key": "academic_year",  "label": "Academic Year",    "type": "text"},
-            {"key": "student_count",  "label": "Students",         "type": "number"},
-            {"key": "avg_attendance", "label": "Avg Attendance %", "type": "percent"},
-        ],
-        "rows": rows,
-        "count": len(rows),
+        "filters": [{"key": "course_name", "label": _("Course"), "options": _filter_options(rows, "course_name")}],
     }
 
 
@@ -1529,7 +1140,8 @@ def _cal_events(start, end, timetable_event_names, faculty_name):
 def _cal_institutional(start, end):
     rows = frappe.get_all(
         "Institutional Calendar",
-        filters=[["start_date", "<=", end]],
+        filters=[["start_date", "<=", end], ["status", "!=", "Inactive"]],
+        or_filters=[["end_date", ">=", start], ["start_date", ">=", start]],
         fields=["name", "name1", "entry_type", "status", "start_date", "end_date",
                 "academic_year", "description"],
         order_by="start_date asc",
@@ -1649,15 +1261,11 @@ def _cal_timetable(faculty_name, start, end, today):
     return items, linked_events
 
 
-@frappe.whitelist()
-def get_faculty_calendar(start, end):
+@frappe.whitelist(methods=["GET"])
+def get_faculty_calendar(start: str, end: str) -> dict:
     """Calendar items for the dashboard between `start` and `end` (inclusive):
     Events, Institutional Calendar entries and the faculty's Time Table classes."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
+    faculty_name = require_faculty()
 
     start, end = frappe.utils.getdate(start), frappe.utils.getdate(end)
     if end < start:
@@ -1690,72 +1298,3 @@ def get_faculty_calendar(start, end):
     return {"start": str(start), "end": str(end), "today": str(today), "items": items, "errors": errors}
 
 
-@frappe.whitelist()
-def drilldown_weekly_hours():
-    """Drill-down: this week's teaching sessions with duration."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not permitted", frappe.PermissionError)
-    faculty_name = get_faculty_name()
-    if not faculty_name:
-        frappe.throw("No faculty record found", frappe.DoesNotExistError)
-
-    co_names = _get_faculty_class_names(faculty_name)
-    today = frappe.utils.today()
-    week_start = frappe.utils.get_first_day_of_week(today)
-
-    if not co_names:
-        return {"title": "This Week's Teaching Hours", "columns": [], "rows": [], "count": 0}
-
-    raw = frappe.get_all(
-        "Attendance Session",
-        filters=[
-            ["class_name", "in", co_names],
-            ["session_date", ">=", week_start],
-            ["session_date", "<=", today],
-        ],
-        fields=["name", "class_name", "session_date",
-                "session_start_time", "session_end_time",
-                "room", "total_students", "present_count", "attendance_percentage"],
-        order_by="session_date asc, session_start_time asc",
-        ignore_permissions=True,
-    )
-
-    co_map = _class_label_map(co_names)
-
-    from slcm.utils.faculty_portal import fmt_time
-
-    rows = []
-    for s in raw:
-        duration_hrs = 0.0
-        if s.session_start_time and s.session_end_time:
-            secs = frappe.utils.time_diff_in_seconds(s.session_end_time, s.session_start_time)
-            if secs > 0:
-                duration_hrs = round(secs / 3600, 2)
-        rows.append({
-            "course_name": co_map.get(s.class_name, s.class_name),
-            "date": frappe.utils.formatdate(s.session_date, "dd MMM yyyy"),
-            "start_time": fmt_time(s.session_start_time),
-            "end_time": fmt_time(s.session_end_time),
-            "duration_hrs": duration_hrs,
-            "venue": s.room or "—",
-            "students": s.total_students or 0,
-            "present": s.present_count or 0,
-            "attendance_pct": round(float(s.attendance_percentage or 0), 1),
-        })
-
-    return {
-        "title": "This Week's Teaching Sessions",
-        "columns": [
-            {"key": "course_name",    "label": "Course",       "type": "text"},
-            {"key": "date",           "label": "Date",         "type": "text"},
-            {"key": "start_time",     "label": "Start",        "type": "text"},
-            {"key": "end_time",       "label": "End",          "type": "text"},
-            {"key": "duration_hrs",   "label": "Duration (h)", "type": "number"},
-            {"key": "venue",          "label": "Venue",        "type": "text"},
-            {"key": "students",       "label": "Students",     "type": "number"},
-            {"key": "present",        "label": "Present",      "type": "number"},
-            {"key": "attendance_pct", "label": "Att. %",       "type": "percent"},
-        ],
-        "rows": rows,
-        "count": len(rows),
-    }

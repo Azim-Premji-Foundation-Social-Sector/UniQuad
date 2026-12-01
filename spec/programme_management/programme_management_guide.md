@@ -330,7 +330,7 @@ Two ways to promote:
 | Class timetable | `slcm/public/js/class_time_table.js`, `slcm/slcm/doctype/classes/class_time_table.py` |
 | Term Mapping → programme term | `academic_term.py` (`get_programme_term`, `apply_term_mapping`) |
 | Policy promotion | `slcm/slcm/page/promotion_management/`, `slcm/slcm/doctype/promotion_run/` |
-| Sidebar / workspace | `slcm/workspace_sidebar/programme_management.json`, `slcm/slcm/workspace/programme_management/` **and** `fixtures/workspace.json` (the fixture copy is imported last and wins) |
+| Sidebar / workspace | Module **Programme Management**: `slcm/programme_management/sidebar/programme_management/` (also lists the Promotions and Student Registration workspaces), `slcm/programme_management/workspace/<name>/` **and** `fixtures/workspace.json` (the fixture copy is imported last and wins). See `spec/navigation/desk_dock_and_area_modules.md` |
 
 - Read a student's current position with `get_current_log()` / `get_current_logs()`, or in SQL with `current_log_join()` / `year_log_exists()`. Never read `academic_year` / `year_no` from Student Enrollment: those columns were removed (stale columns may still exist in the database).
 - Removed old-flow DocTypes (Term Configuration, Class Configuration, Course List, Curriculum, …) are listed in `spec/programme_management/old_flow_doctype_removal_audit.md`.

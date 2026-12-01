@@ -38,7 +38,12 @@
   "section_appeal",
   "revaluation_fee_per_paper",
   "cb_appeal",
-  "appeal_window_days"
+  "appeal_window_days",
+  "section_planner_access",
+  "restrict_exam_plans_to_team",
+  "exam_plan_admin_roles",
+  "cb_planner_access",
+  "exam_plan_team_editors"
  ],
  "fields": [
   {
@@ -249,12 +254,46 @@
    "label": "Appeal Window (days after publishing)",
    "default": "0",
    "description": "Students can raise an appeal on the portal for this many days after their result is published. 0 = no limit."
+  },
+  {
+   "description": "Who can see each exam plan in the Exam Planner, the exam pages and the Exam Plan list.",
+   "fieldname": "section_planner_access",
+   "fieldtype": "Section Break",
+   "label": "Exam Planner Access"
+  },
+  {
+   "default": "1",
+   "description": "On: people see only the exam plans whose Team they are in. Off: everyone with access to the Exam Planner sees every plan. System Managers always see every plan.",
+   "fieldname": "restrict_exam_plans_to_team",
+   "fieldtype": "Check",
+   "label": "Show each exam plan only to its team"
+  },
+  {
+   "depends_on": "restrict_exam_plans_to_team",
+   "description": "People with any of these roles see and manage every exam plan, for example the Controller of Examinations.",
+   "fieldname": "exam_plan_admin_roles",
+   "fieldtype": "Table MultiSelect",
+   "label": "Roles that see every exam plan",
+   "options": "Exam Plan Admin Role"
+  },
+  {
+   "fieldname": "cb_planner_access",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Plan team",
+   "depends_on": "restrict_exam_plans_to_team",
+   "description": "Plan team: anyone in a plan's team can add or remove people. Plan admins only: only System Managers and the roles on the left can.",
+   "fieldname": "exam_plan_team_editors",
+   "fieldtype": "Select",
+   "label": "Who can change a plan's team",
+   "options": "Plan team\nPlan admins only"
   }
  ],
  "idx": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-05 10:45:26.728553",
+ "modified": "2026-11-27 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Examination Settings",

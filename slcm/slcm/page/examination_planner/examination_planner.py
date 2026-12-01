@@ -23,11 +23,12 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, get_datetime, now_datetime
 
 from slcm.slcm.doctype.exam_plan import exam_plan_api as plan_api
 from slcm.slcm.page.examination_result import examination_result as results
 from slcm.slcm.page.examination_result.examination_result import _check_access
+from slcm.slcm.utils import exam_plan_access as plan_access
 
 
 def _load(value, default):
@@ -74,13 +75,17 @@ def get_assessment_types():
 @frappe.whitelist()
 def get_plans():
 	_check_access()
-	plans = frappe.get_all("Exam Plan", fields=["name", "exam_name", "term", "status"], order_by="creation desc")
+	# only the plans the user may see (Examination Settings > Exam Planner Access)
+	plans = frappe.get_all("Exam Plan", filters=plan_access.scope_plan_filters(), fields=["name", "exam_name", "term", "status"],
+	                       order_by="creation desc")
 	for p in plans:
 		p.courses = frappe.db.count("Course Schema Assignment", {"exam_plan": p.name})
 		p.students = frappe.db.count("Student Course Marks", {"exam_plan": p.name})
 		p.published = frappe.db.count("Student Result Publish", {"exam_plan": p.name, "is_published": 1})
 	return {
 		"plans": plans,
+		"access": {"restricted": plan_access.is_restricted(), "sees_all": plan_access.sees_all_plans(),
+		           "can_create": bool(frappe.has_permission("Exam Plan", "create"))},
 		"terms": frappe.get_all(
 			"Academic Term", fields=["name", "term_start_date", "term_end_date"], order_by="term_start_date desc"
 		),
@@ -151,6 +156,338 @@ def get_overview(exam_plan):
 	}
 
 
+# ── Workspace: every course's status and next step, the plan's team ──────────
+#
+# A course's status is worked out from the records the steps already write:
+#   Setup      no Evaluation + Grading Schema yet (Course Schema Assignment)
+#   Mapped     schemas set, no complete exam timetable line (Exam Plan > Course Schedules)
+#   Scheduled  in the timetable; marks entry not open yet (no students or no Access Result Settings)
+#   (once marks entry is open or marks exist, the marks decide, timetable or not)
+#   Marking    marks being entered (Student Course Marks, Draft)
+#   Submitted  every student's marks Submitted (or Locked)
+#   Locked     every student's marks Locked
+#   Published  locked, and the plan's results are published (Student Result Publish)
+
+STATUSES = ("Setup", "Mapped", "Scheduled", "Marking", "Submitted", "Locked", "Published")
+
+
+def _schedule_by_course(plan):
+	out = {}
+	for r in plan.course_schedules:
+		if not r.course:
+			continue
+		done = bool(r.exam_date and r.start_time and r.end_time and (r.venue or r.hall))
+		x = out.setdefault(r.course, {"rows": 0, "complete": True, "date": None, "start": "", "session": "", "rooms": []})
+		x["rows"] += 1
+		x["complete"] = x["complete"] and done
+		if r.exam_date and (not x["date"] or str(r.exam_date) < str(x["date"])):
+			x["date"], x["start"], x["session"] = str(r.exam_date), str(r.start_time or "")[:5], r.session or ""
+		room = r.venue or r.hall
+		if room and room not in x["rooms"]:
+			x["rooms"].append(room)
+	return out
+
+
+def _marks_by_course(exam_plan, schema_of):
+	"""Students, entered, submitted, locked per course, with get_marks_progress's
+	rule for "entered" (every assessment of the schema has a mark, or the student
+	is Absent / Detained), in three queries for the whole plan."""
+	rows = frappe.get_all("Student Course Marks", filters={"exam_plan": exam_plan},
+	                      fields=["name", "course", "status", "attendance_status"], limit_page_length=0)
+	if not rows:
+		return {}
+	entries = dict(frappe.db.sql(
+		"""SELECT e.parent, COUNT(DISTINCT CONCAT(e.component, '|', e.assessment_type))
+		   FROM `tabStudent Marks Entry` e
+		   JOIN `tabStudent Course Marks` m ON m.name = e.parent
+		   WHERE m.exam_plan = %s GROUP BY e.parent""",
+		(exam_plan,),
+	))
+	schemas = [s for s in set(schema_of.values()) if s]
+	keys = {}
+	for k in frappe.get_all("Schema Assessment Config", filters={"parenttype": "Evaluation Schema", "parent": ["in", schemas or [""]]},
+	                        fields=["parent"]):
+		keys[k.parent] = keys.get(k.parent, 0) + 1
+	out = {}
+	for m in rows:
+		x = out.setdefault(m.course, {"students": 0, "entered": 0, "submitted": 0, "locked": 0, "absent": 0, "detained": 0})
+		need = keys.get(schema_of.get(m.course), 0)
+		x["students"] += 1
+		if need and (entries.get(m.name, 0) >= need or m.attendance_status in ("Detained", "Absent")):
+			x["entered"] += 1
+		if m.status == "Submitted":
+			x["submitted"] += 1
+		elif m.status == "Locked":
+			x["locked"] += 1
+		if m.attendance_status == "Absent":
+			x["absent"] += 1
+		elif m.attendance_status == "Detained":
+			x["detained"] += 1
+	return out
+
+
+def _course_state(c, published_all, all_locked, results_made):
+	"""(status, next) for one course; next = {kind, label, go} where kind is
+	action (someone in the office must do it), ready (can be done now),
+	wait (evaluators or other courses) or done; go is the planner section."""
+	m, now = c["marks"], now_datetime()
+	n = m["students"]
+	if not (c["evaluation_schema"] and c["grade_schema"]):
+		return "Setup", {"kind": "action", "label": _("Set the Evaluation and Grading Schema"), "go": "plan"}
+	# once marking has started the marks decide (a course may have no written exam in the timetable)
+	started = n and (c["access"] or m["entered"] or m["submitted"] or m["locked"])
+	if not started:
+		if not c["exam"] or not c["exam"]["complete"]:
+			return "Mapped", {"kind": "action", "label": _("Add it to the exam timetable"), "go": "timetable"}
+		if not n:
+			return "Scheduled", {"kind": "action", "label": _("No students yet: they come from the course's Classes"), "go": "students"}
+		return "Scheduled", {"kind": "action", "label": _("Open marks entry (Marks entry access)"), "go": "students"}
+	if m["locked"] >= n:
+		if published_all:
+			return "Published", {"kind": "done", "label": _("Results published"), "go": "results"}
+		if not all_locked:
+			return "Locked", {"kind": "wait", "label": _("Waiting for the other courses to be locked"), "go": "results"}
+		if not results_made:
+			return "Locked", {"kind": "ready", "label": _("Generate term results"), "go": "results"}
+		return "Locked", {"kind": "ready", "label": _("Publish results"), "go": "results"}
+	if m["submitted"] + m["locked"] >= n:
+		return "Submitted", {"kind": "ready", "label": _("Lock the marks"), "go": "course"}
+	if m["entered"] >= n:
+		return "Marking", {"kind": "ready", "label": _("Submit the marks"), "go": "course"}
+	deadline = c["access"] and c["access"].get("edit_deadline")
+	if deadline and get_datetime(deadline) < now:
+		return "Marking", {"kind": "action", "label": _("Marks deadline passed: {0} of {1} entered").format(m["entered"], n), "go": "course"}
+	return "Marking", {"kind": "wait", "label": _("Evaluators entering marks: {0} of {1}").format(m["entered"], n), "go": "course"}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_workspace(exam_plan: str) -> dict:
+	"""Everything the planner's header, Overview and Courses show for one plan."""
+	_check_access()
+	plan_access.check_plan_access(exam_plan)
+	if not frappe.db.exists("Exam Plan", exam_plan):
+		frappe.throw(_("Exam Plan {0} not found.").format(frappe.bold(exam_plan)), frappe.DoesNotExistError)
+	overview = get_overview(exam_plan)
+	plan = frappe.get_doc("Exam Plan", exam_plan)
+
+	taught = {r["course"]: r for r in plan_api.get_courses_for_plan(exam_plan)}
+	mapped = _mapped(exam_plan)
+	names = dict(frappe.get_all("Course", filters={"name": ["in", list(set(taught) | set(mapped)) or [""]]},
+	                            fields=["name", "course_name"], as_list=True))
+	schedule = _schedule_by_course(plan)
+	schema_of = {c: r.evaluation_schema for c, r in mapped.items()}
+	marks = _marks_by_course(exam_plan, schema_of)
+	access_rows = {a.course: a for a in frappe.get_all("Access Result Settings", filters={"exam_plan": exam_plan},
+	                                                    fields=["course", "status", "edit_access", "edit_deadline"])}
+	counts = overview["counts"]
+	results_made = bool(counts["results"])
+	published_all = results_made and counts["published"] == counts["results"]
+
+	programmes_of = _programmes_by_course(plan.term)
+	empty = {"students": 0, "entered": 0, "submitted": 0, "locked": 0, "absent": 0, "detained": 0}
+	courses = []
+	for course in sorted(set(taught) | set(mapped), key=lambda c: (names.get(c) or c).lower()):
+		t, a = taught.get(course, {}), mapped.get(course)
+		courses.append({
+			"course": course,
+			"course_name": names.get(course) or t.get("course_name") or course,
+			"course_code": t.get("course_code") or "",
+			"programmes": programmes_of.get(course, []),
+			"taught": course in taught,
+			"enrolled": t.get("enrolled_students") or 0,
+			"evaluation_schema": (a and a.evaluation_schema) or "",
+			"grade_schema": (a and a.grade_schema) or "",
+			"exam": schedule.get(course),
+			"marks": marks.get(course, empty),
+			"access": access_rows.get(course),
+		})
+	# "every course locked" is about the whole plan (term GPA), so it is worked out before
+	# a member limited to some programmes gets only their courses
+	all_locked = bool(courses) and all(c["marks"]["students"] and c["marks"]["locked"] >= c["marks"]["students"] for c in courses)
+	for c in courses:
+		c["status"], c["next"] = _course_state(c, published_all, all_locked, results_made)
+	allowed = plan_access.course_scope(exam_plan)
+	if allowed is not None:
+		courses = [c for c in courses if c["course"] in allowed]
+		overview["counts"]["students"] = sum(c["marks"]["students"] for c in courses)
+
+	return {
+		"overview": overview,
+		"statuses": STATUSES,
+		"courses": courses,
+		"timetable_published": cint(plan.timetable_published),
+		"team": [
+			{"user": r.user, "full_name": r.full_name or r.user, "access": r.access or plan_access.READ_WRITE,
+			 "programmes": plan_access.parse_programmes(r.programmes)}
+			for r in plan.get("team") or []
+		],
+		"programme_options": sorted({p for ps in programmes_of.values() for p in ps}),
+		"access": plan_access.access_flags(exam_plan),
+	}
+
+
+def _programmes_by_course(term):
+	"""Programmes of the Classes teaching each course in the term (a list: names contain commas)."""
+	out = {}
+	if not term:
+		return out
+	for r in frappe.get_all("Classes", filters={"academic_term": term, "programme": ["is", "set"]},
+	                        fields=["course", "programme"], distinct=True, order_by="programme asc"):
+		if r.course and r.programme not in out.setdefault(r.course, []):
+			out[r.course].append(r.programme)
+	return out
+
+
+@frappe.whitelist(methods=["GET"])
+def search_users(exam_plan: str, txt: str = "") -> list:
+	"""Active desk users to add to the plan's team (for people who may change the team;
+	the User list itself is usually not readable for exam staff)."""
+	_check_access()
+	plan_access.check_plan_access(exam_plan)
+	if not plan_access.can_edit_team(exam_plan):
+		frappe.throw(_("You can't change the team of this exam plan."), frappe.PermissionError)
+	txt = (txt or "").strip()[:100]
+	like = f"%{txt}%"
+	return frappe.get_all(
+		"User",
+		filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]},
+		or_filters=[["name", "like", like], ["full_name", "like", like]] if txt else None,
+		fields=["name", "full_name"],
+		order_by="full_name asc",
+		limit=20,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def save_team(exam_plan: str, members: str | list) -> list:
+	"""Replace the plan's team (Exam Plan > Team).
+	members: [{"user", "access": "Read & write" | "Read only", "programmes": [..] (empty = all)}]"""
+	_check_access()
+	plan_access.check_plan_access(exam_plan)
+	members = _load(members, [])
+	if not isinstance(members, list) or not all(isinstance(m, dict) and isinstance(m.get("user"), str) and m["user"].strip() for m in members):
+		frappe.throw(_("Send the team as a list of people."))
+	if len(members) > 200:
+		frappe.throw(_("A team can have at most 200 people."))
+	if not plan_access.can_edit_team(exam_plan):
+		frappe.throw(_("You can't change the team of this exam plan."), frappe.PermissionError)
+	doc = frappe.get_doc("Exam Plan", exam_plan)
+	full_names = {r.user: r.full_name for r in doc.get("team") or []}
+	doc.set("team", [])
+	seen = set()
+	for m in members:
+		user = m["user"].strip()
+		if user in seen:
+			continue
+		seen.add(user)
+		programmes = m.get("programmes") or []
+		if not isinstance(programmes, list) or not all(isinstance(p, str) for p in programmes):
+			frappe.throw(_("Programmes for {0} must be a list.").format(frappe.bold(user)))
+		doc.append("team", {
+			"user": user, "full_name": full_names.get(user),
+			"access": m.get("access") or plan_access.READ_WRITE,
+			"programmes": "\n".join(plan_access.parse_programmes(programmes)),
+		})
+	doc.check_permission("write")
+	doc.flags.team_only = True   # Exam Plan.validate: only the team rules run (validate_team checks who may edit)
+	doc.save(ignore_version=False)   # the Version row is the team's change log (get_team_log), so never skip it
+	return [{"user": r.user, "full_name": r.full_name or r.user, "access": r.access,
+	         "programmes": plan_access.parse_programmes(r.programmes)} for r in doc.team]
+
+
+@frappe.whitelist(methods=["GET"])
+def get_team_log(exam_plan: str, start: int = 0, page_length: int = 20) -> dict:
+	"""Who changed the plan's team and how, newest first.
+	Built from the Exam Plan's Version history (track_changes): Save team replaces every
+	row, so rows are matched by user to tell added, removed and changed people apart."""
+	_check_access()
+	plan_access.check_plan_access(exam_plan)
+	if not frappe.db.exists("Exam Plan", exam_plan):
+		frappe.throw(_("Exam Plan {0} not found.").format(frappe.bold(exam_plan)), frappe.DoesNotExistError)
+	start, page_length = max(cint(start), 0), min(max(cint(page_length), 1), 50)
+	# internal read after the plan check above (Version itself is readable only by System Managers);
+	# the LIKE skips versions that only touched the timetable
+	versions = frappe.get_all(
+		"Version",
+		filters={"ref_doctype": "Exam Plan", "docname": exam_plan, "data": ["like", '%["team"%']},
+		fields=["name", "owner", "creation", "data"],
+		order_by="creation desc",
+		offset=start,
+		limit=page_length + 1,
+	)
+	has_more = len(versions) > page_length
+	entries = []
+	for v in versions[:page_length]:
+		changes = _team_changes(v.data)
+		if changes:
+			entries.append({"name": v.name, "by": v.owner, "on": v.creation, "changes": changes})
+	created = None
+	if not has_more:   # the oldest page ends with the plan's creation
+		created = frappe.db.get_value("Exam Plan", exam_plan, ["owner", "creation"], as_dict=True)
+	users = {e["by"] for e in entries} | ({created.owner} if created else set())
+	names = dict(frappe.get_all("User", filters={"name": ["in", list(users) or [""]]}, fields=["name", "full_name"], as_list=True))
+	for e in entries:
+		e["by_name"] = names.get(e["by"]) or e["by"]
+	return {
+		"entries": entries,
+		"has_more": has_more,
+		"next_start": start + page_length,
+		"created": created and {"by": created.owner, "by_name": names.get(created.owner) or created.owner, "on": created.creation},
+	}
+
+
+def _team_changes(data):
+	"""Team rows a Version added, removed or changed, as one line per person."""
+	try:
+		diff = json.loads(data or "{}")
+	except ValueError:
+		return []
+	if not isinstance(diff, dict):
+		return []
+
+	def rows(key):
+		out = {}
+		for item in diff.get(key) or []:
+			if isinstance(item, list | tuple) and len(item) == 2 and item[0] == "team" and isinstance(item[1], dict) and item[1].get("user"):
+				out[item[1]["user"]] = item[1]
+		return out
+
+	def state(row):
+		return {"access": row.get("access") or plan_access.READ_WRITE, "programmes": plan_access.parse_programmes(row.get("programmes"))}
+
+	removed, added = rows("removed"), rows("added")
+	changes = []
+	for user, row in added.items():
+		new = state(row)
+		if user not in removed:
+			changes.append({"kind": "added", "user": user, "full_name": row.get("full_name") or user, **new})
+			continue
+		old = state(removed[user])
+		if old != new:
+			changes.append({"kind": "changed", "user": user, "full_name": row.get("full_name") or user, **new,
+			                "old_access": old["access"], "old_programmes": old["programmes"]})
+	for user, row in removed.items():
+		if user not in added:
+			changes.append({"kind": "removed", "user": user, "full_name": row.get("full_name") or user, **state(row)})
+	# rows edited in place on the Exam Plan form
+	for item in diff.get("row_changed") or []:
+		if not (isinstance(item, list | tuple) and len(item) == 4 and item[0] == "team"):
+			continue
+		row = frappe.db.get_value("Exam Plan Member", item[2], ["user", "full_name", "access", "programmes"], as_dict=True)
+		fields = {f[0]: f for f in item[3] if isinstance(f, list | tuple) and len(f) == 3}
+		if not row or not ({"access", "programmes", "user"} & set(fields)):
+			continue
+		# the diff holds the values of that save; fields it doesn't name kept their value
+		new = state({"access": fields["access"][2] if "access" in fields else row.access,
+		             "programmes": fields["programmes"][2] if "programmes" in fields else row.programmes})
+		old_access = fields["access"][1] if "access" in fields else new["access"]
+		old_programmes = plan_access.parse_programmes(fields["programmes"][1]) if "programmes" in fields else new["programmes"]
+		changes.append({"kind": "changed", "user": row.user, "full_name": row.full_name or row.user, **new,
+		                "old_access": old_access or plan_access.READ_WRITE, "old_programmes": old_programmes})
+	order = {"added": 0, "changed": 1, "removed": 2}
+	return sorted(changes, key=lambda c: (order[c["kind"]], (c["full_name"] or "").lower()))
+
+
 # ── 1. Plan & courses ──────────────────────────────────────────────────────────
 
 @frappe.whitelist()
@@ -160,7 +497,7 @@ def get_mapping(exam_plan):
 	Settings defaults."""
 	_check_access()
 	settings = frappe.get_cached_doc("Examination Settings")
-	rows = plan_api.get_courses_for_plan(exam_plan)
+	rows = _in_scope(exam_plan, plan_api.get_courses_for_plan(exam_plan))
 	for r in rows:
 		if r.get("assignment_name") and r.get("evaluation_schema") and r.get("grade_schema"):
 			r["source"] = "saved"
@@ -245,7 +582,7 @@ def get_timetable(exam_plan):
 		"SELECT DISTINCT programme FROM `tabClasses` WHERE academic_term = %s AND IFNULL(programme, '') != '' ORDER BY programme",
 		plan.term,
 	) if plan.term else []
-	return {
+	out = {
 		"rows": rows,
 		"check": check_exam_schedule(plan),
 		"published": cint(plan.timetable_published),
@@ -255,6 +592,34 @@ def get_timetable(exam_plan):
 		"programmes": programmes,
 		"courses": [{"name": c, "course_name": names.get(c, c)} for c in mapped],
 	}
+	return _timetable_in_scope(exam_plan, out)
+
+
+def _in_scope(exam_plan, rows, key="course"):
+	"""Only the rows of courses the session user works on (team programmes)."""
+	allowed = plan_access.course_scope(exam_plan)
+	return rows if allowed is None else [r for r in rows if r.get(key) in allowed]
+
+
+def _timetable_in_scope(exam_plan, out):
+	"""get_timetable for a member limited to some programmes: their courses' lines
+	(lines without a course are left out), the checks on those lines renumbered,
+	and their programmes' assessment schedules."""
+	allowed = plan_access.course_scope(exam_plan)
+	if allowed is None:
+		return out
+	programmes = set(plan_access.plan_scope(exam_plan).programmes)
+	keep = [i for i, r in enumerate(out["rows"]) if r.get("course") in allowed]
+	new_no = {old + 1: new + 1 for new, old in enumerate(keep)}
+	out["rows"] = [out["rows"][i] for i in keep]
+	out["check"] = {
+		k: [dict(x, row=new_no[x["row"]]) for x in out["check"].get(k, []) if x.get("row") in new_no]
+		for k in ("errors", "warnings")
+	}
+	out["assessment_schedules"] = [a for a in out["assessment_schedules"] if a.programme in programmes]
+	out["programmes"] = [p for p in out["programmes"] if p in programmes]
+	out["courses"] = [c for c in out["courses"] if c["name"] in allowed]
+	return out
 
 
 def _sheet_row(r, names):
@@ -643,7 +1008,10 @@ def get_students(exam_plan):
 
 	term = frappe.db.get_value("Exam Plan", exam_plan, "term")
 	out = []
+	allowed = plan_access.course_scope(exam_plan)
 	for course in _mapped(exam_plan):
+		if allowed is not None and course not in allowed:
+			continue
 		marks = frappe.get_all("Student Course Marks", filters={"exam_plan": exam_plan, "course": course},
 		                       fields=["attendance_status", "manually_added"])
 		out.append({
@@ -700,7 +1068,10 @@ def _faculty_label(faculty):
 def get_marks_progress(exam_plan):
 	_check_access()
 	out = []
+	allowed = plan_access.course_scope(exam_plan)
 	for course, csa in _mapped(exam_plan).items():
+		if allowed is not None and course not in allowed:
+			continue
 		keys = frappe.get_all("Schema Assessment Config", filters={"parent": csa.evaluation_schema, "parenttype": "Evaluation Schema"},
 		                      fields=["component", "assessment_type"]) if csa.evaluation_schema else []
 		marks = frappe.get_all("Student Course Marks", filters={"exam_plan": exam_plan, "course": course},

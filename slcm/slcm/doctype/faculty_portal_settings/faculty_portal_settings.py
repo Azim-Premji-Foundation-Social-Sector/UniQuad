@@ -119,6 +119,7 @@ _FONT_CSS = {
 }
 
 _FONT_GOOGLE_URL = {
+    "Poppins":      "https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap",
     "Inter":        "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap",
     "Roboto":       "https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap",
     "Merriweather": "https://fonts.googleapis.com/css2?family=Merriweather:wght@300;400;700;900&display=swap",

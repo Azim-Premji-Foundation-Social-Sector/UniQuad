@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 
 from slcm.slcm.page.examination_planner import examination_planner as planner
+from slcm.slcm.utils import exam_plan_access as access
 
 PAID = ["Paid", "Captured", "Authorized"]
 
@@ -25,12 +26,19 @@ def _child_count(doctype, plan_filter):
 @frappe.whitelist()
 def get_dashboard(exam_plan=None):
 	planner._check_access()
-	plans = frappe.get_all("Exam Plan", fields=["name", "exam_name", "term", "status"], order_by="creation desc")
+	plans = frappe.get_all("Exam Plan", filters=access.scope_plan_filters(), fields=["name", "exam_name", "term", "status"],
+	                       order_by="creation desc")
 	if exam_plan and exam_plan not in {p.name for p in plans}:
 		exam_plan = None
-	f = {"exam_plan": exam_plan} if exam_plan else {}
+	if exam_plan:
+		f, plan_f = {"exam_plan": exam_plan}, {"name": exam_plan}
+	elif access.sees_all_plans():
+		f, plan_f = {}, {}
+	else:
+		# "All exam plans" = the plans of the user's teams (Exam Planner Access)
+		mine = ["in", [p.name for p in plans] or ["__no_plan__"]]
+		f, plan_f = {"exam_plan": mine}, {"name": mine}
 	failed_grades = frappe.get_all("Grading Schema Component", filters={"failed": 1}, pluck="grade", distinct=True) or ["__none__"]
-	plan_f = {"name": exam_plan} if exam_plan else {}
 
 	groups = [
 		{"title": _("Setup"), "note": _("shared by every exam plan"), "cards": [
