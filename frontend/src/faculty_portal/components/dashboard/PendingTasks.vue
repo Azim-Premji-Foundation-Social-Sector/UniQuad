@@ -5,7 +5,7 @@
 		<template #actions>
 			<RouterLink :to="{ name: 'attendance', query: { pending: 'all' } }" class="text-sm-medium text-fp-accent hover:underline">View all →</RouterLink>
 		</template>
-		<div class="grid gap-2.5 md:grid-cols-2">
+		<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-2.5">
 			<RouterLink
 				v-for="t in TASKS"
 				:key="t.key"
@@ -18,7 +18,7 @@
 				</span>
 				<span class="min-w-0 flex-1">
 					<span class="block text-sm-semibold text-ink-gray-9">{{ t.title }}</span>
-					<span class="block truncate text-xs text-ink-gray-5">{{ counts[t.key] ? t.sub : "All caught up" }}</span>
+					<span class="line-clamp-2 block text-xs text-ink-gray-5">{{ counts[t.key] ? t.sub : "All caught up" }}</span>
 				</span>
 				<span v-if="counts[t.key]" class="flex shrink-0 items-center gap-0.5 rounded-full bg-fp-accent px-2.5 py-0.5 text-xs-semibold text-fp-on-accent">
 					{{ counts[t.key] }}<span class="lucide-chevron-right size-3.5" aria-hidden="true" />

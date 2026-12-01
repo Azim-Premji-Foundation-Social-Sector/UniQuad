@@ -13,7 +13,7 @@
 			title="No sessions scheduled today"
 			description="Your schedule is clear for today."
 		/>
-		<div v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+		<div v-else class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))]">
 			<div v-for="c in courses" :key="c.class_name" class="fp-radius-sm flex flex-col gap-2.5 border border-fp-border bg-surface-gray-1 p-3.5">
 				<div class="flex items-start justify-between gap-2">
 					<p class="min-w-0 text-base-semibold text-ink-gray-9" :title="c.course_name">{{ c.course_name }}</p>

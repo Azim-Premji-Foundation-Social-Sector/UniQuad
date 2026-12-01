@@ -9,6 +9,27 @@
 			<Button size="sm" icon-left="lucide-download" label="Export CSV" :disabled="!shown.length" @click="exportCsv" />
 		</div>
 		<EmptyState v-if="!shown.length" compact icon="lucide-inbox" title="No records found." />
+		<!-- Phones: one card per session -->
+		<ul v-else-if="phone" class="mt-3 max-h-[60vh] space-y-2 overflow-y-auto">
+			<li v-for="r in shown" :key="r.name">
+				<button type="button" class="w-full space-y-1.5 rounded-5 border border-fp-border p-3 text-left hover:bg-surface-gray-1" @click="$emit('open', r.row)">
+					<div class="flex items-start justify-between gap-2">
+						<span class="min-w-0 text-sm-semibold text-ink-gray-9">{{ r.course }}</span>
+						<StatusBadge :status="r.status" :tone="SESSION_STATUS[r.status]?.tone || 'neutral'" :icon="false" />
+					</div>
+					<div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-gray-6">
+						<span class="inline-flex items-center gap-1"><span class="lucide-calendar size-3.5" aria-hidden="true" />{{ r.date }}</span>
+						<span class="inline-flex items-center gap-1"><span class="lucide-clock size-3.5" aria-hidden="true" />{{ r.time }}</span>
+						<span v-if="r.venue" class="inline-flex items-center gap-1"><span class="lucide-map-pin size-3.5" aria-hidden="true" />{{ r.venue }}</span>
+					</div>
+					<div class="flex flex-wrap gap-x-3 text-xs text-ink-gray-6">
+						<span>{{ r.type }}</span>
+						<span>{{ r.present }} / {{ r.students }} present</span>
+						<span v-if="r.row.marked" class="font-semibold" :class="TONE_TEXT[attendanceBand(r.pct).tone]">{{ r.pct }}%</span>
+					</div>
+				</button>
+			</li>
+		</ul>
 		<div v-else class="fp-scroll-x mt-3 max-h-[55vh] overflow-y-auto">
 			<table class="w-full min-w-[820px] text-left text-sm">
 				<thead class="sticky top-0 bg-surface-elevation-1">
@@ -41,7 +62,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { Button, Dialog, TextInput } from "frappe-ui";
 import EmptyState from "../common/EmptyState.vue";
 import StatusBadge from "../common/StatusBadge.vue";
@@ -66,6 +87,13 @@ const COLUMNS = [
 	{ key: "status", label: "Status" },
 ];
 const title = computed(() => TITLES[props.kind] || "Sessions");
+
+// Phones get cards instead of the nine-column table
+const phoneQuery = window.matchMedia("(max-width: 639px)");
+const phone = ref(phoneQuery.matches);
+const onPhone = (e) => (phone.value = e.matches);
+phoneQuery.addEventListener("change", onPhone);
+onBeforeUnmount(() => phoneQuery.removeEventListener("change", onPhone));
 const q = ref("");
 const sortKey = ref("");
 const dir = ref(1);

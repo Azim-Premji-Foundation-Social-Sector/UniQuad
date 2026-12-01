@@ -102,7 +102,8 @@ on the server, so they follow the user to every device. The navbar moon button i
 - **Profile**: details, assigned courses, edit phone / qualification / specialization / experience /
   institution / highlights, change password.
 - **Helpdesk**: the Helpdesk app inside the portal (agents: all tickets, others: their own), following the
-  portal's font and dark mode.
+  portal's font and dark mode. The Helpdesk's own sidebar is hidden on wide screens only; on phones it
+  uses its own phone layout (hiding its "first column" there blanked the page, fixed 2026-12-01).
 
 - **Attendance**: today's sessions, Completed / Marked / Pending / Upcoming tiles with drill-downs (search,
   sort, CSV), term picker, tabs Attendance / Class Participants / OH / **Condonation**, filters (course,
@@ -121,6 +122,13 @@ on the server, so they follow the user to every device. The navbar moon button i
   when allowed), Re-Exam & Improvement (improvement marks capped at the course maximum), and the
   **Assessment Marks** view (1st / 2nd submission per scheduled assessment within its window). Phones get
   one card per student.
+
+Screen sizes: phones (< 768px) get a bottom tab bar (Home, Courses, Attendance, Grades, More → the
+menu drawer), card layouts instead of wide tables (sessions, drill-downs, bookings, grade sheets) and
+the calendar on Day view; tablets (768–1023px) keep the sidebar as icons only, so pages get the width;
+from 1024px the full sidebar (collapsible to icons, remembered per device). Card grids size their
+columns from the space available. Checked at 320, 360, 400, 768, 1024 and 1366px: no sideways scrolling
+and no clipped content on any page or dialog.
 
 Navbar bell: Faculty Announcements plus pending attendance and condonation requests; the sidebar's
 Attendance pill and the dashboard's Attendance Tasks use the same count.

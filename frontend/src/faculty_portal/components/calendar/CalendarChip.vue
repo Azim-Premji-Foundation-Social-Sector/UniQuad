@@ -12,7 +12,7 @@
 			<span class="flex min-w-0 items-center gap-1">
 				<span v-if="statusColor(item)" class="size-2 shrink-0 rounded-full" :style="{ background: statusColor(item) }" aria-hidden="true" />
 				<span v-if="item.kind === 'oh'" class="shrink-0 rounded-1 bg-black/10 px-0.5 text-[9px] font-bold">OH</span>
-				<span v-if="!item.all_day && item.start_time && !block" class="shrink-0 tabular-nums max-sm:hidden">{{ fmt(item.start_time) }}</span>
+				<span v-if="!item.all_day && item.start_time && !block" class="shrink-0 tabular-nums max-xl:hidden">{{ fmt(item.start_time) }}</span>
 				<span class="truncate font-semibold" :class="item.status === 'Cancelled' ? 'line-through opacity-70' : ''">{{ item.title }}</span>
 			</span>
 			<span v-if="block" class="truncate opacity-80">{{ timeLabel(item) }}<template v-if="item.venue"> · {{ item.venue }}</template></span>

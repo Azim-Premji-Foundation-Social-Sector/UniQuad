@@ -29,6 +29,7 @@
 					v-model="d.filters[f.key]"
 					class="w-full min-[480px]:w-44"
 					:options="[{ label: `All ${f.label}`, value: '' }, ...f.options.map((o) => ({ label: o, value: o }))]"
+					:placeholder="`All ${f.label}`"
 					:aria-label="f.label"
 				/>
 				<Button icon-left="lucide-download" label="Export CSV" :disabled="!rows.length" @click="exportCsv" />

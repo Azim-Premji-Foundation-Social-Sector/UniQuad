@@ -9,8 +9,8 @@
 				<div>
 					<span class="mb-1.5 block text-xs text-ink-gray-5">Accent colour</span>
 					<div class="flex items-center gap-2">
-						<input v-model="form.primary_color_override" type="color" class="h-8 w-12 cursor-pointer rounded-3 border border-outline-gray-2 bg-transparent" aria-label="Accent colour" />
-						<span class="font-mono text-sm text-ink-gray-7">{{ form.primary_color_override || "Portal default" }}</span>
+						<input :value="form.primary_color_override || portalColour" type="color" class="h-8 w-12 shrink-0 cursor-pointer rounded-3 border border-outline-gray-2 bg-transparent" aria-label="Accent colour" @input="form.primary_color_override = $event.target.value" />
+						<span class="min-w-0 truncate font-mono text-sm text-ink-gray-7">{{ form.primary_color_override || "Portal default" }}</span>
 						<Button v-if="form.primary_color_override" size="sm" variant="ghost" label="Use portal colour" @click="form.primary_color_override = ''" />
 					</div>
 				</div>
@@ -50,6 +50,8 @@ const panels = [
 ];
 
 const gates = computed(() => session.prefs.gates || {});
+// The admin's Primary Colour (shown on the swatch until the faculty member picks their own)
+const portalColour = computed(() => session.settings.primary_color || "#920c24");
 const form = reactive({});
 const shown = reactive({});
 let saved = "";

@@ -1,7 +1,7 @@
 <template>
 	<!-- The course's scheduled assessments (Exam Assessment Schedule), each with its entry window -->
 	<SectionCard title="Assessments" icon="lucide-clipboard-list" :description="description">
-		<div v-if="a.listLoading.value" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><Skeleton v-for="i in 3" :key="i" class="h-36 rounded-6" /></div>
+		<div v-if="a.listLoading.value" class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))]"><Skeleton v-for="i in 3" :key="i" class="h-36 rounded-6" /></div>
 		<LoadError v-else-if="a.listError.value" compact what="the assessments" :error="a.listError.value" @retry="$emit('retry')" />
 		<EmptyState
 			v-else-if="!items.length"
@@ -10,7 +10,7 @@
 			title="No assessments scheduled"
 			description="The examination office has not added assessments for this course to an Exam Assessment Schedule yet."
 		/>
-		<div v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+		<div v-else class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))]">
 			<button
 				v-for="it in items"
 				:key="it.name"

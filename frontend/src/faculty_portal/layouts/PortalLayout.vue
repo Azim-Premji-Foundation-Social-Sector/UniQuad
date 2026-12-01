@@ -2,8 +2,8 @@
 	<div class="min-h-screen bg-fp-bg">
 		<TopNav :menu-open="menuOpen" @toggle-menu="menuOpen = !menuOpen" />
 		<div class="fp-body">
-			<SideNav :open="menuOpen" :mini="mini" @close="menuOpen = false" @toggle-mini="toggleMini" />
-			<main id="fp-main" class="fp-main min-w-0 pb-16 md:pb-0" :class="mini ? 'fp-main-mini' : ''">
+			<SideNav :open="menuOpen" :mini="compact" :can-expand="!isTablet" @close="menuOpen = false" @toggle-mini="toggleMini" />
+			<main id="fp-main" class="fp-main min-w-0 pb-16 md:pb-0" :class="compact ? 'fp-main-mini' : ''">
 				<div class="fp-main-inner mx-auto max-w-[1440px] pb-14">
 					<PreviewBar v-if="session.isPreview" />
 					<slot />
@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import TopNav from "../components/layout/TopNav.vue";
 import SideNav from "../components/layout/SideNav.vue";
 import MobileTabs from "../components/layout/MobileTabs.vue";
@@ -56,6 +56,14 @@ const isPhone = ref(phoneQuery.matches);
 const onPhoneChange = (e) => (isPhone.value = e.matches);
 phoneQuery.addEventListener("change", onPhoneChange);
 onBeforeUnmount(() => phoneQuery.removeEventListener("change", onPhoneChange));
+
+// Tablets (768–1023px): the full sidebar would leave the page ~500px, so it shows icons only
+const tabletQuery = window.matchMedia("(min-width: 768px) and (max-width: 1023px)");
+const isTablet = ref(tabletQuery.matches);
+const onTabletChange = (e) => (isTablet.value = e.matches);
+tabletQuery.addEventListener("change", onTabletChange);
+onBeforeUnmount(() => tabletQuery.removeEventListener("change", onTabletChange));
+const compact = computed(() => mini.value || isTablet.value);
 
 // Close the phone drawer on Escape
 function onKey(e) {

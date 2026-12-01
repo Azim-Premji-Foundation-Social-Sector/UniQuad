@@ -15,7 +15,7 @@
 		<slot>
 			<div class="truncate text-3xl-bold leading-tight" :class="[empty ? 'text-ink-gray-4' : toneClass]">{{ value }}</div>
 		</slot>
-		<div class="truncate text-sm text-ink-gray-6" :title="sub">{{ sub }}</div>
+		<div class="line-clamp-2 text-sm text-ink-gray-6" :title="sub">{{ sub }}</div>
 	</component>
 </template>
 

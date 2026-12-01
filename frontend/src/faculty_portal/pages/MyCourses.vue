@@ -47,7 +47,7 @@
 						<template #action><Button icon-left="lucide-rotate-ccw" label="Clear filters" @click="clearAll" /></template>
 					</EmptyState>
 				</div>
-				<div v-else-if="view === 'grid'" class="grid fp-gap sm:grid-cols-2 xl:grid-cols-3">
+				<div v-else-if="view === 'grid'" class="grid fp-gap grid-cols-[repeat(auto-fill,minmax(min(100%,290px),1fr))]">
 					<CourseCard v-for="c in rows" :key="c.name" :course="c" @details="details = c" />
 				</div>
 				<CourseTable v-else :rows="rows" @details="(c) => (details = c)" />

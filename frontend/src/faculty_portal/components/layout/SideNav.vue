@@ -81,6 +81,7 @@
 				<span :class="mini ? 'md:sr-only' : ''">Sign out</span>
 			</button>
 			<button
+				v-if="canExpand"
 				type="button"
 				class="fp-nav-item mt-1 hidden w-full items-center gap-2.5 rounded-5 px-3 py-2.5 text-left text-sm-medium md:flex"
 				:class="mini ? 'justify-center px-0' : ''"
@@ -105,6 +106,8 @@ import { confirmSignOut } from "../../composables/useSignOut";
 const props = defineProps({
 	open: { type: Boolean, default: false },
 	mini: { type: Boolean, default: false },
+	// False on tablets, where the sidebar always shows icons only
+	canExpand: { type: Boolean, default: true },
 });
 defineEmits(["close", "toggle-mini"]);
 
