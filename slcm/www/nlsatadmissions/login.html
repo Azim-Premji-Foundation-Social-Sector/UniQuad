@@ -693,11 +693,13 @@ src="https://www.facebook.com/tr?id=1279045953496223&ev=PageView&noscript=1"
         <span class="material-symbols-outlined">person_add</span>
         <span id="lp-reg-label">Register</span>
       </button>
-      <p style="font-size:12px;color:#9ca3af;text-align:center;margin-top:14px;">
-        Already registered?
-        <a href="#login" onclick="event.preventDefault(); lpTab('login');"
-           style="color:var(--primary);font-weight:400;text-decoration:none;">Login</a>
-      </p>
+      <div class="lp-reg-foot">
+        <p>Already registered? <a href="#login" onclick="event.preventDefault(); lpTab('login');">Login</a></p>
+        <button type="button" class="gt-trigger" onclick="guestTicketOpen(this)" aria-haspopup="dialog">
+          <span class="material-symbols-outlined" aria-hidden="true">support_agent</span>
+          <span>Need help? Raise a ticket</span>
+        </button>
+      </div>
     </div>
     {% else %}
     <div id="panel-register-closed" class="lp-admission-closed-msg" style="display: none;">
@@ -1643,6 +1645,8 @@ document.addEventListener('DOMContentLoaded', function() {
   checkHash();
 });
 </script>
+
+{% if show_register_tab %}{% include "slcm/templates/includes/guest_ticket_modal.html" %}{% endif %}
 
 </body>
 </html>
