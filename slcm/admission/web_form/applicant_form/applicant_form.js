@@ -5412,16 +5412,6 @@ function makeInputUppercase() {
 
 	uppercase_fields.forEach(fieldname => {
 		let field = frappe.web_form.get_field(fieldname);
-		if (field && field.$input) {
-			field.$input.css('text-transform', 'uppercase');
-			field.$input.on('input', function() {
-				let start = this.selectionStart;
-				let end = this.selectionEnd;
-				this.value = this.value.toUpperCase();
-				this.setSelectionRange(start, end);
-			});
-		}
-
 		if (field) {
 			frappe.web_form.on(fieldname, (f, value) => {
 				if (value) {
@@ -5434,13 +5424,23 @@ function makeInputUppercase() {
 		}
 	});
 
-	// For child table fields (UG/PG details) which are rendered dynamically
-	$('body').on('input', '[data-fieldname="ug_program"] input, [data-fieldname="college"] input, [data-fieldname="board_uni_ug"] input, [data-fieldname="pg_program"] input, [data-fieldname="collegeuniversity"] input, [data-fieldname="board_uni_pg"] input, [data-fieldname="country"] input', function() {
-		let start = this.selectionStart;
-		let end = this.selectionEnd;
-		this.value = this.value.toUpperCase();
-		this.setSelectionRange(start, end);
-	});
+	// UG / PG table fields are rendered later, so they are matched by selector.
+	const child_uppercase_fields = [
+		"ug_program", "college", "board_uni_ug", "pg_program", "collegeuniversity", "board_uni_pg"
+	];
+	const uppercase_inputs = uppercase_fields.concat(child_uppercase_fields)
+		.map(f => `.web-form [data-fieldname="${f}"] input`).join(', ');
+
+	// Shown in capitals while typing; the value is changed only on "change". Rewriting it on
+	// every keystroke broke mobile keyboards (IME): text came out garbled or blank.
+	$(`<style>${uppercase_inputs} { text-transform: uppercase; }</style>`).appendTo('head');
+	// Capture phase: runs before Frappe's own change handler reads the value.
+	document.addEventListener('change', function (e) {
+		const el = e.target;
+		if (el && el.matches && el.matches(uppercase_inputs) && el.value !== el.value.toUpperCase()) {
+			el.value = el.value.toUpperCase();
+		}
+	}, true);
 
 	const display_uppercase_fields = [
 		"country", "state", "city", "hsc_group", "national_test_name","first_preference","second_preference","third_preference", "x_country", "xii_country"
