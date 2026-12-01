@@ -16,6 +16,7 @@ Users added from the desk with "Send Welcome Email" ticked, and the desk's own
 password reset, are sent by Frappe itself with the System Settings templates.
 """
 
+import inspect
 import re
 
 import frappe
@@ -168,13 +169,21 @@ class AuthEmail:
 			args=self.args,
 			# Email Templates are complete designed emails; Frappe frames only its own files.
 			with_container=not self.template_name,
-			wrapper=None if (self.template_name or self.default_template) else FRAPPE_WRAPPER,
 			now=True,
 			retry=3,
 			redact_message_after_send=True,
+			**self.wrapper_kwargs(),
 		)
 		self.user_doc.flags.email_sent = 1
 		return self.template_name
+
+	def wrapper_kwargs(self) -> dict:
+		"""Frappe's auth email wrapper, only on Frappe versions whose sendmail accepts it."""
+		if self.template_name or self.default_template:
+			return {}
+		if "wrapper" not in inspect.signature(frappe.sendmail).parameters:
+			return {}
+		return {"wrapper": FRAPPE_WRAPPER}
 
 	def pick_template(self) -> None:
 		"""Use the first template that renders; a broken one is logged and skipped."""
