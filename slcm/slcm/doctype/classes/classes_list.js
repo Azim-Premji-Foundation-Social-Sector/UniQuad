@@ -418,18 +418,32 @@ class BulkTimeTableDialog {
 			return;
 		}
 
-		frappe.db
-			.get_list("Classes", {
+		Promise.all([
+			frappe.db.get_list("Classes", {
 				filters: { name: ["in", names] },
-				fields: ["name", "course_name", "course", "section", "group_name", "faculty", "faculty_name", "academic_term"],
+				fields: ["name", "course_name", "course", "section", "group_name", "academic_term"],
 				limit: names.length,
-			})
-			.then((rows) => {
+			}),
+			// Class faculty is a child table: the first one is the default instructor
+			frappe.db.get_list("Class Faculty", {
+				parent: "Classes",
+				filters: { parent: ["in", names], parenttype: "Classes" },
+				fields: ["parent", "faculty", "faculty_name", "idx"],
+				order_by: "idx asc",
+				limit: 0,
+			}),
+		])
+			.then(([rows, faculty_rows]) => {
+				const first_faculty = {};
+				faculty_rows.forEach((f) => {
+					if (!first_faculty[f.parent]) first_faculty[f.parent] = f;
+				});
 				const have = new Set(this.class_names());
 				rows.forEach((c) => {
 					if (have.has(c.name)) return;
-					const instructor = c.faculty ? String(c.faculty) : "";
-					if (instructor && c.faculty_name) frappe.utils.add_link_title("Faculty", instructor, c.faculty_name);
+					const f = first_faculty[c.name];
+					const instructor = f ? String(f.faculty) : "";
+					if (instructor && f.faculty_name) frappe.utils.add_link_title("Faculty", instructor, f.faculty_name);
 					this.classes.push({
 						class_name: c.name,
 						course_name: c.course_name || c.course,

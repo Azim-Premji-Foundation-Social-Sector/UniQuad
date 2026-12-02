@@ -189,14 +189,13 @@ def get_context(context):
 				for co in frappe.get_all(
 					"Classes",
 					filters={"name": ["in", co_names]},
-					fields=["name", "course_name", "faculty", "faculty_name", "credit", "academic_term"],
+					fields=["name", "course_name", "faculty_name", "credit", "academic_term"],
 					ignore_permissions=True,
 				):
 					co_map[co.name] = co
 
 			# Faculty names: the class's faculty, else the course row's own faculty link
-			fac_ids = {co.faculty for co in co_map.values() if co.get("faculty")}
-			fac_ids.update(r.faculty for r in prog_rows if r.get("faculty"))
+			fac_ids = {r.faculty for r in prog_rows if r.get("faculty")}
 			fac_names = {}
 			if fac_ids:
 				for f in frappe.get_all(
@@ -212,8 +211,8 @@ def get_context(context):
 				co = co_map.get(r.class_name) or frappe._dict()
 
 				faculty = []
-				if co.get("faculty"):
-					faculty.append(co.get("faculty_name") or fac_names.get(str(co.faculty)) or co.faculty)
+				if co.get("faculty_name"):
+					faculty.append(co.faculty_name)
 				elif r.get("faculty"):
 					faculty.append(fac_names.get(str(r.faculty)) or r.faculty)
 

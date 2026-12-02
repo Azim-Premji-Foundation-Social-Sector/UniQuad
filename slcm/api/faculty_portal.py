@@ -2,6 +2,7 @@ import datetime
 import json
 
 import frappe
+from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, is_class_faculty
 from slcm.slcm.utils.attendance_lock import (
     assert_session_editable,
     compute_lock_state,
@@ -131,7 +132,7 @@ def get_faculty_notifications():
 def _assert_session_owned_by_faculty(session, faculty_name):
     """Raise PermissionError if the session's class does not belong to this faculty."""
     class_name = session.get("class_name")
-    if class_name and frappe.db.get_value("Classes", class_name, "faculty") != faculty_name:
+    if class_name and not is_class_faculty(class_name, faculty_name):
         frappe.throw("Not permitted", frappe.PermissionError)
 
 
@@ -483,7 +484,7 @@ def save_condonation_recommendation(doc_name, recommendation):
 
     # Verify ownership: the condonation's class must belong to this faculty.
     class_name = doc.get("class_name")
-    if class_name and frappe.db.get_value("Classes", class_name, "faculty") != faculty_name:
+    if class_name and not is_class_faculty(class_name, faculty_name):
         frappe.throw("Not permitted", frappe.PermissionError)
 
     doc.faculty_recommendation = recommendation
@@ -736,7 +737,7 @@ def _active_academic_years():
 def _get_faculty_classes(faculty_name, fields=None, active_only=True):
     """Classes this faculty teaches. With active_only, limited to Active
     academic years (when any year is marked Active)."""
-    filters = {"faculty": faculty_name}
+    filters = {"name": ["in", faculty_class_names(faculty_name) or [""]]}
     if active_only:
         active_ays = _active_academic_years()
         if active_ays:
@@ -787,7 +788,7 @@ def _class_student_count(class_name):
 def _faculty_teaches_course(faculty_name, course, academic_term=None):
     """True if the faculty is the faculty of any Classes for `course`
     (in `academic_term`, when given)."""
-    filters = {"faculty": faculty_name, "course": course}
+    filters = {"name": ["in", faculty_class_names(faculty_name) or [""]], "course": course}
     if academic_term:
         filters["academic_term"] = academic_term
     return bool(frappe.db.exists("Classes", filters))

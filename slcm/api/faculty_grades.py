@@ -68,9 +68,11 @@ def get_faculty_courses(faculty):
 	"""(course, academic_term) pairs this faculty teaches (Classes.faculty),
 	for the course selector — one row per course in a term across the
 	faculty's sections. `classes` lists the faculty's Classes for it."""
+	from slcm.slcm.doctype.classes.class_faculty import faculty_class_names
+
 	classes = frappe.get_all(
 		"Classes",
-		filters={"faculty": faculty},
+		filters={"name": ["in", faculty_class_names(faculty) or [""]]},
 		fields=["name", "course", "course_name", "programme", "academic_term", "academic_year"],
 		order_by="academic_year desc, course_name asc",
 		ignore_permissions=True,

@@ -157,7 +157,7 @@ class TimeTable(Document):
             "Classes",
             self.class_name,
             ["course", "course_name", "programme", "section", "group_name", "class_type",
-             "academic_year", "academic_term", "faculty"],
+             "academic_year", "academic_term"],
             as_dict=True,
         )
         if not cls:
@@ -168,7 +168,9 @@ class TimeTable(Document):
         self.academic_year = cls.academic_year
         self.academic_term = cls.academic_term
         if not self.instructor:
-            self.instructor = cls.faculty
+            from slcm.slcm.doctype.classes.class_faculty import first_class_faculty
+
+            self.instructor = first_class_faculty(self.class_name)
         if not self.title:
             self.title = " - ".join(filter(None, [cls.course_name, cls.section or cls.group_name]))
 

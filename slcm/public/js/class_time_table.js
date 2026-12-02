@@ -204,7 +204,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 					onchange: () => me.on_apply_to_change() },
 				{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1 },
 				{ fieldtype: "Link", fieldname: "instructor", label: __("Faculty"), options: "Faculty", reqd: 1,
-					description: __("Defaults to the class's faculty.") },
+					description: __("Defaults to the class's first faculty; any of its faculty can take the session.") },
 				{ fieldtype: "Link", fieldname: "venue", label: __("Venue"), options: "Venue Master", reqd: 1 },
 				{ fieldtype: "Color", fieldname: "color", label: __("Time Table Color"),
 					description: __("Colour of these classes on the calendars.") },
@@ -1109,7 +1109,6 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 
 	faculty_label(instructor) {
 		if (!instructor) return "";
-		if (instructor === this.cls.faculty && this.cls.faculty_name) return this.cls.faculty_name;
 		return frappe.utils.get_link_title?.("Faculty", instructor) || instructor;
 	}
 

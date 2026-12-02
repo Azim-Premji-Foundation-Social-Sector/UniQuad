@@ -47,11 +47,11 @@ def get_context(context):
             try:
                 co = frappe.db.get_value(
                     "Classes", co_name,
-                    ["course_name", "faculty", "faculty_name", "academic_term"], as_dict=True,
+                    ["course_name", "faculty_name", "academic_term"], as_dict=True,
                 )
                 if co:
                     s["course_display"] = co.course_name or s["course_display"]
-                    s["faculty"] = co.faculty_name or co.faculty or "—"
+                    s["faculty"] = co.faculty_name or "—"
                     if not s["term_name"]:
                         s["term_name"] = co.academic_term or ""
             except Exception:

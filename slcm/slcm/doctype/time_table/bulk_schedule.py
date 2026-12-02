@@ -253,9 +253,14 @@ def build_plan(args):
 		for c in frappe.get_all(
 			"Classes",
 			filters={"name": ["in", class_names]},
-			fields=["name", "course", "course_name", "section", "group_name", "faculty", "academic_term"],
+			fields=["name", "course", "course_name", "section", "group_name", "academic_term"],
 		)
 	}
+	from slcm.slcm.doctype.classes.class_faculty import faculty_by_class
+
+	# The first faculty of a class is the default instructor
+	for name, ids in faculty_by_class(list(class_info)).items():
+		class_info[name].faculty = ids[0]
 	terms = {
 		t.name: t
 		for t in frappe.get_all(

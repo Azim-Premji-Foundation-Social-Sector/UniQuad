@@ -256,9 +256,9 @@ def _get_faculty_for_session_user():
 def _get_faculty_upcoming_schedule_names(faculty_name):
 	"""Upcoming Time Table entries the faculty teaches — as instructor or via
 	a Class assigned to them."""
-	classes = frappe.get_all(
-		"Classes", filters={"faculty": faculty_name}, pluck="name", ignore_permissions=True
-	)
+	from slcm.slcm.doctype.classes.class_faculty import faculty_class_names
+
+	classes = faculty_class_names(faculty_name)
 
 	today = str(frappe.utils.getdate())
 	base_filters = [["schedule_date", ">=", today], ["docstatus", "<", 2]]

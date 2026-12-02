@@ -80,11 +80,10 @@ def get_course_completion_data(filters):
 		SELECT
 			cl.name as class_name,
 			cl.course_name as course_name,
-			CONCAT_WS(' ', f.first_name, f.last_name) as instructor,
+			cl.faculty_name as instructor,
 			c.course_type
 		FROM `tabClasses` cl
 		LEFT JOIN `tabCourse` c ON c.name = cl.course
-		LEFT JOIN `tabFaculty` f ON f.name = cl.faculty
 		WHERE {conditions}
 	""", params, as_dict=True)
 

@@ -9,6 +9,7 @@ from frappe.model.document import Document
 from frappe.model.naming import make_autoname
 from frappe.utils import cint, getdate, now_datetime
 
+from slcm.slcm.doctype.classes.class_faculty import faculty_display_names
 from slcm.slcm.doctype.student_enrollment.student_enrollment import (
 	enrollments_in_year,
 	get_current_logs,
@@ -35,6 +36,7 @@ class Classes(Document):
 		else:
 			self.group_name = None
 		self.validate_term_and_course()
+		self.set_faculty_names()
 		self.validate_duplicate_class()
 		self.validate_students()
 		self.track_student_changes()
@@ -126,6 +128,13 @@ class Classes(Document):
 		duration = cint(frappe.db.get_value("Programme", self.programme, "program_duration"))
 		if cint(self.year_no) < 1 or (duration and cint(self.year_no) > duration):
 			frappe.throw(_("Year must be between 1 and {0} for {1}").format(duration or 1, self.programme))
+
+	def set_faculty_names(self):
+		"""Drop repeated faculty; faculty_name keeps every name for lists and
+		portals that show the class's faculty as text."""
+		seen = set()
+		self.set("faculty", [r for r in self.faculty if r.faculty and not (r.faculty in seen or seen.add(r.faculty))])
+		self.faculty_name = faculty_display_names([r.faculty for r in self.faculty])
 
 	def validate_duplicate_class(self):
 		"""One Section class per course, term and section; one Group class per
@@ -346,7 +355,7 @@ def import_class_students(filename, content):
 def create_classes(data):
 	"""Create one Classes record per course picked, all with the same students.
 
-	data.courses: [{course, faculty, credit}]. A class that already exists for
+	data.courses: [{course, faculty: [Faculty], credit}]. A class that already exists for
 	the course, term and section (or group name) is skipped, not duplicated.
 	"""
 	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
@@ -381,10 +390,17 @@ def create_classes(data):
 			"section": data.section,
 			"group_name": data.group_name,
 			"course": c.course,
-			"faculty": c.faculty,
+			"faculty": [{"faculty": f} for f in _as_list(c.faculty)],
 			"credit": cint(c.credit),
 			"enrolled_students": [{"student_enrollment": s, "status": "Enrolled"} for s in students],
 		})
 		doc.insert()
 		created.append(doc.name)
 	return {"created": created, "skipped": skipped}
+
+
+def _as_list(value):
+	"""Faculty sent as one ID (older callers) or a list of IDs."""
+	if not value:
+		return []
+	return [value] if isinstance(value, str) else [v for v in value if v]

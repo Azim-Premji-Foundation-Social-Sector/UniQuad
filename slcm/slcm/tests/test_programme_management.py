@@ -243,7 +243,7 @@ class ProgrammeManagementTestCase(IntegrationTestCase):
 			"programme": cls.programme,
 			"year_no": 1,
 			"course": course or cls.course,
-			"faculty": cls.faculty,
+			"faculty": [{"faculty": cls.faculty}],
 			"enrolled_students": [{"student_enrollment": e, "status": "Enrolled"} for e in enrollments],
 			**kwargs,
 		}

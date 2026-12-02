@@ -25,6 +25,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from slcm.slcm.doctype.classes.class_faculty import faculty_by_class
 from slcm.slcm.doctype.exam_plan import exam_plan_api as plan_api
 from slcm.slcm.page.examination_result import examination_result as results
 from slcm.slcm.page.examination_result.examination_result import _check_access
@@ -742,7 +743,8 @@ def apply_access(exam_plan, settings):
 		access = results._get_or_create_access(exam_plan, course)
 		if access.evaluators:
 			continue
-		for faculty in frappe.get_all("Classes", filters={"course": course, "academic_term": term}, pluck="faculty", distinct=True):
+		classes = frappe.get_all("Classes", filters={"course": course, "academic_term": term}, pluck="name")
+		for faculty in dict.fromkeys(f for ids in faculty_by_class(classes).values() for f in ids):
 			if faculty:
 				access.append("evaluators", {"evaluator_type": "Class Faculty", "evaluator_doctype": "Faculty",
 				                             "evaluator_name": faculty,

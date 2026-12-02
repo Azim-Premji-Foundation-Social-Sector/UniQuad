@@ -21,6 +21,7 @@ from dateutil.relativedelta import relativedelta
 from frappe import _
 from frappe.utils import cint, flt, formatdate, get_datetime, getdate, now_datetime, to_timedelta
 
+from slcm.slcm.doctype.classes.class_faculty import class_faculty
 from slcm.slcm.doctype.classes.classes import get_class_students
 from slcm.slcm.doctype.time_table.time_table import format_time_12h, get_session_status, publish_bulk_progress
 
@@ -40,11 +41,14 @@ def _get_class(class_name):
 		"Classes",
 		class_name,
 		["name", "class_type", "course", "course_name", "programme", "section", "group_name",
-		 "academic_year", "academic_term", "faculty", "faculty_name"],
+		 "academic_year", "academic_term", "faculty_name"],
 		as_dict=True,
 	)
 	if not cls:
 		frappe.throw(_("Class {0} does not exist.").format(class_name))
+	# All faculty of the class; the first is the default instructor.
+	cls.faculty_list = class_faculty(class_name)
+	cls.faculty = cls.faculty_list[0] if cls.faculty_list else None
 	return cls
 
 

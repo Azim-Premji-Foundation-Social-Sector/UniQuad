@@ -34,10 +34,11 @@ def get_context(context):
 
     try:
         from slcm.api.faculty_portal import _active_academic_years, _class_label
+        from slcm.slcm.doctype.classes.class_faculty import faculty_class_names
 
         raw_classes = frappe.get_all(
             "Classes",
-            filters={"faculty": faculty_name},
+            filters={"name": ["in", faculty_class_names(faculty_name) or [""]]},
             fields=["name", "course", "course_name", "class_type", "section", "group_name",
                     "academic_term", "academic_year", "credit"],
             order_by="academic_year desc, academic_term asc, course_name asc",

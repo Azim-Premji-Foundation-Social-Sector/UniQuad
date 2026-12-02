@@ -8,6 +8,7 @@ from frappe import _
 from frappe.utils import time_diff_in_hours, get_datetime
 
 from slcm.permissions import AAD_ROLES
+from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, first_class_faculty
 from slcm.slcm.utils.attendance_lock import assert_session_editable
 
 
@@ -35,7 +36,7 @@ def get_faculty_context():
 			class_fields = ["name", "course", "course_name", "academic_year", "academic_term", "programme"]
 			primary = frappe.get_all(
 				"Classes",
-				filters={"faculty": faculty_name},
+				filters={"name": ["in", faculty_class_names(faculty_name) or [""]]},
 				fields=class_fields,
 			)
 			seen = {c["name"] for c in primary}
@@ -192,7 +193,7 @@ def mark_attendance(
 
 	office_instructor = None
 	if office_group and class_name:
-		office_instructor = frappe.db.get_value("Classes", class_name, "faculty")
+		office_instructor = first_class_faculty(class_name)
 
 	# ---------------------------------------------------------
 	# Ensure Attendance Session Exists and Update It

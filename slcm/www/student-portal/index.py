@@ -100,13 +100,13 @@ def get_context(context):
                 try:
                     co = frappe.db.get_value(
                         "Classes", co_name,
-                        ["course_name", "faculty", "faculty_name", "credit"],
+                        ["course_name", "faculty_name", "credit"],
                         as_dict=True,
                     )
                     if co:
                         if co.course_name:
                             s["course_display"] = co.course_name
-                        s["faculty"] = co.faculty_name or co.faculty or "—"
+                        s["faculty"] = co.faculty_name or "—"
                         s["credits"] = co.credit or 0
                 except Exception:
                     pass

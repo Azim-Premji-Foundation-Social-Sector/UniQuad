@@ -1212,7 +1212,7 @@ def get_academic_progress(student_name, enrollment_name=None, academic_year=None
         for co in frappe.get_all(
             "Classes",
             filters={"name": ["in", co_names]},
-            fields=["name", "course_name", "faculty", "credit as credit_value"],
+            fields=["name", "course_name", "faculty_name", "credit as credit_value"],
             ignore_permissions=True,
         ):
             co_map[co.name] = co
@@ -1251,7 +1251,7 @@ def get_academic_progress(student_name, enrollment_name=None, academic_year=None
             "course_type": r.course_type or "",
             "course_status": r.status or "Ongoing",
             "credit_value": co.get("credit_value") or r.credits or 0,
-            "faculty": co.get("faculty") or r.faculty or "",
+            "faculty": co.get("faculty_name") or r.faculty or "",
             "grade": r.grade or "",
             "attendance_percentage": att_pct if att_pct is not None else None,
         })

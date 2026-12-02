@@ -137,7 +137,7 @@ def get_context(context):
                     },
                     fields=[
                         "name", "course_name", "course",
-                        "faculty", "credit", "academic_term",
+                        "faculty_name", "credit", "academic_term",
                     ],
                     order_by="academic_term asc, name asc",
                     ignore_permissions=True,
@@ -158,7 +158,7 @@ def get_context(context):
                     for co in frappe.get_all(
                         "Classes",
                         filters={"name": ["in", co_names]},
-                        fields=["name", "course_name", "faculty", "credit as credit_value"],
+                        fields=["name", "course_name", "faculty_name", "credit as credit_value"],
                         ignore_permissions=True,
                     ):
                         co_details[co.name] = co
@@ -169,9 +169,8 @@ def get_context(context):
                     att = att_map.get(co_name) or att_map.get(ec.course) or frappe._dict()
 
                     c_meta = courses_meta.get(ec.course) or {}
-                    fac_id = co.get("faculty")
-                    fac_name = faculty_meta.get(str(fac_id)) if fac_id else "—"
-                    
+                    fac_name = co.get("faculty_name") or "—"
+
                     courses_out.append(_build_course_entry(
                         co_name=co_name,
                         course_id=ec.course or "",
@@ -192,8 +191,7 @@ def get_context(context):
                     att = att_map.get(co_name) or att_map.get(co.course) or frappe._dict()
 
                     c_meta = courses_meta.get(co.course) or {}
-                    fac_id = co.faculty
-                    fac_name = faculty_meta.get(str(fac_id)) if fac_id else "—"
+                    fac_name = co.faculty_name or "—"
 
                     courses_out.append(_build_course_entry(
                         co_name=co_name,

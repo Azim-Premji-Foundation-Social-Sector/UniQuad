@@ -49,13 +49,11 @@ def _get_faculty_name(user):
 
 
 def _get_faculty_classes(faculty_name):
-    """Return list of Classes names this faculty teaches, derived from
-    Classes.faculty and Time Table.instructor."""
-    primary = frappe.get_all(
-        "Classes",
-        filters={"faculty": faculty_name},
-        pluck="name",
-    )
+    """Return list of Classes names this faculty teaches: every class that
+    lists them as faculty, plus those where they are a Time Table instructor."""
+    from slcm.slcm.doctype.classes.class_faculty import faculty_class_names
+
+    primary = faculty_class_names(faculty_name)
     via_timetable = frappe.get_all(
         "Time Table",
         filters={"instructor": faculty_name, "docstatus": ["<", 2]},
