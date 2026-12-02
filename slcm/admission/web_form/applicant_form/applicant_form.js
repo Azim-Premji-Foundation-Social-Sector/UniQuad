@@ -6156,10 +6156,12 @@ frappe.ready(function () {
 	setupShowAllLinkOptions();
 
 	// Frappe Next: validate_section ignores Attach (no .form-control) — patch after web_form exists
+	_slcmKeepFocusedInputOnRefresh();
 	var _attachSecPatchN = 0;
 	var _attachSecTimer = setInterval(function () {
 		patchWebFormValidateSectionForAttach();
-		if ((frappe.web_form && frappe.web_form._slcmValidateSectionAttachPatched) || ++_attachSecPatchN > 100) {
+		_slcmPatchWebFormPageSkip(frappe.web_form);
+		if ((frappe.web_form && frappe.web_form._slcmValidateSectionAttachPatched && frappe.web_form._slcmPageSkipPatched) || ++_attachSecPatchN > 100) {
 			clearInterval(_attachSecTimer);
 		}
 	}, 100);
@@ -6304,19 +6306,7 @@ function _renderStepper(wf) {
 	}
 
 	// ── 5. Update stepper visual state ────────────────────────────────────
-	function slcmEvalDependsOn(condition) {
-		if (!condition) return true;
-		const doc = window.frappe && frappe.web_form && frappe.web_form.doc;
-		if (!doc) return true;
-		if (condition.startsWith('eval:')) {
-			try {
-				return !!eval(condition.substr(5));
-			} catch (e) {
-				return false;
-			}
-		}
-		return !!doc[condition];
-	}
+	const slcmEvalDependsOn = _slcmEvalPageDependsOn;
 
 	function updateStepperUI() {
 		const curr = getCurrentPageIdx();
@@ -6393,16 +6383,18 @@ function _renderStepper(wf) {
 
 		if (targetIdx === currentIdx) return;
 
-		if (targetIdx > currentIdx) {
+		{
 			const skip = _slcmStepperSkipForwardValidation(wf);
-			// Validate every visible step from the current one up to (not including) the target,
-			// like pressing Next repeatedly. Each page is shown before it is checked because
-			// _validateStage ignores fields on hidden pages. Stop on the first incomplete step.
+			// Leaving a step (either direction) needs the current step complete. Going forward also
+			// checks every visible step in between, like pressing Next repeatedly. Each page is shown
+			// before it is checked because _validateStage ignores fields on hidden pages.
+			// Stop on the first incomplete step.
+			const lastToCheck = targetIdx > currentIdx ? targetIdx : currentIdx + 1;
 			let check = { ok: true, missing: [] };
 			let failedIdx = currentIdx;
 			if (!skip) {
 				const stepsArr = window._slcm_wf_steps || [];
-				for (let i = currentIdx; i < targetIdx; i++) {
+				for (let i = currentIdx; i < lastToCheck; i++) {
 					const step = stepsArr.find(function (s) { return s.index === i; });
 					if (i !== currentIdx && step && !slcmEvalDependsOn(step.depends_on)) continue;
 					if (i !== currentIdx) goToWebFormPage(i);
@@ -6442,11 +6434,79 @@ function _renderStepper(wf) {
 					showToast(base, 'error', 6500);
 				}
 			}
-		} else {
-			goToWebFormPage(targetIdx);
-			setTimeout(updateStepperUI, 50);
 		}
 	});
+}
+
+/**
+ * Tab (Page Break) depends_on — the same rule hides the tab in the stepper and makes
+ * Next / Previous skip its page. Evaluated against the web form doc.
+ */
+function _slcmEvalPageDependsOn(condition) {
+	if (!condition) return true;
+	const doc = window.frappe && frappe.web_form && frappe.web_form.doc;
+	if (!doc) return true;
+	if (condition.startsWith('eval:')) {
+		try {
+			// eslint-disable-next-line no-new-func
+			return !!(new Function('doc', 'return (' + condition.slice(5) + ')')(doc));
+		} catch (e) {
+			return false;
+		}
+	}
+	return !!doc[condition];
+}
+
+function _slcmPageHiddenByTab(idx) {
+	const step = (window._slcm_wf_steps || []).find(function (s) { return s.index === idx; });
+	return !!(step && !_slcmEvalPageDependsOn(step.depends_on));
+}
+
+/**
+ * Frappe's Next / Previous skip a page only when it has no visible control, so a page whose
+ * tab is hidden (e.g. Reservations for foreign nationals) still opened when any of its controls
+ * was showing. Also skip pages whose tab depends_on is false.
+ */
+function _slcmPatchWebFormPageSkip(wf) {
+	if (!wf || wf._slcmPageSkipPatched || typeof wf.is_next_section_empty !== 'function') return false;
+	wf._slcmPageSkipPatched = true;
+	const origNext = wf.is_next_section_empty;
+	const origPrev = wf.is_previous_section_empty;
+	wf.is_next_section_empty = function (section) {
+		return _slcmPageHiddenByTab(section + 1) || origNext.apply(this, arguments);
+	};
+	wf.is_previous_section_empty = function (section) {
+		return _slcmPageHiddenByTab(section - 1) || origPrev.apply(this, arguments);
+	};
+	return true;
+}
+
+/**
+ * Frappe re-renders a field from its stored value whenever dependencies refresh — which any
+ * other field's change triggers (including our own set_value calls after load / Save Draft).
+ * The field being typed in stores its value only on blur, so a clear or a half-typed value
+ * was overwritten and "came back". Keep what the applicant is typing in the focused input.
+ */
+function _slcmKeepFocusedInputOnRefresh() {
+	const proto = frappe.ui && frappe.ui.form && frappe.ui.form.ControlInput && frappe.ui.form.ControlInput.prototype;
+	if (!proto || proto._slcmKeepFocusedPatched) return;
+	proto._slcmKeepFocusedPatched = true;
+	const origRefreshInput = proto.refresh_input;
+	proto.refresh_input = function () {
+		const el = this.$input && this.$input[0];
+		if (!el || el !== document.activeElement || !('value' in el)) {
+			return origRefreshInput.apply(this, arguments);
+		}
+		const typed = el.value;
+		const start = el.selectionStart;
+		const end = el.selectionEnd;
+		const out = origRefreshInput.apply(this, arguments);
+		if (el.value !== typed) {
+			el.value = typed;
+			try { el.setSelectionRange(start, end); } catch (e) { /* not a text input */ }
+		}
+		return out;
+	};
 }
 
 
