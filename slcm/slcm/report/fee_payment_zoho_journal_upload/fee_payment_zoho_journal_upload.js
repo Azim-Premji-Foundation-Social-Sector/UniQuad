@@ -48,7 +48,15 @@ frappe.query_reports["Fee Payment Zoho Journal Upload"] = {
 			fieldname: "fee_source",
 			label: __("Fee Source"),
 			fieldtype: "Select",
-			options: ["", "Student Fee", "Application Fee", "Regular Application Fee", "PACE Application Fee"],
+			options: [
+				"",
+				"Student Fee",
+				"Application Fee",
+				"Regular Application Fee",
+				"PACE Application Fee",
+				"PACE Course Fee",
+				"Admission Fee"
+			],
 			default: ""
 		},
 		{
