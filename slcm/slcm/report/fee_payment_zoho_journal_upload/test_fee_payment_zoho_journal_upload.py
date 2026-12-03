@@ -3,6 +3,7 @@
 
 from datetime import datetime, timezone
 import json
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -165,6 +166,23 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		self.assertEqual(mock_get.call_count, 2)
 		self.assertIn("/v1/settlements/recon/combined", mock_get.call_args_list[1].args[0])
 		self.assertEqual(mock_get.call_args_list[1].kwargs["params"], {"year": 2024, "month": 2, "count": 1000, "skip": 0})
+
+	def test_report_runs_as_standard_script_report(self):
+		report_json = Path(__file__).with_name("fee_payment_zoho_journal_upload.json")
+		meta = json.loads(report_json.read_text(encoding="utf-8"))
+		self.assertEqual(meta.get("is_standard"), "Yes")
+		self.assertEqual(meta.get("report_type"), "Script Report")
+
+		from frappe.desk.query_report import run as run_query_report
+
+		with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=([], [])):
+			result = run_query_report(
+				"Fee Payment Zoho Journal Upload",
+				filters={"from_date": self.date_str, "to_date": self.date_str, "export_mode": "Student Level"},
+				ignore_prepared_report=True,
+			)
+		self.assertIn("columns", result)
+		self.assertIn("result", result)
 
 	def _assert_balanced(self, rows):
 		debits = sum(flt(r.get("debit") or 0) for r in rows)
