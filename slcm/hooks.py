@@ -19,6 +19,8 @@ after_migrate = [
     "slcm.erpnext_bridge.install.after_migrate",
     "slcm.slcm.doctype.site_domain_settings.site_domain_settings.sync_after_migrate",
     "slcm.setup.nlsiu_admin_role.sync",
+    # Portal notifications: Notification Log fields and indexes, categories, VAPID keys
+    "slcm.notifications.setup.after_migrate",
 ]
 after_app_install = "slcm.erpnext_bridge.install.after_app_install"
 before_app_uninstall = "slcm.erpnext_bridge.install.before_app_uninstall"
@@ -172,6 +174,8 @@ fixtures = [
                 "Applicant", "Interview Staff Member", "Merit Admin", "Scholarship Admin",
                 # --- Parent Portal ---
                 "slcm_parent",
+                # --- Portal notifications (Portal Push Message, categories, devices) ---
+                "slcm_Notification Manager",
                 # --- Academic Affairs (Academics desktop) ---
                 "AAD", "AAD Staff",
                 # Additional roles
@@ -448,11 +452,17 @@ doc_events = {
     "Access Log": {"after_insert": "slcm.utils.activity_log.on_access_log"},
     # ERPNext accounting bridge: only queues a background posting after commit, never raises,
     # and does nothing unless ERPNext is installed and posting is enabled.
+    # Portal notifications (slcm/notifications/events.py): never block the save they follow
+    "Student Attendance": {"on_update": "slcm.notifications.events.on_student_attendance"},
+    "Student Attendance Condonation": {"on_submit": "slcm.notifications.events.on_condonation_submit"},
+    "Student Announcement": {"on_update": "slcm.notifications.events.on_student_announcement"},
+    "Faculty Announcement": {"on_update": "slcm.notifications.events.on_faculty_announcement"},
     "Fee Payment": {
         "on_submit": [
             "slcm.erpnext_bridge.sync.enqueue_sync",
             # SLCM Payment Request for online (gateway) payments
             "slcm.slcm.fee.payment_ledger.on_fee_payment",
+            "slcm.notifications.events.on_fee_payment_submit",
         ],
         "on_cancel": [
             "slcm.erpnext_bridge.sync.enqueue_sync",
@@ -751,7 +761,15 @@ after_request = ["slcm.utils.activity_log.after_request"]
 
 default_log_clearing_doctypes = {
     "User Activity Log": 365,  # days to retain; change in Log Settings
+    "Portal Push Delivery Log": 30,
 }
+
+# Portal notification categories never send Frappe's own "new notification" email: email
+# reminders already exist where they're needed, and portal users have no Notification Settings
+# (Frappe treats that as "email everything").
+from slcm.notifications.constants import CATEGORY_NAMES as _PORTAL_CATEGORIES
+
+notification_skip_email_types = list(_PORTAL_CATEGORIES)
 
 # Translation
 # ------------
@@ -782,7 +800,11 @@ scheduler_events = {
         "*/5 * * * *": [
             "slcm.api.helpdesk_escalation.run_sla_escalation",
             # Time Table sessions whose end time has passed -> Completed
-            "slcm.slcm.doctype.time_table.time_table.mark_completed_sessions"
+            "slcm.slcm.doctype.time_table.time_table.mark_completed_sessions",
+            # Portal notifications: retries, scheduled Portal Push Messages, delivery counts
+            "slcm.notifications.tasks.retry_push_deliveries",
+            "slcm.notifications.tasks.send_scheduled_messages",
+            "slcm.slcm.doctype.portal_push_message.portal_push_message.finalize_stale",
         ],
         "*/15 * * * *": [
             "slcm.admission.utils.scheduler.auto_manage_announcements",
@@ -830,6 +852,9 @@ scheduler_events = {
         "slcm.slcm.utils.parent_rfid_alert.check_and_send_absence_alerts",
 	],
 	"daily": [
+		# Portal notifications: announcements published today; forget old removed devices
+		"slcm.notifications.events.publish_due_announcements",
+		"slcm.notifications.tasks.cleanup_subscriptions",
 		"slcm.security.discrepancy_check.daily",
 		# Site Domain Settings: re-check each Redirect To page, flag the broken ones
 		"slcm.slcm.doctype.site_domain_settings.site_domain_settings.check_redirect_pages",
@@ -864,7 +889,11 @@ get_website_user_home_page = "slcm.utils.auth_routing.get_website_user_home_page
 # Parent / Faculty Portal apps (PWA): /parent-portal.webmanifest + /parent-portal-sw.js and
 # /faculty-portal.webmanifest + /faculty-portal-sw.js, served from the site root so each service
 # worker can control its sign-in page and portal (/parent + /parent-portal, /faculty + /faculty-portal).
-page_renderer = ["slcm.parent_portal.pwa.ParentPortalPWAPage", "slcm.faculty_portal.pwa.FacultyPortalPWAPage"]
+page_renderer = [
+    "slcm.parent_portal.pwa.ParentPortalPWAPage",
+    "slcm.faculty_portal.pwa.FacultyPortalPWAPage",
+    "slcm.portal_pwa.student.StudentPortalPWAPage",
+]
 
 # Role-based home page — portal users must not land on /desk (no desk_access)
 role_home_page = {

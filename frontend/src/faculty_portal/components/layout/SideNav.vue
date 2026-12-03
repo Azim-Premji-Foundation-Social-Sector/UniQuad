@@ -69,6 +69,25 @@
 				</template>
 			</nav>
 
+			<RouterLink
+				:to="{ name: 'notifications' }"
+				class="fp-nav-item relative mb-0.5 flex items-center gap-2.5 rounded-5 px-3 py-2.5 text-sm-medium transition-colors"
+				:class="[route.name === 'notifications' || route.name === 'notification-settings' ? 'active' : '', mini ? 'md:justify-center md:px-0' : '']"
+				:aria-current="route.name === 'notifications' ? 'page' : undefined"
+				:title="mini ? 'Notifications' : undefined"
+				@click="$emit('close')"
+			>
+				<span class="lucide-bell fp-nav-icon size-5 shrink-0" aria-hidden="true" />
+				<span class="flex-1" :class="mini ? 'md:sr-only' : ''">Notifications</span>
+				<span
+					v-if="unread"
+					class="rounded-full bg-fp-accent px-2 py-0.5 text-[10px] font-bold text-fp-on-accent"
+					:class="mini ? 'md:absolute md:right-1 md:top-1 md:px-1.5' : ''"
+					:aria-label="`${unread} unread`"
+					>{{ unread > 99 ? "99+" : unread }}</span
+				>
+			</RouterLink>
+
 			<hr class="mx-2 my-3 border-[var(--fp-sidebar-border,var(--fp-border))]" />
 			<button
 				type="button"
@@ -102,6 +121,7 @@ import { useRoute } from "vue-router";
 import { NAV_ITEMS } from "../../config/nav";
 import { session } from "../../stores/session";
 import { confirmSignOut } from "../../composables/useSignOut";
+import { useNotificationFeed } from "../../../shared/notifications/feed";
 
 const props = defineProps({
 	open: { type: Boolean, default: false },
@@ -133,5 +153,6 @@ const items = computed(() => {
 	return list;
 });
 const pending = computed(() => session.notifications.pendingSessions);
+const unread = computed(() => useNotificationFeed("faculty").state.unread);
 const isCurrent = (item) => route.name === item.route || route.meta.section === item.key;
 </script>

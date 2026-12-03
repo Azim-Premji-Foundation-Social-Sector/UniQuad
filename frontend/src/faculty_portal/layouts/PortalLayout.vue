@@ -30,8 +30,14 @@ import MobileTabs from "../components/layout/MobileTabs.vue";
 import PreviewBar from "../components/layout/PreviewBar.vue";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
 import { session } from "../stores/session";
+import { useRouter } from "vue-router";
+import { startNotifications } from "../../shared/notifications";
 
 const menuOpen = ref(false);
+
+// Bell, live updates, ?n= read marking and push sync (not for an admin's preview)
+const router = useRouter();
+if (!session.isPreview) startNotifications("faculty", { user: session.user.email, router, portalPath: "/faculty-portal" });
 
 // Desktop sidebar collapsed to icons (the old portal's "fp-sidebar-mini" preference)
 const mini = ref(readMini());

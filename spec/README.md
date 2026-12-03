@@ -39,6 +39,9 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [Faculty Portal — Vue app, settings, API and installable app (PWA)](portal/faculty_portal.md)
 - [Faculty Portal — audit before the Vue rebuild (bugs and gaps)](portal/faculty_portal_audit.md)
 
+## Notifications
+- [Portal notifications — push and in-app for the Parent, Faculty and Student portals](notifications/portal_notifications.md)
+
 ## Campus & Support
 - [IT Team workspace home](campus_support/it_team_workspace_home.md)
 

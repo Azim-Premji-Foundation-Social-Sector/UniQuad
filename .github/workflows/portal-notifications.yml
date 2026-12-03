@@ -1,0 +1,132 @@
+# Portal notifications (spec/notifications/portal_notifications.md): lint and security scan, the
+# Vue build, and the server tests on a fresh Frappe v16 site. Runs for pull requests that touch
+# the feature, and by hand (Actions > Portal notifications > Run workflow).
+name: Portal notifications
+
+on:
+  pull_request:
+    paths:
+      - "slcm/notifications/**"
+      - "slcm/api/portal_notifications.py"
+      - "slcm/portal_pwa/**"
+      - "slcm/slcm/doctype/portal_*/**"
+      - "slcm/tests/test_portal_notifications.py"
+      - "slcm/tests/portal_notifications/**"
+      - "frontend/**"
+      - "slcm/hooks.py"
+      - "pyproject.toml"
+      - ".github/workflows/portal-notifications.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portal-notifications-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEW_PY: >-
+    slcm/notifications
+    slcm/api/portal_notifications.py
+    slcm/portal_pwa
+    slcm/slcm/doctype/portal_notification_category
+    slcm/slcm/doctype/portal_notification_settings
+    slcm/slcm/doctype/portal_push_delivery_log
+    slcm/slcm/doctype/portal_push_message
+    slcm/slcm/doctype/portal_push_message_target
+    slcm/slcm/doctype/portal_push_subscription
+    slcm/tests/test_portal_notifications.py
+    slcm/tests/portal_notifications
+
+jobs:
+  lint:
+    name: Lint and Frappe rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Ruff
+        run: |
+          pip install ruff
+          ruff check $NEW_PY
+          ruff format --check $NEW_PY
+      - name: Semgrep (Frappe rules)
+        run: |
+          pip install semgrep
+          git clone --depth 1 https://github.com/frappe/semgrep-rules.git /tmp/frappe-semgrep-rules
+          semgrep scan --error --config /tmp/frappe-semgrep-rules/rules $NEW_PY frontend/src/shared/notifications frontend/src/student_notifications
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+      - name: Build the portal apps
+        working-directory: frontend
+        run: |
+          yarn install --frozen-lockfile
+          yarn build
+      - name: Check the build has the notification entry
+        run: grep -q '"src/student_notifications/main.js"' slcm/public/frontend/manifest.json
+
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=2s --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client unixodbc-dev
+      - name: Bench
+        run: |
+          pip install frappe-bench
+          bench init --skip-redis-config-generation --skip-assets --frappe-branch version-16 --python "$(which python)" ~/frappe-bench
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+      - name: Apps and site
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench get-app --skip-assets --branch version-16 payments https://github.com/frappe/payments
+          bench get-app --skip-assets slcm $GITHUB_WORKSPACE
+          bench setup requirements --dev
+          bench new-site --db-root-password root --admin-password admin --mariadb-user-host-login-scope='%' test_site
+          bench --site test_site install-app payments slcm
+          bench --site test_site set-config allow_tests true
+        env:
+          CI: "Yes"
+      - name: Portal notification tests
+        working-directory: /home/runner/frappe-bench
+        run: bench --site test_site run-tests --module slcm.tests.test_portal_notifications

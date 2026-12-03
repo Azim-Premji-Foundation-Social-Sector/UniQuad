@@ -497,6 +497,14 @@
 
   </style>
 
+  {#- Installable app + push notifications: slcm/portal_pwa/student.py serves the manifest and worker -#}
+  <link rel="manifest" href="/student-portal.webmanifest">
+  <meta name="theme-color" content="{{ (sp_settings.primary_color if sp_settings and sp_settings.primary_color else '#920C24') | e }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Student Portal">
+  <link rel="apple-touch-icon" href="/assets/slcm/pwa/student/apple-touch-icon.png">
+
   {% block extra_head %}{% endblock %}
 </head>
 
@@ -883,6 +891,40 @@
   /* CSRF token embedded from server — used by spCall */
   window._sp_csrf = "{{ frappe.session.csrf_token or '' }}";
 
+  /* Portal notifications (slcm.api.portal_notifications): a page opened from a notification
+     carries ?n=<id>; mark it read on the server and tidy the address. */
+  window.spPortalNotify = function (method, params) {
+    var body = new URLSearchParams(Object.assign({ portal: 'student' }, params || {}));
+    return fetch('/api/method/slcm.api.portal_notifications.' + method, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Frappe-CSRF-Token': window._sp_csrf || '' },
+      body: body.toString()
+    });
+  };
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    var n = params.get('n');
+    if (!n) return;
+    window.spPortalNotify('mark_read', { names: JSON.stringify([n]) }).catch(function () {});
+    params.delete('n');
+    try {
+      var qs = params.toString();
+      history.replaceState(history.state, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+    } catch (e) {}
+  })();
+
+  /* Service worker: installable app + push notifications (scope /student) */
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/student-portal-sw.js', { scope: '/student' }).catch(function () {});
+    });
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {};
+      if (d.type === 'slcm-navigate' && typeof d.url === 'string' && d.url.indexOf('/student-portal') === 0) window.location.href = d.url;
+    });
+  }
+
   /* ── Notification read-state (this browser only, per user) ── */
   window.spNotifRead = (function () {
     var KEY = 'sp-notif-read:' + {{ (frappe.session.user or '') | tojson }};
@@ -1149,7 +1191,11 @@
 
     var _lastData = null;
     function notifId(n) { return n.id || ((n.type || '') + ':' + (n.title || '')); }
-    function isRead(n) { return window.spNotifRead ? window.spNotifRead.has(notifId(n)) : false; }
+    function isRead(n) {
+      /* Stored notifications keep their read state on the server (all devices) */
+      if (n.type === 'stored' && n.read) return true;
+      return window.spNotifRead ? window.spNotifRead.has(notifId(n)) : false;
+    }
     /* Lets the Notifications page refresh the bell after "Mark all as read" */
     window.spRefreshNotifBadge = function () { if (_lastData) render(_lastData); };
 

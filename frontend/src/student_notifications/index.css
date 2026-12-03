@@ -1,0 +1,15 @@
+/* Only components + utilities: no page-wide base styles inside the Jinja student portal
+   (Tailwind's base is still scoped to .slcm-fui by postcss-scope.js). */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.slcm-fui.sn-app {
+	font-family: inherit;
+	background: transparent;
+	color: var(--ink-gray-8);
+	/* The Student Portal Settings primary colour (set on :root by _base.html) */
+	--nt-accent: var(--sp-primary, #920c24);
+	--nt-accent-soft: color-mix(in srgb, var(--sp-primary, #920c24) 9%, transparent);
+	--nt-on-accent: #ffffff;
+}
