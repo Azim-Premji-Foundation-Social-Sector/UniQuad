@@ -186,6 +186,9 @@ Expired) until its user turns push on again. Don't change keys without a reason.
   push delivered encrypted to a local push server and decrypted, 410/429/400 handling and retries,
   lock-screen text, hourly cap, Portal Push Message (audiences, send, schedule, cancel), the
   business events, link safety, the student bell and the service worker template.
+- `slcm.tests.test_fresh_install`: slcm still installs on a brand-new site (Single DocType Link
+  defaults, fixture workspace routes, notification setup on install). CI
+  (`.github/workflows/portal-notifications.yml`) installs a new Frappe v16 site and runs both modules.
 - Browser tests (`slcm/tests/portal_notifications/ui/`, see the spec file header): bell, opening a
   notification, `?n=` links, the centre (filters, search, read/unread, dismiss and undo, mark all),
   settings without category choices, live updates, phone width, the student page, the public
