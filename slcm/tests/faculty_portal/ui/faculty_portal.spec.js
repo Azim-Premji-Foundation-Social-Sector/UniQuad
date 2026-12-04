@@ -152,7 +152,10 @@ test.describe("Faculty Portal pages", () => {
 	test("notifications bell opens", async ({ page }) => {
 		await page.goto("/faculty-portal");
 		await page.getByRole("button", { name: /^Notifications/ }).click();
-		await expect(page.getByText(/All caught up!|new$|Couldn't load/).first()).toBeVisible();
+		// The shared portal bell (src/shared/notifications)
+		const panel = page.getByRole("dialog", { name: /^Notifications/ });
+		await expect(panel.getByText("Latest", { exact: true })).toBeVisible();
+		await expect(panel.getByRole("link", { name: "View all notifications" })).toBeVisible();
 	});
 
 	test("Attendance tab follows a link while the page is open", async ({ page }) => {

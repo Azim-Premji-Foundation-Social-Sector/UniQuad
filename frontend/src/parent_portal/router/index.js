@@ -10,6 +10,21 @@ const routes = [
 	{ path: "/parent-portal/attendance", name: "attendance", component: () => import("../pages/Attendance.vue"), meta: { section: "attendance", title: "Attendance" } },
 	{ path: "/parent-portal/results", name: "results", component: () => import("../pages/Results.vue"), meta: { section: "results", title: "Grades" } },
 	{ path: "/parent-portal/fees", name: "fees", component: () => import("../pages/Fees.vue"), meta: { section: "fees", title: "Fees & Payments" } },
+	// Portal notifications (shared with the other portals: src/shared/notifications)
+	{
+		path: "/parent-portal/notifications",
+		name: "notifications",
+		component: () => import("../../shared/notifications/NotificationCentre.vue"),
+		props: { portal: "parent", settingsRoute: { name: "notification-settings" } },
+		meta: { title: "Notifications" },
+	},
+	{
+		path: "/parent-portal/notifications/settings",
+		name: "notification-settings",
+		component: () => import("../../shared/notifications/NotificationSettingsPage.vue"),
+		props: () => ({ portal: "parent", user: session.user.email, appName: "Parent Portal", centreRoute: { name: "notifications" } }),
+		meta: { title: "Notification settings" },
+	},
 	{ path: "/parent-portal/unavailable", name: "unavailable", component: () => import("../pages/Unavailable.vue"), meta: { title: "Parent Portal" } },
 	// Old links (/parent-portal/index, a mistyped page) land on the home page
 	{ path: "/parent-portal/:rest(.*)*", redirect: (to) => ({ name: "dashboard", query: to.query }) },

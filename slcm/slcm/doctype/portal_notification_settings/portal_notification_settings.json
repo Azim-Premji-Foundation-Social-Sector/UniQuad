@@ -1,0 +1,93 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-03 12:00:00.000000",
+ "description": "Web Push settings for the Parent, Faculty and Student portals.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "max_push_per_user_per_hour",
+  "vapid_section",
+  "vapid_subject",
+  "vapid_public_key",
+  "vapid_private_key"
+ ],
+ "fields": [
+  {
+   "default": "1",
+   "description": "Off: notifications still reach the portal bell and history, but no phone or desktop alerts are sent.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Send push notifications"
+  },
+  {
+   "default": "30",
+   "description": "Beyond this, notifications only appear in the portal until the next hour.",
+   "fieldname": "max_push_per_user_per_hour",
+   "fieldtype": "Int",
+   "label": "Max pushes per person per hour",
+   "non_negative": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "vapid_section",
+   "fieldtype": "Section Break",
+   "label": "Web Push keys (VAPID)"
+  },
+  {
+   "description": "A mailto: or https: address push services can use to contact you, e.g. mailto:it@university.edu.",
+   "fieldname": "vapid_subject",
+   "fieldtype": "Data",
+   "label": "Contact for push services"
+  },
+  {
+   "description": "Generated on migrate. Site config keys slcm_vapid_public_key / slcm_vapid_private_key take precedence.",
+   "fieldname": "vapid_public_key",
+   "fieldtype": "Small Text",
+   "label": "Public key",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vapid_private_key",
+   "fieldtype": "Password",
+   "label": "Private key",
+   "length": 200,
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-03 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Portal Notification Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 0,
+   "export": 1,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  },
+  {
+   "email": 0,
+   "export": 1,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Notification Manager",
+   "share": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -84,13 +84,22 @@ Razorpay popup; an Easebuzz order redirects to the hosted checkout and comes bac
 ## Installable app (PWA)
 
 Same approach as Pathways. `slcm/parent_portal/pwa.py` serves the manifest and the service worker
-from the site root; **scope `/parent`** covers both `/parent` (sign-in) and `/parent-portal/...`,
+(the shared portal worker, `slcm/portal_pwa/service-worker.js`, which also receives push) from the site root; **scope `/parent`** covers both `/parent` (sign-in) and `/parent-portal/...`,
 so signing in never leaves the app window. The install popup shows on `/parent` and inside the
 portal (not in a preview): one-click Install where the browser offers it (Chrome, Edge, Android),
 otherwise the steps (iPhone / iPad: Share → Add to Home Screen). "Not now" hides it for the visit;
 the account menu's **Install app** brings it back. The worker never caches pages, API calls or
 PDFs (no student data on the device); it caches only the hashed build files and icons, and shows
 an offline page when there is no connection. App icons: `slcm/public/pwa/parent/`.
+
+## Notifications
+
+The navbar bell is the shared portal bell ([Portal notifications](../notifications/portal_notifications.md)):
+**Needs attention** lists the active ward's courses below the attendance threshold (as the old
+attendance-alerts bell did), **Latest** the stored notifications (absence, payments, fee
+reminders, RFID alerts, announcements). Notification links carry the ward, so opening one switches
+to that student. *Notifications* in the sidebar opens `/parent-portal/notifications`; push settings
+are at `/parent-portal/notifications/settings`. Signing out unsubscribes this browser from push.
 
 Note: Google sign-in opens Google's page, which an installed app shows in a browser sheet; it
 returns to the app after signing in on Android/desktop Chrome.

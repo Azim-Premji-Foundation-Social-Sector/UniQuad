@@ -1157,6 +1157,22 @@ def download_student_master_document(fieldname):
     frappe.local.response.type = "download"
 
 
+def _with_stored_notifications(live):
+	"""Stored portal notifications (Notification Log, with read state) first, then the live items
+	above. A live announcement that also has a stored notification is shown once."""
+	try:
+		from slcm.api.portal_notifications import student_feed_items
+
+		stored = student_feed_items(frappe.session.user)
+	except Exception:
+		frappe.log_error(title="Student Portal: stored notifications")
+		return live
+	announced = {f"announcement:{s['document_name']}" for s in stored if s.get("document_type") == "Student Announcement"}
+	unread = [s for s in stored if not s["read"]]
+	read = [s for s in stored if s["read"]]
+	return unread + [n for n in live if n.get("id") not in announced] + read
+
+
 @frappe.whitelist()
 def get_portal_notifications():
 	"""Return notification data for the bell icon and announcement ticker in the student portal."""
@@ -1504,6 +1520,7 @@ def get_portal_notifications():
 		frappe.log_error(f"get_portal_notifications error: {e}", "Student Portal API")
 
 	notifications.sort(key=lambda x: x.get("sort_key", 2))
+	notifications = _with_stored_notifications(notifications)
 
 	count = len(notifications)
 	urgent_count = sum(1 for n in notifications if n.get("priority") == "Urgent")

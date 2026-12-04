@@ -36,10 +36,14 @@ import PageSkeleton from "../components/common/PageSkeleton.vue";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
 import { session, switchWard } from "../stores/session";
 import { notify } from "../utils/notify";
+import { startNotifications } from "../../shared/notifications";
 
 const route = useRoute();
 const router = useRouter();
 const menuOpen = ref(false);
+
+// Bell, live updates, ?n= read marking and push sync (not for an admin's preview)
+if (!session.isPreview) startNotifications("parent", { user: session.user.email, router, portalPath: "/parent-portal" });
 
 const hasTabBar = computed(() => ["dashboard", "attendance", "results", "fees"].filter((k) => session.menu[k]).length > 1);
 // The installed app is called "Parent Portal" (slcm/parent_portal/pwa.py app_names)

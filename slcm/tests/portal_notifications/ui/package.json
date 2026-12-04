@@ -1,0 +1,9 @@
+{
+  "name": "slcm-portal-notifications-e2e",
+  "private": true,
+  "description": "Portal notifications end-to-end tests (Playwright)",
+  "scripts": {
+    "test": "playwright test --config playwright.config.js"
+  },
+  "type": "commonjs"
+}

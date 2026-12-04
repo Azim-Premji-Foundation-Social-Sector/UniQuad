@@ -6,6 +6,7 @@ import { router } from "./router";
 import { session } from "./stores/session";
 import { applyTheme } from "./utils/theme";
 import "./index.css";
+import "../shared/notifications/notifications.css";
 
 applyTheme(session.settings);
 

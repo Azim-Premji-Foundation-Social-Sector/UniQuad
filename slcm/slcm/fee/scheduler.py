@@ -1,6 +1,8 @@
 import frappe
 from frappe.utils import today, add_days, now_datetime, getdate
 
+from slcm.notifications.events import fee_reminder
+
 
 def mark_overdue_demands():
 	"""Daily: mark all past-due Fee Demands as Overdue."""
@@ -101,6 +103,8 @@ def send_due_reminders():
 
 		for d in demands:
 			_send_fee_reminder(d, reminder, cfg["sender_name"], cfg["reply_to"])
+			# Same reminder in the Student and Parent portals (bell + push); never raises
+			fee_reminder(d, reminder)
 			frappe.db.set_value("Fee Demand", d.name, flag, 1)
 
 	frappe.db.commit()

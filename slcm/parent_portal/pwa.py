@@ -3,7 +3,7 @@
 Two root-level files, served by ParentPortalPWAPage (hooks.page_renderer):
 
 	/parent-portal.webmanifest  the web app manifest, named and coloured from Parent Portal Settings
-	/parent-portal-sw.js        the service worker (service-worker.js beside this file)
+	/parent-portal-sw.js        the service worker (slcm/portal_pwa/service-worker.js, shared)
 
 The app's scope is "/parent": that prefix covers both /parent (the parent sign-in page, where the
 install popup first shows, and the app's start page) and /parent-portal/... (the portal itself),
@@ -13,7 +13,6 @@ may control that scope; one under /assets could not. Neither path matches the
 """
 
 import re
-from pathlib import Path
 
 import frappe
 from frappe.utils import get_url
@@ -21,7 +20,6 @@ from frappe.website.page_renderers.base_renderer import BaseRenderer
 
 MANIFEST_PATH = "parent-portal.webmanifest"
 SW_PATH = "parent-portal-sw.js"
-SW_FILE = Path(__file__).with_name("service-worker.js")
 
 APP_SCOPE = "/parent"
 START_URL = "/parent"
@@ -104,7 +102,10 @@ class ParentPortalPWAPage(BaseRenderer):
 		if self.path == SW_PATH:
 			# no-cache: the browser revalidates the worker on every visit, so a
 			# deploy that changes it is picked up straight away.
-			return self.build_response(SW_FILE.read_text(), headers={"Cache-Control": "no-cache"})
+			from slcm.portal_pwa import render_service_worker
+
+			source = render_service_worker("parent", APP_SCOPE, "/parent-portal", ICON_DIR, app_names()[1], theme_color())
+			return self.build_response(source, headers={"Cache-Control": "no-cache"})
 		return self.build_response(
 			frappe.as_json(build_manifest(), indent=None), headers={"Cache-Control": "public, max-age=600"}
 		)
