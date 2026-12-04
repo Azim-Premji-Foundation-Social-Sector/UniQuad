@@ -11,6 +11,7 @@ on:
       - "slcm/portal_pwa/**"
       - "slcm/slcm/doctype/portal_*/**"
       - "slcm/tests/test_portal_notifications.py"
+      - "slcm/tests/test_fresh_install.py"
       - "slcm/tests/portal_notifications/**"
       - "frontend/**"
       - "slcm/hooks.py"
@@ -37,6 +38,7 @@ env:
     slcm/slcm/doctype/portal_push_message_target
     slcm/slcm/doctype/portal_push_subscription
     slcm/tests/test_portal_notifications.py
+    slcm/tests/test_fresh_install.py
     slcm/tests/portal_notifications
 
 jobs:
@@ -129,4 +131,6 @@ jobs:
           CI: "Yes"
       - name: Portal notification tests
         working-directory: /home/runner/frappe-bench
-        run: bench --site test_site run-tests --module slcm.tests.test_portal_notifications
+        run: |
+          bench --site test_site run-tests --module slcm.tests.test_fresh_install
+          bench --site test_site run-tests --module slcm.tests.test_portal_notifications

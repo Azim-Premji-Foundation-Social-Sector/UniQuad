@@ -11,7 +11,13 @@ app_email = "tech4socialsector@azimpremjifoundation.org"
 app_license = "mit"
 
 # The erpnext_bridge entries are no-ops on sites without ERPNext.
-after_install = ["slcm.install.after_install", "slcm.erpnext_bridge.install.after_migrate", "slcm.utils.fonts.install_print_fonts"]
+after_install = [
+    "slcm.install.after_install",
+    "slcm.erpnext_bridge.install.after_migrate",
+    "slcm.utils.fonts.install_print_fonts",
+    # Portal notifications: a fresh site needs its fields, categories and VAPID keys too
+    "slcm.notifications.setup.after_migrate",
+]
 after_migrate = [
     "slcm.install.after_migrate",
     # receipt fonts as system fonts, so wkhtmltopdf PDFs carry copyable text
