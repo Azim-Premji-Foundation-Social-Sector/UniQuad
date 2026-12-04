@@ -248,7 +248,7 @@ def _process_online_requests(rows, warnings, req_kinds, pay_ids, settlements, re
 		s_date = _settlement_date_utc(s)
 		if not s_date or not _in_journal_date_range(s_date, filters):
 			continue
-		amount = round(flt(item.get("amount") or 0) / 100, 2)
+		amount = _collected_amount(ar.amount, item)
 		if amount <= 0:
 			continue
 		append_request_rows(
@@ -305,12 +305,17 @@ def _process_online_student_payments(rows, warnings, pay_ids, settlements, recon
 			fp = fp_map.get(pay_id)
 			if not fp:
 				continue
-			amount = round(flt(item.get("amount") or 0) / 100, 2)
+			amount = _collected_amount(fp.amount, item)
 			if amount <= 0:
 				continue
 			valid_fps.append(frappe._dict(fp, amount=amount))
 
 		append_student_fee_rows(rows, warnings, valid_fps, is_online=True, filters=filters, s_date_override=s_date, ref_override=utr)
+
+
+def _collected_amount(doc_amount, recon_item):
+	"""Return the actual SLCM fee amount, excluding gateway convenience fees/tax paid by the payer."""
+	return round(flt(doc_amount) or (flt(recon_item.get("amount") or 0) / 100), 2)
 
 
 def _fetch_offline_student_payments(filters):

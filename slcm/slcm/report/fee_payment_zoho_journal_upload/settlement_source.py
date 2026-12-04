@@ -221,7 +221,7 @@ def _supplement_db_settled_requests(settlements, recon_items, filters):
 			})
 			existing_sids.add(sid)
 
-		gross = flt(pr.settlement_amount) or flt(pr.amount)
+		gross = flt(pr.amount) or flt(pr.settlement_amount)
 		if gross <= 0:
 			continue
 		recon_items.append({

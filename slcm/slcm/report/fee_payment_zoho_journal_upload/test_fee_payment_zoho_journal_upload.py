@@ -172,6 +172,26 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		meta = json.loads(report_json.read_text(encoding="utf-8"))
 		self.assertEqual(meta.get("is_standard"), "Yes")
 		self.assertEqual(meta.get("report_type"), "Script Report")
+		self.assertEqual(meta.get("prepared_report"), 0)
+		self.assertEqual(meta.get("disable_prepared_report_automation"), 1)
+
+		from slcm.patches.v2_0.disable_zoho_journal_prepared_report import execute as run_patch
+
+		frappe.db.set_value(
+			"Report",
+			"Fee Payment Zoho Journal Upload",
+			{"prepared_report": 1, "disable_prepared_report_automation": 0},
+			update_modified=False,
+		)
+		run_patch()
+		row = frappe.db.get_value(
+			"Report",
+			"Fee Payment Zoho Journal Upload",
+			["prepared_report", "disable_prepared_report_automation"],
+			as_dict=True,
+		)
+		self.assertEqual(row.prepared_report, 0)
+		self.assertEqual(row.disable_prepared_report_automation, 1)
 
 		from frappe.desk.query_report import run as run_query_report
 
@@ -183,6 +203,66 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 			)
 		self.assertIn("columns", result)
 		self.assertIn("result", result)
+
+	def test_excludes_gateway_tax_paid_by_candidate(self):
+		applicant = self._make_applicant(self.reg_prog)
+		app_pr = self._make_settled_pr("Applicant", applicant.name, 3500, "pay_zoho_gw_app_1", "utr_gw_01")
+		frappe.db.set_value("SLCM Payment Request", app_pr.name, "settlement_amount", 3588.79, update_modified=False)
+
+		applicant2 = self._make_applicant(self.reg_prog)
+		app_pr2 = self._make_settled_pr("Applicant", applicant2.name, 3000, "pay_zoho_db_app_2", "utr_gw_02")
+		frappe.db.set_value("SLCM Payment Request", app_pr2.name, "settlement_amount", 3014.16, update_modified=False)
+
+		student = self._make_student(self.reg_prog)
+		d1 = self._make_fee_demand(student.name, "Zoho Tuition Component", 7000)
+		d2 = self._make_fee_demand(student.name, "Zoho Hostel Component", 3000)
+		fp = frappe.get_doc({
+			"doctype": "Fee Payment",
+			"student": student.name,
+			"program": self.reg_prog.name,
+			"payment_date": self.date_str,
+			"settlement_date": self.date_str,
+			"payment_mode": "Online Payment",
+			"payment_gateway": "Razorpay",
+			"reference_number": "pay_zoho_gw_stu_1",
+			"amount": 10000,
+			"payment_demands": [
+				{"fee_demand": d1.name, "amount_allocated": 7000},
+				{"fee_demand": d2.name, "amount_allocated": 3000},
+			],
+		})
+		fp.flags.ignore_mandatory = True
+		fp.insert(ignore_permissions=True)
+		fp.submit()
+
+		ts = int(datetime(2024, 2, 15, 10, 0, tzinfo=timezone.utc).timestamp())
+		live_settlements = [{"id": "setl_gw_01", "utr": "utr_gw_01", "created_at": ts, "status": "processed"}]
+		live_recon = [
+			{"entity_id": "pay_zoho_gw_app_1", "settlement_id": "setl_gw_01", "type": "payment", "amount": 358879, "fee": 8879, "credit": 350000},
+			{"entity_id": "pay_zoho_gw_stu_1", "settlement_id": "setl_gw_01", "type": "payment", "amount": 1014160, "fee": 14160, "credit": 1000000},
+		]
+
+		with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=(live_settlements, live_recon)):
+			_cols, app_rows, _msg = execute({**self.filters, "fee_source": "Regular Application Fee"})
+			_cols, stu_rows, _msg = execute({**self.filters, "fee_source": "Student Fee", "student": student.name})
+
+		app1_rows = [r for r in app_rows if r.get("student_id") == applicant.name]
+		self._assert_balanced(app1_rows)
+		self.assertEqual([flt(r.get("credit")) for r in app1_rows if r.get("credit")], [3500.0])
+		self.assertEqual([flt(r.get("debit")) for r in app1_rows if r.get("debit")], [3500.0])
+
+		app2_rows = [r for r in app_rows if r.get("student_id") == applicant2.name]
+		self._assert_balanced(app2_rows)
+		self.assertEqual([flt(r.get("credit")) for r in app2_rows if r.get("credit")], [3000.0])
+		self.assertEqual([flt(r.get("debit")) for r in app2_rows if r.get("debit")], [3000.0])
+
+		self._assert_balanced(stu_rows)
+		stu_credits = {r["account"]: flt(r["credit"]) for r in stu_rows if r.get("credit")}
+		self.assertEqual(stu_credits, {
+			"Tuition and Facilities Fee Receivable": 7000.0,
+			"Hostel Residential and Mess Charges Receivable": 3000.0,
+		})
+		self.assertEqual([flt(r.get("debit")) for r in stu_rows if r.get("debit")], [10000.0])
 
 	def _assert_balanced(self, rows):
 		debits = sum(flt(r.get("debit") or 0) for r in rows)
