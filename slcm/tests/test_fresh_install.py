@@ -40,6 +40,17 @@ class TestFreshInstall(IntegrationTestCase):
 		]
 		self.assertEqual(bad, [], "Single DocType Link defaults that break install-app on a new site")
 
+	def test_fixture_workspaces_have_free_routes(self):
+		# Migrate skips validate_route_conflict, install-app doesn't: a fixture workspace titled
+		# like a DocType or Page (e.g. "Test" vs the "test" DocType) stops a new site's install
+		from frappe.desk.utils import slug
+
+		with open(frappe.get_app_path("slcm", "fixtures", "workspace.json")) as f:
+			workspaces = json.load(f)
+		taken = {slug(name) for dt in ("DocType", "Page") for name in frappe.get_all(dt, pluck="name")}
+		clashes = [w["name"] for w in workspaces if slug(w.get("title") or w["name"]) in taken]
+		self.assertEqual(clashes, [], "Fixture workspaces whose route is already taken")
+
 	def test_notification_setup_runs_on_install(self):
 		# Not only after migrate: a fresh site needs the Notification Log fields, categories and keys
 		hooks = frappe.get_hooks("after_install", app_name="slcm")

@@ -375,7 +375,9 @@ fixtures = [
         # A fixture copy would be force-imported after it on every migrate and win.
         "filters": [
             ["module", "in", ["SLCM", "Admission", "PACE", *_SLCM_AREA_MODULES]],
-            ["name", "not in", ["Student Portal", "Master", "FLE"]],
+            # "Test": an empty stub whose route clashes with the "test" DocType, so
+            # install-app on a new site stops (validate_route_conflict)
+            ["name", "not in", ["Student Portal", "Master", "FLE", "Test"]],
         ]
     },
     # --- Workspace home blocks ---
