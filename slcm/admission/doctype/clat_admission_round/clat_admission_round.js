@@ -103,8 +103,10 @@ function render_summary(frm) {
 				<div class="clat-step-title">${esc(st.title)}</div>
 				<div class="clat-step-hint">${esc(st.hint)}</div>
 				<div class="clat-step-actions">
-					${st.button ? `<button class="btn btn-xs ${st.count ? "btn-primary" : "btn-default"}" data-act="${esc(st.key)}" ${st.count ? "" : "disabled"}>${esc(st.button)}</button>` : ""}
-					${st.count ? `<button class="btn btn-xs btn-default" data-view="${i}">${__("View")}</button>` : ""}
+					${st.count
+						? `${st.button ? `<button class="btn btn-xs btn-primary" data-act="${esc(st.key)}">${esc(st.button)}</button>` : ""}
+							<button class="btn btn-xs btn-default" data-view="${i}">${__("View")}</button>`
+						: `<span class="clat-step-empty">${st.button ? __("Nothing waiting · {0} appears here when candidates reach this step", [esc(st.button)]) : __("Nothing waiting")}</span>`}
 				</div>
 			</div>`).join("");
 
@@ -142,6 +144,7 @@ function render_summary(frm) {
 				.clat-step-title{font-weight:600}
 				.clat-step-hint{font-size:12px;color:var(--text-muted);min-height:32px}
 				.clat-step-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+				.clat-step-empty{font-size:11.5px;color:var(--text-muted);font-style:italic}
 				.clat-chips{display:flex;flex-wrap:wrap;gap:8px}
 				.clat-chip{font:inherit;padding:5px 10px;border:1px solid var(--border-color);border-radius:8px;background:none;color:var(--text-color)}
 				.clat-chip:hover{background:var(--fg-hover-color)}

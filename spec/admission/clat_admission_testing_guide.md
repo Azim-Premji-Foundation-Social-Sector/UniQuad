@@ -22,7 +22,8 @@ Open **CLAT Admission Settings**.
 | Mail Templates tab | All 13 templates are filled in (`CLAT - …`) |
 | Rules tab → Document Requirements | 13 rows: Admit Card, Photo, Class X, Class XII, Annexure-I (UG), LLB (PG), Caste, EWS, Disability, Karnataka, Photo ID, Other |
 | Rules tab → Verifier checklist | Interview pointers and "things to watch out for" |
-| General tab | Set *Send Mails From*, and *Portal Base URL* if the site is behind a domain |
+| General tab | Set *Send Mails From*, and *Portal Base URL* (the site address candidates can open, e.g. `http://localhost:8010` on a test machine) |
+| Look | Every tab has an icon; the active tab, **Save** and the other buttons are NLS maroon |
 
 ## 2. Create a round (Stage 0)
 
@@ -53,6 +54,10 @@ Open **CLAT Admission Settings**.
 | Fees tab of 270000003 (SC) | Group SC/ST. Net = Total − 20,000 − Confirmation Fee |
 | Re-import the same file | Created 0, **updated 6**, no duplicates. Statuses unchanged |
 
+**Sample sheet:** in the Import dialog, **Download sample sheet** gives an Excel file with the columns the importer reads and 3 example rows.
+
+**Round control panel (Details tab):** after the import, it shows the totals, the **Next steps** cards (each with a count, its action button and **View**), candidates by status, and the key dates with "in N days".
+
 ## 4. Send the admission form (Stage 1)
 
 Round → **Stage Actions → Send Admission Forms**.
@@ -79,6 +84,18 @@ Open the link from the mail (or the candidate's **Portal → Open Portal**) in a
 | In Desk, the candidate's Documents tab | Files are private (`/private/files/…`). Opening one in the guest window gives 403 |
 
 Do this for 3–4 candidates. Leave 270000004 (Float) unsubmitted.
+
+## 5b. Ask for documents before or after submission
+
+1. Use a candidate at **Form Sent**. In the **Documents** tab, set one row to **Deficient** and write the problem in **Remarks**.
+   - [ ] A yellow banner says "Marked Deficient: … Send the deficiency mail".
+2. **Actions → Ask for Documents (deficiency mail)** saves the form and opens the dialog.
+   - [ ] The text is pre-filled with the remark and the mandatory documents not uploaded yet.
+3. **Send**.
+   - [ ] Status **Documents Deficient**, the deficiency mail is queued, and the banner turns blue ("Waiting for the candidate…").
+   - [ ] On the portal the document shows a red "To fix: …" note and uploads are open even after the form deadline.
+   - [ ] After a re-upload the note disappears and the document is Pending again. **Submit corrections** clears "Open for corrections".
+4. An **Allotted** candidate (form not sent) does not offer the action.
 
 ## 6. Interviews and verification (Stage 3 and the decision)
 
@@ -144,15 +161,32 @@ Use `bench --site <site> execute slcm.admission.clat.scheduler.daily` instead of
 - 270000006 (Exit): **Withdraw / Cancel → Withdrawn** with a reason → no mail unless ticked. The portal shows "Your admission is withdrawn".
 - **Send Fee Payment Link** on a Withdrawn candidate is not offered. Calling it through the API is refused.
 
-## 11. Dashboard, list and master sheet
+## 11. Dashboard, bulk actions and master sheet
 
-- **CLAT Admission → Dashboard**: pick the round.
-  - [ ] Needs action / Pipeline / Fees / Closed cards add up to the candidate count. Clicking a card opens the list with the same filters.
-  - [ ] By-category table matches the list (group the list by Allotted Category).
-  - [ ] As AAD Staff the counts show. As the no-role user the page is not available.
-- Candidate list: select several, then **Actions → Send Admission Form / Send Fee Payment Link / …**.
-  More than 20 candidates run in the background and you get a notification with any failures.
-- Round → **Download Master Sheet** → the Excel file has the office's master-sheet columns (admit card … Registration Mail Sent).
+**Dashboard** (**CLAT Admission → Dashboard**):
+- [ ] It opens on **All rounds**: the header shows the candidate count and the update time, and the all-rounds table is at the bottom. Click a round name to focus on it.
+- [ ] Six KPI cards (allotted, forms submitted %, documents verified %, fee paid % with ₹ collected, admission confirmed %, needs action). **Needs action** is maroon-tinted when anything is waiting.
+- [ ] With one round selected: the header shows the current phase and the next deadline, and the **Needs action** rows have buttons (Send forms, Assign slots, Send fee links, Send mails, Create students) that run on that round.
+- [ ] The funnel (Allotted → Form submitted → Verified → Fee paid → Reported → Student created) shows % and the drop between steps. Fee collected and still due are shown with a bar. The category table matches the list.
+- [ ] Every number opens the candidate list with the same filters. Everything is maroon or grey.
+- [ ] As AAD Staff the dashboard works. As the no-role user it is not available.
+
+**CLAT Bulk Actions** (candidate list, top bar; tick candidates first):
+
+| Action | Expected |
+|---|---|
+| Any action with nothing ticked | "Select candidates" message |
+| Send Admission Form | Form mails queued |
+| Schedule Interview (same slot)… | All ticked get that date/slot/Teams link and the interview mail |
+| Ask for Documents (deficiency mail)… | Text empty: each candidate gets their own list of deficient/missing documents |
+| Mark Consortium Confirmation Fee Paid… | Ticked with the date |
+| Send Fee Payment Link on candidates not yet accepted | "Done for 0. Not done: … reason"; the rest still go through |
+| Resend a Mail… | The chosen mail is queued for each |
+| Withdraw / Cancel… | Status and reason set, with an optional cancellation mail |
+
+More than 20 candidates run in the background and you get a notification with any failures.
+
+**Master sheet:** Round → **Download Master Sheet** gives an Excel file with the office's master-sheet columns (admit card … Registration Mail Sent).
 
 ## 12. Automated tests
 
@@ -161,8 +195,9 @@ bench --site <site> set-config allow_tests true
 bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate
 ```
 
-16 tests cover: import header mapping and re-import, duplicates, fee groups and net amount, bad tokens,
+18 tests cover: import header mapping and re-import, duplicates, fee groups and net amount, bad tokens,
 portal edit limits, fake PDFs, reserved-category uploads, the deadline lock, the Karnataka 7-year rule,
 slot assignment by rank and capacity, the deficiency → corrections → acceptance loop, online payment
 (short amount refused, idempotent), the payment window, offline payment → reporting → Student Master,
-fee default (overdue and auto-cancel), stage guards, and permission checks on single and bulk actions.
+fee default (overdue and auto-cancel), asking for documents before submission, parameterised bulk
+actions, stage guards, and permission checks on single and bulk actions.

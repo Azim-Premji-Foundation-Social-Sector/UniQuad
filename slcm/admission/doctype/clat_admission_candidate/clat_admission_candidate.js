@@ -71,14 +71,11 @@ function add_stage_buttons(frm) {
 		frm.add_custom_button(s === "Documents Deficient" ? __("Ask for Documents Again") : __("Ask for Documents (deficiency mail)"),
 			() => request_documents_dialog(frm), stage);
 	}
-	if (s === "Provisionally Accepted") {
-		frm.add_custom_button(__("Send Fee Payment Link"), () =>
-			confirm_mail(__("Calculate the University Fee and send the payment link?"), (send_mail) =>
-				run(frm, "action_send_fee_link", { send_mail }, __("Fee link sent"))), stage);
-	}
-	if (s === "Fee Pending") {
-		frm.add_custom_button(__("Resend Fee Payment Link"), () =>
-			run(frm, "action_send_fee_link", { send_mail: 1 }, __("Fee link sent")), stage);
+	// Always offered before payment: when the candidate is not at the fee stage yet it says why and
+	// what to do next, instead of the action silently not being there.
+	if (!CLAT_FINAL.includes(s) && !["Fee Paid", "Admission Confirmed"].includes(s)) {
+		frm.add_custom_button(s === "Fee Pending" ? __("Resend Fee Payment Link") : __("Send Fee Payment Link"),
+			() => fee_link_action(frm), stage);
 	}
 	if (["Provisionally Accepted", "Fee Pending"].includes(s)) {
 		frm.add_custom_button(__("Record Offline Payment"), () => offline_payment_dialog(frm), stage);
@@ -355,4 +352,34 @@ function request_documents_dialog(frm) {
 		});
 		d.show();
 	});
+}
+
+// Fee link: only after provisional acceptance (process flow, Stage 4 → 6). Otherwise explain the gap.
+function fee_link_action(frm) {
+	const s = frm.doc.status;
+	if (s === "Fee Pending") {
+		return run(frm, "action_send_fee_link", { send_mail: 1 }, __("Fee link sent"));
+	}
+	if (s === "Provisionally Accepted") {
+		return confirm_mail(__("Calculate the University Fee and send the payment link?"), (send_mail) =>
+			run(frm, "action_send_fee_link", { send_mail }, __("Fee link sent")));
+	}
+	const next = {
+		"Allotted": [__("Send the admission form first."), __("Send Admission Form"), () =>
+			run(frm, "action_send_form", { send_mail: 1 }, __("Admission form sent"))],
+		"Form Sent": [__("The candidate has not submitted the form yet. After they submit, schedule the interview and record the verification."), null, null],
+		"Form Submitted": [__("Verify the documents first (interview, then Record Verification → Yes)."), __("Record Verification"), () => verification_dialog(frm)],
+		"Interview Scheduled": [__("Record the verification result first. Choose Yes to accept the documents."), __("Record Verification"), () => verification_dialog(frm)],
+		"Documents Deficient": [__("Waiting for corrected documents. Record Verification → Yes once they are in order."), __("Record Verification"), () => verification_dialog(frm)],
+	}[s] || [__("Not possible at this stage."), null, null];
+	const d = new frappe.ui.Dialog({
+		title: __("Fee link not available yet"),
+		fields: [{ fieldtype: "HTML", options: `
+			<p>${__("The University Fee link is sent after the documents are verified and the candidate is <b>Provisionally Accepted</b>.")}</p>
+			<p>${__("Current status")}: <b>${frappe.utils.escape_html(__(s))}</b></p>
+			<p>${frappe.utils.escape_html(next[0])}</p>` }],
+		primary_action_label: next[1] || __("Close"),
+		primary_action() { d.hide(); next[2] && next[2](); },
+	});
+	d.show();
 }
