@@ -252,6 +252,17 @@ def razorpay_webhook():
 				title=_("PACE Payment Webhook Sync Failed"),
 			)
 
+		# CLAT University Fee: CLAT Admission Candidate-linked Payment Request → candidate Fee Paid
+		try:
+			from slcm.admission.clat.payment import sync_after_webhook
+			sync_after_webhook(pr_name)
+			frappe.db.commit()  # nosemgrep -- POST-only webhook (checked above); keeps the booking like the PACE sync
+		except Exception:
+			frappe.log_error(
+				message=frappe.get_traceback(),
+				title=_("CLAT Payment Webhook Sync Failed"),
+			)
+
 	frappe.response["http_status_code"] = 200
 
 

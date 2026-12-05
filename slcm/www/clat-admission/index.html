@@ -1,0 +1,508 @@
+{% extends "templates/base.html" %}
+
+{% block meta_block %}
+<meta name="robots" content="noindex, nofollow">
+{# the page URL carries the candidate's personal token: never send it to other sites #}
+<meta name="referrer" content="no-referrer">
+{% endblock %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block navbar %}
+<header class="ca-top">
+	<div class="ca-wrap ca-top-in">
+		<div>
+			<div class="ca-uni">{{ university_name }}</div>
+			<div class="ca-sub">CLAT Admission &middot; Online Verification</div>
+		</div>
+		{% if admissions_email %}<a class="ca-help" href="mailto:{{ admissions_email }}">{{ admissions_email }}</a>{% endif %}
+	</div>
+</header>
+{% endblock %}
+
+{% block footer %}
+<footer class="ca-foot"><div class="ca-wrap">&copy; {{ short_name }} Admissions Office</div></footer>
+{% endblock %}
+
+{% block style %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ca-primary:#920C24;--ca-primary-dark:#6f0919;--ca-bg:#f7f5f3;--ca-card:#fff;--ca-text:#1f1f1f;--ca-muted:#6b6b6b;
+--ca-border:#e6e1dc;--ca-ok:#1e7a3c;--ca-warn:#a35a00;--ca-bad:#b3261e;--ca-info:#245b9e}
+*{box-sizing:border-box}
+body{background:var(--ca-bg);color:var(--ca-text);font-family:Inter,system-ui,sans-serif;font-size:15px;margin:0}
+.ca-wrap{max-width:960px;margin:0 auto;padding:0 16px}
+.ca-top{background:var(--ca-primary);color:#fff;padding:14px 0}
+.ca-top-in{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ca-uni{font-family:Merriweather,serif;font-weight:700;font-size:18px}
+.ca-sub{opacity:.85;font-size:13px}
+.ca-help{color:#fff;font-size:13px;text-decoration:underline}
+.ca-foot{color:var(--ca-muted);font-size:12px;padding:24px 0 40px;text-align:center}
+h2{font-family:Merriweather,serif;font-size:18px;margin:0 0 12px;color:var(--ca-primary-dark)}
+h3{font-size:15px;margin:18px 0 8px;font-weight:600}
+.ca-card{background:var(--ca-card);border:1px solid var(--ca-border);border-radius:12px;padding:20px;margin:16px 0}
+.ca-muted{color:var(--ca-muted);font-size:13px}
+.ca-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px}
+.ca-kv b{display:block;font-size:12px;color:var(--ca-muted);font-weight:500}
+.ca-steps{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
+.ca-step{flex:1;min-width:110px;padding:8px;border-radius:8px;background:#f1edea;font-size:12px;text-align:center;color:var(--ca-muted)}
+.ca-step.done{background:#e3f1e7;color:var(--ca-ok);font-weight:600}
+.ca-step.now{background:var(--ca-primary);color:#fff;font-weight:600}
+.ca-alert{border-radius:10px;padding:14px 16px;margin:16px 0;border:1px solid}
+.ca-alert.warn{background:#fff5e8;border-color:#f3d3a4}
+.ca-alert.bad{background:#fdecea;border-color:#f3b9b4}
+.ca-alert.ok{background:#e9f6ee;border-color:#b6dfc3}
+.ca-alert.info{background:#eaf1fb;border-color:#bcd2ef}
+label{display:block;font-size:13px;font-weight:500;margin-bottom:4px}
+label .req{color:var(--ca-bad)}
+input[type=text],input[type=email],input[type=date],input[type=number],select,textarea{width:100%;padding:9px 10px;border:1px solid var(--ca-border);
+border-radius:8px;font:inherit;background:#fff}
+input:disabled,select:disabled,textarea:disabled{background:#f4f2f0;color:#555}
+textarea{min-height:64px}
+.ca-check{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:14px}
+.ca-check input{margin-top:3px}
+.ca-btn{display:inline-block;border:0;border-radius:8px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;background:var(--ca-primary);color:#fff}
+.ca-btn:hover{background:var(--ca-primary-dark)}
+.ca-btn.sec{background:#fff;color:var(--ca-primary);border:1px solid var(--ca-primary)}
+.ca-btn:disabled{opacity:.5;cursor:not-allowed}
+.ca-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.ca-doc{display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:12px 0;border-top:1px solid var(--ca-border);align-items:center}
+.ca-doc:first-child{border-top:0}
+.ca-doc-name{font-weight:500}
+.ca-chip{display:inline-block;font-size:11px;border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle;background:#eee;color:#555}
+.ca-chip.ok{background:#e3f1e7;color:var(--ca-ok)}.ca-chip.bad{background:#fdecea;color:var(--ca-bad)}.ca-chip.warn{background:#fff1dc;color:var(--ca-warn)}
+table.ca-fee{width:100%;border-collapse:collapse}
+table.ca-fee td{padding:8px 4px;border-bottom:1px solid var(--ca-border)}
+table.ca-fee td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.ca-fee tr.total td{font-weight:700;border-bottom:0}
+.ca-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;margin-bottom:8px}
+.ca-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:9;max-width:90%}
+.ca-fix{color:var(--ca-bad);font-size:13px;font-weight:500;margin-top:2px}
+.ca-loading{padding:60px 0;text-align:center;color:var(--ca-muted)}
+/* long file names / emails must wrap instead of widening the page on phones */
+.ca-grid>*,.ca-doc>*,.ca-row>*{min-width:0}
+.ca-kv,.ca-muted,.ca-doc-name,.ca-alert{overflow-wrap:anywhere}
+@media (max-width:640px){.ca-row{grid-template-columns:1fr 1fr}.ca-doc{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="ca-wrap" id="ca-app"><div class="ca-loading">Loading your admission record...</div></main>
+{% endblock %}
+
+{% block script %}
+<script>
+(function () {
+	"use strict";
+	const API = "/api/method/slcm.admission.clat.portal.";
+	const CSRF = "{{ csrf_token or '' }}";
+	const token = new URLSearchParams(window.location.search).get("token") || "";
+	const app = document.getElementById("ca-app");
+	let state = null;
+
+	// ---------------------------------------------------------------- tiny DOM helper (no innerHTML with data)
+	function h(tag, attrs, ...kids) {
+		const el = document.createElement(tag);
+		for (const [k, v] of Object.entries(attrs || {})) {
+			if (v === null || v === undefined || v === false) continue;
+			if (k === "class") el.className = v;
+			else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+			else if (k === "value") el.value = v;
+			else if (k === "checked") el.checked = !!v;
+			else el.setAttribute(k, v === true ? "" : v);
+		}
+		for (const kid of kids.flat()) {
+			if (kid === null || kid === undefined || kid === false) continue;
+			el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+		}
+		return el;
+	}
+	function toast(msg) {
+		const t = h("div", { class: "ca-toast" }, msg);
+		document.body.append(t);
+		setTimeout(() => t.remove(), 4000);
+	}
+	function errorText(r) {
+		try {
+			if (r._server_messages) {
+				return JSON.parse(r._server_messages).map((m) => {
+					// server text -> plain text (DOMParser runs no scripts and loads nothing)
+					return new DOMParser().parseFromString(JSON.parse(m).message || "", "text/html").body.textContent;
+				}).join("\n");
+			}
+		} catch (e) { /* fall through */ }
+		return r.exception ? "Something went wrong. Please try again." : "Request failed.";
+	}
+	async function call(method, args, httpMethod) {
+		const opts = { method: httpMethod || "POST", headers: { "Accept": "application/json" } };
+		let url = API + method;
+		if (opts.method === "GET") {
+			url += "?" + new URLSearchParams(args);
+		} else {
+			opts.headers["Content-Type"] = "application/json";
+			if (CSRF) opts.headers["X-Frappe-CSRF-Token"] = CSRF;
+			opts.body = JSON.stringify(args);
+		}
+		const res = await fetch(url, opts);
+		const r = await res.json().catch(() => ({}));
+		if (!res.ok) throw new Error(errorText(r));
+		return r.message;
+	}
+	const fmtDate = (d) => d ? new Date(String(d).replace(" ", "T")).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" }) : "";
+	const fmtDT = (d) => d ? new Date(String(d).replace(" ", "T")).toLocaleString("en-IN", { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+	const money = (v) => "₹ " + Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+	// ---------------------------------------------------------------- form schema
+	const YN = ["", "Yes", "No"];
+	function schema(p) {
+		const pg = p.programme_level === "PG";
+		return [
+			["Personal details", [
+				["gender", "Gender", "select", ["", "Male", "Female", "Transgender"], 1],
+				["date_of_birth", "Date of birth", "date", null, 1],
+				["mobile", "Mobile number", "text", null, 1],
+				["alternate_mobile", "Alternate mobile number", "text"],
+				["nationality", "Nationality", "text", null, 1],
+				["religion", "Religion", "text"],
+				["id_proof_type", "Government photo ID", "select", ["", "Aadhaar Card", "Driving Licence", "Passport", "Voter ID", "Ration Card", "PAN Card (with photo)"], 1],
+				["id_proof_number", "Photo ID number", "text", null, 1],
+			]],
+			["Address", [
+				["address", "Address", "textarea", null, 1],
+				["city", "City", "text", null, 1],
+				["district", "District", "text"],
+				["state", "State", "text", null, 1],
+				["pincode", "PIN code", "text", null, 1],
+				["is_bengaluru_resident", "Does your CLAT Admit Card show a Bengaluru address?", "select", YN, 1],
+				["hostel_required", "Do you require hostel accommodation?", "select", YN, 1],
+			]],
+			["Parents and local guardian", [
+				["father_name", "Father's name", "text"], ["father_mobile", "Father's mobile", "text"],
+				["father_email", "Father's email", "email"], ["father_occupation", "Father's occupation", "text"],
+				["mother_name", "Mother's name", "text"], ["mother_mobile", "Mother's mobile", "text"],
+				["mother_email", "Mother's email", "email"], ["mother_occupation", "Mother's occupation", "text"],
+				["guardian_name", "Local guardian's name", "text"], ["guardian_mobile", "Local guardian's mobile", "text"],
+				["guardian_email", "Local guardian's email", "email"], ["guardian_address", "Local guardian's address with PIN", "textarea"],
+			]],
+			["Education", [
+				["class_x_board", "Class X board", "text", null, 1],
+				["class_x_year", "Class X year of passing", "number", null, 1],
+				["class_x_percentage", "Class X %", "number"],
+				["class_xii_status", "Class XII", "select", ["", "Passed", ...(pg ? [] : ["Appearing (Declaration)"])], 1],
+				["class_xii_school", "Class XII school", "text"],
+				["class_xii_city", "Class XII city", "text"],
+				["class_xii_board", "Class XII board", "text"],
+				["class_xii_year", "Class XII year of passing", "number"],
+				["class_xii_percentage", "Class XII %", "number"],
+			]],
+			pg ? ["LLB", [
+				["llb_status", "LLB", "select", ["", "Completed", "Awaiting Result (Undertaking)"], 1],
+				["llb_college", "LLB college / university", "text", null, 1],
+				["llb_city", "City", "text"],
+				["llb_year", "Year of completion", "number", null, 1],
+				["llb_percentage", "LLB %", "number"],
+			]] : null,
+			["Fees and financial aid", [
+				["applied_pm_vidyalaxmi", "Have you applied for an education loan under the PM Vidyalaxmi Scheme?", "select", YN],
+				["financial_aid_status", "Have you applied for University financial aid?", "select", ["", "Not Applied", "Applied"]],
+				["previous_counselling_fee_details", "Fees paid in previous counselling to another university (if any)", "textarea"],
+			]],
+		].filter(Boolean);
+	}
+	const DECLARATIONS = [
+		["decl_information_accurate", "I declare that all the information and documents provided are true and accurate. Any false information may lead to cancellation of my admission."],
+		["decl_share_information", "I authorise the University to share my information with the CLAT Consortium and authorities as required."],
+		["decl_receive_communications", "I agree to receive communications from the University on my email and mobile."],
+		["decl_withdrawal_conditions", "I have read and agree to the withdrawal and refund conditions in the admission notification."],
+	];
+
+	// ---------------------------------------------------------------- render
+	function render() {
+		const s = state, p = s.profile;
+		// replaceChildren would print a null as the text "null"
+		app.replaceChildren(...[
+			header(s, p),
+			alerts(s, p),
+			s.fee ? feeCard(s) : null,
+			s.xii_upload_open ? xiiCard(s) : null,
+			formCard(s, p),
+			docsCard(s),
+			helpCard(s),
+		].filter(Boolean));
+	}
+
+	function header(s, p) {
+		const order = ["Form", "Verification", "Accepted", "Fee", "Reporting"];
+		const at = {
+			"Allotted": 0, "Form Sent": 0, "Form Submitted": 1, "Interview Scheduled": 1, "Documents Deficient": 1,
+			"Provisionally Accepted": 2, "Fee Pending": 3, "Fee Paid": 4, "Admission Confirmed": 5, "Enrolled": 5,
+		}[p.status];
+		return h("section", { class: "ca-card" },
+			h("h2", {}, p.candidate_name),
+			h("div", { class: "ca-grid" },
+				kv("Programme", p.programme_name), kv("CLAT Admit Card", p.admit_card_number),
+				kv("CLAT Rank", p.clat_rank || "-"), kv("Allotted Category", p.allotted_category || "-"),
+				kv("Email", p.email), kv("Status", p.status)),
+			at === undefined ? null : h("div", { class: "ca-steps" },
+				order.map((label, i) => h("div", { class: "ca-step" + (i < at ? " done" : i === at ? " now" : "") }, label))),
+		);
+	}
+	function kv(k, v) { return h("div", { class: "ca-kv" }, h("b", {}, k), String(v ?? "")); }
+
+	function alerts(s, p) {
+		const out = [];
+		if (s.closed_reason !== null && s.closed_reason !== undefined || ["Withdrawn", "Cancelled", "Rejected"].includes(p.status)) {
+			out.push(h("div", { class: "ca-alert bad" }, h("b", {}, `Your admission is ${p.status.toLowerCase()}.`),
+				s.closed_reason ? h("div", {}, s.closed_reason) : null));
+		}
+		if (s.deficiency) {
+			out.push(h("div", { class: "ca-alert warn" }, h("b", {}, "Action needed: documents"),
+				h("div", { style: "white-space:pre-wrap;margin-top:6px" }, s.deficiency),
+				h("div", { class: "ca-muted", style: "margin-top:6px" }, "Upload the corrected documents below and press Submit again.")));
+		}
+		if (s.interview) {
+			const i = s.interview;
+			out.push(h("div", { class: "ca-alert info" },
+				h("b", {}, "Online verification interview"),
+				h("div", { class: "ca-grid", style: "margin-top:8px" },
+					kv("Date", fmtDate(i.date)), kv("Time slot", i.time), kv("Meeting ID", i.meeting_id || "-"), kv("Passcode", i.passcode || "-")),
+				i.meeting_link && /^https:\/\//.test(i.meeting_link)
+					? h("div", { style: "margin-top:10px" }, h("a", { class: "ca-btn", href: i.meeting_link, target: "_blank", rel: "noopener noreferrer" }, "Join Microsoft Teams meeting"))
+					: null,
+				h("div", { class: "ca-muted", style: "margin-top:8px" }, "Join at your slot with the originals of all uploaded documents and wait in the waiting room.")));
+		}
+		if (p.status === "Form Submitted") {
+			out.push(h("div", { class: "ca-alert ok" }, "Your form is submitted. You will receive your interview slot by email."));
+		}
+		if (p.status === "Provisionally Accepted") {
+			out.push(h("div", { class: "ca-alert ok" }, h("b", {}, "Your documents are provisionally accepted."),
+				h("div", {}, "Pay the Confirmation Fee on the CLAT Consortium portal. The University Fee payment link will be sent to you separately.")));
+		}
+		if (["Fee Paid", "Admission Confirmed", "Enrolled"].includes(p.status) && s.round.reporting_date) {
+			out.push(h("div", { class: "ca-alert info" }, h("b", {}, "Reporting Day: " + fmtDate(s.round.reporting_date)),
+				h("div", {}, `Report at ${s.round.reporting_venue || "the University"} with at least one parent and the originals of all documents.`)));
+		}
+		if (!s.editable && ["Allotted", "Form Sent"].includes(p.status)) {
+			out.push(h("div", { class: "ca-alert warn" }, `The form deadline (${fmtDT(s.round.form_deadline)}) has passed. Please write to ${s.links.admissions_email}.`));
+		}
+		if (s.editable && s.round.form_deadline) {
+			out.push(h("div", { class: "ca-muted" }, `Submit the form and documents by ${fmtDT(s.round.form_deadline)}.`));
+		}
+		return h("div", {}, out);
+	}
+
+	function input(f, label, type, options, req, value, disabled) {
+		const attrs = { id: "f_" + f, name: f, disabled };
+		let el;
+		if (type === "select") {
+			el = h("select", attrs, (options || []).map((o) => h("option", { value: o }, o || "Select...")));
+			el.value = value || "";
+		} else if (type === "textarea") {
+			el = h("textarea", attrs);
+			el.value = value || "";
+		} else {
+			// unset Int / Float fields come back as 0: show them empty
+			const shown = type === "number" && !value ? "" : (value ?? "");
+			el = h("input", { ...attrs, type, value: shown, step: type === "number" ? "any" : null });
+		}
+		return h("div", {}, h("label", { for: "f_" + f }, label, req ? h("span", { class: "req" }, " *") : null), el);
+	}
+
+	function formCard(s, p) {
+		const ed = s.editable, c = s.candidate;
+		const sections = schema(p).map(([title, fields]) => h("div", {},
+			h("h3", {}, title),
+			h("div", { class: "ca-grid" }, fields.map(([f, label, type, opts, req]) => input(f, label, type, opts, req, c[f], !ed)))));
+
+		let school = null;
+		if (p.is_karnataka_student) {
+			const rows = h("div", { id: "ca-school" });
+			const addRow = (r) => rows.append(h("div", { class: "ca-row" },
+				h("input", { type: "text", placeholder: "School / college", value: r.institution_name || "", disabled: !ed, "data-k": "institution_name" }),
+				h("input", { type: "text", placeholder: "City", value: r.city || "", disabled: !ed, "data-k": "city" }),
+				h("input", { type: "number", placeholder: "Joined (year)", value: r.year_of_joining || "", disabled: !ed, "data-k": "year_of_joining" }),
+				h("input", { type: "number", placeholder: "Left (year)", value: r.year_of_leaving || "", disabled: !ed, "data-k": "year_of_leaving" }),
+				ed ? h("button", { class: "ca-btn sec", type: "button", onclick: (e) => e.target.closest(".ca-row").remove() }, "Remove") : h("span"),
+			));
+			(s.schooling.length ? s.schooling : [{}]).forEach(addRow);
+			school = h("div", {}, h("h3", {}, "Schooling in Karnataka (Karnataka Students category)"),
+				h("div", { class: "ca-muted", style: "margin-bottom:8px" }, `At least ${s.karnataka_min_years} years of study in Karnataka in recognised schools / colleges.`),
+				rows, ed ? h("button", { class: "ca-btn sec", type: "button", onclick: () => addRow({}) }, "Add school") : null);
+		}
+
+		const decl = h("div", {}, h("h3", {}, "Declarations"),
+			DECLARATIONS.map(([f, text]) => h("label", { class: "ca-check" },
+				h("input", { type: "checkbox", id: "f_" + f, checked: !!c[f], disabled: !ed }), h("span", {}, text))));
+
+		const actions = ed ? h("div", { class: "ca-actions" },
+			h("button", { class: "ca-btn sec", type: "button", onclick: () => save(0) }, "Save draft"),
+			h("button", { class: "ca-btn", type: "button", onclick: () => save(1) }, p.status === "Documents Deficient" ? "Submit corrections" : "Submit form"),
+		) : h("div", { class: "ca-muted", style: "margin-top:12px" },
+			p.form_submitted_on ? `Submitted on ${fmtDT(p.form_submitted_on)}.` : "The form is closed for changes.");
+
+		return h("section", { class: "ca-card" }, h("h2", {}, "Admission form"), sections, school, decl, actions);
+	}
+
+	function collect() {
+		const data = {};
+		schema(state.profile).forEach(([, fields]) => fields.forEach(([f]) => {
+			const el = document.getElementById("f_" + f);
+			if (el) data[f] = el.value;
+		}));
+		DECLARATIONS.forEach(([f]) => { data[f] = document.getElementById("f_" + f).checked ? 1 : 0; });
+		const sc = document.getElementById("ca-school");
+		if (sc) {
+			data.schooling = [...sc.querySelectorAll(".ca-row")].map((row) => {
+				const r = {};
+				row.querySelectorAll("input").forEach((i) => { r[i.dataset.k] = i.value; });
+				return r;
+			});
+		}
+		return data;
+	}
+
+	async function save(submit) {
+		if (submit && !confirm("Submit the form? Please check that all documents are uploaded.")) return;
+		try {
+			state = await call("save_form", { token, data: collect(), submit });
+			render();
+			toast(submit ? "Submitted. Thank you!" : "Saved.");
+			window.scrollTo({ top: 0, behavior: "smooth" });
+		} catch (e) { alert(e.message); }
+	}
+
+	function docStatusChip(d) {
+		if (d.verification_status === "Verified") return h("span", { class: "ca-chip ok" }, "Verified");
+		if (d.verification_status === "Deficient") return h("span", { class: "ca-chip bad" }, "Needs correction");
+		if (d.uploaded) return h("span", { class: "ca-chip" }, "Uploaded");
+		return d.is_mandatory ? h("span", { class: "ca-chip warn" }, "Required") : h("span", { class: "ca-chip" }, "Optional");
+	}
+
+	function uploadButton(docType, label) {
+		const fileInput = h("input", { type: "file", style: "display:none", accept: state.upload.types.map((t) => "." + t).join(",") });
+		fileInput.addEventListener("change", () => upload(docType, fileInput.files[0]));
+		return h("span", {}, fileInput, h("button", { class: "ca-btn sec", type: "button", onclick: () => fileInput.click() }, label));
+	}
+
+	function docsCard(s) {
+		const list = s.documents.map((d) => h("div", { class: "ca-doc" },
+			h("div", {},
+				h("div", { class: "ca-doc-name" }, d.document_type, d.is_mandatory ? h("span", { class: "req", style: "color:var(--ca-bad)" }, " *") : null, docStatusChip(d)),
+				d.remarks ? h("div", { class: "ca-fix" }, "To fix: " + d.remarks) : null,
+				d.guidance ? h("div", { class: "ca-muted" }, d.guidance) : null,
+				d.file_name ? h("div", { class: "ca-muted" }, "File: " + d.file_name) : null),
+			s.editable ? uploadButton(d.document_type, d.uploaded ? "Replace" : "Upload") : h("span"),
+		));
+		return h("section", { class: "ca-card" }, h("h2", {}, "Documents"),
+			h("div", { class: "ca-muted", style: "margin-bottom:8px" },
+				`Clear scans or photos, ${s.upload.types.join(", ").toUpperCase()}, up to ${s.upload.max_mb} MB each.`),
+			list);
+	}
+
+	function upload(docType, file) {
+		if (!file) return;
+		const ext = (file.name.split(".").pop() || "").toLowerCase();
+		if (!state.upload.types.includes(ext)) return alert("Allowed file types: " + state.upload.types.join(", "));
+		if (file.size > state.upload.max_mb * 1024 * 1024) return alert(`The file must be smaller than ${state.upload.max_mb} MB.`);
+		const reader = new FileReader();
+		reader.onload = async () => {
+			try {
+				toast("Uploading...");
+				await call("upload_document", { token, document_type: docType, filename: file.name, filedata: reader.result });
+				await load(true);
+				toast("Uploaded.");
+			} catch (e) { alert(e.message); }
+		};
+		reader.readAsDataURL(file);
+	}
+
+	function feeCard(s) {
+		const f = s.fee;
+		const rows = [["Total Fee", money(f.total_fee)], ["Less: Counselling Registration Fee", "- " + money(f.less_counselling_fee)],
+			["Less: Confirmation Fee", "- " + money(f.less_confirmation_fee)]];
+		let action;
+		if (f.status === "Paid") {
+			action = h("div", { class: "ca-alert ok" }, h("b", {}, `Paid ${money(f.paid_amount)} on ${fmtDT(f.paid_on)}`), h("div", {}, "Reference: " + (f.reference || "-")));
+		} else if (f.can_pay) {
+			action = h("div", { class: "ca-actions" }, h("button", { class: "ca-btn", type: "button", onclick: pay }, `Pay ${money(f.net_fee_payable)}`));
+		} else {
+			action = h("div", { class: "ca-alert warn" }, f.reason || "Payment is not open.");
+		}
+		return h("section", { class: "ca-card" }, h("h2", {}, "University Fee"),
+			h("table", { class: "ca-fee" },
+				rows.map(([k, v]) => h("tr", {}, h("td", {}, k), h("td", {}, v))),
+				h("tr", { class: "total" }, h("td", {}, "Net Fee Payable"), h("td", {}, money(f.net_fee_payable)))),
+			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay whether or not they applied for financial aid; aid is reimbursed later.`) : null,
+			action);
+	}
+
+	function loadRazorpay() {
+		return new Promise((resolve, reject) => {
+			if (window.Razorpay) return resolve();
+			const sc = document.createElement("script");
+			sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+			sc.onload = resolve; sc.onerror = () => reject(new Error("Could not load the payment window. Check your connection."));
+			document.head.append(sc);
+		});
+	}
+
+	async function pay() {
+		try {
+			const [order] = await Promise.all([call("create_fee_order", { token }), loadRazorpay()]);
+			if (order.already_paid) { await load(true); return; }
+			const rzp = new window.Razorpay({
+				key: order.key_id, order_id: order.order_id, amount: order.amount, currency: order.currency,
+				name: "{{ short_name }}", description: order.description,
+				prefill: { name: order.name, email: order.email, contact: order.contact },
+				theme: { color: "#920C24" },
+				handler: async (resp) => {
+					try {
+						toast("Confirming payment...");
+						const r = await call("verify_fee_payment", { token, ...resp });
+						if (r.status !== "success") alert(r.message || "Payment is being processed.");
+					} catch (e) { alert(e.message); }
+					await load(true);
+				},
+			});
+			rzp.on("payment.failed", (r) => alert("Payment failed: " + ((r.error && r.error.description) || "please try again.")));
+			rzp.open();
+		} catch (e) { alert(e.message); }
+	}
+
+	function xiiCard(s) {
+		return h("section", { class: "ca-card" }, h("h2", {}, "Class XII marksheet"),
+			h("p", {}, `You were admitted on the Annexure-I declaration. Upload your Class XII marksheet and certificate by ${fmtDate(s.round.class_xii_deadline)}.`),
+			s.xii_uploaded ? h("div", { class: "ca-alert ok" }, "Uploaded. The Admissions Office will verify it.") : null,
+			uploadButton("__class_xii_final__", s.xii_uploaded ? "Replace marksheet" : "Upload marksheet"));
+	}
+
+	function helpCard(s) {
+		const L = s.links;
+		const link = (url, text) => url && /^https?:\/\//.test(url) ? h("li", {}, h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text)) : null;
+		return h("section", { class: "ca-card" }, h("h2", {}, "Help"),
+			h("ul", {}, link(L.faq_url, "Counselling FAQ"), link(L.fee_details_url, "Fee details"),
+				link(L.financial_aid_policy_url, "Financial Aid Policy"), link(L.financial_aid_form_url, "Financial aid application form"),
+				link(L.pm_vidyalaxmi_url, "PM Vidyalaxmi education loan"),
+				L.admissions_email ? h("li", {}, "Write to ", h("a", { href: "mailto:" + L.admissions_email }, L.admissions_email)) : null));
+	}
+
+	async function load(silent) {
+		try {
+			state = await call("get_portal_data", { token }, "GET");
+			render();
+		} catch (e) {
+			if (!silent) app.replaceChildren(h("div", { class: "ca-card" }, h("h2", {}, "We could not open your admission record"), h("p", {}, e.message)));
+			else alert(e.message);
+		}
+	}
+
+	if (!token) {
+		app.replaceChildren(h("div", { class: "ca-card" }, h("h2", {}, "Link incomplete"),
+			h("p", {}, "Please open the personal link from your admission email.")));
+	} else {
+		load(false);
+	}
+})();
+</script>
+{% endblock %}

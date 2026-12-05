@@ -1,0 +1,375 @@
+{
+ "actions": [],
+ "autoname": "field:round_title",
+ "creation": "2026-12-05 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "round_title",
+  "clat_year",
+  "allotment_list",
+  "cb_round1",
+  "programme_level",
+  "programme",
+  "academic_year",
+  "cb_round2",
+  "status",
+  "notification",
+  "summary_section",
+  "summary_html",
+  "schedule_tab",
+  "schedule_help",
+  "stage1_section",
+  "list_published_on",
+  "form_deadline",
+  "certificate_reference_date",
+  "cb_sched1",
+  "verification_from",
+  "verification_to",
+  "verification_closes_on",
+  "stage2_section",
+  "confirmation_fee_deadline",
+  "fee_opens_on",
+  "fee_deadline",
+  "cb_sched2",
+  "fa_deadline",
+  "fa_decision_date",
+  "stage3_section",
+  "reporting_date",
+  "reporting_venue",
+  "cb_sched3",
+  "orientation_date",
+  "class_xii_deadline",
+  "fees_tab",
+  "fees_help",
+  "fees",
+  "payment_gateway",
+  "slots_tab",
+  "slots_help",
+  "interview_slots"
+ ],
+ "fields": [
+  {
+   "description": "e.g. CLAT 2027 - BA LLB - First List",
+   "fieldname": "round_title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Round",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "clat_year",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "CLAT Year",
+   "reqd": 1
+  },
+  {
+   "default": "First",
+   "fieldname": "allotment_list",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Allotment List",
+   "options": "First\nSecond\nThird\nFourth\nFifth\nSixth\nSpecial",
+   "reqd": 1
+  },
+  {
+   "fieldname": "cb_round1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "UG = BA LLB (Hons), PG = LLM",
+   "fieldname": "programme_level",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme Level",
+   "options": "UG\nPG",
+   "reqd": 1
+  },
+  {
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme",
+   "reqd": 1
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year"
+  },
+  {
+   "fieldname": "cb_round2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nActive\nClosed"
+  },
+  {
+   "description": "Attached to the admission form mail.",
+   "fieldname": "notification",
+   "fieldtype": "Attach",
+   "label": "Admission Notification (PDF)"
+  },
+  {
+   "fieldname": "summary_section",
+   "fieldtype": "Section Break",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "summary_html",
+   "fieldtype": "HTML",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "schedule_tab",
+   "fieldtype": "Tab Break",
+   "label": "Schedule"
+  },
+  {
+   "fieldname": "schedule_help",
+   "fieldtype": "HTML",
+   "label": "Schedule Help",
+   "options": "<p class='text-muted small'>D = the day the Consortium publishes the list and the University mails the form. Set D and use <b>Fill Dates from D</b>, then adjust to the Consortium calendar.</p>"
+  },
+  {
+   "fieldname": "stage1_section",
+   "fieldtype": "Section Break",
+   "label": "Form and verification"
+  },
+  {
+   "fieldname": "list_published_on",
+   "fieldtype": "Datetime",
+   "label": "D: List published / form released",
+   "reqd": 1
+  },
+  {
+   "fieldname": "form_deadline",
+   "fieldtype": "Datetime",
+   "label": "Form and document upload deadline (D+1, 14:00)"
+  },
+  {
+   "description": "EWS / OBC-NCL certificate age is checked against this date (normally D).",
+   "fieldname": "certificate_reference_date",
+   "fieldtype": "Date",
+   "label": "Certificates valid as on"
+  },
+  {
+   "fieldname": "cb_sched1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "verification_from",
+   "fieldtype": "Date",
+   "label": "Online verification from (D+1)"
+  },
+  {
+   "fieldname": "verification_to",
+   "fieldtype": "Date",
+   "label": "Online verification to (D+3)"
+  },
+  {
+   "fieldname": "verification_closes_on",
+   "fieldtype": "Datetime",
+   "label": "Verification window closes (D+8)"
+  },
+  {
+   "fieldname": "stage2_section",
+   "fieldtype": "Section Break",
+   "label": "Fees"
+  },
+  {
+   "fieldname": "confirmation_fee_deadline",
+   "fieldtype": "Datetime",
+   "label": "Consortium Confirmation Fee deadline"
+  },
+  {
+   "fieldname": "fee_opens_on",
+   "fieldtype": "Date",
+   "label": "University Fee payment opens (D+9)"
+  },
+  {
+   "fieldname": "fee_deadline",
+   "fieldtype": "Datetime",
+   "label": "University Fee deadline (17:00)"
+  },
+  {
+   "fieldname": "cb_sched2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fa_deadline",
+   "fieldtype": "Datetime",
+   "label": "Financial aid application deadline (23:59)"
+  },
+  {
+   "fieldname": "fa_decision_date",
+   "fieldtype": "Date",
+   "label": "Financial aid decision date"
+  },
+  {
+   "fieldname": "stage3_section",
+   "fieldtype": "Section Break",
+   "label": "Reporting and compliance"
+  },
+  {
+   "fieldname": "reporting_date",
+   "fieldtype": "Date",
+   "label": "Reporting Day (on-campus verification)"
+  },
+  {
+   "default": "NLSIU Campus, Bengaluru",
+   "fieldname": "reporting_venue",
+   "fieldtype": "Data",
+   "label": "Reporting Venue"
+  },
+  {
+   "fieldname": "cb_sched3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "orientation_date",
+   "fieldtype": "Date",
+   "label": "Orientation begins"
+  },
+  {
+   "fieldname": "class_xii_deadline",
+   "fieldtype": "Date",
+   "label": "Class XII marksheet deadline (declaration cases)"
+  },
+  {
+   "fieldname": "fees_tab",
+   "fieldtype": "Tab Break",
+   "label": "Fee Table"
+  },
+  {
+   "fieldname": "fees_help",
+   "fieldtype": "HTML",
+   "label": "Fee Help",
+   "options": "<p class='text-muted small'>Net Fee Payable = Total Fee - Counselling Registration Fee - Confirmation Fee (both already paid to the Consortium). Fees are provisional and subject to ratification.</p>"
+  },
+  {
+   "fieldname": "fees",
+   "fieldtype": "Table",
+   "label": "Fee Table",
+   "options": "CLAT Round Fee"
+  },
+  {
+   "default": "Razorpay",
+   "fieldname": "payment_gateway",
+   "fieldtype": "Link",
+   "label": "Payment Gateway",
+   "options": "Payment Gateway"
+  },
+  {
+   "fieldname": "slots_tab",
+   "fieldtype": "Tab Break",
+   "label": "Interview Slots"
+  },
+  {
+   "fieldname": "slots_help",
+   "fieldtype": "HTML",
+   "label": "Slots Help",
+   "options": "<p class='text-muted small'>Add one row per Teams room and time slot. <b>Assign Interview Slots</b> fills them in rank order with candidates who have submitted the form.</p>"
+  },
+  {
+   "fieldname": "interview_slots",
+   "fieldtype": "Table",
+   "label": "Interview Slots",
+   "options": "CLAT Interview Slot"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Admission Round",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Officer"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_FINO Officer"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "round_title",
+ "track_changes": 1
+}

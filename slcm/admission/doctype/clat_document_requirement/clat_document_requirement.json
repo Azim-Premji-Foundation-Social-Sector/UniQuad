@@ -1,0 +1,79 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "document_type",
+  "applies_to",
+  "applies_when",
+  "is_mandatory",
+  "guidance"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "columns": 3,
+   "fieldname": "document_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Document",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "default": "Both",
+   "fieldname": "applies_to",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Programme Level",
+   "options": "Both\nUG\nPG"
+  },
+  {
+   "columns": 2,
+   "default": "Always",
+   "fieldname": "applies_when",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Required When",
+   "options": "Always\nClass XII Passed\nClass XII Appearing\nLLB Completed\nLLB Awaiting Result\nCategory SC/ST/OBC\nEWS\nPwD\nKarnataka Student"
+  },
+  {
+   "columns": 1,
+   "default": "1",
+   "fieldname": "is_mandatory",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Mandatory"
+  },
+  {
+   "columns": 2,
+   "fieldname": "guidance",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Guidance (shown to candidate and verifier)"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Document Requirement",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "fee_category",
+  "admission_fee",
+  "tuition_fee",
+  "housing_fee",
+  "refundable_deposit",
+  "total_fee",
+  "counselling_registration_fee",
+  "confirmation_fee",
+  "net_payable"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "fee_category",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Category Group",
+   "options": "SC/ST\nOBC/BC/EWS/PwD\nGeneral",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "admission_fee",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Admission Fee",
+   "options": "INR"
+  },
+  {
+   "columns": 1,
+   "fieldname": "tuition_fee",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Tuition and Facilities Fee",
+   "options": "INR"
+  },
+  {
+   "columns": 1,
+   "fieldname": "housing_fee",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Housing Fee",
+   "options": "INR"
+  },
+  {
+   "columns": 1,
+   "fieldname": "refundable_deposit",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Student Refundable Deposit",
+   "options": "INR"
+  },
+  {
+   "columns": 1,
+   "fieldname": "total_fee",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total Fee",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "description": "Used when the candidate's own 'Counselling Fee Paid' is blank.",
+   "fieldname": "counselling_registration_fee",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Less: Counselling Registration Fee",
+   "options": "INR"
+  },
+  {
+   "columns": 1,
+   "fieldname": "confirmation_fee",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Less: Confirmation Fee",
+   "options": "INR"
+  },
+  {
+   "columns": 1,
+   "fieldname": "net_payable",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Net Fee Payable to the University",
+   "options": "INR",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Round Fee",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

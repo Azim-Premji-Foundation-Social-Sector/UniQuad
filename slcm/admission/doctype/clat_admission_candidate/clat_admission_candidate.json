@@ -1,0 +1,1234 @@
+{
+ "actions": [],
+ "autoname": "CLAT-.YYYY.-.#####",
+ "creation": "2026-12-05 12:00:00.000000",
+ "doctype": "DocType",
+ "email_append_to": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "allotment_tab",
+  "admission_round",
+  "programme_level",
+  "programme",
+  "academic_year",
+  "cb_allot1",
+  "status",
+  "admit_card_number",
+  "application_number",
+  "clat_rank",
+  "cb_allot2",
+  "category",
+  "allotted_category",
+  "horizontal_category",
+  "is_pwd",
+  "is_karnataka_student",
+  "consortium_section",
+  "counselling_fee_paid",
+  "consortium_status",
+  "cb_cons",
+  "confirmation_fee_paid",
+  "confirmation_fee_paid_on",
+  "candidate_section",
+  "candidate_name",
+  "gender",
+  "date_of_birth",
+  "cb_cand",
+  "email",
+  "mobile",
+  "alternate_mobile",
+  "portal_section",
+  "portal_link",
+  "portal_token",
+  "cb_portal",
+  "form_submitted_on",
+  "portal_open_for_corrections",
+  "form_tab",
+  "personal_section",
+  "nationality",
+  "religion",
+  "id_proof_type",
+  "id_proof_number",
+  "cb_personal",
+  "address",
+  "city",
+  "district",
+  "state",
+  "pincode",
+  "is_bengaluru_resident",
+  "hostel_required",
+  "family_section",
+  "father_name",
+  "father_mobile",
+  "father_email",
+  "father_occupation",
+  "cb_family1",
+  "mother_name",
+  "mother_mobile",
+  "mother_email",
+  "mother_occupation",
+  "cb_family2",
+  "guardian_name",
+  "guardian_mobile",
+  "guardian_email",
+  "guardian_address",
+  "education_section",
+  "class_x_board",
+  "class_x_year",
+  "class_x_percentage",
+  "cb_edu1",
+  "class_xii_status",
+  "class_xii_school",
+  "class_xii_city",
+  "class_xii_board",
+  "class_xii_year",
+  "class_xii_percentage",
+  "llb_section",
+  "llb_status",
+  "llb_college",
+  "llb_city",
+  "cb_llb",
+  "llb_year",
+  "llb_percentage",
+  "karnataka_section",
+  "schooling",
+  "karnataka_years_total",
+  "other_section",
+  "previous_counselling_fee_details",
+  "declaration_section",
+  "decl_information_accurate",
+  "decl_share_information",
+  "cb_decl",
+  "decl_receive_communications",
+  "decl_withdrawal_conditions",
+  "documents_tab",
+  "documents",
+  "verification_tab",
+  "checklist_html",
+  "interview_section",
+  "interview_date",
+  "interview_time",
+  "verifier",
+  "interview_status",
+  "cb_interview",
+  "meeting_link",
+  "meeting_id",
+  "meeting_passcode",
+  "doc_verification_section",
+  "document_verification_status",
+  "verification_remarks",
+  "deficiency_details",
+  "cb_verif",
+  "escalated_to_faculty",
+  "second_verification_done",
+  "verified_by",
+  "verified_on",
+  "fees_tab",
+  "university_fee_section",
+  "fee_category_group",
+  "total_fee",
+  "less_counselling_fee",
+  "less_confirmation_fee",
+  "net_fee_payable",
+  "cb_fee",
+  "university_fee_status",
+  "fee_paid_amount",
+  "fee_paid_on",
+  "payment_mode",
+  "payment_reference",
+  "payment_request",
+  "financial_aid_section",
+  "applied_pm_vidyalaxmi",
+  "financial_aid_status",
+  "cb_fa",
+  "financial_aid_amount",
+  "financial_aid_remarks",
+  "admission_tab",
+  "reporting_section",
+  "reported_on",
+  "originals_verified",
+  "parent_accompanied",
+  "cb_report",
+  "accommodation_eligible",
+  "reporting_remarks",
+  "xii_section",
+  "class_xii_compliance",
+  "class_xii_final_marksheet",
+  "cb_xii",
+  "class_xii_received_on",
+  "student_section",
+  "student",
+  "cb_student",
+  "cancellation_reason",
+  "cancelled_on",
+  "mails_tab",
+  "form_mail_sent_on",
+  "interview_mail_sent_on",
+  "deficiency_mail_sent_on",
+  "acceptance_mail_sent_on",
+  "fee_mail_sent_on",
+  "cb_mails",
+  "fee_reminder_sent_on",
+  "fee_received_mail_sent_on",
+  "cancellation_mail_sent_on",
+  "reporting_mail_sent_on",
+  "xii_reminder_sent_on",
+  "remarks_section",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "allotment_tab",
+   "fieldtype": "Tab Break",
+   "label": "Allotment"
+  },
+  {
+   "fieldname": "admission_round",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Round",
+   "options": "CLAT Admission Round",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "admission_round.programme_level",
+   "fieldname": "programme_level",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Programme Level",
+   "options": "\nUG\nPG",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "admission_round.programme",
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "admission_round.academic_year",
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_allot1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Allotted",
+   "description": "Moves with the actions on this form.",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Allotted\nForm Sent\nForm Submitted\nInterview Scheduled\nDocuments Deficient\nProvisionally Accepted\nFee Pending\nFee Paid\nAdmission Confirmed\nEnrolled\nWithdrawn\nCancelled\nRejected",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "bold": 1,
+   "fieldname": "admit_card_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "CLAT Admit Card Number",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "application_number",
+   "fieldtype": "Data",
+   "label": "CLAT Application Number"
+  },
+  {
+   "fieldname": "clat_rank",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "CLAT Rank (AIR)"
+  },
+  {
+   "fieldname": "cb_allot2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Category",
+   "options": "\nGeneral\nEWS\nOBC\nSC\nST"
+  },
+  {
+   "fieldname": "allotted_category",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Allotted Category",
+   "options": "\nGeneral\nEWS\nOBC\nSC\nST\nKA-Students"
+  },
+  {
+   "description": "As in the Consortium list, e.g. W, PWD*, GC-KA*",
+   "fieldname": "horizontal_category",
+   "fieldtype": "Data",
+   "label": "Horizontal Category"
+  },
+  {
+   "fieldname": "is_pwd",
+   "fieldtype": "Check",
+   "label": "PwD Candidate"
+  },
+  {
+   "fieldname": "is_karnataka_student",
+   "fieldtype": "Check",
+   "label": "Karnataka Student"
+  },
+  {
+   "fieldname": "consortium_section",
+   "fieldtype": "Section Break",
+   "label": "Consortium"
+  },
+  {
+   "fieldname": "counselling_fee_paid",
+   "fieldtype": "Currency",
+   "label": "Counselling Registration Fee Paid",
+   "options": "INR"
+  },
+  {
+   "description": "Freeze / Float / Exit as exercised on the Consortium portal.",
+   "fieldname": "consortium_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Consortium Status",
+   "options": "\nFreeze\nFloat\nExit\nWithdrawn"
+  },
+  {
+   "fieldname": "cb_cons",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "confirmation_fee_paid",
+   "fieldtype": "Check",
+   "label": "Confirmation Fee paid to the Consortium"
+  },
+  {
+   "depends_on": "confirmation_fee_paid",
+   "fieldname": "confirmation_fee_paid_on",
+   "fieldtype": "Date",
+   "label": "Confirmation Fee paid on"
+  },
+  {
+   "fieldname": "candidate_section",
+   "fieldtype": "Section Break",
+   "label": "Candidate"
+  },
+  {
+   "description": "As on the CLAT Admit Card",
+   "fieldname": "candidate_name",
+   "fieldtype": "Data",
+   "in_global_search": 1,
+   "in_list_view": 1,
+   "label": "Candidate Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "gender",
+   "fieldtype": "Select",
+   "label": "Gender",
+   "options": "\nMale\nFemale\nTransgender"
+  },
+  {
+   "fieldname": "date_of_birth",
+   "fieldtype": "Date",
+   "label": "Date of Birth"
+  },
+  {
+   "fieldname": "cb_cand",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_global_search": 1,
+   "label": "Email (registered with the Consortium)",
+   "options": "Email",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "mobile",
+   "fieldtype": "Data",
+   "label": "Mobile",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "alternate_mobile",
+   "fieldtype": "Data",
+   "label": "Alternate Mobile",
+   "options": "Phone"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "portal_section",
+   "fieldtype": "Section Break",
+   "label": "Candidate portal"
+  },
+  {
+   "description": "Personal link sent in the admission form mail. Anyone with this link can open the candidate's form, so share it only with the candidate.",
+   "fieldname": "portal_link",
+   "fieldtype": "Small Text",
+   "label": "Portal Link",
+   "read_only": 1
+  },
+  {
+   "fieldname": "portal_token",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Portal Token",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "report_hide": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "cb_portal",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "form_submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Form Submitted On",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "description": "Lets the candidate re-upload documents after the form deadline (set by a deficiency mail).",
+   "fieldname": "portal_open_for_corrections",
+   "fieldtype": "Check",
+   "label": "Open for corrections",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "form_tab",
+   "fieldtype": "Tab Break",
+   "label": "Application Form"
+  },
+  {
+   "fieldname": "personal_section",
+   "fieldtype": "Section Break",
+   "label": "Personal details"
+  },
+  {
+   "default": "Indian",
+   "fieldname": "nationality",
+   "fieldtype": "Data",
+   "label": "Nationality"
+  },
+  {
+   "fieldname": "religion",
+   "fieldtype": "Data",
+   "label": "Religion"
+  },
+  {
+   "fieldname": "id_proof_type",
+   "fieldtype": "Select",
+   "label": "Photo ID Type",
+   "options": "\nAadhaar Card\nDriving Licence\nPassport\nVoter ID\nRation Card\nPAN Card (with photo)"
+  },
+  {
+   "fieldname": "id_proof_number",
+   "fieldtype": "Data",
+   "label": "Photo ID Number"
+  },
+  {
+   "fieldname": "cb_personal",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Address"
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City"
+  },
+  {
+   "fieldname": "district",
+   "fieldtype": "Data",
+   "label": "District"
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Data",
+   "label": "State"
+  },
+  {
+   "fieldname": "pincode",
+   "fieldtype": "Data",
+   "label": "PIN Code"
+  },
+  {
+   "fieldname": "is_bengaluru_resident",
+   "fieldtype": "Select",
+   "label": "Does the CLAT Admit Card show a Bengaluru address?",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "hostel_required",
+   "fieldtype": "Select",
+   "label": "Hostel accommodation required?",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "family_section",
+   "fieldtype": "Section Break",
+   "label": "Parents and local guardian"
+  },
+  {
+   "fieldname": "father_name",
+   "fieldtype": "Data",
+   "label": "Father's Name"
+  },
+  {
+   "fieldname": "father_mobile",
+   "fieldtype": "Data",
+   "label": "Father's Mobile"
+  },
+  {
+   "fieldname": "father_email",
+   "fieldtype": "Data",
+   "label": "Father's Email"
+  },
+  {
+   "fieldname": "father_occupation",
+   "fieldtype": "Data",
+   "label": "Father's Occupation"
+  },
+  {
+   "fieldname": "cb_family1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mother_name",
+   "fieldtype": "Data",
+   "label": "Mother's Name"
+  },
+  {
+   "fieldname": "mother_mobile",
+   "fieldtype": "Data",
+   "label": "Mother's Mobile"
+  },
+  {
+   "fieldname": "mother_email",
+   "fieldtype": "Data",
+   "label": "Mother's Email"
+  },
+  {
+   "fieldname": "mother_occupation",
+   "fieldtype": "Data",
+   "label": "Mother's Occupation"
+  },
+  {
+   "fieldname": "cb_family2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "guardian_name",
+   "fieldtype": "Data",
+   "label": "Local Guardian's Name"
+  },
+  {
+   "fieldname": "guardian_mobile",
+   "fieldtype": "Data",
+   "label": "Local Guardian's Mobile"
+  },
+  {
+   "fieldname": "guardian_email",
+   "fieldtype": "Data",
+   "label": "Local Guardian's Email"
+  },
+  {
+   "fieldname": "guardian_address",
+   "fieldtype": "Small Text",
+   "label": "Local Guardian's Address with PIN"
+  },
+  {
+   "fieldname": "education_section",
+   "fieldtype": "Section Break",
+   "label": "Education"
+  },
+  {
+   "fieldname": "class_x_board",
+   "fieldtype": "Data",
+   "label": "Class X Board"
+  },
+  {
+   "fieldname": "class_x_year",
+   "fieldtype": "Int",
+   "label": "Class X Year of Passing"
+  },
+  {
+   "fieldname": "class_x_percentage",
+   "fieldtype": "Float",
+   "label": "Class X %"
+  },
+  {
+   "fieldname": "cb_edu1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Appearing: the candidate submits the Annexure-I declaration now and the marksheet by the Class XII deadline.",
+   "fieldname": "class_xii_status",
+   "fieldtype": "Select",
+   "label": "Class XII",
+   "options": "\nPassed\nAppearing (Declaration)"
+  },
+  {
+   "fieldname": "class_xii_school",
+   "fieldtype": "Data",
+   "label": "Class XII School"
+  },
+  {
+   "fieldname": "class_xii_city",
+   "fieldtype": "Data",
+   "label": "Class XII City"
+  },
+  {
+   "fieldname": "class_xii_board",
+   "fieldtype": "Data",
+   "label": "Class XII Board"
+  },
+  {
+   "fieldname": "class_xii_year",
+   "fieldtype": "Int",
+   "label": "Class XII Year of Passing"
+  },
+  {
+   "fieldname": "class_xii_percentage",
+   "fieldtype": "Float",
+   "label": "Class XII %"
+  },
+  {
+   "depends_on": "eval:doc.programme_level=='PG'",
+   "fieldname": "llb_section",
+   "fieldtype": "Section Break",
+   "label": "LLB (for LLM candidates)"
+  },
+  {
+   "fieldname": "llb_status",
+   "fieldtype": "Select",
+   "label": "LLB",
+   "options": "\nCompleted\nAwaiting Result (Undertaking)"
+  },
+  {
+   "fieldname": "llb_college",
+   "fieldtype": "Data",
+   "label": "LLB College / University"
+  },
+  {
+   "fieldname": "llb_city",
+   "fieldtype": "Data",
+   "label": "LLB City"
+  },
+  {
+   "fieldname": "cb_llb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "llb_year",
+   "fieldtype": "Int",
+   "label": "LLB Year of Completion"
+  },
+  {
+   "fieldname": "llb_percentage",
+   "fieldtype": "Float",
+   "label": "LLB %"
+  },
+  {
+   "depends_on": "is_karnataka_student",
+   "fieldname": "karnataka_section",
+   "fieldtype": "Section Break",
+   "label": "Karnataka Students: schooling in Karnataka"
+  },
+  {
+   "fieldname": "schooling",
+   "fieldtype": "Table",
+   "label": "Schools / Colleges in Karnataka",
+   "options": "CLAT Candidate Schooling"
+  },
+  {
+   "fieldname": "karnataka_years_total",
+   "fieldtype": "Int",
+   "label": "Total years in Karnataka",
+   "read_only": 1
+  },
+  {
+   "fieldname": "other_section",
+   "fieldtype": "Section Break",
+   "label": "Other"
+  },
+  {
+   "fieldname": "previous_counselling_fee_details",
+   "fieldtype": "Small Text",
+   "label": "Fees paid in previous counselling (another university)"
+  },
+  {
+   "fieldname": "declaration_section",
+   "fieldtype": "Section Break",
+   "label": "Declarations"
+  },
+  {
+   "fieldname": "decl_information_accurate",
+   "fieldtype": "Check",
+   "label": "Information and documents are true and accurate"
+  },
+  {
+   "fieldname": "decl_share_information",
+   "fieldtype": "Check",
+   "label": "Authorises NLSIU to share information as required"
+  },
+  {
+   "fieldname": "cb_decl",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "decl_receive_communications",
+   "fieldtype": "Check",
+   "label": "Agrees to receive communications from NLSIU"
+  },
+  {
+   "fieldname": "decl_withdrawal_conditions",
+   "fieldtype": "Check",
+   "label": "Agrees to the withdrawal and refund conditions"
+  },
+  {
+   "fieldname": "documents_tab",
+   "fieldtype": "Tab Break",
+   "label": "Documents"
+  },
+  {
+   "fieldname": "documents",
+   "fieldtype": "Table",
+   "label": "Documents",
+   "options": "CLAT Candidate Document"
+  },
+  {
+   "fieldname": "verification_tab",
+   "fieldtype": "Tab Break",
+   "label": "Verification"
+  },
+  {
+   "fieldname": "checklist_html",
+   "fieldtype": "HTML",
+   "label": "Checklist"
+  },
+  {
+   "fieldname": "interview_section",
+   "fieldtype": "Section Break",
+   "label": "Online verification interview"
+  },
+  {
+   "fieldname": "interview_date",
+   "fieldtype": "Date",
+   "in_standard_filter": 1,
+   "label": "Interview Date"
+  },
+  {
+   "fieldname": "interview_time",
+   "fieldtype": "Data",
+   "label": "Time Slot"
+  },
+  {
+   "fieldname": "verifier",
+   "fieldtype": "Link",
+   "label": "Verifier",
+   "options": "User"
+  },
+  {
+   "fieldname": "interview_status",
+   "fieldtype": "Select",
+   "label": "Interview Status",
+   "options": "\nScheduled\nCompleted\nNo Show\nRescheduled"
+  },
+  {
+   "fieldname": "cb_interview",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "meeting_link",
+   "fieldtype": "Small Text",
+   "label": "Teams Meeting Link"
+  },
+  {
+   "fieldname": "meeting_id",
+   "fieldtype": "Data",
+   "label": "Meeting ID"
+  },
+  {
+   "fieldname": "meeting_passcode",
+   "fieldtype": "Data",
+   "label": "Passcode"
+  },
+  {
+   "fieldname": "doc_verification_section",
+   "fieldtype": "Section Break",
+   "label": "Document verification"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "document_verification_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Verification Status",
+   "options": "Pending\nVerified\nDeficient\nRejected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verification_remarks",
+   "fieldtype": "Small Text",
+   "label": "Verifier Remarks"
+  },
+  {
+   "description": "What is missing or wrong. Goes into the deficiency mail.",
+   "fieldname": "deficiency_details",
+   "fieldtype": "Small Text",
+   "label": "Deficiency (sent to the candidate)"
+  },
+  {
+   "fieldname": "cb_verif",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "escalated_to_faculty",
+   "fieldtype": "Check",
+   "label": "Escalated to the Faculty Coordinator"
+  },
+  {
+   "fieldname": "second_verification_done",
+   "fieldtype": "Check",
+   "label": "Second verification done"
+  },
+  {
+   "fieldname": "verified_by",
+   "fieldtype": "Link",
+   "label": "Verified By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verified_on",
+   "fieldtype": "Datetime",
+   "label": "Verified On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fees_tab",
+   "fieldtype": "Tab Break",
+   "label": "Fees"
+  },
+  {
+   "fieldname": "university_fee_section",
+   "fieldtype": "Section Break",
+   "label": "University Fee"
+  },
+  {
+   "fieldname": "fee_category_group",
+   "fieldtype": "Select",
+   "label": "Fee Category Group",
+   "options": "\nSC/ST\nOBC/BC/EWS/PwD\nGeneral",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_fee",
+   "fieldtype": "Currency",
+   "label": "Total Fee",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "less_counselling_fee",
+   "fieldtype": "Currency",
+   "label": "Less: Counselling Registration Fee",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "less_confirmation_fee",
+   "fieldtype": "Currency",
+   "label": "Less: Confirmation Fee",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "bold": 1,
+   "fieldname": "net_fee_payable",
+   "fieldtype": "Currency",
+   "label": "Net Fee Payable",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_fee",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Not Due",
+   "fieldname": "university_fee_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "University Fee",
+   "options": "Not Due\nPending\nPaid\nOverdue",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fee_paid_amount",
+   "fieldtype": "Currency",
+   "label": "Amount Paid",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fee_paid_on",
+   "fieldtype": "Datetime",
+   "label": "Paid On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_mode",
+   "fieldtype": "Select",
+   "label": "Payment Mode",
+   "options": "\nOnline\nOffline",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_reference",
+   "fieldtype": "Data",
+   "label": "Payment Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_request",
+   "fieldtype": "Link",
+   "label": "Payment Request",
+   "options": "SLCM Payment Request",
+   "read_only": 1
+  },
+  {
+   "fieldname": "financial_aid_section",
+   "fieldtype": "Section Break",
+   "label": "Financial aid"
+  },
+  {
+   "fieldname": "applied_pm_vidyalaxmi",
+   "fieldtype": "Select",
+   "label": "Applied under PM Vidyalaxmi?",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "financial_aid_status",
+   "fieldtype": "Select",
+   "label": "University Financial Aid",
+   "options": "\nNot Applied\nApplied\nApproved\nRejected"
+  },
+  {
+   "fieldname": "cb_fa",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.financial_aid_status=='Approved'",
+   "fieldname": "financial_aid_amount",
+   "fieldtype": "Currency",
+   "label": "Aid Approved (reimbursed)",
+   "options": "INR"
+  },
+  {
+   "fieldname": "financial_aid_remarks",
+   "fieldtype": "Small Text",
+   "label": "Financial Aid Remarks"
+  },
+  {
+   "fieldname": "admission_tab",
+   "fieldtype": "Tab Break",
+   "label": "Admission"
+  },
+  {
+   "fieldname": "reporting_section",
+   "fieldtype": "Section Break",
+   "label": "On-campus reporting"
+  },
+  {
+   "fieldname": "reported_on",
+   "fieldtype": "Date",
+   "label": "Reported On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "originals_verified",
+   "fieldtype": "Check",
+   "label": "Original documents verified",
+   "read_only": 1
+  },
+  {
+   "fieldname": "parent_accompanied",
+   "fieldtype": "Check",
+   "label": "At least one parent accompanied",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_report",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Not for candidates whose Admit Card shows a Bengaluru address.",
+   "fieldname": "accommodation_eligible",
+   "fieldtype": "Check",
+   "label": "Eligible for residential accommodation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reporting_remarks",
+   "fieldtype": "Small Text",
+   "label": "Reporting Remarks"
+  },
+  {
+   "depends_on": "eval:doc.class_xii_status=='Appearing (Declaration)'",
+   "fieldname": "xii_section",
+   "fieldtype": "Section Break",
+   "label": "Class XII compliance"
+  },
+  {
+   "fieldname": "class_xii_compliance",
+   "fieldtype": "Select",
+   "label": "Class XII Marksheet",
+   "options": "\nNot Required\nPending\nReceived\nNot Met"
+  },
+  {
+   "fieldname": "class_xii_final_marksheet",
+   "fieldtype": "Attach",
+   "label": "Class XII Marksheet and Certificate"
+  },
+  {
+   "fieldname": "cb_xii",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "class_xii_received_on",
+   "fieldtype": "Date",
+   "label": "Received On"
+  },
+  {
+   "fieldname": "student_section",
+   "fieldtype": "Section Break",
+   "label": "Student"
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student Master",
+   "no_copy": 1,
+   "options": "Student Master",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_student",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cancellation_reason",
+   "fieldtype": "Small Text",
+   "label": "Withdrawal / Cancellation Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cancelled_on",
+   "fieldtype": "Datetime",
+   "label": "Withdrawn / Cancelled On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mails_tab",
+   "fieldtype": "Tab Break",
+   "label": "Mails"
+  },
+  {
+   "fieldname": "form_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Admission form mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "interview_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Interview schedule mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "deficiency_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Deficiency mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "acceptance_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Provisional acceptance mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fee_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Fee payment mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_mails",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fee_reminder_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Last fee reminder",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fee_received_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Fee received mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "cancellation_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Cancellation mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "reporting_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Reporting day mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "xii_reminder_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Class XII reminder",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks_section",
+   "fieldtype": "Section Break",
+   "label": "Office remarks"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Admission Candidate",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Officer",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_FINO Officer",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "candidate_name,admit_card_number,email",
+ "show_title_field_in_link": 1,
+ "sort_field": "clat_rank",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "candidate_name",
+ "track_changes": 1
+}

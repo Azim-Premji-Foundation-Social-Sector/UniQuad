@@ -1,0 +1,463 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "general_tab",
+  "university_name",
+  "university_short_name",
+  "admissions_email",
+  "cc_admissions_on_mails",
+  "cb_general",
+  "sender_email_account",
+  "signature",
+  "portal_base_url",
+  "links_section",
+  "faq_url",
+  "fee_details_url_ug",
+  "fee_details_url_pg",
+  "cb_links",
+  "financial_aid_policy_url",
+  "financial_aid_form_url",
+  "pm_vidyalaxmi_url",
+  "rules_tab",
+  "upload_section",
+  "max_upload_size_mb",
+  "allowed_file_types",
+  "cb_upload",
+  "allow_edit_after_submit",
+  "verification_rules_section",
+  "ews_certificate_max_age_days",
+  "obc_certificate_max_age_days",
+  "cb_rules",
+  "karnataka_min_years",
+  "pwd_min_benchmark",
+  "checklist_section",
+  "verifier_checklist",
+  "document_section",
+  "document_requirements",
+  "automation_tab",
+  "auto_send_mails",
+  "fee_reminder_days",
+  "auto_cancel_on_fee_default",
+  "cb_automation",
+  "xii_reminder_days_before",
+  "create_student_on_confirmation",
+  "templates_tab",
+  "templates_help",
+  "tpl_stage1",
+  "tpl_form_ug",
+  "tpl_form_pg",
+  "cb_tpl1",
+  "tpl_interview",
+  "tpl_deficiency",
+  "tpl_stage2",
+  "tpl_acceptance_ug",
+  "tpl_acceptance_pg",
+  "tpl_fee_ug",
+  "tpl_fee_pg",
+  "cb_tpl2",
+  "tpl_fee_reminder",
+  "tpl_fee_received",
+  "tpl_cancellation",
+  "tpl_stage3",
+  "tpl_reporting",
+  "cb_tpl3",
+  "tpl_xii_reminder"
+ ],
+ "fields": [
+  {
+   "fieldname": "general_tab",
+   "fieldtype": "Tab Break",
+   "label": "General"
+  },
+  {
+   "default": "National Law School of India University",
+   "fieldname": "university_name",
+   "fieldtype": "Data",
+   "label": "University Name"
+  },
+  {
+   "default": "NLSIU",
+   "fieldname": "university_short_name",
+   "fieldtype": "Data",
+   "label": "Short Name"
+  },
+  {
+   "default": "admissions@nls.ac.in",
+   "fieldname": "admissions_email",
+   "fieldtype": "Data",
+   "label": "Admissions Email (Reply-To)",
+   "options": "Email"
+  },
+  {
+   "default": "0",
+   "fieldname": "cc_admissions_on_mails",
+   "fieldtype": "Check",
+   "label": "CC the Admissions Email on every candidate mail"
+  },
+  {
+   "fieldname": "cb_general",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Leave blank to use the default outgoing account.",
+   "fieldname": "sender_email_account",
+   "fieldtype": "Link",
+   "label": "Send Mails From",
+   "options": "Email Account"
+  },
+  {
+   "default": "Admissions Office\nNLSIU",
+   "fieldname": "signature",
+   "fieldtype": "Small Text",
+   "label": "Mail Signature"
+  },
+  {
+   "description": "Optional. Public URL of this site, e.g. https://app.nls.ac.in. Defaults to the site URL.",
+   "fieldname": "portal_base_url",
+   "fieldtype": "Data",
+   "label": "Portal Base URL"
+  },
+  {
+   "fieldname": "links_section",
+   "fieldtype": "Section Break",
+   "label": "Links used in mails"
+  },
+  {
+   "fieldname": "faq_url",
+   "fieldtype": "Data",
+   "label": "Counselling FAQ URL"
+  },
+  {
+   "fieldname": "fee_details_url_ug",
+   "fieldtype": "Data",
+   "label": "Fee Details URL (BA LLB)"
+  },
+  {
+   "fieldname": "fee_details_url_pg",
+   "fieldtype": "Data",
+   "label": "Fee Details URL (LLM)"
+  },
+  {
+   "fieldname": "cb_links",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "financial_aid_policy_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid Policy URL"
+  },
+  {
+   "fieldname": "financial_aid_form_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid Application Form URL"
+  },
+  {
+   "default": "https://pmvidyalaxmi.co.in",
+   "fieldname": "pm_vidyalaxmi_url",
+   "fieldtype": "Data",
+   "label": "PM Vidyalaxmi URL"
+  },
+  {
+   "fieldname": "rules_tab",
+   "fieldtype": "Tab Break",
+   "label": "Rules"
+  },
+  {
+   "fieldname": "upload_section",
+   "fieldtype": "Section Break",
+   "label": "Uploads"
+  },
+  {
+   "default": "5",
+   "fieldname": "max_upload_size_mb",
+   "fieldtype": "Int",
+   "label": "Max File Size (MB)"
+  },
+  {
+   "default": "pdf, jpg, jpeg, png",
+   "fieldname": "allowed_file_types",
+   "fieldtype": "Data",
+   "label": "Allowed File Types"
+  },
+  {
+   "fieldname": "cb_upload",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_edit_after_submit",
+   "fieldtype": "Check",
+   "label": "Let candidates edit the form after submitting, until the form deadline"
+  },
+  {
+   "fieldname": "verification_rules_section",
+   "fieldtype": "Section Break",
+   "label": "Verification rules"
+  },
+  {
+   "default": "365",
+   "fieldname": "ews_certificate_max_age_days",
+   "fieldtype": "Int",
+   "label": "EWS certificate: max age (days) as on the reference date"
+  },
+  {
+   "default": "365",
+   "fieldname": "obc_certificate_max_age_days",
+   "fieldtype": "Int",
+   "label": "OBC-NCL certificate without validity date: max age (days)"
+  },
+  {
+   "fieldname": "cb_rules",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "7",
+   "fieldname": "karnataka_min_years",
+   "fieldtype": "Int",
+   "label": "Karnataka Students: minimum years of schooling"
+  },
+  {
+   "default": "40",
+   "fieldname": "pwd_min_benchmark",
+   "fieldtype": "Int",
+   "label": "PwD: minimum benchmark disability (%)"
+  },
+  {
+   "fieldname": "checklist_section",
+   "fieldtype": "Section Break",
+   "label": "Verifier checklist"
+  },
+  {
+   "description": "Shown on the Verification tab of every candidate.",
+   "fieldname": "verifier_checklist",
+   "fieldtype": "Text Editor",
+   "label": "Interview Pointers and Things to Watch Out For"
+  },
+  {
+   "fieldname": "document_section",
+   "fieldtype": "Section Break",
+   "label": "Documents to upload"
+  },
+  {
+   "fieldname": "document_requirements",
+   "fieldtype": "Table",
+   "label": "Document Requirements",
+   "options": "CLAT Document Requirement"
+  },
+  {
+   "fieldname": "automation_tab",
+   "fieldtype": "Tab Break",
+   "label": "Automation"
+  },
+  {
+   "default": "1",
+   "fieldname": "auto_send_mails",
+   "fieldtype": "Check",
+   "label": "Send the stage mail automatically when an action is done"
+  },
+  {
+   "default": "7, 3, 1",
+   "description": "Comma-separated. A reminder goes to every candidate whose University Fee is still pending.",
+   "fieldname": "fee_reminder_days",
+   "fieldtype": "Data",
+   "label": "Fee reminder: days before the fee deadline"
+  },
+  {
+   "default": "0",
+   "description": "Off: unpaid candidates are only marked Overdue and the office cancels them.",
+   "fieldname": "auto_cancel_on_fee_default",
+   "fieldtype": "Check",
+   "label": "Cancel provisional admission automatically when the fee deadline passes"
+  },
+  {
+   "fieldname": "cb_automation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "15",
+   "fieldname": "xii_reminder_days_before",
+   "fieldtype": "Int",
+   "label": "Class XII marksheet reminder: days before the Class XII deadline"
+  },
+  {
+   "default": "0",
+   "fieldname": "create_student_on_confirmation",
+   "fieldtype": "Check",
+   "label": "Create the Student Master automatically when admission is confirmed"
+  },
+  {
+   "fieldname": "templates_tab",
+   "fieldtype": "Tab Break",
+   "label": "Mail Templates"
+  },
+  {
+   "fieldname": "templates_help",
+   "fieldtype": "HTML",
+   "label": "Templates Help",
+   "options": "<p class='text-muted small'>Each mail is an <b>Email Template</b>. Use Jinja: <code>{{ doc.candidate_name }}</code>, <code>{{ round.fee_deadline }}</code>, <code>{{ portal_link }}</code>, <code>{{ settings.faq_url }}</code>, <code>{{ fmt_datetime(round.form_deadline) }}</code>, <code>{{ fmt_money(doc.net_fee_payable) }}</code>.</p>"
+  },
+  {
+   "fieldname": "tpl_stage1",
+   "fieldtype": "Section Break",
+   "label": "Admission form and interview"
+  },
+  {
+   "fieldname": "tpl_form_ug",
+   "fieldtype": "Link",
+   "label": "Admission Form Mail (BA LLB)",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_form_pg",
+   "fieldtype": "Link",
+   "label": "Admission Form Mail (LLM)",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "cb_tpl1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_interview",
+   "fieldtype": "Link",
+   "label": "Interview Schedule Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_deficiency",
+   "fieldtype": "Link",
+   "label": "Document Deficiency Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_stage2",
+   "fieldtype": "Section Break",
+   "label": "Acceptance and fees"
+  },
+  {
+   "fieldname": "tpl_acceptance_ug",
+   "fieldtype": "Link",
+   "label": "Provisional Acceptance Mail (BA LLB)",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_acceptance_pg",
+   "fieldtype": "Link",
+   "label": "Provisional Acceptance Mail (LLM)",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_fee_ug",
+   "fieldtype": "Link",
+   "label": "University Fee Payment Mail (BA LLB)",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_fee_pg",
+   "fieldtype": "Link",
+   "label": "University Fee Payment Mail (LLM)",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "cb_tpl2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_fee_reminder",
+   "fieldtype": "Link",
+   "label": "Fee Reminder Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_fee_received",
+   "fieldtype": "Link",
+   "label": "Fee Received Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_cancellation",
+   "fieldtype": "Link",
+   "label": "Admission Cancelled Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_stage3",
+   "fieldtype": "Section Break",
+   "label": "Reporting and compliance"
+  },
+  {
+   "fieldname": "tpl_reporting",
+   "fieldtype": "Link",
+   "label": "Reporting Day Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "cb_tpl3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_xii_reminder",
+   "fieldtype": "Link",
+   "label": "Class XII Marksheet Reminder Mail",
+   "options": "Email Template"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Admission Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Admission Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "AAD",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Admission Officer",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

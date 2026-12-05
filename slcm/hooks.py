@@ -840,7 +840,9 @@ scheduler_events = {
 		    "slcm.admission.applicant_reminder_emails.send_draft_applicant_reminders",
 		    "slcm.admission.applicant_reminder_emails.send_unpaid_fee_reminders",
 		    "slcm.admission.applicant_reminder_emails.send_admission_fee_reminders",
-		    "slcm.admission.applicant_reminder_emails.send_confirmation_fee_reminders"
+		    "slcm.admission.applicant_reminder_emails.send_confirmation_fee_reminders",
+		    # CLAT counselling admissions: fee reminders / fee default / Class XII marksheet reminders
+		    "slcm.admission.clat.scheduler.daily"
 		],
 		"daily": [
 		]

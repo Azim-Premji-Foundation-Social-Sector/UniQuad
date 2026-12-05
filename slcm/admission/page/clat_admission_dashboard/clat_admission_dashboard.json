@@ -1,0 +1,42 @@
+{
+ "content": null,
+ "creation": "2026-12-05 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "layout-dashboard",
+ "idx": 0,
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "clat-admission-dashboard",
+ "owner": "Administrator",
+ "page_name": "clat-admission-dashboard",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Admission Admin"
+  },
+  {
+   "role": "Admission Manager"
+  },
+  {
+   "role": "Admission Officer"
+  },
+  {
+   "role": "AAD"
+  },
+  {
+   "role": "AAD Staff"
+  },
+  {
+   "role": "slcm_FINO Officer"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "CLAT Admission Dashboard"
+}

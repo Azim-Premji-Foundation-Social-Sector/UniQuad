@@ -8,6 +8,8 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [Interview — Test Scenarios & Specifications](admission/interview_test_scenarios.md)
 - [Interview — Test Scenario Matrix Table](admission/interview_test_scenarios_table.md)
 - [Eligibility Evaluation & National Test Exemption — QA Test Specification](admission/eligibility_test_scenarios.md)
+- [CLAT Counselling Admission: flow, settings, mails, payments and access](admission/clat_admission.md)
+- [CLAT Admission: Testing Guide](admission/clat_admission_testing_guide.md) (sample list: [clat_sample_allotment_list.csv](admission/clat_sample_allotment_list.csv))
 
 ## Attendance
 - [Comprehensive Attendance System Workflow](attendance/attendance_workflows.md)
