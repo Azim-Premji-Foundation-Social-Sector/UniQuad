@@ -13,6 +13,18 @@ const CLAT_ASK_DOCS_FROM = ["Form Sent", "Form Submitted", "Interview Scheduled"
 
 frappe.ui.form.on("CLAT Admission Candidate", {
 	refresh(frm) {
+		// look: coloured tabs with icons and NLS maroon buttons (slcm/public/js/clat_form_theme.js)
+		frappe.require("/assets/slcm/js/clat_form_theme.js", () =>
+			clat_form_theme(frm, "candidate", {
+				allotment_tab: ["id-card", "#920C24"],
+				form_tab: ["clipboard-list", "#920C24"],
+				documents_tab: ["folder-open", "#920C24"],
+				verification_tab: ["badge-check", "#920C24"],
+				fees_tab: ["wallet", "#920C24"],
+				admission_tab: ["graduation-cap", "#920C24"],
+				mails_tab: ["mail", "#920C24"],
+			})
+		);
 		frm.page.set_indicator(__(frm.doc.status), CLAT_STATUS_COLOR[frm.doc.status] || "gray");
 		render_checklist(frm);
 		show_deficiency_headline(frm);

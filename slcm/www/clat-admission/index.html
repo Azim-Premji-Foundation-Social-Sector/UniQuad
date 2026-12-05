@@ -29,7 +29,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--ca-primary:#920C24;--ca-primary-dark:#6f0919;--ca-bg:#f7f5f3;--ca-card:#fff;--ca-text:#1f1f1f;--ca-muted:#6b6b6b;
---ca-border:#e6e1dc;--ca-ok:#1e7a3c;--ca-warn:#a35a00;--ca-bad:#b3261e;--ca-info:#245b9e}
+--ca-border:#e6e1dc;--ca-ok:#920C24;--ca-warn:#920C24;--ca-bad:#920C24;--ca-info:#920C24;--ca-tint:#fbf1f3;--ca-tint-border:#e8c3ca}
 *{box-sizing:border-box}
 body{background:var(--ca-bg);color:var(--ca-text);font-family:Inter,system-ui,sans-serif;font-size:15px;margin:0}
 .ca-wrap{max-width:960px;margin:0 auto;padding:0 16px}
@@ -47,13 +47,13 @@ h3{font-size:15px;margin:18px 0 8px;font-weight:600}
 .ca-kv b{display:block;font-size:12px;color:var(--ca-muted);font-weight:500}
 .ca-steps{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
 .ca-step{flex:1;min-width:110px;padding:8px;border-radius:8px;background:#f1edea;font-size:12px;text-align:center;color:var(--ca-muted)}
-.ca-step.done{background:#e3f1e7;color:var(--ca-ok);font-weight:600}
+.ca-step.done{background:var(--ca-tint);color:var(--ca-primary);font-weight:600;border:1px solid var(--ca-tint-border)}
 .ca-step.now{background:var(--ca-primary);color:#fff;font-weight:600}
 .ca-alert{border-radius:10px;padding:14px 16px;margin:16px 0;border:1px solid}
-.ca-alert.warn{background:#fff5e8;border-color:#f3d3a4}
-.ca-alert.bad{background:#fdecea;border-color:#f3b9b4}
-.ca-alert.ok{background:#e9f6ee;border-color:#b6dfc3}
-.ca-alert.info{background:#eaf1fb;border-color:#bcd2ef}
+.ca-alert.warn{background:var(--ca-tint);border-color:var(--ca-primary);border-left-width:4px}
+.ca-alert.bad{background:#f6e1e5;border-color:var(--ca-primary);border-left-width:4px}
+.ca-alert.ok{background:var(--ca-tint);border-color:var(--ca-tint-border)}
+.ca-alert.info{background:var(--ca-tint);border-color:var(--ca-tint-border)}
 label{display:block;font-size:13px;font-weight:500;margin-bottom:4px}
 label .req{color:var(--ca-bad)}
 input[type=text],input[type=email],input[type=date],input[type=number],select,textarea{width:100%;padding:9px 10px;border:1px solid var(--ca-border);
@@ -71,7 +71,7 @@ textarea{min-height:64px}
 .ca-doc:first-child{border-top:0}
 .ca-doc-name{font-weight:500}
 .ca-chip{display:inline-block;font-size:11px;border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle;background:#eee;color:#555}
-.ca-chip.ok{background:#e3f1e7;color:var(--ca-ok)}.ca-chip.bad{background:#fdecea;color:var(--ca-bad)}.ca-chip.warn{background:#fff1dc;color:var(--ca-warn)}
+.ca-chip.ok{background:var(--ca-tint);color:var(--ca-primary);border:1px solid var(--ca-tint-border)}.ca-chip.bad{background:var(--ca-primary);color:#fff}.ca-chip.warn{background:#fff;color:var(--ca-primary);border:1px solid var(--ca-primary)}
 table.ca-fee{width:100%;border-collapse:collapse}
 table.ca-fee td{padding:8px 4px;border-bottom:1px solid var(--ca-border)}
 table.ca-fee td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}

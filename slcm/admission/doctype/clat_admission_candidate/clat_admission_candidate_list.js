@@ -1,57 +1,141 @@
 // Copyright (c) 2026, TFSS and contributors
 // For license information, please see license.txt
 
+const CLAT_LIST_COLORS = {
+	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
+	"Documents Deficient": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
+	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
+	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
+};
+// same keys as MAIL_TYPES in slcm/admission/clat/__init__.py
+const CLAT_MAIL_TYPES = [
+	["form", __("Admission Form")], ["interview", __("Interview Schedule")], ["deficiency", __("Document Deficiency")],
+	["acceptance", __("Provisional Acceptance")], ["fee", __("University Fee Payment")], ["fee_reminder", __("Fee Reminder")],
+	["fee_received", __("Fee Received")], ["cancellation", __("Admission Cancelled")], ["reporting", __("Reporting Day")],
+	["xii_reminder", __("Class XII Reminder")],
+];
+const CLAT_BULK_METHOD = "slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate.bulk_action";
+
 frappe.listview_settings["CLAT Admission Candidate"] = {
 	add_fields: ["status", "university_fee_status"],
 	get_indicator(doc) {
-		const colors = {
-			"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
-			"Documents Deficient": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
-			"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
-			"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
-		};
 		let label = __(doc.status);
 		if (doc.status === "Fee Pending" && doc.university_fee_status === "Overdue") label = __("Fee Overdue");
-		return [label, colors[doc.status] || "gray", "status,=," + doc.status];
+		return [label, CLAT_LIST_COLORS[doc.status] || "gray", "status,=," + doc.status];
 	},
 	onload(listview) {
-		const actions = {
-			send_form: __("Send Admission Form"),
-			send_interview_mail: __("Resend Interview Mail"),
-			send_fee_link: __("Send Fee Payment Link"),
-			send_reporting_mail: __("Send Reporting Day Mail"),
-			create_student: __("Create Student"),
-		};
-		Object.entries(actions).forEach(([action, label]) => {
-			listview.page.add_action_item(label, () => {
-				const names = listview.get_checked_items(true);
-				if (!names.length) return frappe.msgprint(__("Select candidates first."));
-				frappe.confirm(__("{0} for {1} candidate(s)?", [label, names.length]), () => {
-					frappe.call({
-						method: "slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate.bulk_action",
-						args: { names, action },
-						freeze: true,
-					}).then((r) => {
-						const m = r.message || {};
-						if (m.queued) {
-							frappe.msgprint(__("Running in the background for {0} candidates. You will get a notification when it is done.", [m.count]));
-						} else {
-							show_bulk_result(label, m);
-						}
-						listview.refresh();
-					});
-				});
-			});
+		const group = __("CLAT Bulk Actions");
+		// in process order; each needs candidates ticked in the list
+		const actions = [
+			{ action: "send_form", label: __("Send Admission Form") },
+			{ action: "schedule_interview", label: __("Schedule Interview (same slot)…"), dialog: schedule_fields },
+			{ action: "send_interview_mail", label: __("Resend Interview Mail") },
+			{ action: "request_documents", label: __("Ask for Documents (deficiency mail)…"), dialog: documents_fields },
+			{ action: "mark_confirmation_fee", label: __("Mark Consortium Confirmation Fee Paid…"), dialog: confirmation_fields },
+			{ action: "send_fee_link", label: __("Send Fee Payment Link") },
+			{ action: "send_reporting_mail", label: __("Send Reporting Day Mail") },
+			{ action: "create_student", label: __("Create Student") },
+			{ action: "resend_mail", label: __("Resend a Mail…"), dialog: mail_fields },
+			{ action: "close", label: __("Withdraw / Cancel…"), dialog: close_fields },
+		];
+		actions.forEach((a) => {
+			listview.page.add_inner_button(a.label, () => start_bulk(listview, a), group);
 		});
 	},
 };
 
-function show_bulk_result(label, m) {
-	const failed = m.failed || [];
-	const rows = failed.map((f) => `<li><b>${frappe.utils.escape_html(f.name)}</b>: ${frappe.utils.escape_html(f.error)}</li>`).join("");
-	frappe.msgprint({
-		title: label,
-		indicator: failed.length ? "orange" : "green",
-		message: __("Done for {0}.", [m.done || 0]) + (rows ? `<br>${__("Not done")}:<ul>${rows}</ul>` : ""),
+function start_bulk(listview, a) {
+	const names = listview.get_checked_items(true);
+	if (!names.length) {
+		frappe.msgprint({ title: __("Select candidates"), indicator: "orange",
+			message: __("Tick the candidates in the list first, then choose {0}.", [`<b>${frappe.utils.escape_html(a.label)}</b>`]) });
+		return;
+	}
+	const label = a.label.replace("…", "");
+	if (!a.dialog) {
+		frappe.confirm(__("{0} for {1} candidate(s)?", [label, names.length]), () => run_bulk(listview, names, a.action, {}, label));
+		return;
+	}
+	const d = new frappe.ui.Dialog({
+		title: `${label} · ${names.length} ${__("candidate(s)")}`,
+		fields: a.dialog(),
+		size: a.action === "schedule_interview" ? "large" : undefined,
+		primary_action_label: __("Apply to {0}", [names.length]),
+		primary_action(values) {
+			d.hide();
+			Object.keys(values).forEach((k) => { if (typeof values[k] === "boolean") values[k] = values[k] ? 1 : 0; });
+			run_bulk(listview, names, a.action, values, label);
+		},
 	});
+	d.show();
+}
+
+function run_bulk(listview, names, action, params, label) {
+	frappe.call({ method: CLAT_BULK_METHOD, args: { names, action, params }, freeze: true, freeze_message: __("Working...") })
+		.then((r) => {
+			const m = r.message || {};
+			if (m.queued) {
+				frappe.msgprint(__("Running in the background for {0} candidates. You will get a notification when it is done.", [m.count]));
+			} else {
+				const failed = m.failed || [];
+				const rows = failed.map((f) => `<li><b>${frappe.utils.escape_html(f.name)}</b>: ${frappe.utils.escape_html(f.error)}</li>`).join("");
+				frappe.msgprint({
+					title: label,
+					indicator: failed.length ? "orange" : "green",
+					message: __("Done for {0}.", [m.done || 0]) + (rows ? `<br>${__("Not done")}:<ul>${rows}</ul>` : ""),
+				});
+			}
+			listview.clear_checked_items && listview.clear_checked_items();
+			listview.refresh();
+		});
+}
+
+function schedule_fields() {
+	return [
+		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Every selected candidate gets this slot and the interview mail. To spread candidates over several slots by rank, use the round's Assign Interview Slots instead.")}</p>` },
+		{ fieldname: "interview_date", fieldtype: "Date", label: __("Date"), reqd: 1 },
+		{ fieldname: "interview_time", fieldtype: "Data", label: __("Time Slot"), reqd: 1, description: __("e.g. 14:00 - 15:00") },
+		{ fieldname: "verifier", fieldtype: "Link", options: "User", label: __("Verifier") },
+		{ fieldname: "cb", fieldtype: "Column Break" },
+		{ fieldname: "meeting_link", fieldtype: "Small Text", label: __("Teams Meeting Link") },
+		{ fieldname: "meeting_id", fieldtype: "Data", label: __("Meeting ID") },
+		{ fieldname: "meeting_passcode", fieldtype: "Data", label: __("Passcode") },
+		{ fieldname: "sb", fieldtype: "Section Break" },
+		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the interview mail"), default: 1 },
+	];
+}
+
+function documents_fields() {
+	return [
+		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Leave the text empty to use, for each candidate, the documents marked Deficient (with their remarks) and the mandatory documents not uploaded yet.")}</p>` },
+		{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("What the candidates must fix (optional, same for all)") },
+		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the deficiency mail"), default: 1 },
+	];
+}
+
+function confirmation_fields() {
+	return [
+		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("For candidates who have paid the Confirmation Fee on the CLAT Consortium portal.")}</p>` },
+		{ fieldname: "paid_on", fieldtype: "Date", label: __("Paid On"), default: frappe.datetime.get_today() },
+	];
+}
+
+function mail_fields() {
+	return [
+		{ fieldname: "mail_type", fieldtype: "Select", label: __("Mail"), reqd: 1,
+			options: CLAT_MAIL_TYPES.map(([value, label]) => ({ value, label })) },
+	];
+}
+
+function close_fields() {
+	return [
+		{ fieldname: "outcome", fieldtype: "Select", label: __("Outcome"), reqd: 1,
+			options: [
+				{ value: "Withdrawn", label: __("Withdrawn (exited / floated away)") },
+				{ value: "Cancelled", label: __("Cancelled (fee default, discrepancy, ...)") },
+				{ value: "Rejected", label: __("Rejected (documents not in order)") },
+			] },
+		{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason"), reqd: 1 },
+		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the cancellation mail") },
+	];
 }

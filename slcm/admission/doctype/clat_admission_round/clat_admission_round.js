@@ -9,6 +9,15 @@ const CLAT_STAGES = [
 
 frappe.ui.form.on("CLAT Admission Round", {
 	refresh(frm) {
+		// look: coloured tabs with icons and NLS maroon buttons (slcm/public/js/clat_form_theme.js)
+		frappe.require("/assets/slcm/js/clat_form_theme.js", () =>
+			clat_form_theme(frm, "round", {
+				__details: ["file-text", "#920C24"],
+				schedule_tab: ["calendar-days", "#920C24"],
+				fees_tab: ["indian-rupee", "#920C24"],
+				slots_tab: ["video", "#920C24"],
+			})
+		);
 		if (frm.is_new()) return;
 		render_summary(frm);
 
@@ -116,7 +125,8 @@ function render_summary(frm) {
 			<style>
 				.clat-panel{display:flex;flex-direction:column;gap:18px}
 				.clat-panel h5{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--text-color)}
-				.clat-setup{border:1px solid var(--yellow-300,#f5d48a);background:var(--yellow-50,#fffbea);border-radius:8px;padding:10px 14px}
+				.clat-setup{border:1px solid color-mix(in srgb,#920C24 35%,transparent);background:color-mix(in srgb,#920C24 6%,var(--card-bg));border-radius:8px;padding:10px 14px}
+				.clat-setup b{color:#920C24}
 				.clat-setup ul{margin:4px 0 0;padding-left:18px}
 				.clat-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 				.clat-kpi{border:1px solid var(--border-color);border-radius:10px;padding:10px 12px}
@@ -125,7 +135,7 @@ function render_summary(frm) {
 				.clat-kpi small{color:var(--text-muted)}
 				.clat-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 				.clat-step{border:1px solid var(--border-color);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;opacity:.65}
-				.clat-step.has{opacity:1;border-color:var(--primary,#920C24);box-shadow:inset 3px 0 0 var(--primary,#920C24)}
+				.clat-step.has{opacity:1;border-color:#920C24;box-shadow:inset 3px 0 0 #920C24}
 				.clat-step-top{display:flex;justify-content:space-between;align-items:center}
 				.clat-step-no{font-size:11px;color:var(--text-muted);border:1px solid var(--border-color);border-radius:10px;padding:0 7px}
 				.clat-step-n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -140,7 +150,7 @@ function render_summary(frm) {
 				.clat-dates td{padding:6px 8px;border-bottom:1px solid var(--border-color)}
 				.clat-dates td.rel{text-align:right;color:var(--text-muted);white-space:nowrap}
 				.clat-dates tr.past td{color:var(--text-muted)}
-				.clat-dates tr.soon td.rel{color:var(--red-600,#c0392b);font-weight:600}
+				.clat-dates tr.soon td.rel{color:#920C24;font-weight:600}
 				@media (max-width:900px){.clat-cols{grid-template-columns:1fr}}
 			</style>
 			<div class="clat-panel">

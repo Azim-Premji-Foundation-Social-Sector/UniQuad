@@ -530,29 +530,87 @@ class CLATAdmissionCandidate(Document):
 
 # ---------------------------------------------------------------------- bulk actions
 
+
+def _bulk_confirmation_fee(d, p):
+	d.confirmation_fee_paid = 1
+	d.confirmation_fee_paid_on = p.get("paid_on") or today()
+	d.save_as_system()
+
+
+def _bulk_resend(d, p):
+	if p.get("mail_type") not in MAIL_TYPES:
+		frappe.throw(_("Unknown mail type"))
+	mailer.send_mail(d, p["mail_type"])
+
+
+# Each bulk action gets the candidate and the (validated) parameters from the list dialog.
 BULK_ACTIONS = {
-	"send_form": lambda d: d.send_form(),
-	"send_fee_link": lambda d: d.send_fee_link(),
-	"send_reporting_mail": lambda d: d.send_reporting_mail(),
-	"send_interview_mail": lambda d: mailer.send_mail(d, "interview"),
-	"create_student": lambda d: d.create_student(),
+	"send_form": lambda d, p: d.send_form(),
+	"schedule_interview": lambda d, p: d.schedule_interview(
+		p.get("interview_date"),
+		p.get("interview_time"),
+		p.get("meeting_link"),
+		p.get("meeting_id"),
+		p.get("meeting_passcode"),
+		p.get("verifier"),
+		send_mail=cint(p.get("send_mail", 1)),
+	),
+	"send_interview_mail": lambda d, p: mailer.send_mail(d, "interview"),
+	"request_documents": lambda d, p: d.request_documents(
+		p.get("deficiency_details"), send_mail=cint(p.get("send_mail", 1))
+	),
+	"mark_confirmation_fee": _bulk_confirmation_fee,
+	"send_fee_link": lambda d, p: d.send_fee_link(),
+	"send_reporting_mail": lambda d, p: d.send_reporting_mail(),
+	"create_student": lambda d, p: d.create_student(),
+	"close": lambda d, p: d.close(p.get("outcome"), p.get("reason"), send_mail=cint(p.get("send_mail"))),
+	"resend_mail": _bulk_resend,
+}
+BULK_PARAMS = {
+	"schedule_interview": (
+		"interview_date",
+		"interview_time",
+		"meeting_link",
+		"meeting_id",
+		"meeting_passcode",
+		"verifier",
+		"send_mail",
+	),
+	"request_documents": ("deficiency_details", "send_mail"),
+	"mark_confirmation_fee": ("paid_on",),
+	"close": ("outcome", "reason", "send_mail"),
+	"resend_mail": ("mail_type",),
 }
 BULK_LABELS = {
 	"send_form": "Send Admission Form",
+	"schedule_interview": "Schedule Interview",
+	"send_interview_mail": "Resend Interview Mail",
+	"request_documents": "Ask for Documents",
+	"mark_confirmation_fee": "Mark Confirmation Fee Paid",
 	"send_fee_link": "Send Fee Payment Link",
 	"send_reporting_mail": "Send Reporting Day Mail",
-	"send_interview_mail": "Resend Interview Mail",
 	"create_student": "Create Student",
+	"close": "Withdraw / Cancel",
+	"resend_mail": "Resend Mail",
 }
 ENQUEUE_ABOVE = 20
 
 
 @frappe.whitelist(methods=["POST"])
-def bulk_action(names: list | str, action: str):
+def bulk_action(names: list | str, action: str, params: dict | str | None = None):
 	"""Run one stage action on many candidates. Large batches go to a background job."""
 	names = frappe.parse_json(names) if isinstance(names, str) else names
 	if action not in BULK_ACTIONS:
 		frappe.throw(_("Unknown action {0}").format(action))
+	params = frappe.parse_json(params) if isinstance(params, str) else (params or {})
+	if not isinstance(params, dict):
+		frappe.throw(_("Invalid parameters"))
+	# only the parameters this action takes, as short strings
+	params = {
+		k: (str(v)[:2000] if v is not None else None)
+		for k, v in params.items()
+		if k in BULK_PARAMS.get(action, ())
+	}
 	if not isinstance(names, list) or not names:
 		frappe.throw(_("Select at least one candidate."))
 	names = [str(n) for n in names][:2000]
@@ -568,20 +626,21 @@ def bulk_action(names: list | str, action: str):
 			timeout=3600,
 			names=names,
 			action=action,
+			params=params,
 			notify_user=frappe.session.user,
 		)
 		return {"queued": True, "count": len(names)}
-	return run_bulk_action(names, action)
+	return run_bulk_action(names, action, params=params)
 
 
-def run_bulk_action(names, action, notify_user=None):
+def run_bulk_action(names, action, notify_user=None, params=None):
 	"""Background-safe loop: one candidate failing does not stop the rest."""
 	done, failed = [], []
 	for name in names:
 		frappe.db.savepoint("clat_bulk")
 		try:
 			doc = frappe.get_doc("CLAT Admission Candidate", name)
-			BULK_ACTIONS[action](doc)
+			BULK_ACTIONS[action](doc, params or {})
 			done.append(name)
 		except Exception as e:
 			frappe.db.rollback(save_point="clat_bulk")

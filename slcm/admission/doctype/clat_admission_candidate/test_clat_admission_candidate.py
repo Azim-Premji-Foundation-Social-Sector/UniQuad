@@ -593,6 +593,44 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			cand.close("Cancelled", "again")
 
+	def test_bulk_actions_with_parameters(self):
+		from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import bulk_action
+
+		a = make_candidate(self.round.name, "900000090")
+		b = make_candidate(self.round.name, "900000091")
+		names = [a.name, b.name]
+		self.assertEqual(bulk_action(names, "send_form")["done"], 2)
+
+		res = bulk_action(
+			names,
+			"schedule_interview",
+			{
+				"interview_date": add_days(today(), 2),
+				"interview_time": "11:00 - 12:00",
+				"meeting_id": "999",
+				"send_mail": 0,
+				"status": "Enrolled",
+			},
+		)
+		self.assertEqual(res["done"], 2)
+		a.reload()
+		self.assertEqual(
+			(a.status, a.meeting_id), ("Interview Scheduled", "999")
+		)  # unknown "status" param ignored
+
+		self.assertEqual(bulk_action(names, "mark_confirmation_fee", {"paid_on": today()})["done"], 2)
+		self.assertTrue(frappe.db.get_value(CANDIDATE, b.name, "confirmation_fee_paid"))
+
+		res = bulk_action(names, "resend_mail", {"mail_type": "nope"})
+		self.assertEqual((res["done"], len(res["failed"])), (0, 2))
+
+		res = bulk_action([a.name], "close", {"outcome": "Withdrawn", "reason": "Exit at Consortium"})
+		self.assertEqual(res["done"], 1)
+		self.assertEqual(frappe.db.get_value(CANDIDATE, a.name, "status"), "Withdrawn")
+		# a stage action on a closed candidate fails for that one only
+		res = bulk_action(names, "send_fee_link")
+		self.assertEqual((res["done"], len(res["failed"])), (0, 2))
+
 	def test_actions_need_write_permission(self):
 		cand = make_candidate(self.round.name, "900000080")
 		user = "clat_noperm@example.com"
