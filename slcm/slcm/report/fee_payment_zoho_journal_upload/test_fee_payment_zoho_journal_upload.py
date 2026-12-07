@@ -369,6 +369,32 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		self.assertEqual({c["fieldtype"] for c in cols if c["fieldname"] in ("debit", "credit")}, {"Float"})
 		self.assertTrue(all(r.get("contact_name") == "Frappe" for r in _rows))
 
+	def test_excel_export_keeps_amount_format_and_phone_text(self):
+		self._use_month(6)
+		applicant = self._make_applicant(self.reg_prog)
+		frappe.db.set_value("Applicant", applicant.name, "mobile_number", "+91-9123456780", update_modified=False)
+		self._make_settled_pr("Applicant", applicant.name, 3500, "pay_zoho_xlsx_app_1", "utr_xlsx_01")
+
+		with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=([], [])):
+			out = download_zoho_upload_file(json.dumps({**self.filters, "export_mode": "Student Level"}))
+
+		import base64
+		import io
+
+		from openpyxl import load_workbook
+
+		self.assertTrue(out["filename"].endswith(".xlsx"))
+		ws = load_workbook(io.BytesIO(base64.b64decode(out["content"]))).active
+		header = [c.value for c in ws[1]]
+		debit_col = header.index("Debit") + 1
+		rows = [r for r in ws.iter_rows(min_row=2) if r[header.index("Student ID")].value == applicant.name]
+		debit_cell = next(r[debit_col - 1] for r in rows if r[debit_col - 1].value)
+		self.assertEqual(debit_cell.value, 3500.0)
+		self.assertEqual(debit_cell.number_format, "#,##0.00")
+		phone_cell = rows[0][header.index("Student Phone")]
+		self.assertEqual(phone_cell.value, "+91-9123456780")
+		self.assertEqual(phone_cell.data_type, "s")
+
 	def _make_online_fee_payment(self, student, pay_id, demand_amounts):
 		fp = frappe.get_doc({
 			"doctype": "Fee Payment",

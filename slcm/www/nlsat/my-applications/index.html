@@ -221,6 +221,37 @@
     flex-shrink: 0;
   }
 
+  /* Balance payment: the one primary action in the fee cell */
+  .qs-fee-pay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--primary, #8b1a1a);
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: opacity .15s;
+  }
+
+  .qs-fee-pay-btn:hover {
+    color: #fff;
+    opacity: .9;
+  }
+
+  .qs-fee-pay-btn:focus-visible {
+    outline: 2px solid var(--primary, #8b1a1a);
+    outline-offset: 2px;
+  }
+
+  .qs-fee-pay-btn .material-symbols-outlined {
+    font-size: 16px;
+  }
+
   /* Overpayment refund line under the Application Fee status */
   .qs-fee-refund {
     display: flex;
@@ -854,9 +885,10 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* Top-aligned so every cell's label shares one line when a cell grows (receipts, refund). */
+    justify-content: flex-start;
     text-align: center;
-    gap: 6px;
+    gap: 8px;
   }
 
   .qs-item:last-child {
@@ -3020,6 +3052,11 @@
       padding: 12px 18px;
     }
 
+    .qs-fee-value-row,
+    .qs-fee-refund {
+      justify-content: flex-start;
+    }
+
     .qs-item:last-child {
       border-bottom: none;
     }
@@ -3185,12 +3222,11 @@ or _app.current_stage)) or _status %}
 
 
 
-              {% if (selected_app.application_fee_status == 'Partially Paid') or (selected_app.status == 'Submitted' and selected_app.application_fee_status != 'Paid' and selected_app.application_fee_status != 'Waived') %}
-              <a href="{{ applicant_portal_open_url or '#' }}" class="btn-edit-application"
-                title="{{ 'Pay Balance Application Fee' if selected_app.application_fee_status == 'Partially Paid' else 'Pay Application Fee' }}"
-                style="background: {{ '#c2410c' if selected_app.application_fee_status == 'Partially Paid' else 'var(--primary)' }};">
+              {# A balance due is paid from the Application Fee cell below, so the header keeps View/Edit. #}
+              {% if selected_app.status == 'Submitted' and selected_app.application_fee_status not in ['Paid', 'Waived', 'Partially Paid'] %}
+              <a href="{{ applicant_portal_open_url or '#' }}" class="btn-edit-application" title="Pay Application Fee">
                 <span class="material-symbols-outlined">payments</span>
-                {{ 'Pay Balance Fee' if selected_app.application_fee_status == 'Partially Paid' else 'Pay Application Fee' }}
+                Pay Application Fee
               </a>
               {% else %}
               <a href="{{ applicant_portal_open_url or '#' }}" class="btn-edit-application"
@@ -3346,17 +3382,19 @@ or _app.current_stage)) or _status %}
         
         <div class="qs-item">
           <span class="qs-label">
-            <span class="material-symbols-outlined"></span>
+            <span class="material-symbols-outlined" aria-hidden="true">payments</span>
             Application Fee
           </span>
-          <div class="qs-fee-value-row" style="flex-wrap:wrap;gap:6px;">
+          <div class="qs-fee-value-row">
             {% if fee_payment_status in ['Paid','Success','Completed','Confirmation Fee Paid','Full Fee Paid'] %}
             <span class="qs-value success">{{ fee_payment_status }}</span>
             {% elif fee_payment_status == 'Partially Paid' %}
             <span class="qs-value pending" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:2px 8px;border-radius:99px;">
               Partially Paid (Due: {{ "{:,.2f}".format(application_fee_balance or 0) }})
             </span>
-            <a href="{{ applicant_portal_open_url or '#' }}" class="btn-pay-now" style="font-size:12px;padding:4px 10px;">
+            <a href="{{ applicant_portal_open_url or '#' }}" class="qs-fee-pay-btn"
+              aria-label="Pay balance application fee of {{ "{:,.2f}".format(application_fee_balance or 0) }}">
+              <span class="material-symbols-outlined" aria-hidden="true">payments</span>
               Pay Balance
             </a>
             {% elif fee_payment_status %}

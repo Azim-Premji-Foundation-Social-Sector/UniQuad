@@ -2,15 +2,14 @@
 # For license information, please see license.txt
 
 import base64
-import csv
 from datetime import datetime, timezone
-import io
 import json
 
 import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
+from slcm.slcm.report.fee_payment_zoho_journal_upload.export_file import JournalExport
 from slcm.slcm.report.fee_payment_zoho_journal_upload.journal_builders import (
 	append_request_rows,
 	append_student_fee_rows,
@@ -169,7 +168,7 @@ def group_data(data):
 
 
 @frappe.whitelist(methods=["POST"])
-def download_zoho_upload_file(filters: str | dict | None = None, file_format: str = "csv") -> dict:
+def download_zoho_upload_file(filters: str | dict | None = None, file_format: str = "xlsx") -> dict:
 	if isinstance(filters, str):
 		filters = json.loads(filters)
 	filters = filters or {}
@@ -185,20 +184,14 @@ def download_zoho_upload_file(filters: str | dict | None = None, file_format: st
 	credits = sum(flt(d.get("credit") or 0) for d in data)
 	for r in data:
 		r["contact_name"] = CONTACT_NAME
-		r["debit"] = _csv_amount(r.get("debit"))
-		r["credit"] = _csv_amount(r.get("credit"))
 
-	out = io.StringIO()
-	writer = csv.writer(out)
-	writer.writerow([c["label"] for c in columns])
-	for row in data:
-		writer.writerow([row.get(c["fieldname"], "") for c in columns])
-
-	b64 = base64.b64encode(out.getvalue().encode("utf-8")).decode("utf-8")
+	content, filename, mime = JournalExport(columns, data).build(
+		file_format, f"zoho_journal_{export_mode.lower().replace(' ', '_')}"
+	)
 	return {
-		"content": b64,
-		"filename": f"zoho_journal_{export_mode.lower().replace(' ', '_')}.csv",
-		"mime": "text/csv",
+		"content": base64.b64encode(content).decode("utf-8"),
+		"filename": filename,
+		"mime": mime,
 		"row_count": len(data),
 		"balanced": abs(debits - credits) < 0.1,
 		"warnings": len(warnings),
@@ -330,11 +323,6 @@ def _collected_amount(doc_amount, recon_item):
 		# Fee not reported: the surplus over the fee due is the gateway charge.
 		return round(fee_due, 2)
 	return round(gross - gateway_fee, 2)
-
-
-def _csv_amount(value):
-	"""Plain number with 2 decimals for the Zoho CSV; blank when zero."""
-	return f"{flt(value):.2f}" if flt(value) else ""
 
 
 def _fetch_offline_student_payments(filters):

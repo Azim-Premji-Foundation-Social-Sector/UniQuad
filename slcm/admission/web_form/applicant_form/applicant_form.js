@@ -246,7 +246,7 @@ function _injectCSS() {
 		'@media (max-width:480px){ #slcm-fee-box{padding:24px 18px 20px;}.slcm-fee-amount-box{margin:0 0 12px;}' +
 			'#slcm-fee-amount{font-size:26px;}.slcm-fee-title{font-size:20px;}}',
 		/* Top-bar: Back (left) + Receipt icon-btn (right) */
-		'#slcm-form-topbar{display:flex;align-items:center;justify-content:space-between;' +
+		'#slcm-form-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;' +
 			'padding:8px 4px 4px;margin-bottom:4px;}',
 		'#slcm-form-topbar-left{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;flex:1;min-width:0;}',
 		'#slcm-back-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 10px;' +
@@ -7284,8 +7284,7 @@ function slcmSetupPayButton() {
 		if ($target.length) {
 			var label = feeStatus === 'Partially Paid' ? __('Pay Balance Fee') : __('Pay Application Fee');
 			var marginCss = inTopbar ? 'margin-left: auto;' : 'margin-left: 15px;';
-			var btnBg = feeStatus === 'Partially Paid' ? '#c2410c' : 'var(--slcm-primary, #1a3c6e)';
-			var btn = $('<button type="button" id="slcm-pay-btn" class="slcm-btn-pay" style="padding: 7px 14px; font-size: 13px; ' + marginCss + ' background: ' + btnBg + '; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">' + _esc(label) + '</button>');
+			var btn = $('<button type="button" id="slcm-pay-btn" class="slcm-btn-pay" style="padding: 7px 14px; font-size: 13px; ' + marginCss + ' background: var(--slcm-primary, #1a3c6e); color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">' + _esc(label) + '</button>');
 			btn.on('click', function () {
 				var applicantName = getDocName();
 				if (!applicantName) return;
