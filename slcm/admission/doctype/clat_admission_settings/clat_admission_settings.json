@@ -21,6 +21,7 @@
   "cb_links",
   "financial_aid_policy_url",
   "financial_aid_form_url",
+  "financial_aid_form_url_pg",
   "pm_vidyalaxmi_url",
   "rules_tab",
   "upload_section",
@@ -169,7 +170,13 @@
   {
    "fieldname": "financial_aid_form_url",
    "fieldtype": "Data",
-   "label": "Financial Aid Application Form URL"
+   "label": "Financial Aid Application Form URL (BA LLB)"
+  },
+  {
+   "fieldname": "financial_aid_form_url_pg",
+   "fieldtype": "Data",
+   "label": "Financial Aid Application Form URL (LLM)",
+   "description": "Empty = the BA LLB form is used for LLM too."
   },
   {
    "default": "https://pmvidyalaxmi.co.in",
@@ -473,7 +480,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

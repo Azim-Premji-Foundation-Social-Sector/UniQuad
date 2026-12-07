@@ -458,6 +458,7 @@ def get_portal_data(token: str):
 		},
 		"editable": _is_open(c, r),
 		"deficiency": c.deficiency_details if c.status == "Returned for Correction" else None,
+		"correction_deadline": c.correction_deadline if c.status == "Returned for Correction" else None,
 		# corrections sent back in and waiting for the office's check (status back in the verification queue)
 		"corrections_submitted": bool(
 			c.status in ("Form Submitted", "Interview Scheduled")

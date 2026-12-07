@@ -359,6 +359,9 @@ function open_verification_dialog(frm, suggestion) {
 				depends_on: "eval:doc.result=='Returned for Correction'", mandatory_depends_on: "eval:doc.result=='Returned for Correction'",
 				description: __("Filled in from documents returned for correction in the Documents tab (save the form first)."),
 				default: suggestion || frm.doc.deficiency_details },
+			{ fieldname: "correction_deadline", fieldtype: "Datetime", label: __("Correction deadline"),
+				depends_on: "eval:doc.result=='Returned for Correction'",
+				description: __("In the mail and on the portal. Empty = the round's online verification closing time.") },
 			{ fieldname: "remarks", fieldtype: "Small Text", label: __("Verifier remarks (internal)"),
 				mandatory_depends_on: "eval:doc.result=='Rejected'" },
 			{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the mail for this result"), default: 1 },
@@ -496,12 +499,15 @@ function request_documents_dialog(frm) {
 					"The candidate gets the correction mail with this text, and their portal reopens so they can upload again. Tip: mark each document as Returned for Correction in the Documents tab and write what is wrong in Remarks; it is filled in here and shown next to that document on the portal.")}</p>` },
 				{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("What the candidate must fix (goes in the mail)"), reqd: 1,
 					default: (r && r.message) || frm.doc.deficiency_details || "" },
+				{ fieldname: "correction_deadline", fieldtype: "Datetime", label: __("Correction deadline"),
+					description: __("In the mail and on the portal. Empty = the round's online verification closing time.") },
 				{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the correction mail now"), default: 1 },
 			],
 			primary_action_label: __("Send"),
 			primary_action(v) {
 				d.hide();
-				run(frm, "action_request_documents", { deficiency_details: v.deficiency_details, send_mail: v.send_mail ? 1 : 0 },
+				run(frm, "action_request_documents", { deficiency_details: v.deficiency_details, send_mail: v.send_mail ? 1 : 0,
+					correction_deadline: v.correction_deadline || "" },
 					__("Candidate asked for documents"));
 			},
 		});

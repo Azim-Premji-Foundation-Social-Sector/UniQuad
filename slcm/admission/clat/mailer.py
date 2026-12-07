@@ -34,6 +34,9 @@ def build_context(candidate, extra: dict | None = None) -> dict:
 		"settings": settings,
 		"programme_name": programme_name,
 		"portal_link": portal_url(),
+		"financial_aid_form_url": (settings.financial_aid_form_url_pg or settings.financial_aid_form_url)
+		if candidate.programme_level == "PG"
+		else settings.financial_aid_form_url,
 		"fee_details_url": settings.fee_details_url_pg
 		if candidate.programme_level == "PG"
 		else settings.fee_details_url_ug,

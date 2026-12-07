@@ -258,7 +258,7 @@ def _form(programme_html, link_line, accommodation):
 		+ LOGIN_BOX
 		+ """
 <p>Please refer to the attached admission notification, which sets out steps for the online document verification process at {{ settings.university_short_name }} and the documents you have to upload while filling up this form. We request you to upload the documents by <b>{{ fmt_datetime(round.form_deadline) }}</b>. In case of any difficulty in submission of documents, you can email {{ settings.admissions_email }}.</p>
-{% if fee_details_url or settings.financial_aid_policy_url %}<p>{% if fee_details_url %}The details of the fees of the {{ programme_name }} Programme can be found <a href="{{ fee_details_url }}">here</a>. {% endif %}{% if settings.financial_aid_policy_url %}Those interested in financial aid may refer to <a href="{{ settings.financial_aid_policy_url }}">this page</a> for {{ settings.university_short_name }} Financial Aid Policy. {% endif %}{% if settings.financial_aid_form_url %}Candidates may apply for financial aid through <a href="{{ settings.financial_aid_form_url }}">this application form</a>. Please fill up the form with the same email address that has been registered with CLAT {{ round.clat_year }} in your application form.{% endif %}</p>{% endif %}
+{% if fee_details_url or settings.financial_aid_policy_url %}<p>{% if fee_details_url %}The details of the fees of the {{ programme_name }} Programme can be found <a href="{{ fee_details_url }}">here</a>. {% endif %}{% if settings.financial_aid_policy_url %}Those interested in financial aid may refer to <a href="{{ settings.financial_aid_policy_url }}">this page</a> for {{ settings.university_short_name }} Financial Aid Policy. {% endif %}{% if financial_aid_form_url %}Candidates may apply for financial aid through <a href="{{ financial_aid_form_url }}">this application form</a>. Please fill up the form with the same email address that has been registered with CLAT {{ round.clat_year }} in your application form.{% endif %}</p>{% endif %}
 <p>You will receive a separate email with your scheduled interview slot for the online document verification, along with a {{ settings.meeting_platform or 'Zoom' }} meeting link. Please ensure you join the meeting at the designated time and have the original copies of all documents submitted on the portal ready for verification. While the verification itself may take no more than five minutes, you may need to remain available online for the entire duration of the assigned time slot.</p>
 """
 		+ accommodation
@@ -363,17 +363,28 @@ Time Slot: <b>{{ doc.interview_time or '-' }}</b></p>
 	),
 	"tpl_deficiency": (
 		"CLAT - Returned for Correction",
-		"CLAT {{ round.clat_year }}: Documents returned for correction",
+		"CLAT {{ round.clat_year }}: Document Verification Status \u2013 Action Required",
+		# wording: the Admissions Office draft "Email Template - Document Returned for correction"
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
-<p>This is with reference to the online verification of your documents for provisional admission to the {{ programme_name }} Programme at {{ settings.university_name }} in furtherance of the CLAT {{ round.clat_year }} Admissions Counselling Process. Your documents are returned for correction for the following reason(s):</p>
-<blockquote style="border-left:3px solid #920C24;padding-left:10px">{{ (doc.deficiency_details or '') | e | replace('\\n', '<br>') }}</blockquote>
-<p>You are requested to upload the correct documents on the admission portal at the earliest. Your provisional admission can be accepted only after the documents are in order.</p>
+<p>Thank you for submitting your application for admission to the {{ settings.university_name }} ({{ settings.university_short_name }}), Bengaluru.</p>
+<p>During the online document verification process, certain uploaded documents were found to require correction before your application can proceed further. Please re-upload clear and valid copies of the following document(s):</p>
+<ul>{% for line in (doc.deficiency_details or '').split('\\n') %}{% set item = line.strip().lstrip('-*').strip() %}{% if item %}<li>{{ item | e }}</li>{% endif %}{% endfor %}</ul>
+<p><b>Steps for Re-uploading Documents</b></p>
+<ol>
+<li>Log in to the Admissions Portal using your registered credentials (your CLAT Admit Card Number <b>{{ doc.admit_card_number }}</b> and your portal password): <a href="{{ portal_link }}">{{ portal_link }}</a></li>
+<li>Navigate to the Documents section of your application form.</li>
+<li>Replace the flagged file(s) with clear, high-resolution scanned original copies meeting the specified criteria.</li>
+<li>Review your submission carefully and click <b>Submit Corrected Documents</b>.</li>
+</ol>
 """
-		+ button("Upload Documents")
-		+ LOGIN_HINT
-		+ HELP
-		+ SIGN,
+		+ button("Go to the Admissions Portal")
+		+ """
+<p><b>Important Deadline</b></p>
+{% if doc.correction_deadline %}<p>We request you to upload the corrected documents by <b>{{ fmt_datetime(doc.correction_deadline) }}</b>. Please note that failure to submit valid documents prior to the deadline may affect your provisional allotment.</p>{% else %}<p>We request you to upload the corrected documents at the earliest. Please note that failure to submit valid documents in time may affect your provisional allotment.</p>{% endif %}
+<p>In case of any difficulty or if you have any questions regarding the online verification process, please feel free to email <a href="mailto:{{ settings.admissions_email }}">{{ settings.admissions_email }}</a>.</p>
+<p>Sincerely,<br>Admissions Office<br>{{ settings.university_name }}, Bengaluru</p>
+""",
 	),
 	"tpl_acceptance_ug": (
 		"CLAT - Provisional Acceptance (BA LLB)",

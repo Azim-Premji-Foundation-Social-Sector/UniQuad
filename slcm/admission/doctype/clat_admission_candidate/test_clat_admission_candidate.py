@@ -1222,6 +1222,37 @@ class TestCLATAdmission(IntegrationTestCase):
 		rep = portal.get_portal_data(_tok(cand))["reporting"]
 		self.assertEqual((str(rep["reported_on"]), rep["parent"]), (today(), "Asha"))
 
+	def test_correction_deadline_in_mail_and_portal(self):
+		frappe.db.set_value(
+			"CLAT Admission Round",
+			self.round.name,
+			"verification_closes_on",
+			add_to_date(now_datetime(), days=3),
+		)
+		frappe.clear_document_cache("CLAT Admission Round", self.round.name)
+		cand = make_candidate(self.round.name, "900000065")
+		cand.send_form()
+		cand.reload()
+		with self.assertRaises(frappe.ValidationError):
+			cand.action_request_documents(
+				"- Class X Marksheet: blurred", 0, str(add_to_date(now_datetime(), days=-1))
+			)
+		cand.action_request_documents("- Class X Marksheet: blurred", 0)  # default: verification closes
+		cand.reload()
+		closes = frappe.db.get_value("CLAT Admission Round", self.round.name, "verification_closes_on")
+		self.assertEqual(str(cand.correction_deadline)[:16], str(closes)[:16])
+		due = add_to_date(now_datetime(), days=2).replace(hour=14, minute=0, second=0, microsecond=0)
+		cand.action_request_documents("- Class X Marksheet: blurred", 0, str(due))
+		cand.reload()
+		from slcm.admission.clat import mailer
+
+		subject, body = mailer.render_mail(cand, "deficiency")
+		self.assertIn("Action Required", subject)
+		self.assertIn("1400 hours", body)
+		self.assertIn("<li>Class X Marksheet: blurred</li>", body)
+		frappe.set_user("Guest")
+		self.assertEqual(str(portal.get_portal_data(_tok(cand))["correction_deadline"])[:16], str(due)[:16])
+
 	def test_fee_default_marks_overdue_or_cancels(self):
 		cand = self._accepted("900000063")
 		cand.send_fee_link()

@@ -183,6 +183,8 @@ function documents_fields() {
 	return [
 		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Leave the text empty to use, for each candidate, the documents returned for correction (with their remarks) and the mandatory documents not uploaded yet.")}</p>` },
 		{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("What the candidates must fix (optional, same for all)") },
+		{ fieldname: "correction_deadline", fieldtype: "Datetime", label: __("Correction deadline"),
+			description: __("Empty = each round's online verification closing time.") },
 		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the correction mail"), default: 1 },
 	];
 }

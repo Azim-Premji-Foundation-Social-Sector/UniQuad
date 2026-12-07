@@ -126,6 +126,7 @@
   "document_verification_status",
   "verification_remarks",
   "deficiency_details",
+  "correction_deadline",
   "cb_verif",
   "escalated_to_faculty",
   "second_verification_done",
@@ -883,6 +884,13 @@
    "label": "Correction needed (sent to the candidate)"
   },
   {
+   "fieldname": "correction_deadline",
+   "fieldtype": "Datetime",
+   "label": "Correction Deadline",
+   "read_only": 1,
+   "description": "Set by Return for Correction (default: the round's online verification closing time). Goes in the mail and on the portal."
+  },
+  {
    "fieldname": "cb_verif",
    "fieldtype": "Column Break"
   },
@@ -1269,7 +1277,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 16:00:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

@@ -418,7 +418,13 @@ class CLATAdmissionCandidate(Document):
 		)
 
 	def record_verification(
-		self, result, remarks=None, deficiency_details=None, mark_documents_verified=1, send_mail=None
+		self,
+		result,
+		remarks=None,
+		deficiency_details=None,
+		mark_documents_verified=1,
+		send_mail=None,
+		correction_deadline=None,
 	):
 		self._expect("record_verification")
 		if result not in ("Verified", "Returned for Correction", "Rejected"):
@@ -453,7 +459,12 @@ class CLATAdmissionCandidate(Document):
 			self.save_as_system()
 			mailer.maybe_send(self, "acceptance", send_mail)
 		elif result == "Returned for Correction":
-			self.request_documents(deficiency_details, send_mail=send_mail, from_verification=True)
+			self.request_documents(
+				deficiency_details,
+				send_mail=send_mail,
+				from_verification=True,
+				correction_deadline=correction_deadline,
+			)
 		else:
 			self._close("Rejected", remarks or deficiency_details or _("Documents not in order"), send_mail)
 
@@ -471,7 +482,9 @@ class CLATAdmissionCandidate(Document):
 				lines.append(f"- {d.document_type}: {_('not uploaded yet')}")
 		return "\n".join(lines)
 
-	def request_documents(self, deficiency_details=None, send_mail=None, from_verification=False):
+	def request_documents(
+		self, deficiency_details=None, send_mail=None, from_verification=False, correction_deadline=None
+	):
 		"""Ask the candidate for missing documents or documents returned for correction: the portal reopens for corrections
 		and the correction mail goes out."""
 		self._expect("record_verification" if from_verification else "request_documents")
@@ -483,6 +496,11 @@ class CLATAdmissionCandidate(Document):
 				)
 			)
 		self.deficiency_details = details
+		# by when the corrected documents are due (in the mail and on the portal)
+		deadline = correction_deadline or self._round().verification_closes_on
+		if deadline and get_datetime(deadline) <= now_datetime():
+			frappe.throw(_("The correction deadline must be in the future."))
+		self.correction_deadline = get_datetime(deadline) if deadline else None
 		# the rows the candidate may re-upload in correction mode: sent back, or required and still missing
 		for d in self.documents:
 			d.correction_requested = int(
@@ -682,16 +700,29 @@ class CLATAdmissionCandidate(Document):
 		deficiency_details: str | None = None,
 		mark_documents_verified: int = 1,
 		send_mail: int = 1,
+		correction_deadline: str | None = None,
 	):
 		self.check_permission("write")
 		self.record_verification(
-			result, remarks, deficiency_details, mark_documents_verified, send_mail=cint(send_mail)
+			result,
+			remarks,
+			deficiency_details,
+			mark_documents_verified,
+			send_mail=cint(send_mail),
+			correction_deadline=correction_deadline,
 		)
 
 	@frappe.whitelist()
-	def action_request_documents(self, deficiency_details: str | None = None, send_mail: int = 1):
+	def action_request_documents(
+		self,
+		deficiency_details: str | None = None,
+		send_mail: int = 1,
+		correction_deadline: str | None = None,
+	):
 		self.check_permission("write")
-		self.request_documents(deficiency_details, send_mail=cint(send_mail))
+		self.request_documents(
+			deficiency_details, send_mail=cint(send_mail), correction_deadline=correction_deadline
+		)
 
 	@frappe.whitelist()
 	def action_deficiency_suggestion(self):
@@ -808,7 +839,9 @@ BULK_ACTIONS = {
 	),
 	"send_interview_mail": lambda d, p: mailer.send_mail(d, "interview"),
 	"request_documents": lambda d, p: d.request_documents(
-		p.get("deficiency_details"), send_mail=cint(p.get("send_mail", 1))
+		p.get("deficiency_details"),
+		send_mail=cint(p.get("send_mail", 1)),
+		correction_deadline=p.get("correction_deadline") or None,
 	),
 	"mark_confirmation_fee": _bulk_confirmation_fee,
 	"send_fee_link": lambda d, p: d.send_fee_link(),
@@ -829,7 +862,7 @@ BULK_PARAMS = {
 		"verifier",
 		"send_mail",
 	),
-	"request_documents": ("deficiency_details", "send_mail"),
+	"request_documents": ("deficiency_details", "send_mail", "correction_deadline"),
 	"mark_confirmation_fee": ("paid_on",),
 	"close": ("outcome", "reason", "send_mail"),
 	"resend_mail": ("mail_type",),

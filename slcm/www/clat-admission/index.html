@@ -380,7 +380,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			{ key: "form", label: "Application Form", badge: p.form_submitted_on ? "✓" : null, body: () => formCard(s, p) },
 			{ key: "documents", label: "Documents", badge: s.corrections_only ? (toFix ? `${toFix} to fix` : "✓") : `${up}/${req.length}`,
 				attention: s.corrections_only && toFix > 0, body: () => docsCard(s) },
-			s.editable ? { key: "submit", label: s.corrections_only ? "Submit Corrections" : "Submit", body: () => submitCard(s, p) } : null,
+			s.editable ? { key: "submit", label: s.corrections_only ? "Submit Corrected Documents" : "Submit", body: () => submitCard(s, p) } : null,
 			s.interview || ["Allotted", "Form Sent", "Form Submitted", "Returned for Correction"].includes(p.status)
 				? { key: "interview", label: "Interview", badge: s.interview ? fmtShort(s.interview.date) : null,
 					attention: !!s.interview, body: () => interviewCard(s) } : null,
@@ -538,7 +538,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		if (s.deficiency) {
 			out.push(h("div", { class: "ca-alert warn" }, h("b", {}, "Action needed: documents"),
 				h("div", { style: "white-space:pre-wrap;margin-top:6px" }, s.deficiency),
-				h("div", { class: "ca-muted", style: "margin-top:6px" }, "Upload a corrected copy of each of these in the Documents tab, then use Submit corrections.")));
+				s.correction_deadline ? h("div", { style: "margin-top:6px" }, h("b", {}, "Important deadline: "), `upload the corrected documents by ${fmtDT(s.correction_deadline)}.`) : null,
+				h("div", { class: "ca-muted", style: "margin-top:6px" }, "Upload a corrected copy of each of these in the Documents tab, then use Submit Corrected Documents.")));
 		}
 		if (s.interview) {
 			const i = s.interview;
@@ -706,7 +707,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				h("button", {
 					class: "ca-btn", type: "button", disabled: !ready, onclick: () => save(1),
 					title: ready ? "" : "Upload all required documents first",
-				}, p.status === "Returned for Correction" ? "Submit corrections" : "Submit form")));
+				}, p.status === "Returned for Correction" ? "Submit Corrected Documents" : "Submit form")));
 	}
 
 	// Correction mode: progress over the documents sent back; Submit corrections once all are replaced.
@@ -717,7 +718,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const ready = left.length === 0;
 		const pct = sent.length ? Math.round((100 * fixed.length) / sent.length) : 100;
 		return h("section", { class: "ca-card" },
-			h("h2", {}, "Submit corrections"),
+			h("h2", {}, "Submit Corrected Documents"),
 			h("div", { class: "ca-progress" },
 				h("div", { class: "ca-progress-text" }, `${fixed.length} of ${sent.length} documents corrected`),
 				h("span", { class: "ca-progress-bar" }, h("i", { style: `width:${pct}%` }))),
@@ -726,7 +727,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				h("button", {
 					class: "ca-btn", type: "button", disabled: !ready, onclick: () => save(1),
 					title: ready ? "" : "Re-upload every document sent back first",
-				}, "Submit corrections")));
+				}, "Submit Corrected Documents")));
 	}
 
 	function collect() {
@@ -946,7 +947,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			h("div", { class: "ca-muted", style: "margin-bottom:8px" },
 				`Clear scans or photos, ${s.upload.types.join(", ").toUpperCase()}, up to ${s.upload.max_mb} MB each.`),
 			list),
-			s.editable ? nextButton("submit", s.corrections_only ? "Next: Submit corrections →" : "Next: Submit →") : null);
+			s.editable ? nextButton("submit", s.corrections_only ? "Next: Submit Corrected Documents →" : "Next: Submit →") : null);
 	}
 
 	function upload(docType, file) {
