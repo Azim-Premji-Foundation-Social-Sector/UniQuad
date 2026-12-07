@@ -152,7 +152,7 @@ def fill_and_submit(cand):
 		"mobile": "9999999999",
 		"nationality": "Indian",
 		"id_proof_type": "Aadhaar Card",
-		"id_proof_number": "1234",
+		"id_proof_number": "2345 6789 0123",
 		"address": "Street 1",
 		"city": "Pune",
 		"state": "Maharashtra",
@@ -446,6 +446,64 @@ class TestCLATAdmission(IntegrationTestCase):
 		data = portal.save_form(tok, {"class_xii_status": "Passed"}, 0)
 		self.assertIn("Class XII Marksheet", mandatory(data))
 		self.assertNotIn(undertaking, mandatory(data))
+
+	def test_portal_session_survives_clear_cache(self):
+		"""Logins live in the cache: migrate / clear-cache / "Reload" must not log candidates out."""
+		cand = make_candidate(self.round.name, "900000106")
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		frappe.clear_cache()
+		self.assertEqual(portal.get_portal_data(tok)["profile"]["admit_card_number"], "900000106")
+
+	def test_portal_field_formats(self):
+		cand = make_candidate(self.round.name, "900000107")
+		cand.send_form()
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		bad = {
+			"pincode": "56001",  # 5 digits
+			"mobile": "12345",
+			"father_email": "not-an-email",
+			"city": "B3ngaluru",
+			"id_proof_type": "PAN Card (with photo)",
+			"id_proof_number": "1234",
+			"class_x_year": "20x3",
+			"class_xii_percentage": "105",
+		}
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, bad, 0)
+		for label in ("PIN Code", "Mobile", "Father", "City", "ID", "Class X", "Class XII"):
+			self.assertIn(label.lower(), str(e.exception).lower())
+		# normalised and accepted
+		data = portal.save_form(
+			tok,
+			{
+				"pincode": " 560 001 ",
+				"mobile": "+91 98450 12345",
+				"alternate_mobile": "09845012346",
+				"father_email": "Parent@Example.com",
+				"id_proof_type": "PAN Card (with photo)",
+				"id_proof_number": "abcde1234f",
+				"class_x_year": "2023",
+				"class_xii_year": "2025",
+				"class_xii_percentage": "91.456",
+			},
+			0,
+		)["candidate"]
+		self.assertEqual(
+			(
+				data["pincode"],
+				data["mobile"],
+				data["alternate_mobile"],
+				data["father_email"],
+				data["id_proof_number"],
+			),
+			("560001", "9845012345", "9845012346", "parent@example.com", "ABCDE1234F"),
+		)
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(tok, {"class_x_year": "2025", "class_xii_year": "2024"}, 0)  # XII before X
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(tok, {"alternate_mobile": "9845012345"}, 0)  # same as the mobile
 
 	def test_portal_old_link_token_no_longer_opens(self):
 		cand = make_candidate(self.round.name, "900000102")
@@ -1062,6 +1120,34 @@ class TestCLATAdmission(IntegrationTestCase):
 		)
 		self.assertEqual(frappe.db.get_value("SLCM Payment Request", pr.name, "status"), "Paid")
 		self.assertTrue(cand.fee_received_mail_sent_on)
+
+		# portal: the attempt and its status, and the receipt (rendered like the PDF, as Guest)
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		fee = portal.check_fee_payment(tok)["fee"]  # nothing pending: just the current state
+		self.assertEqual((fee["status"], fee["receipt"]), ("Paid", True))
+		self.assertEqual(
+			[(a["reference"], a["status"], a["payment_id"]) for a in fee["attempts"]],
+			[(pr.name, "Paid", "pay_TEST1")],
+		)
+		frappe.flags.ignore_print_permissions = True
+		try:
+			html = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand)
+		finally:
+			frappe.flags.ignore_print_permissions = False
+		for text in ("UNIVERSITY FEE RECEIPT", pr.name, cand.admit_card_number, "Online"):
+			self.assertIn(text, html)
+		frappe.set_user("Administrator")
+
+	def test_receipt_only_when_paid(self):
+		cand = self._accepted("900000061")
+		from slcm.admission.clat.receipt import receipt_pdf
+
+		with self.assertRaises(frappe.ValidationError):
+			receipt_pdf(cand)  # not paid yet
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.ValidationError):
+			portal.download_receipt(_tok(cand))
 
 	def test_payment_closed_before_fee_opens(self):
 		cand = self._accepted("900000061")

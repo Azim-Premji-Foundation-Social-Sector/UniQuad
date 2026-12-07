@@ -482,6 +482,7 @@ def get_portal_data(token: str):
 			"total_fee": c.total_fee,
 			"housing_fee": c.housing_fee,
 			"accommodation": c.hostel_required,
+			"stage_open": c.status in ("Fee Pending", "Fee Paid", "Admission Confirmed", "Enrolled"),
 			"less_counselling_fee": c.less_counselling_fee,
 			"less_confirmation_fee": c.less_confirmation_fee,
 			"net_fee_payable": c.net_fee_payable,
@@ -490,8 +491,10 @@ def get_portal_data(token: str):
 			"reference": c.payment_reference,
 			"can_pay": can_pay,
 			"reason": pay_reason,
+			"attempts": _payment_attempts(c.name),
+			"receipt": c.university_fee_status == "Paid",
 		}
-		if c.status in ("Fee Pending", "Fee Paid", "Admission Confirmed", "Enrolled")
+		if c.status not in ("Withdrawn", "Cancelled", "Rejected")
 		else None,
 		"xii_upload_open": c.class_xii_status == XII_APPEARING
 		and c.class_xii_compliance == "Pending"
@@ -539,6 +542,9 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 		return get_portal_data(token)
 
 	values = {f: data.get(f) for f in FORM_FIELDS if f in data}
+	from slcm.admission.clat.form_rules import clean_and_validate
+
+	values = clean_and_validate(values, c)  # field formats (PIN code, mobiles, ID number, years, …)
 	for f in DECLARATIONS:
 		if f in values:
 			values[f] = 1 if cint(values[f]) else 0
@@ -731,6 +737,85 @@ def _remove_file(candidate_name, url):
 
 
 # ---------------------------------------------------------------------- payment
+
+
+def _payment_attempts(candidate_name) -> list[dict]:
+	"""The candidate's own online payment attempts, newest first (internal read for the session's
+	candidate only)."""
+	rows = frappe.get_all(
+		"SLCM Payment Request",
+		filters={"reference_doctype": CANDIDATE, "reference_name": candidate_name},
+		fields=[
+			"name",
+			"creation",
+			"amount",
+			"status",
+			"docstatus",
+			"gateway_status",
+			"razorpay_payment_id",
+			"failure_message",
+			"paid_on",
+		],
+		order_by="creation desc",
+		limit_page_length=10,
+	)
+	return [
+		{
+			"reference": r.name,
+			"on": r.paid_on or r.creation,
+			"amount": r.amount,
+			"status": "Paid"
+			if r.status == "Paid"
+			else "Failed"
+			if r.status == "Failed"
+			else "Cancelled"
+			if r.status == "Cancelled" or r.docstatus == 2  # cancelled when the candidate tried again
+			else "Pending",
+			"payment_id": r.razorpay_payment_id,
+			"message": (r.failure_message or "")[:200] if r.status == "Failed" else None,
+		}
+		for r in rows
+	]
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
+@rate_limit(limit=20, seconds=60)
+def download_receipt(token: str):
+	"""The candidate's own University Fee receipt (PDF), once the fee is paid."""
+	c = _candidate(token)
+	from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
+
+	frappe.response.filename = receipt_file_name(c)
+	frappe.response.filecontent = receipt_pdf(c)
+	frappe.response.type = "download"
+	frappe.response.display_content_as = "attachment"
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=6, seconds=60)
+def check_fee_payment(token: str):
+	"""Ask Razorpay about the candidate's latest unpaid attempt and book it if it was captured
+	(e.g. the browser closed before the confirmation came back)."""
+	c = _candidate(token)
+	if c.university_fee_status != "Paid":
+		latest = frappe.get_all(
+			"SLCM Payment Request",
+			filters={
+				"reference_doctype": CANDIDATE,
+				"reference_name": c.name,
+				"status": ["in", ["Draft", "Requested"]],
+				"docstatus": ["<", 2],
+				"razorpay_order_id": ["is", "set"],
+			},
+			pluck="name",
+			order_by="creation desc",
+			limit_page_length=1,
+		)
+		if latest:
+			from slcm.admission.clat.payment import sync_after_webhook
+
+			sync_after_webhook(latest[0])
+	return get_portal_data(token)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep

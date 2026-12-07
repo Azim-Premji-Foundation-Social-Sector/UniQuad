@@ -164,6 +164,11 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 .ca-admit-shown b{font-size:15px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .ca-field{margin-bottom:14px}
 .ca-section-note{margin:-4px 0 10px}
+.ca-table-wrap{overflow-x:auto}
+.ca-attempts{width:100%;border-collapse:collapse;font-size:13.5px}
+.ca-attempts th{text-align:left;font-weight:600;color:var(--ca-muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--ca-border)}
+.ca-attempts td{padding:8px;border-bottom:1px solid var(--ca-border);vertical-align:top}
+.ca-attempts td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
 .ca-vstep-link{border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
 .ca-vstep-link:hover b{color:var(--ca-primary);text-decoration:underline;text-underline-offset:3px}
 .ca-vstep-link:focus-visible{outline:2px solid var(--ca-primary);outline-offset:2px;border-radius:4px}
@@ -448,7 +453,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				: p.status === "Returned for Correction" ? "Returned for correction"
 				: p.form_submitted_on ? "Slot will be emailed to you" : "Scheduled after you submit the form", "interview"],
 			["Documents verified", "Provisional acceptance"],
-			["University Fee", s.fee && s.fee.status === "Paid" ? "Paid" : r.fee_deadline ? `By ${fmtDT(r.fee_deadline)}` : "Payment"],
+			["University Fee", s.fee && s.fee.status === "Paid" ? "Paid" : r.fee_deadline ? `By ${fmtDT(r.fee_deadline)}` : "Payment", s.fee ? "fee" : null],
 			["Reporting", r.reporting_date ? fmtDate(r.reporting_date) : "On campus"],
 		];
 		return h("section", { class: "ca-card ca-process" },
@@ -611,8 +616,10 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			"Your details are already submitted and cannot be changed now. Only the documents sent back are open below.")
 			: null;
 
-		return h("div", {}, h("section", { class: "ca-card" }, h("h2", {}, "Application form"), sections, school, actions),
+		const card = h("div", {}, h("section", { class: "ca-card" }, h("h2", {}, "Application form"), sections, school, actions),
 			ed ? nextButton("documents", "Next: Documents →") : null);
+		if (ed) bindFieldRules(card);
+		return card;
 	}
 
 	// Last step on the page: declarations and Submit, after the documents.
@@ -703,6 +710,83 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 	}
 
 	// Same rules as portal.py _validate_submission, checked here so each problem shows at its field.
+	// Field formats, the same as slcm/admission/clat/form_rules.py (the server checks them again).
+	const THIS_YEAR = new Date().getFullYear();
+	const mobileRule = { inputmode: "numeric", maxlength: 13, keep: /[^\d+ ]/g,
+		check: (v) => { let d = v.replace(/\D/g, ""); if (d.length === 12 && d.startsWith("91")) d = d.slice(2); else if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+			return /^[6-9]\d{9}$/.test(d) ? "" : "Enter a 10-digit mobile number starting with 6, 7, 8 or 9"; } };
+	const nameRule = { maxlength: 100, check: (v) => /^[A-Za-z][A-Za-z .'-]{0,99}$/.test(v.trim()) ? "" : "Use letters only (spaces, . ' and - are allowed)" };
+	const emailRule = { inputmode: "email", maxlength: 140, check: (v) => /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(v.trim()) ? "" : "Enter a valid email address" };
+	const yearRule = { inputmode: "numeric", maxlength: 4, keep: /\D/g,
+		check: (v) => /^\d{4}$/.test(v) && +v >= 1950 && +v <= THIS_YEAR ? "" : `Enter a 4-digit year, not later than ${THIS_YEAR}` };
+	const percentRule = { inputmode: "decimal", check: (v) => v !== "" && !isNaN(v) && +v >= 0 && +v <= 100 ? "" : "Enter a number from 0 to 100" };
+	const ID_RULES = {
+		"Aadhaar Card": [/^[2-9]\d{11}$/, "12 digits, not starting with 0 or 1", 12, true],
+		"PAN Card (with photo)": [/^[A-Z]{5}\d{4}[A-Z]$/, "like ABCDE1234F", 10],
+		"Passport": [/^[A-Z]\d{7}$/, "one letter and 7 digits, like A1234567", 8],
+		"Voter ID": [/^[A-Z]{3}\d{7}$/, "3 letters and 7 digits, like ABC1234567", 10],
+		"Driving Licence": [/^[A-Z0-9]{10,16}$/, "10 to 16 letters and digits", 16],
+		"Ration Card": [/^[A-Z0-9]{6,20}$/, "6 to 20 letters and digits", 20],
+	};
+	const FIELD_RULES = {
+		pincode: { inputmode: "numeric", maxlength: 6, keep: /\D/g, check: (v) => /^[1-9]\d{5}$/.test(v) ? "" : "Enter the 6-digit PIN code" },
+		mobile: mobileRule, father_mobile: mobileRule, mother_mobile: mobileRule, guardian_mobile: mobileRule,
+		alternate_mobile: { ...mobileRule, check: (v) => mobileRule.check(v)
+			|| (v.replace(/\D/g, "").slice(-10) === (document.getElementById("f_mobile") || {}).value?.replace(/\D/g, "").slice(-10) ? "Must be different from the mobile number" : "") },
+		father_email: emailRule, mother_email: emailRule, guardian_email: emailRule,
+		father_name: nameRule, mother_name: nameRule, guardian_name: nameRule, city: nameRule, district: nameRule,
+		state: nameRule, nationality: nameRule, religion: nameRule, class_xii_city: nameRule, llb_city: nameRule,
+		id_proof_number: { maxlength: 20, upper: true, check: (v) => {
+			const type = (document.getElementById("f_id_proof_type") || {}).value;
+			const rule = ID_RULES[type];
+			const clean = v.toUpperCase().replace(/[\s-]/g, "");
+			return !rule || rule[0].test(clean) ? "" : `For ${type}: ${rule[1]}`;
+		} },
+		date_of_birth: { check: (v) => { const d = new Date(v + "T00:00:00"); return !isNaN(d) && d.getFullYear() >= 1950 && d < new Date() ? "" : "Enter a valid date of birth"; } },
+		class_x_year: yearRule, llb_year: yearRule,
+		class_xii_year: { ...yearRule, check: (v) => yearRule.check(v)
+			|| (+v <= +((document.getElementById("f_class_x_year") || {}).value || 0) ? "Must be after the Class X year" : "") },
+		class_x_percentage: percentRule, class_xii_percentage: percentRule,
+		llb_percentage: { ...percentRule, check: (v) => percentRule.check(v) ? "Enter the % (0-100) or CGPA (0-10)" : "" },
+		address: { maxlength: 300 }, guardian_address: { maxlength: 300 },
+	};
+	function fieldError(f) {
+		const el = document.getElementById("f_" + f), rule = FIELD_RULES[f];
+		if (!el || !rule || !rule.check) return "";
+		const v = String(el.value || "").trim();
+		return v ? rule.check(v) : "";
+	}
+	// show / clear one field's message
+	function showFieldError(f) {
+		const el = document.getElementById("f_" + f);
+		if (!el) return "";
+		const box = el.closest("div");
+		box.querySelectorAll(".ca-err").forEach((e) => e.remove());
+		box.classList.remove("ca-invalid");
+		const msg = fieldError(f);
+		if (msg) flag(el, msg);
+		return msg;
+	}
+	function bindFieldRules(root) {
+		Object.entries(FIELD_RULES).forEach(([f, rule]) => {
+			const el = root.querySelector("#f_" + f);
+			if (!el || el.disabled) return;
+			if (rule.inputmode) el.setAttribute("inputmode", rule.inputmode);
+			if (rule.maxlength) el.setAttribute("maxlength", rule.maxlength);
+			el.addEventListener("input", () => {
+				if (rule.keep) { const v = el.value.replace(rule.keep, ""); if (v !== el.value) el.value = v; }
+				if (rule.upper) el.value = el.value.toUpperCase();
+				if (el.closest(".ca-invalid")) showFieldError(f);   // clear the message once it is right
+			});
+			el.addEventListener("blur", () => showFieldError(f));
+		});
+		const idType = root.querySelector("#f_id_proof_type");
+		if (idType) idType.addEventListener("change", () => {
+			const r = ID_RULES[idType.value], num = root.querySelector("#f_id_proof_number");
+			if (num) { num.setAttribute("maxlength", r ? r[2] + 4 : 20); num.setAttribute("inputmode", r && r[3] ? "numeric" : "text"); if (num.value) showFieldError("id_proof_number"); }
+		});
+	}
+
 	function validateForm() {
 		document.querySelectorAll(".ca-err").forEach((e) => e.remove());
 		document.querySelectorAll(".ca-invalid").forEach((e) => e.classList.remove("ca-invalid"));
@@ -715,6 +799,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		if (p.programme_level === "PG" && Number(val("llb_year")) > new Date().getFullYear()) {
 			bad.push(flag(document.getElementById("f_llb_year"), "LL.M. admission needs a completed law degree"));
 		}
+		Object.keys(FIELD_RULES).forEach((f) => { const msg = fieldError(f); if (msg) bad.push(flag(document.getElementById("f_" + f), msg)); });
 		if (val("class_xii_status") === "Passed" && !val("class_xii_board")) {
 			bad.push(flag(document.getElementById("f_class_xii_board"), "Required when Class XII is Passed"));
 		}
@@ -835,7 +920,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 	function feeCard(s) {
 		const f = s.fee;
 		const rows = [["Total Fee", money(f.total_fee)],
-			["University Accommodation", f.accommodation === "Yes" && f.housing_fee ? "Opted (Housing Fee " + money(f.housing_fee) + " included)" : "Not opted (no Housing Fee)"],
+			["University Accommodation", f.accommodation === "Yes" && f.housing_fee ? "Opted (Housing Fee " + money(f.housing_fee) + " included)"
+				: f.accommodation === "No" ? "Not opted (no Housing Fee)" : "Not chosen yet (answer it on the Application Form)"],
 			["Less: Counselling Registration Fee", "- " + money(f.less_counselling_fee)],
 			["Less: Confirmation Fee", "- " + money(f.less_confirmation_fee)]];
 		let action;
@@ -853,6 +939,108 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay whether or not they applied for financial aid; aid is reimbursed later.`) : null,
 			action);
 	}
+
+	function loadRazorpay() {
+		return new Promise((resolve, reject) => {
+			if (window.Razorpay) return resolve();
+			const sc = document.createElement("script");
+			sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+			sc.onload = resolve; sc.onerror = () => reject(new Error("Could not load the payment window. Check your connection."));
+			document.head.append(sc);
+		});
+	}
+
+	let payNotice = null;   // the outcome of the last checkout, shown on the Fee tab
+	async function pay() {
+		try {
+			const [order] = await Promise.all([call("create_fee_order", { token }), loadRazorpay()]);
+			if (order.already_paid) { await load(true); return; }
+			const rzp = new window.Razorpay({
+				key: order.key_id, order_id: order.order_id, amount: order.amount, currency: order.currency,
+				name: "{{ short_name }}", description: order.description,
+				prefill: { name: order.name, email: order.email, contact: order.contact },
+				theme: { color: "#920C24" },
+				handler: async (resp) => {
+					try {
+						toast("Confirming payment...");
+						const r = await call("verify_fee_payment", { token, ...resp });
+						payNotice = r.status === "success" ? null
+							: { kind: "warn", text: r.message || "Your payment is being confirmed. Use 'Check payment status' in a minute." };
+					} catch (e) { payNotice = { kind: "bad", text: e.message }; }
+					await load(true);
+					activeTab = "fee"; render();
+				},
+				modal: {
+					ondismiss: async () => {
+						// closed without finishing: the attempt may still complete at the bank
+						payNotice = { kind: "warn", text: "The payment window was closed. If money was taken from your account, use 'Check payment status'; otherwise try again." };
+						await load(true); activeTab = "fee"; render();
+					},
+				},
+			});
+			rzp.on("payment.failed", (r) => {
+				payNotice = { kind: "bad", text: "Payment failed: " + ((r.error && r.error.description) || "please try again.") + " No money is taken for a failed payment; you can try again." };
+			});
+			rzp.open();
+		} catch (e) { alert(e.message); }
+	}
+	async function checkPayment() {
+		try {
+			toast("Checking with the bank...");
+			state = await call("check_fee_payment", { token });
+			payNotice = state.fee && state.fee.status === "Paid" ? null
+				: { kind: "warn", text: "No completed payment yet. If money was taken from your account, it is usually confirmed within 15 minutes; it will then show here and you will get an email." };
+			activeTab = "fee"; render();
+		} catch (e) { toast(e.message); }
+	}
+	function feeCard(s) {
+		const f = s.fee;
+		const rows = [["Total Fee", money(f.total_fee)],
+			["University Accommodation", f.accommodation === "Yes" && f.housing_fee ? "Opted (Housing Fee " + money(f.housing_fee) + " included)"
+				: f.accommodation === "No" ? "Not opted (no Housing Fee)" : "Not chosen yet (answer it on the Application Form)"],
+			["Less: Counselling Registration Fee", "- " + money(f.less_counselling_fee)],
+			["Less: Confirmation Fee", "- " + money(f.less_confirmation_fee)]];
+		const attempts = f.attempts || [];
+		const pending = attempts.find((a) => a.status === "Pending");
+		let action;
+		if (f.status === "Paid") {
+			action = h("div", { class: "ca-alert ok" },
+				h("b", {}, `Paid ${money(f.paid_amount)} on ${fmtDT(f.paid_on)}`),
+				h("div", {}, "Reference: " + (f.reference || "-")),
+				f.receipt ? h("div", { style: "margin-top:10px" }, h("a", { class: "ca-btn", href: API + "download_receipt?" + new URLSearchParams({ token }) }, "Download fee receipt (PDF)")) : null);
+		} else if (f.can_pay) {
+			action = h("div", { class: "ca-actions" },
+				h("button", { class: "ca-btn", type: "button", onclick: pay }, pending || attempts.length ? `Pay ${money(f.net_fee_payable)} again` : `Pay ${money(f.net_fee_payable)}`),
+				pending ? h("button", { class: "ca-btn sec", type: "button", onclick: checkPayment }, "Check payment status") : null);
+		} else if (!f.stage_open) {
+			action = h("div", { class: "ca-alert info" }, h("b", {}, "When can I pay? "), f.reason || "Payment opens later in the process.",
+				h("div", { class: "ca-muted", style: "margin-top:6px" }, "You will pay on this tab with the Pay button; the amount above can change until then (for example with your accommodation choice)."));
+		} else {
+			action = h("div", { class: "ca-alert warn" }, f.reason || "Payment is not open.",
+				pending ? h("div", { style: "margin-top:8px" }, h("button", { class: "ca-btn sec ca-btn-sm", type: "button", onclick: checkPayment }, "Check payment status")) : null);
+		}
+		const notice = payNotice && f.status !== "Paid" ? h("div", { class: "ca-alert " + payNotice.kind, role: "alert" }, payNotice.text) : null;
+		const label = { Paid: "ok", Failed: "bad", Pending: "warn", Cancelled: "" };
+		const history = attempts.length ? h("div", {},
+			h("h3", {}, "Payment attempts"),
+			h("div", { class: "ca-table-wrap" }, h("table", { class: "ca-attempts" },
+				h("tr", {}, h("th", {}, "Date"), h("th", {}, "Amount"), h("th", {}, "Status"), h("th", {}, "Payment ID")),
+				attempts.map((a) => h("tr", {},
+					h("td", {}, fmtDT(a.on)), h("td", {}, money(a.amount)),
+					h("td", {}, h("span", { class: "ca-chip " + (label[a.status] || "") }, a.status === "Pending" ? "Not completed" : a.status),
+						a.message ? h("div", { class: "ca-muted" }, a.message) : null),
+					h("td", {}, a.payment_id || "-"))))),
+			h("p", { class: "ca-muted" }, "Only a Paid attempt is charged. Money taken for an attempt that is not completed is confirmed or returned by the bank.")) : null;
+		return h("section", { class: "ca-card" }, h("h2", {}, "University Fee"),
+			f.stage_open ? null : h("p", { class: "ca-muted" }, "Your fee as per the round's fee table:"),
+			notice,
+			h("table", { class: "ca-fee" },
+				rows.map(([k, v]) => h("tr", {}, h("td", {}, k), h("td", {}, v))),
+				h("tr", { class: "total" }, h("td", {}, "Net Fee Payable"), h("td", {}, money(f.net_fee_payable)))),
+			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay whether or not they applied for financial aid; aid is reimbursed later.`) : null,
+			action, history);
+	}
+
 
 	function loadRazorpay() {
 		return new Promise((resolve, reject) => {
@@ -952,6 +1140,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		try {
 			state = await call("get_portal_data", { token }, "GET");
 			render();
+			restoreDraft();
 		} catch (e) {
 			if (!token) return;   // the session ended: the login screen is already showing
 			if (!silent) app.replaceChildren(h("div", { class: "ca-card" }, h("h2", {}, "We could not open your admission record"), h("p", {}, e.message)));
@@ -968,7 +1157,32 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		if (old) old.remove();
 		if (token && $right) $right.append(h("button", { id: "ca-logout", class: "ca-logout", type: "button", onclick: logout }, "Log out"));
 	}
+	// what the candidate typed survives a session that ends mid-form (kept only in this browser tab)
+	const DRAFT_KEY = "clat_portal_draft";
+	function stashDraft() {
+		try {
+			if (!state || !state.editable || state.corrections_only || !document.getElementById("f_gender")) return;
+			sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ admit: state.profile.admit_card_number, data: collect() }));
+		} catch (e) { /* storage blocked or nothing to keep */ }
+	}
+	function restoreDraft() {
+		let draft = null;
+		try { draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null"); sessionStorage.removeItem(DRAFT_KEY); } catch (e) { return; }
+		if (!draft || !state || !state.editable || draft.admit !== state.profile.admit_card_number) return;
+		let n = 0;
+		for (const [f, v] of Object.entries(draft.data || {})) {
+			const el = document.getElementById("f_" + f);
+			if (!el || f === "schooling") continue;
+			if (el.type === "checkbox") { if (el.checked !== !!v) { el.checked = !!v; n++; } }
+			else if (String(el.value) !== String(v ?? "")) { el.value = v ?? ""; n++; }
+		}
+		if (n) {
+			showTab("form");
+			toast("We put back what you had typed. Click Save draft to keep it.");
+		}
+	}
 	function sessionEnded(message) {
+		stashDraft();
 		setSession("");
 		state = null;
 		authView("admit", message || "Your session has ended. Please log in again.");

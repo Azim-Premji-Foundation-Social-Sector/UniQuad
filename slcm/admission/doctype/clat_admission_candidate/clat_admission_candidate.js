@@ -38,6 +38,7 @@ frappe.ui.form.on("CLAT Admission Candidate", {
 		add_stage_buttons(frm);
 		add_mail_buttons(frm);
 		add_link_buttons(frm);
+		add_fee_buttons(frm);
 	},
 });
 
@@ -169,6 +170,20 @@ function add_mail_buttons(frm) {
 		});
 		d.show();
 	}, __("Mails"));
+}
+
+// University Fee: the receipt (print format "CLAT Fee Receipt") and every online payment attempt
+function add_fee_buttons(frm) {
+	if (frm.doc.university_fee_status === "Paid") {
+		frm.add_custom_button(__("Fee Receipt (PDF)"), () => {
+			const q = new URLSearchParams({ doctype: frm.doctype, name: frm.doc.name, format: "CLAT Fee Receipt", no_letterhead: 1 });
+			window.open(`/api/method/frappe.utils.print_format.download_pdf?${q}`, "_blank");
+		}, __("Fee"));
+	}
+	if (frm.doc.university_fee_status && frm.doc.university_fee_status !== "Not Due") {
+		frm.add_custom_button(__("Payment Attempts"), () =>
+			frappe.set_route("List", "SLCM Payment Request", { reference_doctype: frm.doctype, reference_name: frm.doc.name }), __("Fee"));
+	}
 }
 
 function add_link_buttons(frm) {

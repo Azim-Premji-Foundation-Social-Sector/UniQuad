@@ -1091,3 +1091,12 @@ has_permission = {
     "FA MFA Application": "slcm.security.student_scope.has_permission",
     "Venue Booking": "slcm.security.student_scope.has_permission",
 }
+
+# CLAT candidate portal: logins, password-reset links and the failed-login lockout live in the
+# cache. frappe.clear_cache() (bench clear-cache, migrate, "Reload" in the desk, test runs) deletes
+# every other key, which would log every candidate out in the middle of their form.
+persistent_cache_keys = [
+	"clat_portal_session:*",
+	"clat_portal_reset:*",
+	"clat_portal_fail:*",
+]

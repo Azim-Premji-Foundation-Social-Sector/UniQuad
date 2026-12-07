@@ -84,6 +84,15 @@ def send_mail(candidate, mail_type: str, extra: dict | None = None) -> None:
 		if notification:
 			attachments.append({"file_url": notification})
 
+	if mail_type == "fee_received" and candidate.university_fee_status == "Paid":
+		# the receipt goes with the mail (made here: the mail is often sent from a candidate's request)
+		from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
+
+		try:
+			attachments.append({"fname": receipt_file_name(candidate), "fcontent": receipt_pdf(candidate)})
+		except Exception:
+			frappe.log_error(title="CLAT fee receipt PDF", message=frappe.get_traceback())
+
 	sender = None
 	if settings.sender_email_account:
 		sender = frappe.db.get_value("Email Account", settings.sender_email_account, "email_id")
