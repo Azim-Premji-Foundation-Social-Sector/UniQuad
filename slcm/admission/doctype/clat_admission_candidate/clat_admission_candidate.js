@@ -39,6 +39,9 @@ frappe.ui.form.on("CLAT Admission Candidate", {
 		add_mail_buttons(frm);
 		add_link_buttons(frm);
 		add_fee_buttons(frm);
+		if (frm.doc.__onload && frm.doc.__onload.can_assign_verifiers && !["Withdrawn", "Cancelled", "Rejected"].includes(frm.doc.status)) {
+			frm.add_custom_button(__("Assign Verifiers"), () => assign_verifiers_dialog(frm), __("Verification"));
+		}
 		let want = null;
 		try { want = sessionStorage.getItem("clat_report_candidate"); } catch (e) { /* storage blocked */ }
 		if (want === frm.doc.name && frm.doc.status === "Fee Paid") {
@@ -398,6 +401,42 @@ function offline_payment_dialog(frm) {
 
 // Reporting Day: originals of every uploaded document, the parent / guardian who came, then
 // Confirm Admission (the round's Reporting Day tab opens this through "Report").
+// Assign Verifiers: who verifies this candidate (first = lead). Each gets a Frappe assignment
+// (notification + "Assigned to me"); a verifier with only AAD Staff sees just their candidates.
+function assign_verifiers_dialog(frm) {
+	const esc = frappe.utils.escape_html;
+	const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
+	const programme = frm.doc.programme_level === "PG" ? __("LLM") : __("BA LLB");
+	if (!team.length) {
+		frappe.msgprint(__("No verifier team for {0}. Add it in CLAT Admission Settings → Verifier teams.", [programme]));
+		return;
+	}
+	const current = (frm.doc.interview_verifiers || []).map((r) => r.user);
+	if (!current.length && frm.doc.verifier) current.push(frm.doc.verifier);
+	const options = team.map((o) => ({ value: o.value, label: esc(o.label), description: "", text: o.label }));
+	const d = new frappe.ui.Dialog({
+		title: __("Assign Verifiers: {0}", [frm.doc.candidate_name]),
+		fields: [
+			{ fieldname: "verifiers", fieldtype: "MultiSelectList", label: __("Verifiers ({0} team)", [programme]), default: current,
+				get_data: (txt) => { const q = (txt || "").toLowerCase(); return options.filter((o) => !q || o.text.toLowerCase().includes(q)); },
+				description: __("The first one is the lead. Each verifier is notified and sees this candidate; untick everyone to unassign.") },
+		],
+		primary_action_label: __("Save"),
+		primary_action(v) {
+			d.hide();
+			frappe.call({ method: "slcm.admission.clat.verifiers.assign_verifiers",
+				args: { candidates: JSON.stringify([frm.doc.name]), verifiers: JSON.stringify(v.verifiers || []), mode: "replace" },
+				freeze: true }).then((r) => {
+				const m = r.message || {};
+				if ((m.failed || []).length) frappe.msgprint(esc(m.failed[0].error));
+				else frappe.show_alert({ indicator: "green", message: __("Verifiers saved") });
+				frm.reload_doc();
+			});
+		},
+	});
+	d.show();
+}
+
 function reported_dialog(frm) {
 	const esc = frappe.utils.escape_html;
 	const docs = (frm.doc.documents || []).filter((d) => d.file);

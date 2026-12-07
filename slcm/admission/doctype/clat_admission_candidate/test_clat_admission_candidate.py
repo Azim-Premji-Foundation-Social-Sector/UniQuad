@@ -394,6 +394,9 @@ class TestCLATAdmission(IntegrationTestCase):
 
 	def test_portal_first_login_then_login(self):
 		cand = make_candidate(self.round.name, "900000101", date_of_birth="2008-01-01")
+		# lockout counters outlive a run (they are kept through clear-cache): start clean
+		for admit in ("900000101", "900000999"):
+			frappe.cache.delete_value(portal._fail_key(admit))
 		frappe.set_user("Guest")
 		# step 1: a new admit card and an unknown one get the same answer
 		self.assertEqual(portal.check_admit_card("900000101"), {"next": "first"})
@@ -816,6 +819,74 @@ class TestCLATAdmission(IntegrationTestCase):
 			settings = frappe.get_single("CLAT Admission Settings")
 			settings.set("verifiers_ug", [{"user": u} for u in saved[0]])
 			settings.set("verifiers_pg", [{"user": u} for u in saved[1]])
+			settings.save()
+
+	def test_verifier_assignment_and_scoping(self):
+		from slcm.admission.clat.verifiers import assign_verifiers, auto_assign, get_verifier_board
+
+		users = []
+		for i in (1, 2):
+			email = f"clat_test_verifier{i}@example.com"
+			if not frappe.db.exists("User", email):
+				u = frappe.get_doc(
+					{
+						"doctype": "User",
+						"email": email,
+						"first_name": f"Test Verifier {i}",
+						"send_welcome_email": 0,
+					}
+				)
+				u.append("roles", {"role": "AAD Staff"})
+				u.insert(ignore_permissions=True)
+			users.append(email)
+		settings = frappe.get_single("CLAT Admission Settings")
+		saved = [r.user for r in settings.verifiers_ug]
+		try:
+			settings.set("verifiers_ug", [{"user": u} for u in users])
+			settings.save()
+			a = make_candidate(self.round.name, "900000601", rank=1)
+			b = make_candidate(self.round.name, "900000602", rank=2)
+			c = make_candidate(self.round.name, "900000603", rank=3)
+			for cand in (a, b, c):
+				frappe.db.set_value(CANDIDATE, cand.name, "status", "Form Submitted")
+			# manual assignment: a -> verifier 1 (with a Frappe assignment)
+			assign_verifiers(frappe.as_json([a.name]), frappe.as_json([users[0]]))
+			self.assertEqual(frappe.db.get_value(CANDIDATE, a.name, "verifier"), users[0])
+			self.assertTrue(
+				frappe.db.exists(
+					"ToDo", {"reference_name": a.name, "allocated_to": users[0], "status": "Open"}
+				)
+			)
+			# auto-assign: b and c go to the least-loaded verifier first (verifier 2, then verifier 1)
+			res = auto_assign(self.round.name)
+			self.assertEqual(res["assigned"], 2)
+			self.assertEqual(frappe.db.get_value(CANDIDATE, b.name, "verifier"), users[1])
+			board = {v["user"]: v for v in get_verifier_board(self.round.name)["verifiers"]}
+			self.assertEqual((board[users[0]]["to_verify"], board[users[1]]["to_verify"]), (2, 1))
+			# reassign a to verifier 2: verifier 1's assignment is closed
+			assign_verifiers(frappe.as_json([a.name]), frappe.as_json([users[1]]))
+			self.assertFalse(
+				frappe.db.exists(
+					"ToDo", {"reference_name": a.name, "allocated_to": users[0], "status": "Open"}
+				)
+			)
+			# a verifier outside the team is refused
+			res = assign_verifiers(frappe.as_json([a.name]), frappe.as_json(["Administrator"]))
+			self.assertEqual(res["done"], 0)
+			# scoping: verifier 2 sees a and b only, cannot open c, cannot assign
+			frappe.set_user(users[1])
+			self.assertEqual(
+				set(frappe.get_list(CANDIDATE, {"admission_round": self.round.name}, pluck="name")),
+				{a.name, b.name},
+			)
+			self.assertFalse(frappe.has_permission(CANDIDATE, "read", doc=c.name))
+			self.assertTrue(frappe.has_permission(CANDIDATE, "write", doc=a.name))
+			with self.assertRaises(frappe.PermissionError):
+				assign_verifiers(frappe.as_json([a.name]), frappe.as_json([users[1]]))
+		finally:
+			frappe.set_user("Administrator")
+			settings = frappe.get_single("CLAT Admission Settings")
+			settings.set("verifiers_ug", [{"user": u} for u in saved])
 			settings.save()
 
 	def test_reserved_category_documents_upload(self):

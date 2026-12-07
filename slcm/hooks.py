@@ -997,6 +997,8 @@ update_website_context = [
 #     "Entrance Test Seat Allocation": "slcm.permissions.seat_allocation_query_conditions",
 # }
 permission_query_conditions = {
+    # CLAT verifiers (AAD Staff only) see just the candidates assigned to them
+    "CLAT Admission Candidate": "slcm.admission.clat.permissions.candidate_query",
 
     # Student Course Marks - faculty (slcm_Faculty only) see marks of the courses they teach
     "Student Course Marks": "slcm.faculty_portal.marks_permissions.query_conditions",
@@ -1058,6 +1060,7 @@ permission_query_conditions = {
 }
 
 has_permission = {
+    "CLAT Admission Candidate": "slcm.admission.clat.permissions.candidate_has_permission",
     # Student Course Marks - faculty (slcm_Faculty only) open / edit marks of the courses they teach
     "Student Course Marks": "slcm.faculty_portal.marks_permissions.has_permission",
     # Exam Plan - only the plan's team when Exam Planner Access is on (slcm/slcm/utils/exam_plan_access.py)

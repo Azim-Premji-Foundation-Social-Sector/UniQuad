@@ -59,6 +59,15 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   An interview can have **several verifiers** (*Interview Verifiers*, multi-select in Schedule
   Interview and the bulk dialog); the first is the *Lead Verifier* (field `verifier`, kept for
   exports and the round's schedule). A round slot has one verifier; more are added per candidate.
+- **Verifier assignment** (2026-12-08): each candidate gets one or more verifiers (*Interview
+  Verifiers*; the first is the *Lead Verifier*) from the programme's verifier team. Ways to assign:
+  candidate → *Verification → Assign Verifiers*; Candidates list → *CLAT Bulk Actions → Assign
+  Verifiers…*; Round → *Verifiers* tab → *Auto-assign* (rank order, each to the verifier with the
+  least still to verify); or the verifiers picked in Schedule Interview. Every assignment is also a
+  Frappe assignment (ToDo: notification + "Assigned to me"); unassigning closes it.
+  **Scoping:** a user whose only CLAT role is *AAD Staff* sees and edits only the candidates
+  assigned to them (list, form, reports, dashboard, API: `slcm/admission/clat/permissions.py`,
+  `permission_query_conditions` + `has_permission` hooks) and cannot assign. Office roles see all.
 - **LL.M.** (2026-12-07): admission needs a **completed** law undergraduate degree (LLB status is
   always Completed; the old "Awaiting Result / LLB Undertaking" path and the combined "LLB Degree
   Certificate and Marksheet" row are switched off). Mandatory on submit: law degree (LL.B. 3-year /

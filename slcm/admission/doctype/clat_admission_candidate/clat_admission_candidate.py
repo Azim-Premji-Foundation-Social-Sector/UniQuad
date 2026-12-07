@@ -138,6 +138,9 @@ class CLATAdmissionCandidate(Document):
 		self.set_onload("mail_types", {k: v["label"] for k, v in MAIL_TYPES.items()})
 		self.set_onload("meeting_platform", get_settings().meeting_platform or "Zoom")
 		self.set_onload("verifier_team", verifier_options(self.programme_level))
+		from slcm.admission.clat.permissions import is_verifier_scoped
+
+		self.set_onload("can_assign_verifiers", not is_verifier_scoped() and self.has_permission("write"))
 
 	def _validate_unique_in_round(self):
 		dup = frappe.db.get_value(
@@ -381,13 +384,19 @@ class CLATAdmissionCandidate(Document):
 		self.meeting_link = clean_meeting_link(meeting_link)
 		self.meeting_id = (meeting_id or "").strip()[:140] or None
 		self.meeting_passcode = (meeting_passcode or "").strip()[:140] or None
+		# verifiers picked here replace the assignment; none picked = keep the assigned verifiers
+		from slcm.admission.clat.verifiers import current_verifiers, sync_todos
+
+		before = current_verifiers(self)
 		verifiers = parse_verifiers(verifier)
-		check_verifier(self.programme_level, verifiers)
-		self.set("interview_verifiers", [{"user": v} for v in verifiers])
-		self.verifier = verifiers[0] if verifiers else None
+		if verifiers:
+			check_verifier(self.programme_level, verifiers)
+			self.set("interview_verifiers", [{"user": v} for v in verifiers])
+			self.verifier = verifiers[0]
 		self.interview_status = "Rescheduled" if rescheduled else "Scheduled"
 		self.status = "Interview Scheduled"
 		self.save_as_system()
+		sync_todos(self, before)
 		mailer.maybe_send(self, "interview", send_mail)
 
 	def cancel_interview(self, reason=None):
@@ -403,10 +412,9 @@ class CLATAdmissionCandidate(Document):
 			"meeting_link",
 			"meeting_id",
 			"meeting_passcode",
-			"verifier",
 		):
 			self.set(f, None)
-		self.set("interview_verifiers", [])
+		# the assigned verifiers stay: assignment is separate from the slot
 		self.interview_status = ""
 		self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
 		self.save_as_system()

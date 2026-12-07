@@ -48,6 +48,8 @@
   "slots_help",
   "interview_slots",
   "slots_schedule_html",
+  "verifiers_tab",
+  "verifiers_html",
   "reporting_tab",
   "reporting_day_html"
  ],
@@ -297,6 +299,16 @@
    "label": "Interview Schedule"
   },
   {
+   "fieldname": "verifiers_tab",
+   "fieldtype": "Tab Break",
+   "label": "Verifiers"
+  },
+  {
+   "fieldname": "verifiers_html",
+   "fieldtype": "HTML",
+   "label": "Verifiers"
+  },
+  {
    "fieldname": "reporting_tab",
    "fieldtype": "Tab Break",
    "label": "Reporting Day"
@@ -309,7 +321,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 16:00:00.000000",
+ "modified": "2026-12-08 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",

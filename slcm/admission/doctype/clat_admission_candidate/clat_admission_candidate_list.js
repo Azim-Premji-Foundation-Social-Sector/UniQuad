@@ -32,6 +32,7 @@ frappe.listview_settings["CLAT Admission Candidate"] = {
 		const actions = [
 			{ label: __("Import Allotment List…"), run: () => import_allotment_dialog(listview) },
 			{ action: "send_form", label: __("Send Admission Form") },
+			{ label: __("Assign Verifiers…"), run: () => assign_verifiers_dialog(listview) },
 			{ action: "schedule_interview", label: __("Schedule Interview (same slot)…"), dialog: schedule_fields },
 			{ action: "send_interview_mail", label: __("Resend Interview Mail") },
 			{ action: "request_documents", label: __("Return for Correction (mail)…"), dialog: documents_fields },
@@ -47,6 +48,43 @@ frappe.listview_settings["CLAT Admission Candidate"] = {
 		});
 	},
 };
+
+// Assign Verifiers: the ticked candidates get the chosen verifier(s) (first = lead); each one is
+// checked against the verifier team of the candidate's programme on the server.
+function assign_verifiers_dialog(listview) {
+	const names = listview.get_checked_items(true);
+	if (!names.length) {
+		frappe.msgprint({ title: __("Select candidates"), indicator: "orange", message: __("Tick the candidates in the list first, then choose Assign Verifiers.") });
+		return;
+	}
+	const d = new frappe.ui.Dialog({
+		title: __("Assign Verifiers · {0} candidate(s)", [names.length]),
+		fields: [
+			{ fieldname: "verifiers", fieldtype: "MultiSelectList", label: __("Verifiers"), reqd: 1,
+				description: __("From the verifier teams in CLAT Admission Settings; the first one is the lead."),
+				get_data: (txt) => {
+					const q = (txt || "").toLowerCase();
+					return CLAT_VERIFIERS.filter((o) => !q || o.text.toLowerCase().includes(q));
+				} },
+			{ fieldname: "mode", fieldtype: "Select", label: __("Existing verifiers"),
+				options: [{ value: "replace", label: __("Replace them") }, { value: "add", label: __("Keep them and add these") }], default: "replace" },
+		],
+		primary_action_label: __("Assign"),
+		primary_action(v) {
+			d.hide();
+			frappe.call({ method: "slcm.admission.clat.verifiers.assign_verifiers",
+				args: { candidates: JSON.stringify(names), verifiers: JSON.stringify(v.verifiers || []), mode: v.mode },
+				freeze: true, freeze_message: __("Assigning...") }).then((r) => {
+				const m = r.message || {};
+				const failed = (m.failed || []).map((x) => `<li><b>${frappe.utils.escape_html(x.name)}</b>: ${frappe.utils.escape_html(x.error)}</li>`).join("");
+				frappe.msgprint({ title: __("Verifiers assigned"), indicator: failed ? "orange" : "green",
+					message: __("Assigned {0}.", [m.done || 0]) + (failed ? `<br>${__("Not done")}:<ul>${failed}</ul>` : "") });
+				listview.refresh();
+			});
+		},
+	});
+	d.show();
+}
 
 function start_bulk(listview, a) {
 	const names = listview.get_checked_items(true);

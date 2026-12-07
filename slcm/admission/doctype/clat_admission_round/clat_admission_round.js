@@ -19,6 +19,7 @@ frappe.ui.form.on("CLAT Admission Round", {
 				schedule_tab: ["calendar-days", "#920C24"],
 				fees_tab: ["indian-rupee", "#920C24"],
 				slots_tab: ["video", "#920C24"],
+				verifiers_tab: ["users", "#920C24"],
 				reporting_tab: ["school", "#920C24"],
 			})
 		);
@@ -32,6 +33,7 @@ frappe.ui.form.on("CLAT Admission Round", {
 		render_summary(frm);
 		render_interview_schedule(frm);
 		render_reporting_day(frm);
+		render_verifier_board(frm);
 
 		frm.add_custom_button(__("Import Allotment List"), () => import_dialog(frm));
 		frm.add_custom_button(__("Candidates"), () =>
@@ -586,4 +588,62 @@ function slot_dropdowns(frm) {
 	set("from_time", time_options, (v) => time_label(norm(v)));
 	set("to_time", time_options, (v) => time_label(norm(v)));
 	grid.refresh();
+}
+
+// Verifiers tab: the programme's verifier team with their workload, who still needs a verifier,
+// and Auto-assign (rank order, each candidate to the verifier with the least still to verify).
+function render_verifier_board(frm) {
+	const field = frm.get_field("verifiers_html");
+	if (!field || frm.is_new()) return;
+	const esc = frappe.utils.escape_html;
+	field.$wrapper.html(`<p class="text-muted small">${__("Loading...")}</p>`);
+	frappe.xcall("slcm.admission.clat.verifiers.get_verifier_board", { round_name: frm.doc.name }, "GET").then((m) => {
+		const rows = (m.verifiers || []).map((v) => `<tr>
+			<td><b>${esc(v.label)}</b></td>
+			<td class="num">${cint(v.assigned)}</td><td class="num ${v.to_verify ? "warn" : ""}">${cint(v.to_verify)}</td><td class="num">${cint(v.verified)}</td>
+			<td class="act"><a href="#" data-view="${esc(v.user)}">${__("View")}</a></td></tr>`).join("");
+		const waiting = (m.waiting || []).map((c) => `<li><a href="/desk/clat-admission-candidate/${encodeURIComponent(c.name)}">${esc(c.candidate_name)}</a>
+			<span class="text-muted">· ${__("Rank")} ${cint(c.clat_rank) || "—"} · ${esc(__(c.status))}</span></li>`).join("");
+		field.$wrapper.html(`
+			<style>
+				.cvb{display:flex;flex-direction:column;gap:14px;font-size:13px}
+				.cvb-table{width:100%;border-collapse:collapse}
+				.cvb-table th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);text-align:left;padding:8px;border-bottom:1px solid var(--border-color)}
+				.cvb-table th.num,.cvb-table td.num{text-align:right;width:120px;font-variant-numeric:tabular-nums}
+				.cvb-table td{padding:9px 8px;border-bottom:1px solid var(--border-color)}
+				.cvb-table td.warn{color:#b7651b;font-weight:600}.cvb-table td.act{text-align:right;width:70px}
+				.cvb-wait{border:1px solid var(--border-color);border-radius:10px;padding:12px 16px}
+				.cvb-wait ul{margin:8px 0 0;padding-left:18px;columns:2;column-gap:28px}
+				.cvb-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+			</style>
+			<div class="cvb">
+				<div class="cvb-head"><div><b>${__("{0} verifier team", [esc(m.programme)])}</b>
+					<div class="text-muted small">${__("From CLAT Admission Settings → Verifier teams. Verifiers with only the AAD Staff role see just their own candidates.")}</div></div>
+					${m.can_assign ? `<button class="btn btn-sm btn-primary" data-auto="1" ${m.waiting.length ? "" : "disabled"}>${__("Auto-assign {0} waiting", [m.waiting.length])}</button>` : ""}</div>
+				${rows ? `<table class="cvb-table"><thead><tr><th>${__("Verifier")}</th><th class="num">${__("Assigned")}</th>
+					<th class="num">${__("Still to verify")}</th><th class="num">${__("Verified")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+					: `<p class="text-muted">${__("No verifier team yet. Add it in CLAT Admission Settings → Verifier teams.")}</p>`}
+				<div class="cvb-wait"><b>${__("Waiting for a verifier")} (${(m.waiting || []).length})</b>
+					${waiting ? `<ul>${waiting}</ul>` : `<div class="text-muted small">${__("Everyone who submitted the form has a verifier.")}</div>`}
+					${m.can_assign && waiting ? `<div class="text-muted small" style="margin-top:8px">${__("Or tick candidates in the Candidates list and use CLAT Bulk Actions → Assign Verifiers.")}</div>` : ""}</div>
+			</div>`);
+		field.$wrapper.off(".cvb");
+		field.$wrapper.on("click.cvb", "[data-view]", (e) => {
+			e.preventDefault();
+			frappe.route_options = { admission_round: frm.doc.name, verifier: e.currentTarget.dataset.view };
+			frappe.set_route("List", "CLAT Admission Candidate");
+		});
+		field.$wrapper.on("click.cvb", "[data-auto]", () => {
+			frappe.confirm(__("Give each waiting candidate a verifier from the team, in rank order (the verifier with the least still to verify first)? Each verifier is notified."), () => {
+				frappe.call({ method: "slcm.admission.clat.verifiers.auto_assign", args: { round_name: frm.doc.name }, freeze: true, freeze_message: __("Assigning...") })
+					.then((r) => {
+						const by = (r.message && r.message.by_verifier) || {};
+						frappe.msgprint({ title: __("Verifiers assigned"), indicator: "green",
+							message: __("Assigned {0}.", [cint(r.message && r.message.assigned)]) + (Object.keys(by).length
+								? "<ul>" + Object.entries(by).map(([u, n]) => `<li>${esc(u)}: ${cint(n)}</li>`).join("") + "</ul>" : "") });
+						render_verifier_board(frm);
+					});
+			});
+		});
+	});
 }
