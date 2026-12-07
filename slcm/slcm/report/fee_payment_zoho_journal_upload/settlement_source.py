@@ -191,6 +191,7 @@ def _supplement_db_settled_requests(settlements, recon_items, filters):
 		fields=[
 			"name", "amount", "settlement_amount", "settlement_id", "settlement_utr",
 			"settlement_date", "razorpay_payment_id", "gateway_payment_id", "transaction_id",
+			"gateway_fees",
 		],
 	)
 	if not rows:
@@ -221,7 +222,8 @@ def _supplement_db_settled_requests(settlements, recon_items, filters):
 			})
 			existing_sids.add(sid)
 
-		gross = flt(pr.amount) or flt(pr.settlement_amount)
+		# settlement_amount is the gateway amount, including any charge the payer added on top.
+		gross = flt(pr.settlement_amount) or flt(pr.amount)
 		if gross <= 0:
 			continue
 		recon_items.append({
@@ -229,6 +231,7 @@ def _supplement_db_settled_requests(settlements, recon_items, filters):
 			"settlement_id": sid,
 			"type": "payment",
 			"amount": int(round(gross * 100)),
+			"fee": int(round(flt(pr.gateway_fees) * 100)),
 		})
 		existing_pay_ids.add(pid)
 

@@ -264,6 +264,130 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		})
 		self.assertEqual([flt(r.get("debit")) for r in stu_rows if r.get("debit")], [10000.0])
 
+	def _use_month(self, month):
+		# Payment hooks commit, so records outlive the test: give each new test its own month
+		# so it can't change the row counts the February tests expect.
+		self.date_str = f"2024-{month:02d}-15"
+		self.filters = {"from_date": f"2024-{month:02d}-01", "to_date": f"2024-{month:02d}-28"}
+
+	def test_amount_is_gateway_amount_less_gateway_fee(self):
+		"""Payer pays 3514.16 with a 14.16 gateway fee (GST included): journal shows 3500.00.
+		If the fee was not added on top (amount 3500, fee 82.60), the fee paid is still 3500."""
+		self._use_month(3)
+		on_top = self._make_applicant(self.reg_prog)
+		self._make_settled_pr("Applicant", on_top.name, 3500, "pay_zoho_net_app_1", "utr_net_01")
+		absorbed = self._make_applicant(self.reg_prog)
+		self._make_settled_pr("Applicant", absorbed.name, 3500, "pay_zoho_net_app_2", "utr_net_01")
+
+		student = self._make_student(self.reg_prog)
+		d1 = self._make_fee_demand(student.name, "Zoho Tuition Component", 7000)
+		d2 = self._make_fee_demand(student.name, "Zoho Hostel Component", 3000)
+		self._make_online_fee_payment(student, "pay_zoho_net_stu_1", [(d1, 7000), (d2, 3000)])
+
+		ts = int(datetime(2024, 3, 15, 10, 0, tzinfo=timezone.utc).timestamp())
+		live_settlements = [{"id": "setl_net_01", "utr": "utr_net_01", "created_at": ts, "status": "processed"}]
+		live_recon = [
+			{"entity_id": "pay_zoho_net_app_1", "settlement_id": "setl_net_01", "type": "payment", "amount": 351416, "fee": 1416, "tax": 216, "credit": 350000},
+			{"entity_id": "pay_zoho_net_app_2", "settlement_id": "setl_net_01", "type": "payment", "amount": 350000, "fee": 8260, "tax": 1260, "credit": 341740},
+			{"entity_id": "pay_zoho_net_stu_1", "settlement_id": "setl_net_01", "type": "payment", "amount": 1014160, "fee": 14160, "tax": 2160, "credit": 1000000},
+		]
+		with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=(live_settlements, live_recon)):
+			_cols, app_rows, _msg = execute({**self.filters, "fee_source": "Regular Application Fee"})
+			_cols, stu_rows, _msg = execute({**self.filters, "fee_source": "Student Fee", "student": student.name})
+
+		for applicant in (on_top, absorbed):
+			rows = [r for r in app_rows if r.get("student_id") == applicant.name]
+			self.assertEqual([flt(r["credit"]) for r in rows if r.get("credit")], [3500.0])
+			self.assertEqual([flt(r["debit"]) for r in rows if r.get("debit")], [3500.0])
+
+		self._assert_balanced(stu_rows)
+		self.assertEqual([flt(r["debit"]) for r in stu_rows if r.get("debit")], [10000.0])
+		stu_credits = {r["account"]: flt(r["credit"]) for r in stu_rows if r.get("credit")}
+		self.assertEqual(stu_credits, {
+			"Tuition and Facilities Fee Receivable": 7000.0,
+			"Hostel Residential and Mess Charges Receivable": 3000.0,
+		})
+
+	def test_db_settled_request_uses_settled_amount_less_gateway_fees(self):
+		self._use_month(4)
+		applicant = self._make_applicant(self.reg_prog)
+		pr = self._make_settled_pr("Applicant", applicant.name, 3500, "pay_zoho_db_net_1", "utr_db_net_01")
+		frappe.db.set_value(
+			"SLCM Payment Request", pr.name,
+			{"settlement_amount": 3514.16, "gateway_fees": 14.16, "net_settled": 3497.84},
+			update_modified=False,
+		)
+
+		with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=([], [])):
+			_cols, rows, _msg = execute({**self.filters, "fee_source": "Regular Application Fee"})
+
+		rows = [r for r in rows if r.get("student_id") == applicant.name]
+		self.assertEqual([flt(r["debit"]) for r in rows if r.get("debit")], [3500.0])
+		self.assertEqual([flt(r["credit"]) for r in rows if r.get("credit")], [3500.0])
+
+	def test_csv_contact_name_number_format_and_contact_columns(self):
+		self._use_month(5)
+		student = self._make_student(self.reg_prog)
+		frappe.db.set_value("Student Master", student.name, "phone", "9876543210", update_modified=False)
+		d1 = self._make_fee_demand(student.name, "Zoho Tuition Component", 7000)
+		self._make_online_fee_payment(student, "pay_zoho_csv_stu_1", [(d1, 7000)])
+		applicant = self._make_applicant(self.reg_prog)
+		frappe.db.set_value("Applicant", applicant.name, "mobile_number", "+91-9123456780", update_modified=False)
+		self._make_settled_pr("Applicant", applicant.name, 3500, "pay_zoho_csv_app_1", "utr_csv_01")
+
+		def export(mode):
+			with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=([], [])):
+				out = download_zoho_upload_file(json.dumps({**self.filters, "export_mode": mode}), "csv")
+			import base64
+			import csv
+			import io
+
+			return list(csv.DictReader(io.StringIO(base64.b64decode(out["content"]).decode())))
+
+		student_rows = export("Student Level")
+		self.assertIn("Student Email", student_rows[0])
+		self.assertIn("Student Phone", student_rows[0])
+		stu = [r for r in student_rows if r["Student ID"] == student.name]
+		self.assertTrue(stu)
+		self.assertEqual({r["Student Email"] for r in stu}, {student.email})
+		self.assertEqual({r["Student Phone"] for r in stu}, {"9876543210"})
+		app = [r for r in student_rows if r["Student ID"] == applicant.name]
+		self.assertEqual({r["Student Email"] for r in app}, {applicant.email})
+		self.assertEqual({r["Student Phone"] for r in app}, {"+91-9123456780"})
+		self.assertIn("7000.00", {r["Debit"] for r in stu})
+
+		grouped_rows = export("Grouped")
+		self.assertNotIn("Student Email", grouped_rows[0])
+		for row in student_rows + grouped_rows:
+			self.assertEqual(row["Contact Name"], "Frappe")
+			for amount in (row["Debit"], row["Credit"]):
+				self.assertNotIn("₹", amount)
+				if amount:
+					self.assertRegex(amount, r"^\d+\.\d{2}$")
+
+		cols, _rows, _msg = execute({**self.filters, "export_mode": "Grouped"})
+		self.assertEqual({c["fieldtype"] for c in cols if c["fieldname"] in ("debit", "credit")}, {"Float"})
+		self.assertTrue(all(r.get("contact_name") == "Frappe" for r in _rows))
+
+	def _make_online_fee_payment(self, student, pay_id, demand_amounts):
+		fp = frappe.get_doc({
+			"doctype": "Fee Payment",
+			"student": student.name,
+			"program": self.reg_prog.name,
+			"payment_date": self.date_str,
+			"settlement_date": self.date_str,
+			"payment_mode": "Online Payment",
+			"payment_gateway": "Razorpay",
+			"reference_number": pay_id,
+			"amount": sum(a for _, a in demand_amounts),
+			"payment_demands": [{"fee_demand": d.name, "amount_allocated": a} for d, a in demand_amounts],
+		})
+		fp.flags.ignore_mandatory = True
+		fp.insert(ignore_permissions=True)
+		fp.submit()
+		self._make_settled_pr("Fee Payment", fp.name, fp.amount, pay_id, f"utr_{pay_id}")
+		return fp
+
 	def _assert_balanced(self, rows):
 		debits = sum(flt(r.get("debit") or 0) for r in rows)
 		credits = sum(flt(r.get("credit") or 0) for r in rows)

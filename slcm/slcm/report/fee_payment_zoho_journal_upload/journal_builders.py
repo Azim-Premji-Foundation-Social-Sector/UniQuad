@@ -20,6 +20,7 @@ def append_student_fee_rows(rows, warnings, fp_list, is_online, filters, s_date_
 		return
 
 	zoho_course_map, prog_map, student_map = _preload_course_resolution(fp_list)
+	contacts = _student_contacts({fp.student for fp in fp_list if fp.student})
 	demands_map = _fetch_student_demands_map([fp.name for fp in fp_list])
 	invoice_comps_map = _fetch_invoice_components_map(fp_list, demands_map)
 	comp_ledger = _comp_ledger_map(_collect_student_components(fp_list, demands_map, invoice_comps_map))
@@ -49,6 +50,7 @@ def append_student_fee_rows(rows, warnings, fp_list, is_online, filters, s_date_
 		batch_id = f"online_{utr or fp.name}_{date_str}" if is_online else f"offline_{utr or fp.name}"
 
 		base = _base_row(date_str, utr, notes, desc, "ACADEMICS - TEACHING", course, fp.student_name, fp.student, batch_id, is_online, s_date)
+		base.update(contacts.get(fp.student, {}))
 		for c_name, c_amt in comp_amounts.items():
 			if abs(c_amt) < 0.01:
 				continue
@@ -146,6 +148,7 @@ def append_request_rows(rows, warnings, req_rows, filters, is_online, s_date_ove
 		batch_id = f"online_{ref or ar.name}_{date_str}_{batch_scope}" if is_online else f"offline_{ref}_{ar.name}"
 
 		base = _base_row(date_str, ref, notes, desc, cfg.department, course, ar.applicant_name, ar.applicant, batch_id, is_online, s_date)
+		base.update(student_email=ar.get("email") or "", student_phone=ar.get("phone") or "")
 		for account, c_amt in _resolve_request_credits(ar, amount, cfg, pace_comps, offer_comps, comp_ledger):
 			if abs(c_amt) < 0.01:
 				continue
@@ -160,6 +163,7 @@ def _request_sql(kind, conds):
 		return f"""
 			SELECT pr.name, pr.amount, pr.paid_on, pr.razorpay_payment_id, pr.gateway_payment_id, pr.transaction_id,
 				app.name AS applicant, app.candidate_name AS applicant_name,
+				app.email AS email, app.mobile_number AS phone,
 				prog.program_name AS programme, prog.zoho_course AS programme_course,
 				rcpt.payment_mode, rcpt.remarks
 			FROM `tabSLCM Payment Request` pr
@@ -175,16 +179,19 @@ def _request_sql(kind, conds):
 		return f"""
 			SELECT pr.name, pr.amount, pr.paid_on, pr.razorpay_payment_id, pr.gateway_payment_id, pr.transaction_id,
 				afa.name AS assignment_name, afa.fee_type, afa.applicant, afa.applicant_name,
+				pa.email_address AS email, pa.mobile_number AS phone,
 				pp.programme_name AS programme, pp.title AS programme_title, pp.zoho_course AS programme_course,
 				NULL AS payment_mode, afa.remarks
 			FROM `tabSLCM Payment Request` pr
 			INNER JOIN `tabPACE Applicant Fee Assignment` afa ON afa.name = pr.reference_name
+			LEFT JOIN `tabPACE Application` pa ON pa.name = afa.applicant
 			LEFT JOIN `tabPACE Programme` pp ON pp.name = afa.program
 			WHERE {where} AND afa.fee_type = %(fee_type)s
 		"""
 	return f"""
 		SELECT pr.name, pr.amount, pr.paid_on, pr.razorpay_payment_id, pr.gateway_payment_id, pr.transaction_id,
 			ol.name AS offer_letter, ol.applicant, app.candidate_name AS applicant_name,
+			app.email AS email, app.mobile_number AS phone,
 			prog.program_name AS programme, prog.zoho_course AS programme_course,
 			rcpt.name AS receipt_name, rcpt.payment_mode, rcpt.remarks,
 			COALESCE(rcpt.assignment, afa.name) AS assignment_name,
@@ -349,6 +356,24 @@ def _resolve_course(fp, zoho_course_map, prog_map, student_map):
 	return prog_master, zoho_course
 
 
+def _student_contacts(student_names):
+	"""Email and phone per Student Master, for the student-level export."""
+	if not student_names:
+		return {}
+	rows = frappe.db.get_all(
+		"Student Master",
+		filters={"name": ("in", list(student_names))},
+		fields=["name", "email", "official_email_id", "personal_email", "phone"],
+	)
+	return {
+		s.name: {
+			"student_email": s.email or s.official_email_id or s.personal_email or "",
+			"student_phone": s.phone or "",
+		}
+		for s in rows
+	}
+
+
 def _fetch_student_demands_map(fp_names):
 	rows = frappe.db.sql(
 		"""
@@ -397,10 +422,13 @@ def _collect_student_components(fp_list, demands_map, invoice_comps_map):
 def _build_student_comp_amounts(fp, amount, demands_map, invoice_comps_map):
 	d_rows = demands_map.get(fp.name, [])
 	if d_rows:
+		comp_rows = [(dr.fee_component or "Unallocated Fee", flt(dr.amount_allocated)) for dr in d_rows]
+		if sum(a for _, a in comp_rows) > amount + 0.01:
+			# Amount is net of gateway charges: spread the shortfall across components.
+			return _allocate_components(comp_rows, amount, scale=True)
 		comp_amounts = {}
-		for dr in d_rows:
-			c = dr.fee_component or "Unallocated Fee"
-			comp_amounts[c] = comp_amounts.get(c, 0.0) + flt(dr.amount_allocated)
+		for c, amt in comp_rows:
+			comp_amounts[c] = comp_amounts.get(c, 0.0) + amt
 		rem = round(amount - round(sum(comp_amounts.values()), 2), 2)
 		if abs(rem) >= 0.01:
 			comp_amounts["Unallocated Fee"] = comp_amounts.get("Unallocated Fee", 0.0) + rem
@@ -440,6 +468,8 @@ def _base_row(date_str, ref, notes, desc, dept, course, student_name, student_id
 		"course": course,
 		"student_name": student_name,
 		"student_id": student_id,
+		"student_email": "",
+		"student_phone": "",
 		"batch_id": batch_id,
 		"is_online": is_online,
 		"raw_date": raw_date,

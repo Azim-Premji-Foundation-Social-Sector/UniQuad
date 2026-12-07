@@ -58,17 +58,24 @@ def get_columns():
 		{"fieldname": "account", "label": _("Account"), "fieldtype": "Data", "width": 150},
 		{"fieldname": "description", "label": _("Description"), "fieldtype": "Data", "width": 150},
 		{"fieldname": "contact_name", "label": _("Contact Name"), "fieldtype": "Data", "width": 120},
-		{"fieldname": "debit", "label": _("Debit"), "fieldtype": "Currency", "width": 100},
-		{"fieldname": "credit", "label": _("Credit"), "fieldtype": "Currency", "width": 100},
+		# Float, not Currency: Zoho import wants plain numbers without the rupee symbol.
+		{"fieldname": "debit", "label": _("Debit"), "fieldtype": "Float", "precision": 2, "width": 100},
+		{"fieldname": "credit", "label": _("Credit"), "fieldtype": "Float", "precision": 2, "width": 100},
 		{"fieldname": "department", "label": _("Department"), "fieldtype": "Data", "width": 180},
 		{"fieldname": "course", "label": _("Course"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "student_id", "label": _("Student ID"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "student_name", "label": _("Student Name"), "fieldtype": "Data", "width": 150},
+		{"fieldname": "student_email", "label": _("Student Email"), "fieldtype": "Data", "width": 200},
+		{"fieldname": "student_phone", "label": _("Student Phone"), "fieldtype": "Data", "width": 130},
 	]
 
 
+STUDENT_ONLY_FIELDS = ("student_id", "student_name", "student_email", "student_phone")
+CONTACT_NAME = "Frappe"
+
+
 def get_grouped_columns():
-	return [c for c in get_columns() if c["fieldname"] not in ("student_id", "student_name")]
+	return [c for c in get_columns() if c["fieldname"] not in STUDENT_ONLY_FIELDS]
 
 
 def get_data(filters):
@@ -133,30 +140,28 @@ def group_data(data):
 			if abs(amt) < 0.01:
 				continue
 			new_r = base_row.copy()
+			new_r.update(dict.fromkeys(STUDENT_ONLY_FIELDS, ""))
 			new_r.update({
 				"account": account,
 				"course": course,
 				"debit": 0.0,
-				"credit": amt,
-				"student_id": "",
-				"student_name": "",
+				"credit": round(amt, 2),
 				"department": department,
-				"contact_name": "CollPoll",
+				"contact_name": CONTACT_NAME,
 			})
 			grouped_rows.append(new_r)
 
 		if total_debit > 0:
 			new_r = base_row.copy()
+			new_r.update(dict.fromkeys(STUDENT_ONLY_FIELDS, ""))
 			new_r.update({
 				"account": debit_account or "",
 				"course": "",
 				"department": "",
-				"student_id": "",
-				"student_name": "",
-				"debit": total_debit,
+				"debit": round(total_debit, 2),
 				"credit": 0.0,
 				"is_credit": False,
-				"contact_name": "CollPoll",
+				"contact_name": CONTACT_NAME,
 			})
 			grouped_rows.append(new_r)
 
@@ -175,20 +180,13 @@ def download_zoho_upload_file(filters: str | dict | None = None, file_format: st
 
 	if export_mode == "Grouped":
 		data = group_data(data)
-		for r in data:
-			r["contact_name"] = "CollPoll"
-	else:
-		for r in data:
-			r["contact_name"] = "Frappe"
-
-	for r in data:
-		if r.get("debit") == 0:
-			r["debit"] = ""
-		if r.get("credit") == 0:
-			r["credit"] = ""
 
 	debits = sum(flt(d.get("debit") or 0) for d in data)
 	credits = sum(flt(d.get("credit") or 0) for d in data)
+	for r in data:
+		r["contact_name"] = CONTACT_NAME
+		r["debit"] = _csv_amount(r.get("debit"))
+		r["credit"] = _csv_amount(r.get("credit"))
 
 	out = io.StringIO()
 	writer = csv.writer(out)
@@ -314,8 +312,29 @@ def _process_online_student_payments(rows, warnings, pay_ids, settlements, recon
 
 
 def _collected_amount(doc_amount, recon_item):
-	"""Return the actual SLCM fee amount, excluding gateway convenience fees/tax paid by the payer."""
-	return round(flt(doc_amount) or (flt(recon_item.get("amount") or 0) / 100), 2)
+	"""Amount the payer paid towards the fee, excluding payment gateway charges.
+
+	The candidate pays the gateway charge on top, so Razorpay's `amount` is the fee
+	plus its `fee` (which already includes GST): 351416 - 1416 = 3500.00. When nothing
+	was added on top (gateway amount <= fee due), the whole amount is the fee.
+	"""
+	fee_due = flt(doc_amount)
+	gross = flt(recon_item.get("amount")) / 100
+	if not gross:
+		return round(fee_due, 2)
+	if not fee_due or gross <= fee_due:
+		return round(gross, 2)
+
+	gateway_fee = flt(recon_item.get("fee")) / 100
+	if not gateway_fee:
+		# Fee not reported: the surplus over the fee due is the gateway charge.
+		return round(fee_due, 2)
+	return round(gross - gateway_fee, 2)
+
+
+def _csv_amount(value):
+	"""Plain number with 2 decimals for the Zoho CSV; blank when zero."""
+	return f"{flt(value):.2f}" if flt(value) else ""
 
 
 def _fetch_offline_student_payments(filters):
