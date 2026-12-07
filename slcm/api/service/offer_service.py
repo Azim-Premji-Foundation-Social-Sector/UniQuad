@@ -255,33 +255,53 @@ class OfferService:
                 offer.autoname() # Force standard naming
 
         
-            # Find matching Fee Structure from Configuration
+            # Fetch nationality & category for fee structure matching and calculation
+            app_info = frappe.db.get_value(
+                "Applicant", applicant, ["foriegn_national", "whether_scstobc_ncl"], as_dict=True
+            ) or {}
+            is_foreign = app_info.get("foriegn_national") == "Yes"
+            applicant_category = None if is_foreign else app_info.get("whether_scstobc_ncl")
+
+            # Find matching Fee Structure from Configuration (exact category first, then All/blank)
             fee_structure_name = None
+            fallback_fs_name = None
             for row in config.fee_structure:
-                fs_program = frappe.db.get_value("Fee Structure", row.fee_structure, "program")
-                if fs_program == program:
+                fs_meta = frappe.db.get_value(
+                    "Fee Structure", row.fee_structure, ["program", "student_category"], as_dict=True
+                )
+                if not fs_meta or fs_meta.program != program:
+                    continue
+                fs_cat = (fs_meta.get("student_category") or "").strip()
+                if applicant_category and fs_cat == applicant_category:
                     fee_structure_name = row.fee_structure
                     break
-            
+                if not fallback_fs_name and fs_cat in ("", "All"):
+                    fallback_fs_name = row.fee_structure
+                elif not fee_structure_name:
+                    fee_structure_name = row.fee_structure
+
+            if not fee_structure_name or (applicant_category and frappe.db.get_value("Fee Structure", fee_structure_name, "student_category") != applicant_category and fallback_fs_name):
+                fee_structure_name = fee_structure_name if (applicant_category and frappe.db.get_value("Fee Structure", fee_structure_name, "student_category") == applicant_category) else (fallback_fs_name or fee_structure_name)
+
             if not fee_structure_name:
                 throw(_("No Fee Structure found for program {0} in Offer Configuration {1}").format(
                     frappe.bold(program), frappe.bold(config.name)
                 ))
 
             offer.fee_structure = fee_structure_name
-            
+
             # Set deadlines
             offer.offer_acceptance_deadline = config.due_date
-            
+
             fee_doc = frappe.get_cached_doc("Fee Structure", fee_structure_name)
             if fee_doc:
                 offer.confirmation_fee_deadline = fee_doc.due_date_for_confirmation_fee
                 offer.payment_deadline = fee_doc.valid_until
-            
+
             # Freeze Fees from Fee Structure
-            foriegn_national = frappe.db.get_value("Applicant", applicant, "foriegn_national")
-            is_foreign = foriegn_national == "Yes"
-            fee_data = FeeService._calculate_and_freeze_fees(fee_structure_name, is_foreign=is_foreign)
+            fee_data = FeeService._calculate_and_freeze_fees(
+                fee_structure_name, is_foreign=is_foreign, category=applicant_category
+            )
             
             if fee_data.get("is_confirmation_fee_applicable"):
                 offer.payable_amount = fee_data.get("confirmation_fee_amount")
@@ -1341,23 +1361,23 @@ def get_offer_details(offer_name=None):
 
     fee_data = []
 
-    # First, try to fetch pending components from Applicant Fee Assignment (AFA)
+    # First, try to fetch active/pending components from Applicant Fee Assignment (AFA)
     afa = frappe.db.get_value("Applicant Fee Assignment",
-        {"offer_letter": offer_id, "fee_type": "Admission Fee", "status": "Assigned", "docstatus": ["!=", 2]},
-        ["name", "final_payable_amount", "scholarship_amount", "scholarship_applied", "total_amount", "fee_type", "confirmation_fee"],
+        {"offer_letter": offer_id, "fee_type": "Admission Fee", "status": ["in", ["Assigned", "Partially Paid"]], "docstatus": ["!=", 2]},
+        ["name", "status", "final_payable_amount", "paid_amount", "outstanding_amount", "scholarship_amount", "scholarship_applied", "total_amount", "fee_type", "confirmation_fee"],
         order_by="creation desc",
         as_dict=True)
 
     if not afa:
         afa = frappe.db.get_value("Applicant Fee Assignment",
             {"offer_letter": offer_id, "fee_type": "Admission Fee", "docstatus": ["!=", 2]},
-            ["name", "final_payable_amount", "scholarship_amount", "scholarship_applied", "total_amount", "fee_type", "confirmation_fee"],
+            ["name", "status", "final_payable_amount", "paid_amount", "outstanding_amount", "scholarship_amount", "scholarship_applied", "total_amount", "fee_type", "confirmation_fee"],
             order_by="creation desc",
             as_dict=True)
 
     conf_afa = frappe.db.get_value("Applicant Fee Assignment",
         {"offer_letter": offer_id, "fee_type": "Confirmation Fee", "docstatus": ["!=", 2]},
-        ["total_amount", "confirmation_fee", "name"],
+        ["total_amount", "confirmation_fee", "final_payable_amount", "paid_amount", "outstanding_amount", "status", "name"],
         order_by="creation desc", as_dict=True)
 
     confirmation_fee_amount = 0
@@ -1414,12 +1434,33 @@ def get_offer_details(offer_name=None):
         offer_dict["deduct_confirmation_fee"] = 0
     offer_dict["program_name"] = frappe.db.get_value("Programme", offer_dict.get("program"), "program_name") or offer_dict.get("program")
 
-    fee_paid = (offer_dict.get("status") == "Payment Completed")
-    if not fee_paid:
+    fee_paid = (offer_dict.get("status") in ("Payment Completed", "Full Fee Paid"))
+    active_afa = None
+    if conf_afa and conf_afa.get("status") in ("Assigned", "Partially Paid"):
+        active_afa = conf_afa
+    elif afa and afa.get("status") in ("Assigned", "Partially Paid"):
+        active_afa = afa
+
+    if active_afa:
+        fee_paid = False
+    elif not fee_paid:
         is_admission_paid = frappe.db.get_value("Applicant Fee Assignment",
             {"offer_letter": offer_id, "fee_type": "Admission Fee", "status": ["in", ["Paid", "Converted"]]}, "name")
         if is_admission_paid:
             fee_paid = True
+
+    active_total = flt((active_afa.get("final_payable_amount") or active_afa.get("total_amount")) if active_afa else (offer_dict.get("payable_amount") or 0), 2)
+    active_paid = flt(active_afa.get("paid_amount") or 0, 2) if active_afa else 0.0
+    active_outstanding = max(0.0, flt(active_total - active_paid, 2)) if active_afa else (0.0 if fee_paid else active_total)
+    is_partial = bool(active_afa and active_paid > 0 and active_outstanding > 0)
+    active_fee_type = active_afa.get("fee_type") if (active_afa and active_afa.get("fee_type")) else ("Confirmation Fee" if active_afa == conf_afa and conf_afa else "Admission Fee")
+    if conf_afa and active_afa and active_afa.get("name") == conf_afa.get("name"):
+        active_fee_type = "Confirmation Fee"
+    offer_dict["total_fee_amount"] = active_total
+    offer_dict["paid_amount"] = active_paid
+    offer_dict["outstanding_amount"] = active_outstanding
+    offer_dict["is_partial"] = is_partial
+    offer_dict["active_fee_type"] = active_fee_type
 
     applicant_id = target_applicant
     admission_cycle = offer_dict.get("admission_cycle") or frappe.db.get_value("Applicant", applicant_id, "admission_cycle")
@@ -1503,7 +1544,7 @@ def get_offer_details(offer_name=None):
 
     receipts = frappe.get_all("Applicant Payment Receipt",
         filters={"offer_letter": offer_id, "docstatus": ["<", 2]},
-        fields=["name", "fee_type", "payment_date", "payment_mode", "transaction_id"],
+        fields=["name", "fee_type", "payment_date", "payment_mode", "transaction_id", "net_amount", "total_amount", "assignment"],
         order_by="creation desc", ignore_permissions=True)
 
     return {
@@ -1518,5 +1559,12 @@ def get_offer_details(offer_name=None):
         "cancellation": cancellation_info,
         "available_scholarships_count": available_scholarships_count,
         "scholarship_application": scholarship_data,
-        "receipts": receipts
+        "receipts": receipts,
+        "payment_summary": {
+            "total_amount": active_total,
+            "paid_amount": active_paid,
+            "outstanding_amount": active_outstanding,
+            "is_partial": is_partial,
+            "active_fee_type": active_fee_type,
+        },
     }

@@ -716,14 +716,22 @@ def get_context(context):
              context.has_cancellation = False
 
         
-        # Check for withdrawal/refund eligibility if no existing cancellation request
+        # Receipts & Active Offer detection (covers Confirmation Fee Paid, Full Fee Paid, Partially Paid)
         context.show_withdraw_button = False
+        context.payment_details = None
+        context.all_receipts = []
         if not context.has_cancellation:
-            # We fetch the latest active Offer Letter.
             _off_name = frappe.db.get_value("Offer Letter", 
                 {"applicant": applicant.name, "status": ["not in", ["Rejected", "Withdrawn", "Expired"]]}, 
                 "name", order_by="creation desc")
             context.offer_name = _off_name or ""
+
+            if context.offer_name:
+                context.all_receipts = frappe.get_all("Applicant Payment Receipt",
+                    filters={"offer_letter": context.offer_name, "docstatus": ["<", 2]},
+                    fields=["name", "total_amount as amount", "net_amount", "payment_date", "fee_type", "transaction_id"],
+                    order_by="creation desc",
+                    ignore_permissions=True)
 
             _is_full_fee = applicant.status in ["Enrolled", "Full Fee Paid"] or context.status in ["Full Fee Paid", "Payment Completed"]
 
@@ -742,21 +750,9 @@ def get_context(context):
                         context.payment_details = frappe.db.get_value("Fee Payment", payment_name, ["name", "amount", "payment_date"], as_dict=True)
 
                 # 2. Fallback to Applicant Payment Receipt
-                if not context.payment_details:
-                    receipts = frappe.get_all("Applicant Payment Receipt",
-                        filters={"offer_letter": context.offer_name, "docstatus": ["<", 2]},
-                        fields=["name", "total_amount as amount", "payment_date", "fee_type"],
-                        order_by="creation desc")
-                    if receipts:
-                        context.payment_details = receipts[0]
-                        context.payment_receipt = receipts[0].name
-                        context.all_receipts = receipts
-            else:
-                context.payment_details = None
-                context.all_receipts = []
-        else:
-            context.payment_details = None
-            context.all_receipts = []
+                if not context.payment_details and context.all_receipts:
+                    context.payment_details = context.all_receipts[0]
+                    context.payment_receipt = context.all_receipts[0].name
 
         # --- Confirmation Fee Refund state (for portal header button) ---
         # Show "Refund Confirmation Fee" button ONLY when status is "Confirmation Fee Paid"
@@ -889,10 +885,28 @@ def get_context(context):
         except Exception as ex:
             frappe.log_error(str(ex), "my_applications merit list fallback")
 
+        from slcm.api.service.application_fee_service import (
+            get_application_fee_paid_amount,
+            get_application_fee_receipts,
+            get_application_fee_refunds,
+        )
+
         context.fee_payment_status = applicant.get("application_fee_status") or ""
-        context.fee_receipt_ready = False
-        if (context.fee_payment_status or "").strip() == "Paid":
-            context.fee_receipt_ready = bool(_latest_application_fee_receipt_for_portal(_app_name))
+        context.application_fee_total = flt(applicant.get("application_fee_amount") or 0)
+        context.application_fee_paid = flt(applicant.get("application_fee_paid") or 0) or get_application_fee_paid_amount(_app_name)
+        context.application_fee_balance = max(0.0, flt(context.application_fee_total - context.application_fee_paid, 2))
+        context.app_fee_receipts = get_application_fee_receipts(_app_name)
+        context.app_fee_refunds = get_application_fee_refunds(_app_name)
+        for _rf in context.app_fee_refunds:
+            _rf.refund_date_display = frappe.utils.formatdate(_rf.refund_date, "d MMM yyyy") if _rf.refund_date else ""
+        context.fee_receipt_ready = bool(context.app_fee_receipts) or (
+            (context.fee_payment_status or "").strip() in ("Paid", "Partially Paid")
+            and bool(_latest_application_fee_receipt_for_portal(_app_name))
+        )
+        context.offer_has_balance = False
+        if context.offer_name:
+            _offer_bal = flt(frappe.db.get_value("Offer Letter", context.offer_name, "payable_amount") or 0)
+            context.offer_has_balance = _offer_bal > 0
 
         # Interview
         context.interview_status = ""
@@ -1148,8 +1162,9 @@ def get_context(context):
             "payment_details": _payment_details,
             "show_withdraw_button": _show_withdraw_button,
             "application_fee_status": _fee_st,
+            "application_fee_balance": flt(app_doc.get("application_fee_balance") or 0),
             "fee_receipt_ready": (
-                _fee_st == "Paid"
+                _fee_st in ("Paid", "Partially Paid")
                 and bool(_latest_application_fee_receipt_for_portal(app_doc.name))
             ),
             "header": {

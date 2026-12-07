@@ -63,16 +63,58 @@ frappe.ui.form.on('Applicant Fee Assignment', {
 
 
 
+        if (frm.doc.docstatus === 1 && frm.doc.status === "Partially Paid") {
+            const totalPayable = flt(frm.doc.final_payable_amount || frm.doc.total_amount || 0);
+            const paidAmt = flt(frm.doc.paid_amount || 0);
+            const balAmt = flt(frm.doc.outstanding_amount) > 0
+                ? flt(frm.doc.outstanding_amount)
+                : Math.max(0, totalPayable - paidAmt);
+            frm.dashboard.set_headline_alert(
+                __("Partially Paid — Total Payable: {0} | Paid: {1} | Balance Due: {2}", [
+                    format_currency(totalPayable),
+                    format_currency(paidAmt),
+                    format_currency(balAmt),
+                ]),
+                "orange"
+            );
+        }
+
         if (frm.doc.docstatus === 1 && ["Assigned", "Partially Paid"].includes(frm.doc.status) && ["Admission Fee", "Confirmation Fee", "Course Fee"].includes(frm.doc.fee_type) && frm.doc.offer_letter) {
             frm.add_custom_button(__('Record Manual Payment'), function () {
-                if (frm.doc.status === "Paid") {
+                const totalPayable = flt(frm.doc.final_payable_amount || frm.doc.total_amount || 0);
+                const paidAmt = flt(frm.doc.paid_amount || 0);
+                const balanceDue = flt(frm.doc.outstanding_amount) > 0
+                    ? flt(frm.doc.outstanding_amount)
+                    : Math.max(0, totalPayable - paidAmt);
+
+                if (frm.doc.status === "Paid" || balanceDue <= 0) {
                     frappe.msgprint(__('Fee has already been paid for this assignment.'));
                     return;
                 }
 
                 let d = new frappe.ui.Dialog({
-                    title: __('Record Manual Payment'),
+                    title: frm.doc.status === "Partially Paid"
+                        ? __('Record Differential Balance Payment')
+                        : __('Record Manual Payment'),
                     fields: [
+                        {
+                            fieldtype: 'HTML',
+                            fieldname: 'payment_summary',
+                            options: `
+                                <div style="padding:10px 12px;border-radius:8px;background:var(--subtle-fg);border:1px solid var(--border-color);margin-bottom:8px;font-size:13px;">
+                                    <strong>${__('Total Payable')}:</strong> ${format_currency(totalPayable)} &nbsp;|&nbsp;
+                                    <strong>${__('Paid')}:</strong> ${format_currency(paidAmt)} &nbsp;|&nbsp;
+                                    <strong>${__('Balance Due')}:</strong> ${format_currency(balanceDue)}
+                                </div>
+                            `
+                        },
+                        {
+                            label: __('Amount to Collect'),
+                            fieldname: 'amount',
+                            fieldtype: 'Currency',
+                            default: balanceDue,
+                            reqd: 1
+                        },
                         {
                             label: __('Payment Mode'),
                             fieldname: 'payment_mode',
@@ -119,7 +161,8 @@ frappe.ui.form.on('Applicant Fee Assignment', {
                     ],
                     primary_action_label: __('Submit Payment'),
                     primary_action(values) {
-                        frappe.confirm(__('Are you sure you want to record this {0} payment of {1}?', [values.payment_mode, format_currency(frm.doc.total_amount)]), () => {
+                        const payAmt = flt(values.amount) > 0 ? flt(values.amount) : balanceDue;
+                        frappe.confirm(__('Are you sure you want to record this {0} payment of {1}?', [values.payment_mode, format_currency(payAmt)]), () => {
                             frappe.call({
                                 method: 'slcm.api.service.fee_service.process_fee_payment',
                                 args: {
@@ -130,8 +173,11 @@ frappe.ui.form.on('Applicant Fee Assignment', {
                                     cheque_number: values.cheque_number,
                                     cheque_date: values.cheque_date,
                                     upi_id: values.upi_id,
-                                    remarks: values.remarks
+                                    remarks: values.remarks,
+                                    amount: payAmt
                                 },
+                                freeze: true,
+                                freeze_message: __('Recording Payment...'),
                                 callback: function (r) {
                                     if (!r.exc) {
                                         d.hide();

@@ -260,12 +260,13 @@ def process_refund(name):
 			# Trigger sync
 			refund.sync_cancellation_status()
 
-			# Notify applicant
-			try:
-				from slcm.admission.notification_service import notify_refund_processed
-				notify_refund_processed(refund.name)
-			except Exception as e:
-				frappe.log_error(f"Refund Notification Failed: {str(e)}", "Refund Process")
+			# Notify applicant (overpayment refunds are shown on the portal only)
+			if not refund.get("is_overpayment_refund"):
+				try:
+					from slcm.admission.notification_service import notify_refund_processed
+					notify_refund_processed(refund.name)
+				except Exception as e:
+					frappe.log_error(f"Refund Notification Failed: {str(e)}", "Refund Process")
 			
 			return {"status": "Success", "message": _("Refund processed successfully.")}
 		else:

@@ -119,15 +119,158 @@ frappe.ui.form.on("Applicant", {
         //     });
         // }
 
-        // Record Application Fee Payment (offline)
+        // Payment summary banner when fee is partially paid (e.g. after category upgrade)
         const feeStatus = (frm.doc.application_fee_status || "").trim();
-        if (!frm.doc.__islocal && frm.doc.status === "Draft" &&
-            (feeStatus === "Pending" || feeStatus === "Requested") &&
+        const totalFee = flt(frm.doc.application_fee_amount || 0);
+        const paidFee = flt(frm.doc.application_fee_paid || 0);
+        const balanceFee = flt(frm.doc.application_fee_balance) > 0
+            ? flt(frm.doc.application_fee_balance)
+            : Math.max(0, totalFee - paidFee);
+
+        if (!frm.doc.__islocal && feeStatus === "Partially Paid") {
+            frm.dashboard.set_headline_alert(
+                __("Application Fee Partially Paid — Total: {0} | Paid: {1} | Balance Due: {2}", [
+                    format_currency(totalFee),
+                    format_currency(paidFee),
+                    format_currency(balanceFee),
+                ]),
+                "orange"
+            );
+        }
+
+        // Paid above the current fee (category lowered): refund goes through Accounts
+        const excessFee = flt(frm.doc.application_fee_excess || 0);
+        const refundedFee = flt(frm.doc.application_fee_refunded || 0);
+        if (!frm.doc.__islocal && (excessFee > 0 || refundedFee > 0)) {
+            const refundListUrl = `/app/refund-request?applicant=${encodeURIComponent(frm.doc.name)}&is_overpayment_refund=1`;
+            const text = excessFee > 0
+                ? __("Application Fee overpaid by {0}. Refund is pending approval by Accounts.", [format_currency(excessFee)])
+                : __("Excess Application Fee of {0} refunded to the candidate.", [format_currency(refundedFee)]);
+            frm.dashboard.set_headline_alert(
+                `${text} <a href="${refundListUrl}">${__("View Refund Requests")}</a>`,
+                excessFee > 0 ? "blue" : "green"
+            );
+        }
+
+        // Change Category & Recalculate Fee (Desk Admin)
+        const canChangeCategory = !frm.doc.__islocal && (
+            frappe.user_roles.includes("System Manager") ||
+            frappe.user_roles.includes("Admission Admin") ||
+            frappe.user_roles.includes("Admission Officer") ||
+            frappe.user_roles.includes("Accounts Manager") ||
+            frappe.session.user === "Administrator"
+        );
+        if (canChangeCategory && frm.doc.program && frm.doc.admission_cycle) {
+            frm.add_custom_button(__("Change Category & Recalculate Fee"), function () {
+                const rawOpts = (frm.fields_dict.whether_scstobc_ncl && frm.fields_dict.whether_scstobc_ncl.df && frm.fields_dict.whether_scstobc_ncl.df.options) || "General\nOBC-NCL\nOBC\nSC\nST\nEWS";
+                const catOptions = rawOpts.split("\n").map(o => o.trim()).filter(Boolean);
+                const d = new frappe.ui.Dialog({
+                    title: __("Change Category & Recalculate Application Fee"),
+                    fields: [
+                        {
+                            fieldtype: "HTML",
+                            fieldname: "current_summary",
+                            options: `
+                                <div style="padding:10px 12px;border-radius:8px;background:var(--subtle-fg);border:1px solid var(--border-color);margin-bottom:8px;font-size:13px;">
+                                    <div><strong>${__("Current Category")}:</strong> ${frappe.utils.escape_html(frm.doc.whether_scstobc_ncl || __("Unset"))}</div>
+                                    <div style="margin-top:4px;"><strong>${__("Current Fee")}:</strong> ${format_currency(totalFee)} &nbsp;|&nbsp; <strong>${__("Paid")}:</strong> ${format_currency(paidFee)} &nbsp;|&nbsp; <strong>${__("Balance Due")}:</strong> ${format_currency(balanceFee)}</div>
+                                </div>
+                            `,
+                        },
+                        {
+                            label: __("New Category"),
+                            fieldname: "new_category",
+                            fieldtype: "Select",
+                            options: catOptions.join("\n"),
+                            default: frm.doc.whether_scstobc_ncl || "",
+                            reqd: 1,
+                        },
+                        {
+                            label: __("Reason for Category Change"),
+                            fieldname: "reason",
+                            fieldtype: "Small Text",
+                            reqd: 1,
+                        },
+                    ],
+                    primary_action_label: __("Update Category & Recalculate"),
+                    primary_action(values) {
+                        frappe.call({
+                            method: "slcm.api.service.application_fee_service.change_applicant_category_and_recalculate",
+                            args: {
+                                applicant_name: frm.doc.name,
+                                new_category: values.new_category,
+                                reason: values.reason,
+                            },
+                            freeze: true,
+                            freeze_message: __("Recalculating fee & syncing records..."),
+                            callback(r) {
+                                if (!r.exc && r.message) {
+                                    d.hide();
+                                    const res = r.message;
+                                    let msg = __("Category updated from <b>{0}</b> to <b>{1}</b>.<br>New Fee: <b>{2}</b> | Already Paid: <b>{3}</b> | Balance Due: <b>{4}</b>", [
+                                        frappe.utils.escape_html(res.old_category || "Unset"),
+                                        frappe.utils.escape_html(res.new_category),
+                                        format_currency(res.new_fee),
+                                        format_currency(res.paid_amount),
+                                        format_currency(res.balance_due),
+                                    ]);
+                                    const refundLinks = (res.refund_requests || [])
+                                        .map(n => `<a href="/app/refund-request/${encodeURIComponent(n)}">${frappe.utils.escape_html(n)}</a>`)
+                                        .join(", ");
+                                    if (res.overpaid_amount > 0) {
+                                        msg += `<br><br>${__("Candidate paid {0} more than the revised fee. Refund {1} is sent to Accounts for approval.", [
+                                            `<b>${format_currency(res.overpaid_amount)}</b>`,
+                                            refundLinks || __("(already open)"),
+                                        ])}`;
+                                    }
+                                    if (res.warnings && res.warnings.length) {
+                                        msg += `<br><br><strong>${__("Downstream Records Flagged for Review")}:</strong><ul style="margin-top:4px;">${res.warnings.map(w => `<li>${frappe.utils.escape_html(w)}</li>`).join("")}</ul>`;
+                                    }
+                                    frappe.msgprint({
+                                        title: __("Category & Fee Updated"),
+                                        message: msg,
+                                        indicator: flt(res.balance_due) > 0 ? "orange" : "green",
+                                    });
+                                    frm.reload_doc();
+                                }
+                            },
+                        });
+                    },
+                });
+                d.show();
+            }, __("Actions"));
+        }
+
+        // Record Application Fee Payment (offline - full or differential balance)
+        if (!frm.doc.__islocal &&
+            (["Pending", "Requested", "Partially Paid"].includes(feeStatus) || balanceFee > 0) &&
+            feeStatus !== "Waived" &&
             frm.doc.program && frm.doc.admission_cycle) {
             frm.add_custom_button(__("Record Application Fee Payment"), function () {
+                const payableNow = balanceFee > 0 ? balanceFee : totalFee;
                 const d = new frappe.ui.Dialog({
-                    title: __("Record Application Fee Payment"),
+                    title: feeStatus === "Partially Paid"
+                        ? __("Record Differential Balance Payment")
+                        : __("Record Application Fee Payment"),
                     fields: [
+                        {
+                            fieldtype: "HTML",
+                            fieldname: "fee_summary",
+                            options: `
+                                <div style="padding:10px 12px;border-radius:8px;background:var(--subtle-fg);border:1px solid var(--border-color);margin-bottom:8px;font-size:13px;">
+                                    <strong>${__("Total Fee")}:</strong> ${format_currency(totalFee)} &nbsp;|&nbsp;
+                                    <strong>${__("Paid")}:</strong> ${format_currency(paidFee)} &nbsp;|&nbsp;
+                                    <strong>${__("Balance Due")}:</strong> ${format_currency(payableNow)}
+                                </div>
+                            `,
+                        },
+                        {
+                            label: __("Amount to Collect"),
+                            fieldname: "amount",
+                            fieldtype: "Currency",
+                            default: payableNow,
+                            reqd: 1,
+                        },
                         { label: __("Payment Mode"), fieldname: "payment_mode", fieldtype: "Select",
                             options: "Cash\nCheque\nUPI\nQR Code\nBank Transfer\nDemand Draft", default: "Cash", reqd: 1 },
                         { label: __("Reference No / UTR / Cheque No"), fieldname: "reference_number", fieldtype: "Data", reqd: 1 },
@@ -149,8 +292,11 @@ frappe.ui.form.on("Applicant", {
                                 cheque_number: values.cheque_number,
                                 cheque_date: values.cheque_date,
                                 upi_id: values.upi_id,
-                                remarks: values.remarks
+                                remarks: values.remarks,
+                                amount: values.amount
                             },
+                            freeze: true,
+                            freeze_message: __("Recording Payment..."),
                             callback(r) {
                                 if (!r.exc) {
                                     d.hide();

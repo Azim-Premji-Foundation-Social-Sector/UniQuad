@@ -91,13 +91,15 @@ class ApplicantFeeAssignment(Document):
 	def calculate_totals(self):
 		"""
 		Sum fee component rows (Admission Fee and Application Fee both use the child table).
-		Scholarship is deducted only for Application Fee assignments.
-		Mirrors ``application_fee`` from the grid total for Application Fee type.
+		Scholarship is deducted for Admission/Course Fee assignments.
+		Mirrors ``application_fee`` from the grid total for Application Fee type and
+		keeps ``outstanding_amount`` aligned with ``paid_amount``.
 		"""
 		if self.fee_type == "Confirmation Fee":
 			base_total = flt(self.confirmation_fee)
 			self.total_amount = base_total
 			self.final_payable_amount = max(0, base_total - flt(self.scholarship_amount))
+			self.outstanding_amount = max(0, flt(self.final_payable_amount) - flt(self.paid_amount))
 			return
 
 		base_total = 0
@@ -114,6 +116,7 @@ class ApplicantFeeAssignment(Document):
 			self.application_fee = base_total
 
 		self.final_payable_amount = max(0, base_total - flt(self.scholarship_amount) - flt(self.confirmation_fee))
+		self.outstanding_amount = max(0, flt(self.final_payable_amount) - flt(self.paid_amount))
 
 	def validate_status_change(self):
 		if self.status == "Converted":
@@ -148,7 +151,7 @@ class ApplicantFeeAssignment(Document):
 		self.status = "Cancelled"
 
 	def on_update(self):
-		if self.status == "Paid" and self.offer_letter:
+		if self.status == "Paid" and self.offer_letter and not getattr(self.flags, "skip_auto_receipt", False):
 			today = frappe.utils.today()
 			if self.fee_type == "Confirmation Fee":
 				if not frappe.db.get_value("Offer Letter", self.offer_letter, "confirmation_fee_paid_on"):
