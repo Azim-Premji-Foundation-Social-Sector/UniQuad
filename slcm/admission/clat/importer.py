@@ -193,9 +193,11 @@ TEMPLATE_ROWS = [
 def download_allotment_template():
 	"""Excel template for Import Allotment List: the columns the importer reads, with three fake rows."""
 	frappe.has_permission(CANDIDATE, "create", throw=True)
-	from frappe.utils.xlsxutils import build_xlsx_response
+	from slcm.admission.clat.export import send_office_xlsx
 
-	build_xlsx_response([TEMPLATE_HEADERS, *TEMPLATE_ROWS], "clat_allotment_list_sample")
+	send_office_xlsx(
+		[TEMPLATE_HEADERS, *TEMPLATE_ROWS], "clat_allotment_list_sample", sheet_title="Allotment List"
+	)
 
 
 def read_rows(file_url: str) -> list[list]:
