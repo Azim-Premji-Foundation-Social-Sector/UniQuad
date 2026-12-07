@@ -16,6 +16,7 @@ frappe.ui.form.on("CLAT Admission Round", {
 				schedule_tab: ["calendar-days", "#920C24"],
 				fees_tab: ["indian-rupee", "#920C24"],
 				slots_tab: ["video", "#920C24"],
+				reporting_tab: ["school", "#920C24"],
 			})
 		);
 		// slot verifiers: only the verifier team of this round's programme (CLAT Admission Settings)
@@ -26,6 +27,7 @@ frappe.ui.form.on("CLAT Admission Round", {
 		if (frm.is_new()) return;
 		render_summary(frm);
 		render_interview_schedule(frm);
+		render_reporting_day(frm);
 
 		frm.add_custom_button(__("Import Allotment List"), () => import_dialog(frm));
 		frm.add_custom_button(__("Candidates"), () =>
@@ -469,5 +471,75 @@ function render_interview_schedule(frm) {
 			<div class="clat-sch"><h5>${__("Interview schedule")} <span class="text-muted small">${__("candidates in each slot, in rank order")}</span></h5>
 				${blocks || `<p class="text-muted">${__("No interviews scheduled yet. Use Assign Interview Slots on the Details tab.")}</p>`}
 				${waiting}</div>`);
+	});
+}
+
+// Reporting Day tab: who paid and is expected, who has reported, who is still to come.
+function render_reporting_day(frm) {
+	const field = frm.get_field("reporting_day_html");
+	if (!field) return;
+	const esc = frappe.utils.escape_html;
+	field.$wrapper.html(`<p class="text-muted small">${__("Loading...")}</p>`);
+	frm.call("get_reporting_day").then((r) => {
+		const m = r.message || { rows: [] };
+		const fig = (label, n, tone) => `<div class="crd-fig ${tone || ""}"><span>${esc(label)}</span><b>${cint(n)}</b></div>`;
+		const stay = (c) => c.accommodation_eligible ? (c.hostel_required === "Yes" ? __("Opted") : __("Not opted")) : __("Bengaluru");
+		const rows = (m.rows || []).map((c) => {
+			const done = c.status !== "Fee Paid";
+			return `<tr data-q="${esc(`${c.candidate_name} ${c.admit_card_number} ${c.name}`.toLowerCase())}" class="${done ? "is-done" : ""}">
+				<td class="num">${cint(c.clat_rank) || "—"}</td>
+				<td><a href="/desk/clat-admission-candidate/${encodeURIComponent(c.name)}">${esc(c.candidate_name)}</a><small>${esc(c.admit_card_number || "")}</small></td>
+				<td>${esc(c.seat_reservation || "")}</td>
+				<td>${esc(stay(c))}</td>
+				<td>${done ? `<span class="crd-pill ok">✓ ${esc(frappe.datetime.str_to_user(c.reported_on || ""))}</span>`
+					: `<span class="crd-pill">${__("Not yet")}</span>`}${c.class_xii_compliance === "Pending" ? ` <span class="crd-pill warn">${__("XII due")}</span>` : ""}</td>
+				<td>${esc(c.reporting_parent_name ? `${c.reporting_parent_name} (${c.reporting_parent_relation || ""})` : "")}</td>
+				<td>${c.student ? `<a href="/desk/student-master/${encodeURIComponent(c.student)}">${esc(c.student)}</a>` : ""}</td>
+				<td class="act">${done ? "" : `<button class="btn btn-xs btn-primary" data-report="${esc(c.name)}">${__("Report")}</button>`}</td></tr>`;
+		}).join("");
+		field.$wrapper.html(`
+			<style>
+				.crd{display:flex;flex-direction:column;gap:14px;font-size:13px}
+				.crd-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end}
+				.crd-when{font-size:15px;font-weight:600}.crd-when small{display:block;font-weight:400;color:var(--text-muted)}
+				.crd-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border-color);border-radius:10px}
+				.crd-fig{padding:12px 16px}.crd-fig+.crd-fig{border-left:1px solid var(--border-color)}
+				.crd-fig span{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted)}
+				.crd-fig b{font-size:22px;font-variant-numeric:tabular-nums}.crd-fig.warn b{color:#b7651b}.crd-fig.ok b{color:#2f7d4f}
+				.crd-search{max-width:320px}
+				.crd-table{width:100%;border-collapse:collapse}
+				.crd-table th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);text-align:left;padding:8px;border-bottom:1px solid var(--border-color)}
+				.crd-table td{padding:8px;border-bottom:1px solid var(--border-color);vertical-align:middle}
+				.crd-table td small{display:block;color:var(--text-muted)}
+				.crd-table td.num{text-align:right;font-variant-numeric:tabular-nums;width:56px}
+				.crd-table td.act{text-align:right}
+				.crd-table tr.is-done td{color:var(--text-muted)}
+				.crd-pill{font-size:11px;font-weight:600;border-radius:99px;padding:2px 8px;background:var(--gray-100,#f3f4f6);color:var(--text-muted);white-space:nowrap}
+				.crd-pill.ok{background:#e7f3ec;color:#2f7d4f}.crd-pill.warn{background:#fdf1e4;color:#b7651b}
+				@media (max-width:760px){.crd-figs{grid-template-columns:repeat(2,minmax(0,1fr))}.crd-fig:nth-child(3){border-left:0}}
+			</style>
+			<div class="crd">
+				<div class="crd-head">
+					<div class="crd-when">${m.reporting_date ? esc(frappe.datetime.str_to_user(m.reporting_date)) : __("Reporting Day not set (Schedule tab)")}
+						<small>${esc(m.reporting_venue || "")}</small></div>
+					<input class="form-control input-sm crd-search" type="search" placeholder="${__("Search name or admit card")}">
+				</div>
+				<div class="crd-figs">${fig(__("Expected (fee paid)"), m.expected)}${fig(__("Reported"), m.reported, "ok")}
+					${fig(__("Still to come"), m.pending, m.pending ? "warn" : "")}${fig(__("Students created"), m.students)}</div>
+				${rows ? `<div style="overflow-x:auto"><table class="crd-table"><thead><tr><th>${__("Rank")}</th><th>${__("Candidate")}</th>
+					<th>${__("Seat")}</th><th>${__("Accommodation")}</th><th>${__("Reported")}</th><th>${__("Parent / guardian")}</th>
+					<th>${__("Student")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+					: `<p class="text-muted">${__("Nobody has paid the University Fee in this round yet.")}</p>`}
+			</div>`);
+		field.$wrapper.off(".crd");
+		field.$wrapper.on("input.crd", ".crd-search", (e) => {
+			const q = e.target.value.trim().toLowerCase();
+			field.$wrapper.find("tbody tr").each((_i, tr) => { tr.hidden = q && !tr.dataset.q.includes(q); });
+		});
+		field.$wrapper.on("click.crd", "[data-report]", (e) => {
+			const name = e.currentTarget.dataset.report;
+			try { sessionStorage.setItem("clat_report_candidate", name); } catch (err) { /* storage blocked */ }
+			frappe.set_route("Form", "CLAT Admission Candidate", name);
+		});
 	});
 }

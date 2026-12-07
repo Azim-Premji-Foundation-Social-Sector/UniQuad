@@ -252,6 +252,46 @@ class CLATAdmissionRound(Document):
 			c.verifiers = team.get(c.name) or ([c.verifier] if c.verifier else [])
 		return {"scheduled": scheduled, "waiting": waiting}
 
+	@frappe.whitelist()
+	def get_reporting_day(self):
+		"""Reporting Day desk: everyone who paid (expected), who has reported and who is still to come."""
+		self.check_permission("read")
+		rows = frappe.get_list(
+			CANDIDATE,
+			filters={
+				"admission_round": self.name,
+				"status": ["in", ["Fee Paid", "Admission Confirmed", "Enrolled"]],
+			},
+			fields=[
+				"name",
+				"candidate_name",
+				"admit_card_number",
+				"clat_rank",
+				"seat_reservation",
+				"status",
+				"reported_on",
+				"reporting_parent_name",
+				"reporting_parent_relation",
+				"hostel_required",
+				"accommodation_eligible",
+				"class_xii_compliance",
+				"student",
+				"reporting_mail_sent_on",
+			],
+			order_by="clat_rank asc, creation asc",
+			limit_page_length=0,
+		)
+		reported = [r for r in rows if r.status != "Fee Paid"]
+		return {
+			"reporting_date": self.reporting_date,
+			"reporting_venue": self.reporting_venue,
+			"expected": len(rows),
+			"reported": len(reported),
+			"pending": len(rows) - len(reported),
+			"students": sum(1 for r in rows if r.student),
+			"rows": rows,
+		}
+
 	def _refresh_slot_counts(self):
 		rows = frappe.db.sql(
 			"""select interview_date, interview_time, count(*) from `tabCLAT Admission Candidate`

@@ -39,6 +39,12 @@ frappe.ui.form.on("CLAT Admission Candidate", {
 		add_mail_buttons(frm);
 		add_link_buttons(frm);
 		add_fee_buttons(frm);
+		let want = null;
+		try { want = sessionStorage.getItem("clat_report_candidate"); } catch (e) { /* storage blocked */ }
+		if (want === frm.doc.name && frm.doc.status === "Fee Paid") {
+			try { sessionStorage.removeItem("clat_report_candidate"); } catch (e) { /* storage blocked */ }
+			setTimeout(() => reported_dialog(frm), 300);
+		}
 	},
 });
 
@@ -387,23 +393,56 @@ function offline_payment_dialog(frm) {
 	d.show();
 }
 
+// Reporting Day: originals of every uploaded document, the parent / guardian who came, then
+// Confirm Admission (the round's Reporting Day tab opens this through "Report").
 function reported_dialog(frm) {
+	const esc = frappe.utils.escape_html;
+	const docs = (frm.doc.documents || []).filter((d) => d.file);
+	const names = { Father: frm.doc.father_name, Mother: frm.doc.mother_name, Guardian: frm.doc.guardian_name };
+	const first = ["Father", "Mother", "Guardian"].find((r) => names[r]) || "";
+	const stay = frm.doc.programme_level === "PG"
+		? (frm.doc.hostel_required === "Yes" ? __("LLM: off-campus accommodation, only if available") : __("Not opted"))
+		: (frm.doc.is_bengaluru_resident === "Yes" || !frm.doc.accommodation_eligible ? __("Not provided (Bengaluru address)")
+			: frm.doc.hostel_required === "Yes" ? __("Residential accommodation on campus") : __("Not opted"));
+	const list = docs.length ? docs.map((d) => `<label class="clat-orig">
+			<input type="checkbox" data-row="${esc(d.name)}" ${d.original_verified ? "checked" : ""}>
+			<span><b>${esc(d.document_type)}</b>${d.is_mandatory ? ` <span class="clat-orig-req">${__("Mandatory")}</span>` : ""}
+			${/^\/(private\/)?files\//.test(d.file) ? `<a href="${esc(d.file)}" target="_blank" rel="noopener">${__("View upload")}</a>` : ""}</span></label>`).join("")
+		: `<p class="text-muted">${__("No uploaded documents on this record.")}</p>`;
 	const d = new frappe.ui.Dialog({
-		title: __("On-campus Reporting"),
+		title: __("On-campus Reporting: {0}", [frm.doc.candidate_name]),
+		size: "large",
 		fields: [
-			{ fieldname: "originals_verified", fieldtype: "Check", label: __("Original documents verified"), reqd: 1 },
-			{ fieldname: "parent_accompanied", fieldtype: "Check", label: __("At least one parent accompanied") },
-			{ fieldname: "remarks", fieldtype: "Small Text", label: __("Remarks") },
+			{ fieldtype: "HTML", options: `<style>.clat-orig{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border-color);margin:0;font-weight:400}
+				.clat-orig input{margin-top:3px}.clat-orig a{margin-left:8px;font-size:12px}.clat-orig-req{font-size:11px;color:#920C24;border:1px solid #e8c3ca;border-radius:4px;padding:0 5px}</style>
+				<p class="text-muted small">${__("Compare each original with the upload, then tick it. Every mandatory document must be ticked.")}</p>
+				<div class="clat-orig-list">${list}</div>
+				<p class="small" style="margin-top:10px"><b>${__("Accommodation")}:</b> ${esc(stay)}</p>` },
+			{ fieldtype: "Section Break", label: __("Parent / guardian present") },
+			{ fieldname: "parent_relation", fieldtype: "Select", label: __("Relation"), options: ["", "Father", "Mother", "Guardian"], default: first,
+				onchange() { const r = d.get_value("parent_relation"); if (names[r]) d.set_value("parent_name", names[r]); } },
+			{ fieldtype: "Column Break" },
+			{ fieldname: "parent_name", fieldtype: "Data", label: __("Name"), default: names[first] || "" },
+			{ fieldtype: "Section Break" },
+			{ fieldname: "remarks", fieldtype: "Small Text", label: __("Remarks"), default: frm.doc.reporting_remarks },
 		],
 		primary_action_label: __("Confirm Admission"),
 		primary_action(v) {
-			if (!v.originals_verified) {
-				frappe.msgprint(__("Admission is confirmed only after the originals are verified."));
+			const seen = [...d.$wrapper.find(".clat-orig input:checked")].map((i) => i.dataset.row);
+			const missing = docs.filter((x) => x.is_mandatory && !seen.includes(x.name)).map((x) => x.document_type);
+			if (missing.length) {
+				frappe.msgprint({ title: __("Originals not verified"), indicator: "orange",
+					message: __("Tick the original of every mandatory document:") + "<ul>" + missing.map((m) => `<li>${esc(m)}</li>`).join("") + "</ul>" });
+				return;
+			}
+			if (!v.parent_relation || !(v.parent_name || "").trim()) {
+				frappe.msgprint(__("Enter the parent or guardian who came with the candidate."));
 				return;
 			}
 			d.hide();
-			run(frm, "action_mark_reported", { originals_verified: 1, parent_accompanied: v.parent_accompanied ? 1 : 0, remarks: v.remarks },
-				__("Admission confirmed"));
+			run(frm, "action_mark_reported", { originals_verified: 1, parent_accompanied: 1, remarks: v.remarks,
+				documents: JSON.stringify(seen), parent_name: v.parent_name, parent_relation: v.parent_relation },
+			__("Admission confirmed"));
 		},
 	});
 	d.show();

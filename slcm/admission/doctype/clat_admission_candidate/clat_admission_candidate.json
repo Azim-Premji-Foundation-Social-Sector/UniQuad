@@ -157,9 +157,12 @@
   "reported_on",
   "originals_verified",
   "parent_accompanied",
+  "reporting_parent_name",
+  "reporting_parent_relation",
   "cb_report",
   "accommodation_eligible",
   "reporting_remarks",
+  "reported_by",
   "xii_section",
   "class_xii_compliance",
   "class_xii_final_marksheet",
@@ -1054,7 +1057,8 @@
    "fieldname": "reported_on",
    "fieldtype": "Date",
    "label": "Reported On",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Filled by On-campus Reporting (the candidate's Admission → Reporting Day)."
   },
   {
    "fieldname": "originals_verified",
@@ -1066,6 +1070,19 @@
    "fieldname": "parent_accompanied",
    "fieldtype": "Check",
    "label": "At least one parent accompanied",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reporting_parent_name",
+   "fieldtype": "Data",
+   "label": "Parent / Guardian Present",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reporting_parent_relation",
+   "fieldtype": "Select",
+   "label": "Relation",
+   "options": "\nFather\nMother\nGuardian",
    "read_only": 1
   },
   {
@@ -1083,6 +1100,13 @@
    "fieldname": "reporting_remarks",
    "fieldtype": "Small Text",
    "label": "Reporting Remarks"
+  },
+  {
+   "fieldname": "reported_by",
+   "fieldtype": "Link",
+   "label": "Reporting Recorded By",
+   "options": "User",
+   "read_only": 1
   },
   {
    "depends_on": "eval:doc.class_xii_status=='Appearing (Declaration)'",
@@ -1245,7 +1269,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 13:00:00.000000",
+ "modified": "2026-12-08 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

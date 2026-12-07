@@ -1167,7 +1167,9 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertTrue(cand.reporting_mail_sent_on)
 		with self.assertRaises(frappe.ValidationError):
 			cand.mark_reported(originals_verified=0, parent_accompanied=1)
-		cand.mark_reported(originals_verified=1, parent_accompanied=1)
+		cand.mark_reported(
+			originals_verified=1, parent_accompanied=1, parent_name="Parent", parent_relation="Father"
+		)
 		self.assertEqual(cand.status, "Admission Confirmed")
 		student = cand.create_student()
 		self.assertEqual(cand.status, "Enrolled")
@@ -1180,6 +1182,45 @@ class TestCLATAdmission(IntegrationTestCase):
 		from slcm.admission.clat.student import create_student_from_candidate
 
 		self.assertEqual(create_student_from_candidate(cand), student)
+
+	def test_reporting_day_originals_and_parent(self):
+		cand = self._accepted("900000064")
+		cand.send_fee_link()
+		cand.action_record_offline_payment(cand.net_fee_payable, "UTR124", send_mail=0)
+		cand.reload()
+		uploaded = [d for d in cand.documents if d.file]
+		mandatory = [d.name for d in uploaded if d.is_mandatory]
+		self.assertTrue(mandatory)
+		# the portal shows the day, the originals to bring and the accommodation
+		frappe.set_user("Guest")
+		rep = portal.get_portal_data(_tok(cand))["reporting"]
+		self.assertEqual(str(rep["date"]), str(self.round.reporting_date))
+		self.assertEqual(set(rep["bring"]), {d.document_type for d in uploaded})
+		self.assertFalse(rep["reported_on"])
+		frappe.set_user("Administrator")
+		# the round's Reporting Day tab lists the candidate as still to come
+		day = frappe.get_doc("CLAT Admission Round", self.round.name).get_reporting_day()
+		self.assertIn(cand.name, [r.name for r in day["rows"]])
+		self.assertEqual((day["expected"], day["pending"]), (1, 1))
+		# every mandatory original must be seen; the parent needs a name
+		with self.assertRaises(frappe.ValidationError):
+			cand.action_mark_reported(
+				1, 1, documents=frappe.as_json(mandatory[1:]), parent_name="Asha", parent_relation="Mother"
+			)
+		with self.assertRaises(frappe.ValidationError):
+			cand.action_mark_reported(
+				1, 1, documents=frappe.as_json(mandatory), parent_name="", parent_relation="Mother"
+			)
+		cand.action_mark_reported(1, 1, "All in order", frappe.as_json(mandatory), "Asha", "Mother")
+		cand.reload()
+		self.assertEqual(
+			(cand.status, cand.reporting_parent_name, cand.reporting_parent_relation, cand.reported_by),
+			("Admission Confirmed", "Asha", "Mother", "Administrator"),
+		)
+		self.assertTrue(all(d.original_verified for d in cand.documents if d.name in mandatory))
+		frappe.set_user("Guest")
+		rep = portal.get_portal_data(_tok(cand))["reporting"]
+		self.assertEqual((str(rep["reported_on"]), rep["parent"]), (today(), "Asha"))
 
 	def test_fee_default_marks_overdue_or_cancels(self):
 		cand = self._accepted("900000063")
@@ -1199,7 +1240,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			cand.send_fee_link()
 		with self.assertRaises(frappe.ValidationError):
-			cand.mark_reported(1, 1)
+			cand.mark_reported(1, 1, parent_name="Parent")
 		cand.close("Withdrawn", "Chose Exit at the Consortium")
 		self.assertFalse(cand.cancellation_mail_sent_on)  # withdrawal: no mail unless asked
 		with self.assertRaises(frappe.ValidationError):

@@ -193,10 +193,13 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 .ca-iv-date{font-size:18px;font-weight:700;color:var(--ca-primary-dark)}
 .ca-iv-time{font-size:16px;margin:4px 0}
 .ca-iv-meet{border:1px solid var(--ca-border);border-radius:10px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
-.ca-iv-row{display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%}
+.ca-iv-row{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;align-items:baseline;width:100%}
 .ca-iv-row span{color:var(--ca-muted);font-size:13px}
 .ca-iv-row b{overflow-wrap:anywhere}
 .ca-iv-list{margin:4px 0 0;padding-left:20px}
+.ca-bring{columns:2;column-gap:32px}
+.ca-bring li{break-inside:avoid;margin-bottom:4px}
+@media (max-width:640px){.ca-bring{columns:1}}
 @media (max-width:640px){.ca-iv{grid-template-columns:minmax(0,1fr)}}
 .ca-dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:8px}
 .ca-field small{display:block;color:var(--ca-muted);font-size:12px;margin-top:4px}
@@ -383,6 +386,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 					attention: !!s.interview, body: () => interviewCard(s) } : null,
 			s.fee ? { key: "fee", label: "Fee", badge: s.fee.status === "Paid" ? "Paid" : s.fee.can_pay ? "Due" : null,
 				attention: s.fee.can_pay, body: () => feeCard(s) } : null,
+			s.reporting ? { key: "reporting", label: "Reporting", badge: s.reporting.reported_on ? "✓" : s.reporting.date ? fmtShort(s.reporting.date) : null,
+				attention: !s.reporting.reported_on && !!s.reporting.date, body: () => reportingCard(s) } : null,
 			s.xii_upload_open ? { key: "xii", label: "Class XII", badge: s.xii_uploaded ? "✓" : "Due", attention: !s.xii_uploaded,
 				body: () => xiiCard(s) } : null,
 			{ key: "help", label: "Help", body: () => helpCard(s) },
@@ -443,7 +448,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		});
 		// sidebar (candidate, process bar, menu) + content
 		app.replaceChildren(h("div", { class: "ca-layout" },
-			h("aside", { class: "ca-side" }, profileCard(p), nav, processBar(s, p)),
+			h("aside", { class: "ca-side" }, profileCard(p), nav, processBar(s, p, new Set(tabs.map((t) => t.key)))),
 			h("main", { class: "ca-main" }, ...panels)));
 		fitSidebar();
 		showTab(activeTab);
@@ -462,7 +467,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 	}
 
 	// Vertical process bar: done steps ticked, the current one highlighted, with the dates that matter.
-	function processBar(s, p) {
+	function processBar(s, p, tabKeys) {
 		const at = {
 			"Allotted": 0, "Form Sent": 0, "Form Submitted": 1, "Interview Scheduled": 1, "Returned for Correction": 1,
 			"Provisionally Accepted": 2, "Fee Pending": 3, "Fee Paid": 4, "Admission Confirmed": 5, "Enrolled": 5,
@@ -477,11 +482,12 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				: p.form_submitted_on ? "Slot will be emailed to you" : "Scheduled after you submit the form", "interview"],
 			["Documents verified", "Provisional acceptance"],
 			["University Fee", s.fee && s.fee.status === "Paid" ? "Paid" : r.fee_deadline ? `By ${fmtDT(r.fee_deadline)}` : "Payment", s.fee ? "fee" : null],
-			["Reporting", r.reporting_date ? fmtDate(r.reporting_date) : "On campus"],
+			["Reporting", s.reporting && s.reporting.reported_on ? `Reported ${fmtDate(s.reporting.reported_on)}` : r.reporting_date ? fmtDate(r.reporting_date) : "On campus", s.reporting ? "reporting" : null],
 		];
 		return h("section", { class: "ca-card ca-process" },
 			h("div", { class: "ca-side-title" }, "Admission progress"),
 			h("ol", { class: "ca-vsteps" }, steps.map(([label, note, tab], i) => {
+				if (tab && tabKeys && !tabKeys.has(tab)) tab = null;   // only a link when the tab is shown
 				const state_ = i < at ? "done" : i === at ? "now" : "todo";
 				// a finished step shows its outcome, not the "what happens next" hint
 				if (i < at && i > 0 && label !== "University Fee") note = { "Online interview": "Completed", "Documents verified": "Provisionally accepted" }[label] || "Done";
@@ -1171,6 +1177,38 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				h("li", {}, "Keep the originals of all the documents you uploaded ready for verification."),
 				h("li", {}, "The verification takes about five minutes, but stay available online for the whole slot."),
 				h("li", {}, "Use the name on your CLAT Admit Card when you join.")));
+	}
+
+	function reportingCard(s) {
+		const r = s.reporting;
+		if (r.reported_on) {
+			return h("section", { class: "ca-card" }, h("h2", {}, "Reporting Day"),
+				h("div", { class: "ca-alert ok" },
+					h("b", {}, `Admission confirmed. You reported on ${fmtDate(r.reported_on)}.`),
+					r.parent ? h("div", {}, `Accompanied by ${r.parent}${r.relation ? ` (${r.relation})` : ""}.`) : null,
+					r.student ? h("div", {}, "Student ID: ", h("b", {}, r.student)) : null),
+				r.xii_pending ? h("div", { class: "ca-alert warn" }, "Your Class XII marksheet is still due: upload it on the Class XII tab by the deadline.") : null,
+				r.orientation ? h("p", {}, `Orientation begins on ${fmtDate(r.orientation)}. The detailed schedule will be notified separately.`) : null);
+		}
+		const tick = (t) => h("li", {}, t);
+		return h("section", { class: "ca-card" }, h("h2", {}, "Reporting Day"),
+			h("div", { class: "ca-iv" },
+				h("div", { class: "ca-iv-when" },
+					h("div", { class: "ca-iv-date" }, r.date ? fmtDate(r.date) : "Date to be announced"),
+					h("div", { class: "ca-iv-time" }, r.venue || ""),
+					h("div", { class: "ca-muted" }, "Verification of original documents and admission registration")),
+				h("div", { class: "ca-iv-meet" },
+					h("div", { class: "ca-iv-row" }, h("span", {}, "Come with"), h("b", {}, "at least one parent (or your guardian)")),
+					h("div", { class: "ca-iv-row" }, h("span", {}, "Accommodation"), h("b", {}, r.accommodation)),
+					r.orientation ? h("div", { class: "ca-iv-row" }, h("span", {}, "Orientation"), h("b", {}, fmtDate(r.orientation))) : null)),
+			h("h3", {}, "Bring the originals of"),
+			h("ul", { class: "ca-iv-list ca-bring" }, (r.bring.length ? r.bring : ["All the documents you uploaded"]).map(tick)),
+			h("h3", {}, "Also bring"),
+			h("ul", { class: "ca-iv-list" },
+				tick("One set of self-attested copies of all the documents above"),
+				tick("A government photo ID of the parent or guardian accompanying you"),
+				r.xii_pending ? tick("Your Class XII marksheet, if the results are out (it is due by the Class XII deadline)") : null),
+			h("p", { class: "ca-muted" }, "Your admission becomes final only after the originals are verified on this day. Any discrepancy may lead to cancellation of the provisional admission."));
 	}
 
 	function helpCard(s) {

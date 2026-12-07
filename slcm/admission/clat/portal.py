@@ -477,6 +477,9 @@ def get_portal_data(token: str):
 		}
 		if c.interview_date and c.status in ("Interview Scheduled", "Returned for Correction")
 		else None,
+		"reporting": _reporting(c, r)
+		if c.status in ("Fee Paid", "Admission Confirmed", "Enrolled")
+		else None,
 		"fee": {
 			"status": c.university_fee_status,
 			"total_fee": c.total_fee,
@@ -737,6 +740,32 @@ def _remove_file(candidate_name, url):
 
 
 # ---------------------------------------------------------------------- payment
+
+
+def _reporting(c, round_doc) -> dict:
+	"""Reporting Day for the candidate: when, where, what to bring, and the outcome once reported."""
+	if c.programme_level == "PG":
+		stay = (
+			_("Off-campus accommodation, only if available (the application process is notified later)")
+			if c.hostel_required == "Yes" and c.accommodation_eligible
+			else _("Not opted")
+		)
+	elif c.is_bengaluru_resident == "Yes" or not c.accommodation_eligible:
+		stay = _("Not provided: your CLAT Admit Card shows a Bengaluru address")
+	else:
+		stay = _("Residential accommodation on campus") if c.hostel_required == "Yes" else _("Not opted")
+	return {
+		"date": round_doc.reporting_date,
+		"venue": round_doc.reporting_venue or get_settings().university_name,
+		"orientation": round_doc.orientation_date,
+		"accommodation": stay,
+		"bring": [d.document_type for d in c.documents if d.file],
+		"reported_on": c.reported_on,
+		"parent": c.reporting_parent_name,
+		"relation": c.reporting_parent_relation,
+		"student": c.student,
+		"xii_pending": c.class_xii_compliance == "Pending",
+	}
 
 
 def _payment_attempts(candidate_name) -> list[dict]:

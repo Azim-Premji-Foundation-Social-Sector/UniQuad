@@ -555,13 +555,42 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(_("Set the Reporting Day on round {0} first.").format(self.admission_round))
 		mailer.send_mail(self, "reporting")
 
-	def mark_reported(self, originals_verified, parent_accompanied, remarks=None):
+	def mark_reported(
+		self,
+		originals_verified,
+		parent_accompanied,
+		remarks=None,
+		documents=None,
+		parent_name=None,
+		parent_relation=None,
+	):
+		"""Reporting Day: the candidate came with a parent / guardian and the originals were seen.
+		documents = the document rows whose original was seen; every uploaded mandatory one must be."""
 		self._expect("mark_reported")
 		if not cint(originals_verified):
 			frappe.throw(_("Admission is confirmed only after the original documents are verified."))
+		if documents is not None:
+			seen = set(frappe.parse_json(documents) if isinstance(documents, str) else documents or [])
+			missing = [
+				d.document_type for d in self.documents if d.file and d.is_mandatory and d.name not in seen
+			]
+			if missing:
+				frappe.throw(
+					_("Tick the original of every mandatory document: {0}").format(", ".join(missing)),
+					title=_("Originals not verified"),
+				)
+			for d in self.documents:
+				d.original_verified = 1 if d.name in seen and d.file else 0
+		if cint(parent_accompanied) and not (parent_name or "").strip():
+			frappe.throw(_("Enter the name of the parent or guardian who came."))
+		if parent_relation and parent_relation not in ("Father", "Mother", "Guardian"):
+			frappe.throw(_("Relation must be Father, Mother or Guardian."))
 		self.reported_on = getdate(today())
 		self.originals_verified = 1
 		self.parent_accompanied = cint(parent_accompanied)
+		self.reporting_parent_name = (parent_name or "").strip()[:140] or None
+		self.reporting_parent_relation = parent_relation or None
+		self.reported_by = frappe.session.user
 		if remarks:
 			self.reporting_remarks = remarks
 		self.status = "Admission Confirmed"
@@ -692,10 +721,18 @@ class CLATAdmissionCandidate(Document):
 
 	@frappe.whitelist()
 	def action_mark_reported(
-		self, originals_verified: int, parent_accompanied: int = 0, remarks: str | None = None
+		self,
+		originals_verified: int,
+		parent_accompanied: int = 0,
+		remarks: str | None = None,
+		documents: str | list | None = None,
+		parent_name: str | None = None,
+		parent_relation: str | None = None,
 	):
 		self.check_permission("write")
-		self.mark_reported(originals_verified, parent_accompanied, remarks)
+		self.mark_reported(
+			originals_verified, parent_accompanied, remarks, documents, parent_name, parent_relation
+		)
 
 	@frappe.whitelist()
 	def action_create_student(self):
