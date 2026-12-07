@@ -8,6 +8,9 @@ const CLAT_STAGES = [
 ];
 
 frappe.ui.form.on("CLAT Admission Round", {
+	// the slot dates follow the online verification window
+	verification_from: (frm) => slot_dropdowns(frm),
+	verification_to: (frm) => slot_dropdowns(frm),
 	refresh(frm) {
 		// look: coloured tabs with icons and NLS maroon buttons (slcm/public/js/clat_form_theme.js)
 		frappe.require("/assets/slcm/js/clat_form_theme.js", () =>
@@ -19,6 +22,7 @@ frappe.ui.form.on("CLAT Admission Round", {
 				reporting_tab: ["school", "#920C24"],
 			})
 		);
+		slot_dropdowns(frm);
 		// slot verifiers: only the verifier team of this round's programme (CLAT Admission Settings)
 		frappe.xcall("slcm.admission.clat.get_verifier_teams", {}, "GET").then((teams) => {
 			const team = (teams[frm.doc.programme_level === "PG" ? "PG" : "UG"] || []).map((o) => o.value);
@@ -542,4 +546,44 @@ function render_reporting_day(frm) {
 			frappe.set_route("Form", "CLAT Admission Candidate", name);
 		});
 	});
+}
+
+// Interview Slots table: Date, From and To as dropdowns. The stored types stay Date / Time (so
+// nothing changes in the database); the grid shows them as Select with friendly labels.
+// Dates: the online verification window (else today + 3 weeks); times: 7 am to 9 pm, 15 minutes.
+// A value already on a row that is not in the list is kept as an extra option.
+function slot_dropdowns(frm) {
+	const grid = frm.fields_dict.interview_slots && frm.fields_dict.interview_slots.grid;
+	if (!grid) return;
+	const rows = frm.doc.interview_slots || [];
+	const today = frappe.datetime.get_today();
+	const from = frm.doc.verification_from && frm.doc.verification_from > today ? frm.doc.verification_from : today;
+	const to = frm.doc.verification_to && frm.doc.verification_to >= from ? frm.doc.verification_to : frappe.datetime.add_days(from, 21);
+	const day_label = (d) => frappe.datetime.str_to_obj(d).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+	const dates = [];
+	for (let d = from; d <= to && dates.length < 60; d = frappe.datetime.add_days(d, 1)) dates.push(d);
+	rows.forEach((r) => { if (r.slot_date && !dates.includes(r.slot_date)) dates.push(r.slot_date); });
+	dates.sort();
+	const time_label = (t) => {
+		const [hh, mm] = String(t).split(":").map(Number);
+		return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;
+	};
+	const norm = (t) => (t ? `${String(t).slice(0, 5)}:00` : "");
+	const times = [];
+	for (let m = 7 * 60; m <= 21 * 60; m += 15) times.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`);
+	rows.forEach((r) => ["from_time", "to_time"].forEach((f) => { const v = norm(r[f]); if (v && !times.includes(v)) times.push(v); }));
+	times.sort();
+	const date_options = [{ value: "", label: "" }].concat(dates.map((d) => ({ value: d, label: day_label(d) })));
+	const time_options = [{ value: "", label: "" }].concat(times.map((t) => ({ value: t, label: time_label(t) })));
+	// stored times can come back as "13:00:00.000000": compare on HH:MM
+	rows.forEach((r) => ["from_time", "to_time"].forEach((f) => { if (r[f] && r[f] !== norm(r[f])) r[f] = norm(r[f]); }));
+	const set = (field, options, label_of) => {
+		grid.update_docfield_property(field, "fieldtype", "Select");
+		grid.update_docfield_property(field, "options", options);
+		grid.update_docfield_property(field, "formatter", (value) => (value ? frappe.utils.escape_html(label_of(value)) : ""));
+	};
+	set("slot_date", date_options, day_label);
+	set("from_time", time_options, (v) => time_label(norm(v)));
+	set("to_time", time_options, (v) => time_label(norm(v)));
+	grid.refresh();
 }
