@@ -126,7 +126,8 @@ font-size:14px;color:var(--ca-text);padding:10px 12px;border-radius:8px;cursor:p
 .ca-tab.active .ca-badge{background:#fff;color:var(--ca-primary)}
 .ca-tab.attention .ca-badge{background:var(--ca-primary);color:#fff}
 @media (max-width:860px){
-.ca-layout{grid-template-columns:1fr}
+.ca-layout{grid-template-columns:minmax(0,1fr)}
+.ca-side,.ca-side .ca-card,.ca-tabs{min-width:0;max-width:100%}
 .ca-side{position:static}
 .ca-tabs{flex-direction:row;overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:5}
 .ca-tab{flex:none;border-left:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0}
@@ -289,6 +290,11 @@ a.ca-btn{text-decoration:none}
 	// Tabs: the name card stays on top; everything else lives in a tab. The open tab survives re-renders
 	// (after an upload or save) and the URL hash (#documents), so a refresh keeps the candidate in place.
 	let activeTab = (window.location.hash || "").replace("#", "") || null;
+	// back / forward and links like #documents switch the open tab
+	window.addEventListener("hashchange", () => {
+		const key = (window.location.hash || "").replace("#", "");
+		if (key && key !== activeTab && document.querySelector(`.ca-tab[data-tab="${CSS.escape(key)}"]`)) showTab(key);
+	});
 
 	function tabList(s, p) {
 		const req = s.documents.filter((d) => d.is_mandatory);
