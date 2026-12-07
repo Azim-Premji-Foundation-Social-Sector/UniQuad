@@ -90,7 +90,11 @@ table.ca-fee tr.total td{font-weight:700;border-bottom:0}
 .ca-err{color:var(--ca-primary);font-size:12px;font-weight:600;margin-top:4px}
 /* layout: sidebar (candidate, process bar, menu) + content */
 .ca-layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:start;margin-top:20px}
-.ca-side{display:flex;flex-direction:column;gap:12px}
+.ca-side{display:flex;flex-direction:column;gap:16px}
+/* the sidebar stays in view only when it fits the window (no scroll area of its own, so the
+   mouse wheel always scrolls the page); see fitSidebar() */
+@media (min-width:861px){.ca-side.is-pinned{position:sticky;top:16px}}
+.ca-main .ca-card{margin:0 0 16px}
 .ca-side .ca-card{margin:0;padding:16px}
 .ca-main{min-width:0}
 .ca-main .ca-card:first-child{margin-top:0}
@@ -164,6 +168,17 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 .ca-admit-shown b{font-size:15px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .ca-field{margin-bottom:14px}
 .ca-section-note{margin:-4px 0 10px}
+/* read-only form */
+.ca-ro-section{padding:14px 0;border-top:1px solid var(--ca-border)}
+.ca-ro-section:first-of-type{border-top:0;padding-top:4px}
+.ca-ro-section h3{margin:0 0 10px;font-size:14.5px;color:var(--ca-primary-dark)}
+.ca-ro-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:2px 32px;margin:0}
+@media (max-width:640px){.ca-ro-list{grid-template-columns:minmax(0,1fr)}}
+.ca-ro-item{display:grid;grid-template-columns:minmax(110px,44%) minmax(0,1fr);gap:12px;padding:7px 0;border-bottom:1px dashed var(--ca-border);align-items:baseline}
+.ca-ro-item dt{font-size:12.5px;font-weight:500;color:var(--ca-muted);margin:0}
+.ca-ro-item dd{margin:0;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.ca-ro-empty{margin:8px 0 0;font-size:12.5px;color:var(--ca-muted)}
+.ca-ro-empty span{font-weight:600}
 .ca-table-wrap{overflow-x:auto}
 .ca-attempts{width:100%;border-collapse:collapse;font-size:13.5px}
 .ca-attempts th{text-align:left;font-weight:600;color:var(--ca-muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--ca-border)}
@@ -398,6 +413,13 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			onclick: () => { showTab(key); window.scrollTo({ top: 0, behavior: "smooth" }); } }, label));
 	}
 
+	// pin the sidebar while it fits in the window; otherwise it scrolls with the page
+	function fitSidebar() {
+		const side = app.querySelector(".ca-side");
+		if (side) side.classList.toggle("is-pinned", side.offsetHeight + 32 <= window.innerHeight);
+	}
+	window.addEventListener("resize", () => { clearTimeout(fitSidebar.t); fitSidebar.t = setTimeout(fitSidebar, 120); });
+
 	function render() {
 		const s = state, p = s.profile;
 		const tabs = tabList(s, p);
@@ -423,6 +445,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		app.replaceChildren(h("div", { class: "ca-layout" },
 			h("aside", { class: "ca-side" }, profileCard(p), nav, processBar(s, p)),
 			h("main", { class: "ca-main" }, ...panels)));
+		fitSidebar();
 		showTab(activeTab);
 	}
 
@@ -460,6 +483,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			h("div", { class: "ca-side-title" }, "Admission progress"),
 			h("ol", { class: "ca-vsteps" }, steps.map(([label, note, tab], i) => {
 				const state_ = i < at ? "done" : i === at ? "now" : "todo";
+				// a finished step shows its outcome, not the "what happens next" hint
+				if (i < at && i > 0 && label !== "University Fee") note = { "Online interview": "Completed", "Documents verified": "Provisionally accepted" }[label] || "Done";
 				// a step with its own tab (the interview) opens it
 				const text = tab
 					? h("button", { type: "button", class: "ca-vstep-link", onclick: () => { showTab(tab); window.scrollTo({ top: 0, behavior: "smooth" }); } },
@@ -544,6 +569,26 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		return h("div", {}, out);
 	}
 
+	// submitted / closed form: a compact label | value list; empty optional fields on one line
+	function readOnlySection(title, fields, c) {
+		const shown = (type, v) => {
+			if (type === "number" && !v) return "";
+			if (type === "date" && v) return fmtDate(v);
+			return String(v ?? "").trim();
+		};
+		const filled = [], empty = [];
+		fields.forEach(([f, label, type]) => {
+			const v = shown(type, c[f]);
+			(v ? filled : empty).push([label, v]);
+		});
+		return h("div", { class: "ca-ro-section" },
+			h("h3", {}, title),
+			filled.length ? h("dl", { class: "ca-ro-list" }, filled.map(([label, v]) => h("div", { class: "ca-ro-item" }, h("dt", {}, label), h("dd", {}, v))))
+				: null,
+			empty.length ? h("p", { class: "ca-ro-empty" }, h("span", {}, filled.length ? "Not filled: " : "Nothing filled in this section."),
+				filled.length ? empty.map(([label]) => label).join(" · ") : null) : null);
+	}
+
 	function input(f, label, type, options, req, value, disabled) {
 		if (disabled) {
 			// submitted / closed: show the answer as text (easier to read than a greyed box)
@@ -581,9 +626,11 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 	function formCard(s, p) {
 		// correction mode: the details are locked, only the documents sent back can change
 		const ed = s.editable && !s.corrections_only, c = s.candidate;
-		const sections = schema(p).map(([title, fields, note]) => h("div", {},
-			h("h3", {}, title), note ? h("p", { class: "ca-muted ca-section-note" }, note) : null,
-			h("div", { class: "ca-grid" }, fields.map(([f, label, type, opts, req]) => input(f, label, type, opts, req, c[f], !ed)))));
+		const sections = schema(p).map(([title, fields, note]) => ed
+			? h("div", {},
+				h("h3", {}, title), note ? h("p", { class: "ca-muted ca-section-note" }, note) : null,
+				h("div", { class: "ca-grid" }, fields.map(([f, label, type, opts, req]) => input(f, label, type, opts, req, c[f], false))))
+			: readOnlySection(title, fields, c));
 		// answers that decide the required documents: save at once so the Documents list follows
 		// (Class XII Appearing -> Declaration and Signed Undertaking instead of the marksheet)
 		if (ed) {
