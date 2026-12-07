@@ -169,6 +169,10 @@
   "center_filled",
   "application_fee_status",
   "application_fee_amount",
+  "application_fee_paid",
+  "application_fee_balance",
+  "application_fee_excess",
+  "application_fee_refunded",
   "application_form",
   "fee_waived_by",
   "fee_waived_on",
@@ -1018,7 +1022,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Application Fee Status",
-   "options": "Pending\nRequested\nPaid\nWaived"
+   "options": "Pending\nRequested\nPartially Paid\nPaid\nWaived"
   },
   {
    "allow_on_submit": 1,
@@ -1026,6 +1030,43 @@
    "fieldtype": "Currency",
    "label": "Application Fee Amount",
    "permlevel": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "application_fee_paid",
+   "fieldtype": "Currency",
+   "label": "Application Fee Paid",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "application_fee_balance",
+   "fieldtype": "Currency",
+   "label": "Application Fee Balance",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "description": "Paid more than the current fee (after a category change). A Refund Request returns this amount.",
+   "fieldname": "application_fee_excess",
+   "fieldtype": "Currency",
+   "label": "Application Fee Excess",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "application_fee_refunded",
+   "fieldtype": "Currency",
+   "label": "Application Fee Refunded",
+   "permlevel": 1,
+   "read_only": 1
   },
   {
    "description": "PDF snapshot generated when the application is first submitted. Bulk download uses this file for speed when present.",
@@ -1363,7 +1404,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-11-28 10:00:00.000000",
+ "modified": "2026-12-07 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "Applicant",

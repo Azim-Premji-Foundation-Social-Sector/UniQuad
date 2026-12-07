@@ -13,7 +13,9 @@
   "applicant_payment_receipt",
   "razorpay_payment_id",
   "razorpay_refund_id",
+  "refund_reference",
   "admission_cancellation",
+  "is_overpayment_refund",
   "column_break_1",
   "request_date",
   "refund_date",
@@ -67,6 +69,22 @@
    "fieldname": "razorpay_refund_id",
    "fieldtype": "Data",
    "label": "Razorpay Refund ID",
+   "read_only": 1
+  },
+  {
+   "description": "Bank / UTR reference for a refund made outside Razorpay.",
+   "fieldname": "refund_reference",
+   "fieldtype": "Data",
+   "label": "Manual Refund Reference",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Created by the system to return Application Fee paid above the fee for the applicant's current category.",
+   "fieldname": "is_overpayment_refund",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Application Fee Overpayment",
    "read_only": 1
   },
   {
@@ -171,7 +189,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-07 10:03:44.399975",
+ "modified": "2026-12-07 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "Refund Request",
@@ -200,6 +218,24 @@
    "report": 1,
    "role": "Admission Manager",
    "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_FINO Officer",
    "write": 1
   }
  ],

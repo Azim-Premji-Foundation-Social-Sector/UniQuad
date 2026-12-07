@@ -92,7 +92,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Fee Type",
-   "options": "Application Fee\nConfirmation Fee\nAdmission Fee",
+   "options": "Application Fee\nConfirmation Fee\nAdmission Fee\nCourse Fee",
    "reqd": 1
   },
   {

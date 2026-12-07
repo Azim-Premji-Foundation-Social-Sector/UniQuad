@@ -27,6 +27,8 @@
   "total_amount",
   "scholarship_amount",
   "final_payable_amount",
+  "paid_amount",
+  "outstanding_amount",
   "scholarship_applied",
   "fee_components_section",
   "fee_components",
@@ -158,6 +160,23 @@
    "fieldname": "final_payable_amount",
    "fieldtype": "Currency",
    "label": "Final Payable Amount",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "label": "Paid Amount",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "outstanding_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Balance Due",
    "read_only": 1
   },
   {

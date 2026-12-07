@@ -57,7 +57,31 @@ class FeeService:
         return get_datetime(valid_until) if valid_until else None
 
     @staticmethod
-    def _calculate_and_freeze_fees(fee_structure_name, is_foreign=False):
+    def _filter_components_for_category(source_components, category=None):
+        """Return component rows matching ``category`` over blank/All rows per fee_component."""
+        if not source_components:
+            return []
+        cat = (category or "").strip()
+        if not cat or cat in ("All", "NA"):
+            return [c for c in source_components if (getattr(c, "student_category", "") or "").strip() in ("", "All")]
+        by_comp = {}
+        order = []
+        for c in source_components:
+            comp_key = c.fee_component or c.component_name or id(c)
+            if comp_key not in by_comp:
+                by_comp[comp_key] = []
+                order.append(comp_key)
+            by_comp[comp_key].append(c)
+        selected = []
+        for key in order:
+            rows = by_comp[key]
+            own = [r for r in rows if (getattr(r, "student_category", "") or "").strip() == cat]
+            picked = own or [r for r in rows if (getattr(r, "student_category", "") or "").strip() in ("", "All")]
+            selected.extend(picked)
+        return selected
+
+    @staticmethod
+    def _calculate_and_freeze_fees(fee_structure_name, is_foreign=False, category=None):
         """
         Financial Logic: Calculates fees and returns a structured dict.
         """
@@ -72,9 +96,8 @@ class FeeService:
         components = []
         total_payable = 0
         
-        source_components = fs_doc.get("fee_components_for_foreign") if is_foreign else fs_doc.get("fee_components_for_indian")
-        if not source_components:
-            source_components = []
+        raw_components = fs_doc.get("fee_components_for_foreign") if is_foreign else fs_doc.get("fee_components_for_indian")
+        source_components = FeeService._filter_components_for_category(raw_components, category=category)
 
         for component in source_components:
             base_fee += component.amount
@@ -94,6 +117,8 @@ class FeeService:
 
         if fs_doc.is_confirmation_fee_applicable:
             total_payable = fs_doc.confirmation_fee_amount
+        elif category:
+            total_payable = sum(flt(c.get("total_amount")) for c in components)
         else:
             total_payable = fs_doc.get("total_amount_for_foreign") if is_foreign else fs_doc.get("total_amount_for_indian")
             if total_payable is None or total_payable == "":
@@ -124,11 +149,14 @@ class FeeService:
             # Check if there is already an active assignment
             return
 
-        foriegn_national = frappe.db.get_value("Applicant", offer.applicant, "foriegn_national")
-        is_foreign = foriegn_national == "Yes"
-        fee_data = FeeService._calculate_and_freeze_fees(offer.fee_structure, is_foreign=is_foreign)
+        app_row = frappe.db.get_value(
+            "Applicant", offer.applicant, ["foriegn_national", "whether_scstobc_ncl", "admission_cycle"], as_dict=True
+        ) or {}
+        is_foreign = app_row.get("foriegn_national") == "Yes"
+        category = None if is_foreign else app_row.get("whether_scstobc_ncl")
+        fee_data = FeeService._calculate_and_freeze_fees(offer.fee_structure, is_foreign=is_foreign, category=category)
 
-        admission_cycle = offer.admission_cycle or frappe.db.get_value("Applicant", offer.applicant, "admission_cycle")
+        admission_cycle = offer.admission_cycle or app_row.get("admission_cycle")
 
         # Fetch total approved scholarship and the linked application for this applicant + cycle
         scholarship_data = frappe.db.get_all("Scholarship Application",
@@ -184,22 +212,370 @@ class FeeService:
         return assignment.name
 
     @staticmethod
+    def _get_offer_active_assignment(offer_doc):
+        """Return the active unpaid/partially-paid Applicant Fee Assignment for an Offer Letter."""
+        for fee_type in ("Confirmation Fee", "Admission Fee"):
+            afa_name = frappe.db.get_value(
+                "Applicant Fee Assignment",
+                {
+                    "offer_letter": offer_doc.name,
+                    "fee_type": fee_type,
+                    "status": ["in", ["Assigned", "Partially Paid"]],
+                    "docstatus": ["!=", 2],
+                },
+                "name",
+                order_by="creation desc",
+            )
+            if afa_name:
+                return afa_name
+        return frappe.db.get_value(
+            "Applicant Fee Assignment",
+            {
+                "offer_letter": offer_doc.name,
+                "status": ["in", ["Assigned", "Partially Paid"]],
+                "docstatus": ["!=", 2],
+            },
+            "name",
+            order_by="creation asc",
+        )
+
+    @staticmethod
+    def recalculate_offer_fee_for_category(
+        offer_name, new_category=None, new_fee_structure=None, reason="", target_fee_type=None
+    ):
+        """Update an applicant's category and recalculate Offer Letter / AFA fees while preserving paid_amount."""
+        frappe.db.sql("SELECT name FROM `tabOffer Letter` WHERE name = %s FOR UPDATE", offer_name)
+        offer = frappe.get_doc("Offer Letter", offer_name)
+        applicant = frappe.get_doc("Applicant", offer.applicant)
+
+        old_category = applicant.whether_scstobc_ncl
+        old_fee_structure = offer.fee_structure
+        old_payable = flt(offer.payable_amount or 0)
+
+        if new_category and new_category != old_category:
+            frappe.db.set_value("Applicant", applicant.name, "whether_scstobc_ncl", new_category)
+            applicant.whether_scstobc_ncl = new_category
+
+        effective_category = new_category or applicant.whether_scstobc_ncl
+        is_foreign = (getattr(applicant, "foriegn_national", "") or "").strip() == "Yes"
+        category = None if is_foreign else effective_category
+
+        resolved_fs = new_fee_structure
+        if not resolved_fs and new_category and offer.program:
+            # Prefer a category-specific Fee Structure matching programme/academic_year if one exists
+            fs_filters = {"program": offer.program, "status": "Active", "student_category": effective_category}
+            if offer.academic_year:
+                fs_filters["academic_year"] = offer.academic_year
+            resolved_fs = frappe.db.get_value("Fee Structure", fs_filters, "name", order_by="creation desc")
+            if not resolved_fs and offer.academic_year:
+                resolved_fs = frappe.db.get_value(
+                    "Fee Structure",
+                    {"program": offer.program, "status": "Active", "student_category": effective_category},
+                    "name",
+                    order_by="creation desc",
+                )
+        resolved_fs = resolved_fs or offer.fee_structure
+
+        if resolved_fs and resolved_fs != offer.fee_structure:
+            frappe.db.set_value("Offer Letter", offer.name, "fee_structure", resolved_fs)
+            offer.fee_structure = resolved_fs
+
+        # Recalculate active/target AFA(s)
+        afa_filters = {
+            "offer_letter": offer.name,
+            "status": ["!=", "Cancelled"],
+            "docstatus": ["!=", 2],
+        }
+        if target_fee_type:
+            afa_filters["fee_type"] = target_fee_type
+        afas = frappe.get_all(
+            "Applicant Fee Assignment",
+            filters=afa_filters,
+            fields=["name", "fee_type", "status", "total_amount", "final_payable_amount", "paid_amount"],
+            order_by="creation asc",
+        )
+        # If no specific target_fee_type, recalculate active unpaid/partial AFA, else latest AFA
+        if not target_fee_type and len(afas) > 1:
+            unpaid = [a for a in afas if a.status in ("Assigned", "Partially Paid")]
+            afas = unpaid if unpaid else [afas[-1]]
+
+        fs_doc = frappe.get_doc("Fee Structure", resolved_fs) if resolved_fs else None
+        fee_data = (
+            FeeService._calculate_and_freeze_fees(resolved_fs, is_foreign=is_foreign, category=category)
+            if resolved_fs
+            else {"components": [], "total_amount": 0}
+        )
+
+        updated_assignments = []
+        overpaid_amount = 0.0
+        new_outstanding_total = 0.0
+
+        for afa_row in afas:
+            afa = frappe.get_doc("Applicant Fee Assignment", afa_row.name)
+            prev_paid = flt(afa.get("paid_amount") or 0, 2)
+            # Backfill paid_amount for legacy Paid assignments before recalculating
+            if prev_paid <= 0 and afa.status == "Paid":
+                receipt_paid = frappe.db.sql(
+                    """
+                    SELECT COALESCE(SUM(IFNULL(net_amount, total_amount)), 0)
+                    FROM `tabApplicant Payment Receipt`
+                    WHERE assignment = %s AND docstatus < 2
+                    """,
+                    afa.name,
+                )[0][0]
+                prev_paid = flt(receipt_paid or afa.final_payable_amount or afa.total_amount or 0, 2)
+
+            if afa.fee_type == "Confirmation Fee":
+                # Check category-level Confirmation Fee component override first, then Offer Configuration / FS
+                conf_comp = [
+                    c for c in fee_data.get("components", [])
+                    if "confirmation" in (c.get("fee_component") or "").lower()
+                    or "confirmation" in (c.get("component_name") or "").lower()
+                ]
+                if conf_comp:
+                    new_conf = flt(sum(flt(c.get("total_amount") or c.get("amount")) for c in conf_comp), 2)
+                else:
+                    new_conf = flt(
+                        (fs_doc and fs_doc.confirmation_fee_amount) or afa.confirmation_fee or afa.total_amount, 2
+                    )
+                afa.confirmation_fee = new_conf
+                afa.total_amount = new_conf
+                afa.final_payable_amount = max(0.0, flt(new_conf - flt(afa.scholarship_amount), 2))
+            else:
+                needs_acc = offer.needs_accommodation == "Yes"
+                afa.fee_components = []
+                for row in fee_data.get("components", []):
+                    if (row.get("fee_component") or "").lower() == "scholarship":
+                        continue
+                    if not needs_acc and frappe.db.get_value(
+                        "Fee Component", row.get("fee_component"), "is_accommodation_fee"
+                    ):
+                        continue
+                    afa.append("fee_components", {
+                        "fee_component": row.get("fee_component"),
+                        "component_name": row.get("component_name"),
+                        "amount": row.get("amount"),
+                        "is_taxable": row.get("is_taxable"),
+                        "tax_rate": row.get("tax_rate"),
+                        "tax_amount": row.get("tax_amount"),
+                        "total_amount": row.get("total_amount"),
+                    })
+                afa.calculate_totals()
+
+            new_final = flt(afa.final_payable_amount or afa.total_amount, 2)
+            new_outstanding = max(0.0, flt(new_final - prev_paid, 2))
+            if prev_paid > new_final:
+                overpaid_amount += flt(prev_paid - new_final, 2)
+
+            afa.paid_amount = prev_paid
+            afa.outstanding_amount = new_outstanding
+            if new_outstanding <= 0 and prev_paid > 0:
+                afa.status = "Paid"
+            elif prev_paid > 0:
+                afa.status = "Partially Paid"
+            else:
+                afa.status = "Assigned"
+
+            afa.flags.skip_auto_receipt = True
+            afa.flags.ignore_validate_update_after_submit = True
+            afa.save(ignore_permissions=True)
+
+            # Cancel stale open Payment Requests so next checkout generates fresh order for the new balance
+            open_prs = frappe.get_all(
+                "SLCM Payment Request",
+                filters={
+                    "reference_doctype": "Offer Letter",
+                    "reference_name": offer.name,
+                    "status": ["not in", ["Paid", "Cancelled"]],
+                    "docstatus": ["!=", 2],
+                },
+                pluck="name",
+            )
+            for pr_name in open_prs:
+                try:
+                    pr_doc = frappe.get_doc("SLCM Payment Request", pr_name)
+                    cancel_payment_request_for_retry(pr_doc)
+                except Exception:
+                    pass
+
+            updated_assignments.append({
+                "assignment": afa.name,
+                "fee_type": afa.fee_type,
+                "final_payable_amount": new_final,
+                "paid_amount": prev_paid,
+                "outstanding_amount": new_outstanding,
+                "status": afa.status,
+            })
+
+        active_afa_name = FeeService._get_offer_active_assignment(offer)
+        if active_afa_name:
+            active_bal = flt(
+                frappe.db.get_value("Applicant Fee Assignment", active_afa_name, "outstanding_amount") or 0, 2
+            )
+            new_outstanding_total = active_bal
+            active_type = frappe.db.get_value("Applicant Fee Assignment", active_afa_name, "fee_type")
+            if active_type == "Confirmation Fee" and offer.status in ("Confirmation Fee Paid", "Full Fee Paid"):
+                frappe.db.set_value("Offer Letter", offer.name, "status", "Accepted")
+            elif active_type == "Admission Fee" and offer.status == "Full Fee Paid":
+                has_paid_conf = frappe.db.exists(
+                    "Applicant Fee Assignment",
+                    {"offer_letter": offer.name, "fee_type": "Confirmation Fee", "status": "Paid", "docstatus": ["!=", 2]},
+                )
+                frappe.db.set_value(
+                    "Offer Letter", offer.name, "status", "Confirmation Fee Paid" if has_paid_conf else "Accepted"
+                )
+        frappe.db.set_value("Offer Letter", offer.name, "payable_amount", new_outstanding_total)
+
+        try:
+            audit_doc = frappe.get_doc({
+                "doctype": "Admission Audit Log",
+                "reference_doctype": "Offer Letter",
+                "reference_name": offer.name,
+                "applicant": offer.applicant,
+                "action": "Offer Fee Recalculated",
+                "field_changed": "whether_scstobc_ncl" if new_category else "fee_structure",
+                "old_value": f"Category: {old_category or 'Unset'} | FS: {old_fee_structure or ''} | Payable: {old_payable}",
+                "new_value": f"Category: {effective_category or 'Unset'} | FS: {resolved_fs or ''} | Outstanding: {new_outstanding_total}",
+                "remarks": reason or "Offer category / fee structure recalculation",
+                "performed_by": frappe.session.user,
+                "timestamp": now_datetime(),
+            })
+            audit_doc.insert(ignore_permissions=True)
+        except Exception:
+            frappe.log_error(frappe.get_traceback(), "Offer Recalculation Audit Log Failed")
+
+        return {
+            "status": "success",
+            "offer": offer.name,
+            "applicant": offer.applicant,
+            "old_category": old_category,
+            "new_category": effective_category,
+            "fee_structure": resolved_fs,
+            "outstanding_amount": new_outstanding_total,
+            "overpaid_amount": overpaid_amount,
+            "assignments": updated_assignments,
+        }
+
+    @staticmethod
+    def _create_admission_fee_assignment_after_confirmation(offer_doc, conf_assignment):
+        """Create and submit the remaining Admission Fee assignment once Confirmation Fee is fully paid."""
+        existing = frappe.db.get_value(
+            "Applicant Fee Assignment",
+            {
+                "offer_letter": offer_doc.name,
+                "fee_type": "Admission Fee",
+                "status": ["!=", "Cancelled"],
+                "docstatus": ["!=", 2],
+            },
+            "name",
+        )
+        if existing:
+            return existing
+
+        next_assignment = frappe.new_doc("Applicant Fee Assignment")
+        next_assignment.update(
+            conf_assignment.as_dict(no_default_fields=True, no_child_table_fields=False)
+        )
+        next_assignment.fee_type = "Admission Fee"
+        next_assignment.confirmation_fee = conf_assignment.confirmation_fee or conf_assignment.total_amount
+        next_assignment.status = "Assigned"
+        next_assignment.paid_amount = 0
+        next_assignment.outstanding_amount = 0
+        next_assignment.payment_date = None
+        next_assignment.transaction_id = None
+
+        needs_accommodation = offer_doc.needs_accommodation == "Yes"
+        next_assignment.accommodation_fee = 1 if needs_accommodation else 0
+
+        next_assignment.fee_components = []
+        app_row = frappe.db.get_value(
+            "Applicant", conf_assignment.applicant, ["foriegn_national", "whether_scstobc_ncl"], as_dict=True
+        ) or {}
+        is_foreign = app_row.get("foriegn_national") == "Yes"
+        category = None if is_foreign else app_row.get("whether_scstobc_ncl")
+        fee_data = FeeService._calculate_and_freeze_fees(
+            offer_doc.fee_structure, is_foreign=is_foreign, category=category
+        )
+        for row in fee_data.get("components", []):
+            if (row.get("fee_component") or "").lower() == "scholarship":
+                continue
+            if not needs_accommodation:
+                is_acc = frappe.db.get_value("Fee Component", row.get("fee_component"), "is_accommodation_fee")
+                if is_acc:
+                    continue
+            next_assignment.append("fee_components", {
+                "fee_component": row.get("fee_component"),
+                "component_name": row.get("component_name"),
+                "amount": row.get("amount"),
+                "is_taxable": row.get("is_taxable"),
+                "tax_rate": row.get("tax_rate"),
+                "tax_amount": row.get("tax_amount"),
+                "total_amount": row.get("total_amount"),
+            })
+        next_assignment.insert(ignore_permissions=True)
+        next_assignment.submit()
+        return next_assignment.name
+
+    @staticmethod
+    def _apply_offer_assignment_payment(offer_doc, assignment, amount_paid_now, transaction_id=None, paid_on=None):
+        """Record incremental payment on an Offer AFA and advance Offer/Applicant status when balance hits 0."""
+        from slcm.api.service.offer_service import OfferService
+
+        final_payable = flt(assignment.final_payable_amount or assignment.total_amount or 0, 2)
+        prev_paid = flt(assignment.get("paid_amount") or 0, 2)
+        paid_now = flt(amount_paid_now, 2) if flt(amount_paid_now) > 0 else max(0.0, flt(final_payable - prev_paid, 2))
+        new_paid = flt(prev_paid + paid_now, 2)
+        new_outstanding = max(0.0, flt(final_payable - new_paid, 2))
+        new_afa_status = "Paid" if new_outstanding <= 0 else "Partially Paid"
+
+        afa_updates = {
+            "paid_amount": new_paid,
+            "outstanding_amount": new_outstanding,
+            "status": new_afa_status,
+            "payment_date": paid_on or frappe.utils.today(),
+        }
+        if transaction_id:
+            afa_updates["transaction_id"] = transaction_id
+        frappe.db.set_value("Applicant Fee Assignment", assignment.name, afa_updates)
+        assignment.reload()
+
+        is_confirmation = assignment.fee_type == "Confirmation Fee"
+        if new_outstanding <= 0:
+            if is_confirmation:
+                offer_doc.status = "Confirmation Fee Paid"
+                if not offer_doc.confirmation_fee_paid_on:
+                    offer_doc.confirmation_fee_paid_on = paid_on or frappe.utils.today()
+                next_name = FeeService._create_admission_fee_assignment_after_confirmation(offer_doc, assignment)
+                if next_name:
+                    next_bal = flt(frappe.db.get_value("Applicant Fee Assignment", next_name, "final_payable_amount") or 0, 2)
+                    offer_doc.payable_amount = next_bal
+                offer_doc.save(ignore_permissions=True)
+                OfferService.update_applicant_status(assignment.applicant, status="Confirmation Fee Paid")
+            else:
+                offer_doc.status = "Full Fee Paid"
+                offer_doc.full_fee_paid_on = paid_on or frappe.utils.today()
+                offer_doc.payable_amount = 0
+                offer_doc.save(ignore_permissions=True)
+                OfferService.update_applicant_status(assignment.applicant, status="Full Fee Paid")
+        else:
+            offer_doc.payable_amount = new_outstanding
+            offer_doc.save(ignore_permissions=True)
+
+        return paid_now
+
+    @staticmethod
     def process_fee_payment(offer_name, payment_mode="Cash", reference_number=None, 
                            bank_name=None, cheque_number=None, cheque_date=None, 
-                           upi_id=None, remarks=None):
+                           upi_id=None, remarks=None, amount=None):
         """
-        Processes the fee payment for an accepted offer.
+        Processes a manual/offline fee payment (full or differential balance) for an accepted offer.
         """
         offer_doc = frappe.get_doc("Offer Letter", offer_name)
         
-        # Security: Prevent duplicate payments
-        if offer_doc.status in ["Payment Completed", "Full Fee Paid"]:
-            throw(_("Payment has already been recorded for this offer ({0}).").format(offer_name))
-
-        assignment_name = frappe.db.get_value("Applicant Fee Assignment", 
-            {"offer_letter": offer_name, "status": "Assigned", "docstatus": ["!=", 2]}, "name", order_by="creation desc")
-        
+        assignment_name = FeeService._get_offer_active_assignment(offer_doc)
         if not assignment_name:
+            if offer_doc.status in ["Payment Completed", "Full Fee Paid"]:
+                throw(_("Payment has already been recorded for this offer ({0}).").format(offer_name))
             if offer_doc.status not in ["Accepted", "Confirmation Fee Paid"]:
                 throw(_("Offer must be 'Accepted' or 'Confirmation Fee Paid' before paying fees."))
             assignment_name = FeeService.create_fee_assignment_from_offer(offer_doc)
@@ -208,60 +584,16 @@ class FeeService:
             throw(_("Fee Assignment not found for offer {0}").format(offer_name))
 
         assignment = frappe.get_doc("Applicant Fee Assignment", assignment_name)
-        assignment.db_set("status", "Paid")
-        
-        from slcm.api.service.offer_service import OfferService
-        
-        is_confirmation = (assignment.fee_type == "Confirmation Fee")
-        if is_confirmation:
-            offer_to_save = frappe.get_doc("Offer Letter", offer_name)
-            offer_to_save.status = "Confirmation Fee Paid"
-            offer_to_save.save(ignore_permissions=True)
-            OfferService.update_applicant_status(assignment.applicant, status="Confirmation Fee Paid")
-            # Generate the next assignment for Full Fee
-            next_assignment = frappe.new_doc("Applicant Fee Assignment")
-            next_assignment.update(assignment.as_dict(
-                no_default_fields=True, 
-                no_child_table_fields=False
-            ))
-            next_assignment.fee_type = "Admission Fee"
-            next_assignment.confirmation_fee = assignment.confirmation_fee or assignment.total_amount
-            next_assignment.status = "Assigned"
-            
-            needs_accommodation = offer_doc.needs_accommodation == "Yes"
-            next_assignment.accommodation_fee = 1 if needs_accommodation else 0
-            
-            # Copy fee rows
-            next_assignment.fee_components = []
-            fee_data = FeeService._calculate_and_freeze_fees(offer_doc.fee_structure, is_foreign=frappe.db.get_value("Applicant", assignment.applicant, "foriegn_national") == "Yes")
-            for row in fee_data.get("components", []):
-                if (row.get("fee_component") or "").lower() == "scholarship":
-                    continue
-                
-                if not needs_accommodation:
-                    is_acc = frappe.db.get_value("Fee Component", row.get("fee_component"), "is_accommodation_fee")
-                    if is_acc:
-                        continue
-                        
-                next_assignment.append("fee_components", {
-                    "fee_component": row.get("fee_component"),
-                    "component_name": row.get("component_name"),
-                    "amount": row.get("amount"),
-                    "is_taxable": row.get("is_taxable"),
-                    "tax_rate": row.get("tax_rate"),
-                    "tax_amount": row.get("tax_amount"),
-                    "total_amount": row.get("total_amount")
-                })
-            next_assignment.insert(ignore_permissions=True)
-            next_assignment.submit()
-        else:
-            offer_to_save = frappe.get_doc("Offer Letter", offer_name)
-            offer_to_save.status = "Full Fee Paid"
-            offer_to_save.save(ignore_permissions=True)
-            OfferService.update_applicant_status(assignment.applicant, status="Full Fee Paid")
+        remaining = max(0.0, flt(assignment.final_payable_amount or assignment.total_amount) - flt(assignment.get("paid_amount") or 0))
+        pay_amount = flt(amount, 2) if (amount is not None and flt(amount) > 0) else remaining
+        if amount is not None and flt(amount) > remaining + 0.01:
+            throw(_("Payment amount ({0}) cannot exceed balance due ({1}).").format(pay_amount, remaining))
 
+        paid_now = FeeService._apply_offer_assignment_payment(
+            offer_doc, assignment, pay_amount, transaction_id=reference_number
+        )
 
-        # Generate Receipt
+        # Generate Receipt for the incremental payment
         return FeeService.generate_receipt(
             offer_doc, 
             reference_number or "N/A", 
@@ -270,7 +602,9 @@ class FeeService:
             cheque_number=cheque_number,
             cheque_date=cheque_date,
             upi_id=upi_id,
-            remarks=remarks
+            remarks=remarks,
+            amount_override=paid_now,
+            assignment_name=assignment.name,
         )
 
 
@@ -282,23 +616,24 @@ class FeeService:
         try:
             offer = frappe.get_doc("Offer Letter", offer_name)
             
-            # Validation
-            if not offer.payable_amount or flt(offer.payable_amount) <= 0:
-                frappe.throw(_("Payable amount must be greater than zero."))
-            
-            if offer.status == "Payment Completed":
-                frappe.throw(_("Payment has already been completed."))
+            if offer.status in ["Payment Completed", "Full Fee Paid"]:
+                # Allow checkout only if an active AFA still has a positive balance due (e.g. category revision).
+                if not FeeService._get_offer_active_assignment(offer):
+                    frappe.throw(_("Payment has already been completed."))
 
             actual_payable = get_offer_payable_amount(offer)
 
-            target_fee_type = "Confirmation Fee" if offer.status == "Accepted" else "Admission Fee"
-
-            # Fetch the specific Applicant Fee Assignment for this stage
-            afa = frappe.db.get_value(
-                "Applicant Fee Assignment",
-                {"offer_letter": offer.name, "fee_type": target_fee_type, "docstatus": ["!=", 2]},
-                ["name", "status", "creation"],
-                as_dict=True
+            # Fetch the active Applicant Fee Assignment for this stage (supports Assigned and Partially Paid)
+            afa_name = FeeService._get_offer_active_assignment(offer)
+            afa = (
+                frappe.db.get_value(
+                    "Applicant Fee Assignment",
+                    afa_name,
+                    ["name", "status", "creation", "fee_type", "final_payable_amount", "paid_amount", "outstanding_amount"],
+                    as_dict=True,
+                )
+                if afa_name
+                else None
             )
             if not afa:
                 frappe.throw(_("No pending fee assignment found for this offer. Payment has already been completed or the applicant has been converted."))
@@ -318,22 +653,24 @@ class FeeService:
                     "message": _("Fee fully covered by confirmation fee payment.")
                 }
 
-
-            # Block if a Payment Request for the CURRENT fee amount is already Paid (gateway truth)
-            # We filter by creation >= afa.creation to ignore PRs from previous fee stages
-            existing_paid_pr = frappe.db.get_value(
-                "SLCM Payment Request",
-                {
-                    "reference_doctype": "Offer Letter", 
-                    "reference_name": offer.name, 
-                    "status": "Paid",
-                    "amount": actual_payable,
-                    "creation": (">=", afa.creation)
-                },
-                "name",
-                order_by="creation desc"
+            # Block only if an unapplied Paid Payment Request already covers the remaining balance.
+            total_paid_prs = flt(
+                frappe.db.sql(
+                    """
+                    SELECT COALESCE(SUM(amount), 0)
+                    FROM `tabSLCM Payment Request`
+                    WHERE reference_doctype = 'Offer Letter'
+                      AND reference_name = %s
+                      AND status = 'Paid'
+                      AND docstatus != 2
+                      AND creation >= %s
+                    """,
+                    (offer.name, afa.creation),
+                )[0][0]
+                or 0,
+                2,
             )
-            if existing_paid_pr:
+            if flt(afa.paid_amount or 0) <= 0 and total_paid_prs >= actual_payable:
                 frappe.throw(_("Payment has already been completed for this offer. You cannot pay again."))
             
             if offer.status in ["Rejected", "Expired", "Withdrawn"]:
@@ -344,10 +681,10 @@ class FeeService:
 
             # Real-time Deadline Validation
             now_date = frappe.utils.nowdate()
-            if offer.status == "Accepted":
+            if afa.fee_type == "Confirmation Fee" and flt(afa.paid_amount or 0) <= 0:
                 if offer.confirmation_fee_deadline and frappe.utils.getdate(offer.confirmation_fee_deadline) < frappe.utils.getdate(now_date):
                     frappe.throw(_("Payment blocked: The Confirmation Fee deadline ({0}) has passed.").format(offer.confirmation_fee_deadline))
-            elif offer.status == "Confirmation Fee Paid":
+            elif afa.fee_type in ("Admission Fee", "Course Fee") and flt(afa.paid_amount or 0) <= 0:
                 if offer.payment_deadline and frappe.utils.getdate(offer.payment_deadline) < frappe.utils.getdate(now_date):
                     frappe.throw(_("Payment blocked: The Full Fee deadline ({0}) has passed.").format(offer.payment_deadline))
 
@@ -374,6 +711,7 @@ class FeeService:
                 {
                     "reference_doctype": "Offer Letter",
                     "reference_name": offer.name,
+                    "status": ["not in", ["Paid", "Cancelled"]],
                     "docstatus": ["!=", 2],
                     "creation": (">=", afa.creation)
                 },
@@ -416,84 +754,56 @@ class FeeService:
             raise
 
     @staticmethod
-    def complete_offer_payment(offer_doc, razorpay_payment_id, razorpay_order_id, gateway, response_data=None):
-        """Idempotently records payment for the offer letter fee."""
+    def complete_offer_payment(
+        offer_doc, razorpay_payment_id, razorpay_order_id, gateway, response_data=None, paid_amount=None
+    ):
+        """Idempotently records payment (full or incremental differential balance) for the offer letter fee."""
+        if razorpay_payment_id and frappe.db.exists(
+            "Applicant Payment Receipt",
+            {
+                "offer_letter": offer_doc.name,
+                "transaction_id": razorpay_payment_id,
+                "docstatus": ["<", 2],
+            },
+        ):
+            return
 
-        # Determine which fee was just paid by finding the pending assignment
-        assignment_name = frappe.db.get_value("Applicant Fee Assignment", 
-            {"offer_letter": offer_doc.name, "status": "Assigned", "docstatus": ["!=", 2]}, 
-            "name", order_by="creation desc")
-            
-        is_confirmation = False
+        # Determine which fee assignment is being paid
+        assignment_name = FeeService._get_offer_active_assignment(offer_doc)
+        paid_now = flt(paid_amount, 2) if flt(paid_amount) > 0 else None
+
         if assignment_name:
-            frappe.db.set_value("Applicant Fee Assignment", assignment_name, {
-                "status": "Paid",
-                "payment_date": frappe.utils.today(),
-                "transaction_id": razorpay_payment_id
-            })
-            fee_type = frappe.db.get_value("Applicant Fee Assignment", assignment_name, "fee_type")
-            is_confirmation = (fee_type == "Confirmation Fee")
-
-        from slcm.api.service.offer_service import OfferService
-        if is_confirmation:
-            offer_doc.status = "Confirmation Fee Paid"
-            offer_doc.confirmation_fee_paid_on = frappe.utils.today()
-            offer_doc.save(ignore_permissions=True)
-            OfferService.update_applicant_status(offer_doc.applicant, status="Confirmation Fee Paid")
-            
-            # Generate the next assignment for Full Fee
-            next_assignment = frappe.new_doc("Applicant Fee Assignment")
-            old_assignment = frappe.get_doc("Applicant Fee Assignment", assignment_name)
-            next_assignment.update(old_assignment.as_dict(
-                no_default_fields=True, 
-                no_child_table_fields=False
-            ))
-            next_assignment.fee_type = "Admission Fee"
-            next_assignment.confirmation_fee = old_assignment.confirmation_fee or old_assignment.total_amount
-            next_assignment.status = "Assigned"
-            
-            needs_accommodation = offer_doc.needs_accommodation == "Yes"
-            next_assignment.accommodation_fee = 1 if needs_accommodation else 0
-            
-            # Copy fee rows
-            next_assignment.fee_components = []
-            fee_data = FeeService._calculate_and_freeze_fees(offer_doc.fee_structure, is_foreign=frappe.db.get_value("Applicant", offer_doc.applicant, "foriegn_national") == "Yes")
-            for row in fee_data.get("components", []):
-                if (row.get("fee_component") or "").lower() == "scholarship":
-                    continue
-                    
-                if not needs_accommodation:
-                    is_acc = frappe.db.get_value("Fee Component", row.get("fee_component"), "is_accommodation_fee")
-                    if is_acc:
-                        continue
-                        
-                next_assignment.append("fee_components", {
-                    "fee_component": row.get("fee_component"),
-                    "component_name": row.get("component_name"),
-                    "amount": row.get("amount"),
-                    "is_taxable": row.get("is_taxable"),
-                    "tax_rate": row.get("tax_rate"),
-                    "tax_amount": row.get("tax_amount"),
-                    "total_amount": row.get("total_amount")
-                })
-            next_assignment.insert(ignore_permissions=True)
-            next_assignment.submit()
+            assignment = frappe.get_doc("Applicant Fee Assignment", assignment_name)
+            paid_now = FeeService._apply_offer_assignment_payment(
+                offer_doc,
+                assignment,
+                paid_now,
+                transaction_id=razorpay_payment_id,
+            )
         else:
+            from slcm.api.service.offer_service import OfferService
+
             offer_doc.status = "Full Fee Paid"
             offer_doc.full_fee_paid_on = frappe.utils.today()
             offer_doc.save(ignore_permissions=True)
             OfferService.update_applicant_status(offer_doc.applicant, status="Full Fee Paid")
-            
-        # 2. Update Payment Request
+
+        # Update Payment Request
         FeeService._update_payment_request(
             offer_doc, gateway, razorpay_order_id, "Paid", razorpay_payment_id,
             response_data=response_data or {"payment_id": razorpay_payment_id, "order_id": razorpay_order_id}
         )
-        
-        # 4. Generate Receipt (with safety)
+
+        # Generate Receipt (with safety)
         try:
-            FeeService.generate_receipt(offer_doc, razorpay_payment_id, "Online")
-        except Exception as e:
+            FeeService.generate_receipt(
+                offer_doc,
+                razorpay_payment_id,
+                "Online",
+                amount_override=paid_now,
+                assignment_name=assignment_name,
+            )
+        except Exception:
             frappe.log_error(frappe.get_traceback(), "Receipt Generation Failed during complete_offer_payment")
 
         try:
@@ -517,8 +827,8 @@ class FeeService:
             offer = frappe.get_doc("Offer Letter", offer_name)
             offer.reload()
 
-            # Step 3: already paid check
-            if offer.status == "Payment Completed":
+            # Step 3: already paid check (allow through if an active balance assignment remains)
+            if offer.status in ("Payment Completed", "Full Fee Paid") and not FeeService._get_offer_active_assignment(offer):
                 return {"status": "success"}
 
             gateway = _offer_payment_gateway(offer.fee_structure)
@@ -650,12 +960,14 @@ class FeeService:
                 frappe.throw(_("Your payment is being verified. Please wait a few moments and refresh the page."))
 
             # Step 7: mark paid
+            paid_rupees = flt(actual_amount) / 100.0 if actual_amount else flt(pr.get("grand_total") or pr.amount)
             FeeService.complete_offer_payment(
                 offer,
                 razorpay_payment_id,
                 razorpay_order_id,
                 gateway,
-                response_data=payment
+                response_data=payment,
+                paid_amount=paid_rupees,
             )
             
             frappe.db.commit()
@@ -722,36 +1034,44 @@ class FeeService:
     @staticmethod
     def generate_receipt(offer_doc, transaction_id, payment_mode, 
                         bank_name=None, cheque_number=None, cheque_date=None, 
-                        upi_id=None, remarks=None):
+                        upi_id=None, remarks=None, amount_override=None, assignment_name=None):
         """
-        Generates a Payment Receipt based on the current Offer and Fee Snapshot.
+        Generates a Payment Receipt for a full or incremental/differential offer payment.
         """
         try:
-            import json
-            existing = frappe.db.exists(
-                "Applicant Payment Receipt",
-                {
-                    "transaction_id": transaction_id,
-                }
-            )
-            if existing:
-                return existing
+            from frappe.utils import flt as _flt
 
-            # 1. Fetch the most recently paid assignment for this offer
-            assignment_name = frappe.db.get_value(
-                "Applicant Fee Assignment",
-                {"offer_letter": offer_doc.name, "status": "Paid", "docstatus": ["<", 2]},
-                "name",
-                order_by="modified desc"
-            )
-            
+            if transaction_id and transaction_id != "N/A":
+                existing = frappe.db.exists(
+                    "Applicant Payment Receipt",
+                    {
+                        "offer_letter": offer_doc.name,
+                        "transaction_id": transaction_id,
+                        "docstatus": ["<", 2],
+                    }
+                )
+                if existing:
+                    return existing
+
             if not assignment_name:
-                frappe.log_error("No Paid assignment found for receipt generation.", "Receipt Generation")
+                assignment_name = frappe.db.get_value(
+                    "Applicant Fee Assignment",
+                    {
+                        "offer_letter": offer_doc.name,
+                        "status": ["in", ["Paid", "Partially Paid"]],
+                        "docstatus": ["<", 2],
+                    },
+                    "name",
+                    order_by="modified desc",
+                )
+
+            if not assignment_name:
+                frappe.log_error("No Paid or Partially Paid assignment found for receipt generation.", "Receipt Generation")
                 return None
-                
+
             afa = frappe.get_doc("Applicant Fee Assignment", assignment_name)
 
-            # 2. Create Receipt
+            # Create Receipt
             receipt = frappe.new_doc("Applicant Payment Receipt")
             receipt.applicant = offer_doc.applicant
             receipt.offer_letter = offer_doc.name
@@ -764,7 +1084,6 @@ class FeeService:
             receipt.payment_date = frappe.utils.today()
             receipt.transaction_id = transaction_id
             receipt.payment_mode = payment_mode
-            receipt.total_amount = afa.total_amount
             receipt.currency = frappe.defaults.get_global_default("currency") or "INR"
 
             # Manual Details
@@ -773,35 +1092,73 @@ class FeeService:
             receipt.cheque_date = cheque_date
             receipt.upi_id = upi_id
             receipt.remarks = remarks
-            
+
             # Link to existing Payment Request if possible
-            pr = frappe.db.get_value("SLCM Payment Request", {"transaction_id": transaction_id}, "name")
-            if pr:
-                receipt.payment_reference = pr
+            if transaction_id and transaction_id != "N/A":
+                pr = frappe.db.get_value("SLCM Payment Request", {"transaction_id": transaction_id}, "name")
+                if pr:
+                    receipt.payment_reference = pr
 
-            # 3. Copy Components
-            from frappe.utils import flt as _flt
-            
-            # If scholarship is applied on the Applicant Fee Assignment
-            receipt.scholarship_applied = afa.scholarship_applied
-            receipt.scholarship_amount = _flt(afa.scholarship_amount)
+            full_net = _flt(afa.final_payable_amount) if afa.final_payable_amount else max(
+                0.0, _flt(afa.total_amount) - _flt(afa.scholarship_amount)
+            )
+            receipt_amount = _flt(amount_override, 2) if _flt(amount_override) > 0 else full_net
+            is_differential = _flt(amount_override) > 0 and abs(receipt_amount - full_net) > 0.01
 
-            if afa.fee_type == "Confirmation Fee":
-                receipt.confirmation_fee = afa.confirmation_fee or afa.total_amount
+            if is_differential:
+                receipt.total_amount = receipt_amount
+                receipt.scholarship_applied = 0
+                receipt.scholarship_amount = 0
+                receipt.net_amount = receipt_amount
+                if afa.fee_type == "Confirmation Fee":
+                    receipt.confirmation_fee = receipt_amount
+                else:
+                    comps = afa.get("fee_components", [])
+                    comp_sum = sum(_flt(c.total_amount or c.amount) for c in comps)
+                    if comps and comp_sum > 0:
+                        allocated = 0.0
+                        for idx, comp in enumerate(comps):
+                            is_last = idx == len(comps) - 1
+                            ratio = _flt(comp.total_amount or comp.amount) / comp_sum
+                            part = _flt(receipt_amount - allocated, 2) if is_last else _flt(receipt_amount * ratio, 2)
+                            allocated += part
+                            receipt.append("fee_components", {
+                                "fee_component": comp.fee_component,
+                                "component_name": comp.component_name,
+                                "amount": part,
+                                "is_taxable": 0,
+                                "tax_rate": 0,
+                                "tax_amount": 0,
+                                "total_amount": part,
+                            })
+                    else:
+                        receipt.append("fee_components", {
+                            "fee_component": afa.fee_type or "Admission Fee",
+                            "component_name": f"{afa.fee_type or 'Admission Fee'} (Differential)",
+                            "amount": receipt_amount,
+                            "is_taxable": 0,
+                            "tax_rate": 0,
+                            "tax_amount": 0,
+                            "total_amount": receipt_amount,
+                        })
             else:
-                for comp in afa.get("fee_components", []):
-                    receipt.append("fee_components", {
-                        "fee_component": comp.fee_component,
-                        "component_name": comp.component_name,
-                        "amount": comp.amount,
-                        "is_taxable": comp.is_taxable,
-                        "tax_rate": comp.tax_rate,
-                        "tax_amount": comp.tax_amount,
-                        "total_amount": comp.total_amount
-                    })
-
-            # Ensure header amounts reflect the breakdown
-            receipt.net_amount = _flt(afa.final_payable_amount) if afa.final_payable_amount else receipt.total_amount - receipt.scholarship_amount
+                receipt.total_amount = afa.total_amount
+                receipt.scholarship_applied = afa.scholarship_applied
+                receipt.scholarship_amount = _flt(afa.scholarship_amount)
+                if afa.fee_type == "Confirmation Fee":
+                    receipt.confirmation_fee = afa.confirmation_fee or afa.total_amount
+                else:
+                    for comp in afa.get("fee_components", []):
+                        receipt.append("fee_components", {
+                            "fee_component": comp.fee_component,
+                            "component_name": comp.component_name,
+                            "amount": comp.amount,
+                            "is_taxable": comp.is_taxable,
+                            "tax_rate": comp.tax_rate,
+                            "tax_amount": comp.tax_amount,
+                            "total_amount": comp.total_amount,
+                        })
+                receipt.net_amount = full_net
 
             tpl = FeeService._resolve_payment_receipt_print_format(
                 offer_doc.applicant, getattr(offer_doc, "campus", None), afa.fee_type, offer_doc.name
@@ -810,9 +1167,9 @@ class FeeService:
                 receipt.payment_receipt_template = tpl
 
             receipt.insert(ignore_permissions=True)
-            
+
             return receipt.name
-        except Exception as e:
+        except Exception:
             frappe.log_error(frappe.get_traceback(), "Receipt Generation Failed")
             return None
 
@@ -860,14 +1217,25 @@ class FeeService:
         Creates or updates a Payment Request doc to store gateway response.
         We find by order_id (transaction_id) to allow multiple attempts per offer.
         """
-        # Try to find an existing payment request for this offer first
-        target_fee_type = "Confirmation Fee" if offer.status == "Accepted" else "Admission Fee"
-        afa = frappe.db.get_value(
-            "Applicant Fee Assignment",
-            {"offer_letter": offer.name, "fee_type": target_fee_type, "docstatus": ["!=", 2]},
-            ["creation"],
-            as_dict=True
-        )
+        # Try to find an existing active payment request for this offer's current assignment
+        active_afa_name = FeeService._get_offer_active_assignment(offer)
+        afa = None
+        if active_afa_name:
+            afa = frappe.db.get_value(
+                "Applicant Fee Assignment",
+                active_afa_name,
+                ["creation"],
+                as_dict=True,
+            )
+        else:
+            target_fee_type = "Confirmation Fee" if offer.status == "Accepted" else "Admission Fee"
+            afa = frappe.db.get_value(
+                "Applicant Fee Assignment",
+                {"offer_letter": offer.name, "fee_type": target_fee_type, "docstatus": ["!=", 2]},
+                ["creation"],
+                as_dict=True,
+                order_by="creation desc",
+            )
         
         filters = {
             "reference_doctype": "Offer Letter", 
@@ -1199,16 +1567,38 @@ class FeeService:
         pr_name = frappe.db.get_value("SLCM Payment Request", {
             "reference_doctype": "Applicant",
             "reference_name": applicant_doc.name,
-            "status": ["!=", "Cancelled"],
+            "status": ["not in", ["Paid", "Cancelled"]],
             "docstatus": ["!=", 2]
         }, "name", order_by="creation desc")
 
         if not pr_name and transaction_id:
-            pr_name = frappe.db.get_value("SLCM Payment Request", {"transaction_id": transaction_id}, "name")
+            pr_name = frappe.db.get_value(
+                "SLCM Payment Request",
+                {
+                    "reference_doctype": "Applicant",
+                    "reference_name": applicant_doc.name,
+                    "transaction_id": transaction_id,
+                    "docstatus": ["!=", 2],
+                },
+                "name",
+            )
         if not pr_name and transaction_id:
-            pr_name = frappe.db.get_value("SLCM Payment Request", {"razorpay_order_id": transaction_id}, "name")
+            pr_name = frappe.db.get_value(
+                "SLCM Payment Request",
+                {
+                    "reference_doctype": "Applicant",
+                    "reference_name": applicant_doc.name,
+                    "razorpay_order_id": transaction_id,
+                    "docstatus": ["!=", 2],
+                },
+                "name",
+            )
 
-        amount = flt(applicant_doc.application_fee_amount)
+        from slcm.api.service.application_fee_service import get_application_fee_paid_amount
+
+        total_fee = flt(applicant_doc.application_fee_amount)
+        paid_so_far = get_application_fee_paid_amount(applicant_doc.name)
+        amount = max(0.0, flt(total_fee - paid_so_far, 2)) if paid_so_far > 0 else total_fee
         email_to = applicant_doc.email
 
         if pr_name:
@@ -1312,23 +1702,25 @@ class FeeService:
 
     @staticmethod
     def create_application_fee_razorpay_order(applicant_name):
-        """Creates Razorpay order for application fee payment."""
+        """Creates Razorpay order for full or remaining differential application fee payment."""
         try:
-            from slcm.api.service.application_fee_service import sync_application_fee_assignment_for_applicant
+            from slcm.api.service.application_fee_service import (
+                get_application_fee_paid_amount,
+                sync_application_fee_assignment_for_applicant,
+            )
             applicant = frappe.get_doc("Applicant", applicant_name)
-            if applicant.application_fee_status == "Paid":
-                frappe.throw(_("Application fee has already been paid."))
             if applicant.application_fee_status == "Waived":
                 frappe.throw(_("Application fee has been waived."))
 
-            # Never take money for an application that can't be submitted afterwards.
-            from slcm.admission.doctype.applicant.applicant import (
-                format_missing_mandatory_message,
-                get_missing_mandatory_fields,
-            )
-            missing = get_missing_mandatory_fields(applicant)
-            if missing:
-                frappe.throw(format_missing_mandatory_message(missing), title=_("Mandatory Fields Missing"))
+            # Never take money for an application that can't be submitted afterwards (unless already submitted).
+            if (applicant.status or "Draft") == "Draft":
+                from slcm.admission.doctype.applicant.applicant import (
+                    format_missing_mandatory_message,
+                    get_missing_mandatory_fields,
+                )
+                missing = get_missing_mandatory_fields(applicant)
+                if missing:
+                    frappe.throw(format_missing_mandatory_message(missing), title=_("Mandatory Fields Missing"))
 
             fee_amount = flt(applicant.application_fee_amount)
             if fee_amount <= 0:
@@ -1345,11 +1737,16 @@ class FeeService:
                 if fee_amount > 0:
                     frappe.db.set_value("Applicant", applicant_name, "application_fee_amount", fee_amount)
                     applicant.application_fee_amount = fee_amount
-            
+
             if fee_amount <= 0:
                 frappe.throw(_("Application fee amount is zero. No payment required."))
 
-            actual_payable = fee_amount
+            paid_so_far = get_application_fee_paid_amount(applicant_name)
+            actual_payable = max(0.0, flt(fee_amount - paid_so_far, 2))
+            if applicant.application_fee_status == "Paid" and actual_payable <= 0:
+                frappe.throw(_("Application fee has already been paid."))
+            if actual_payable <= 0:
+                frappe.throw(_("No remaining application fee balance due."))
 
             from slcm.api.service.application_fee_service import get_payment_gateway_for_application_fee
             gateway = (
@@ -1361,7 +1758,7 @@ class FeeService:
             try:
                 from payments.utils import get_payment_gateway_controller
                 controller = get_payment_gateway_controller(gateway)
-            except ImportError as e:
+            except ImportError:
                 frappe.log_error(frappe.get_traceback(), "Application Fee Order Creation Failed")
                 frappe.throw(_("Payment gateway is not available. Please install the Payments app and configure a Payment Gateway (e.g. Razorpay)."))
             if not controller:
@@ -1375,7 +1772,7 @@ class FeeService:
 
             payment_details = {
                 "amount": actual_payable,
-                "title": _("Application Fee"),
+                "title": _("Application Fee (Balance)") if paid_so_far > 0 else _("Application Fee"),
                 "description": _("Application Fee for {0}").format(applicant.program or ""),
                 "reference_doctype": "Applicant",
                 "reference_docname": applicant_name,
@@ -1390,19 +1787,15 @@ class FeeService:
                 {
                     "reference_doctype": "Applicant",
                     "reference_name": applicant_name,
+                    "status": ["not in", ["Paid", "Cancelled"]],
                     "docstatus": ["!=", 2],
                 },
                 "name",
+                order_by="creation desc",
             )
             pr = frappe.get_doc("SLCM Payment Request", pr_name) if pr_name else None
             if pr:
                 pr_status = (pr.status or "").strip()
-                if pr_status == "Paid":
-                    if applicant.application_fee_status != "Paid":
-                        frappe.db.set_value("Applicant", applicant_name, "application_fee_status", "Paid")
-                        sync_application_fee_assignment_for_applicant(applicant_name)
-                        frappe.db.commit()
-                    return {"already_paid": True}
                 if pr_status == "Failed" or flt(pr.amount) != actual_payable:
                     cancel_payment_request_for_retry(pr)
                     pr = None
@@ -1426,7 +1819,16 @@ class FeeService:
             FeeService._update_payment_request_for_applicant(
                 applicant, gateway, order_id, "Requested", response_data=order
             )
-            frappe.db.set_value("Applicant", applicant_name, "application_fee_status", "Requested")
+            next_status = "Partially Paid" if paid_so_far > 0 else "Requested"
+            frappe.db.set_value(
+                "Applicant",
+                applicant_name,
+                {
+                    "application_fee_status": next_status,
+                    "application_fee_paid": paid_so_far,
+                    "application_fee_balance": actual_payable,
+                },
+            )
             frappe.db.commit()
             sync_application_fee_assignment_for_applicant(applicant_name)
             frappe.db.commit()
@@ -1436,31 +1838,52 @@ class FeeService:
                 "key_id": controller.api_key,
                 "amount": order.get("amount"),
                 "currency": order.get("currency"),
-                "gateway": gateway
+                "gateway": gateway,
+                "payable_amount": actual_payable,
             }
         except frappe.ValidationError:
             # Expected refusals (already paid, missing mandatory fields, ...) — shown to the user, not logged
             raise
-        except Exception as e:
+        except Exception:
             frappe.log_error(frappe.get_traceback(), "Application Fee Order Creation Failed")
             raise
 
     @staticmethod
-    def complete_application_fee_payment(applicant_doc, razorpay_payment_id, razorpay_order_id, gateway, response_data=None):
-        """Idempotently records payment for applicant's application fee and links/syncs everything."""
+    def complete_application_fee_payment(
+        applicant_doc, razorpay_payment_id, razorpay_order_id, gateway, response_data=None, paid_amount=None
+    ):
+        """Idempotently records payment (full or differential balance) for applicant's application fee."""
         frappe.db.sql(
             "SELECT name FROM `tabApplicant` WHERE name = %s FOR UPDATE",
             applicant_doc.name,
         )
         from slcm.admission.web_form.applicant_form.applicant_form import finalize_paid_application
+        from slcm.api.service.application_fee_service import (
+            get_application_fee_paid_amount,
+            sync_application_fee_assignment_for_applicant,
+        )
 
-        if frappe.db.get_value("Applicant", applicant_doc.name, "application_fee_status") == "Paid":
-            FeeService._generate_application_fee_receipt(applicant_doc, razorpay_payment_id, "Online")
+        already_recorded = bool(
+            razorpay_payment_id
+            and frappe.db.exists(
+                "Applicant Payment Receipt",
+                {
+                    "applicant": applicant_doc.name,
+                    "transaction_id": razorpay_payment_id,
+                    "docstatus": ["<", 2],
+                },
+            )
+        )
+        if already_recorded:
             # finalize_paid_application rolls back on a failed check; keep the receipt safe
             frappe.db.commit()  # nosemgrep
-            # An earlier attempt may have recorded the payment but not moved the status on
-            finalize_paid_application(applicant_doc.name, from_payment=True)
+            if (frappe.db.get_value("Applicant", applicant_doc.name, "status") or "Draft") == "Draft":
+                finalize_paid_application(applicant_doc.name, from_payment=True)
             return
+
+        total_fee = flt(frappe.db.get_value("Applicant", applicant_doc.name, "application_fee_amount") or 0)
+        prev_paid = get_application_fee_paid_amount(applicant_doc.name)
+        paid_now = flt(paid_amount, 2) if flt(paid_amount) > 0 else max(0.0, flt(total_fee - prev_paid, 2))
 
         FeeService._update_payment_request_for_applicant(
             applicant_doc, gateway, razorpay_order_id, "Paid",
@@ -1468,17 +1891,37 @@ class FeeService:
             response_data=response_data or {"payment_id": razorpay_payment_id, "order_id": razorpay_order_id}
         )
 
-        frappe.db.set_value("Applicant", applicant_doc.name, "application_fee_status", "Paid")
-        FeeService._generate_application_fee_receipt(applicant_doc, razorpay_payment_id, "Online")
+        receipt_name = FeeService._generate_application_fee_receipt(
+            applicant_doc, razorpay_payment_id, "Online", amount_override=paid_now
+        )
 
-        from slcm.api.service.application_fee_service import sync_application_fee_assignment_for_applicant
+        total_paid = get_application_fee_paid_amount(applicant_doc.name)
+        if not receipt_name:
+            total_paid = flt(prev_paid + paid_now, 2)
+        balance = max(0.0, flt(total_fee - total_paid, 2))
+        new_fee_status = "Paid" if balance <= 0 else "Partially Paid"
+
+        frappe.db.set_value(
+            "Applicant",
+            applicant_doc.name,
+            {
+                "application_fee_status": new_fee_status,
+                "application_fee_paid": total_paid,
+                "application_fee_balance": balance,
+            },
+        )
+
         assignment_name = sync_application_fee_assignment_for_applicant(applicant_doc.name)
         if assignment_name:
             frappe.db.set_value("Applicant Fee Assignment", assignment_name, "transaction_id", razorpay_payment_id)
+        from slcm.api.service.application_fee_refund_service import refund_application_fee_surplus
+
+        refund_application_fee_surplus(applicant_doc.name, razorpay_payment_id)
 
         # Keep the payment records even if the status change below fails its checks and rolls back
         frappe.db.commit()  # nosemgrep
-        finalize_paid_application(applicant_doc.name, from_payment=True)
+        if balance <= 0 and (frappe.db.get_value("Applicant", applicant_doc.name, "status") or "Draft") in ("Draft", "Submitted"):
+            finalize_paid_application(applicant_doc.name, from_payment=True)
         applicant_doc.reload()
 
     @staticmethod
@@ -1495,8 +1938,11 @@ class FeeService:
             applicant = frappe.get_doc("Applicant", applicant_name)
             applicant.reload()
 
-            # Step 3: already paid check
-            if applicant.application_fee_status == "Paid":
+            # Step 3: already paid check (allow through if balance remains)
+            from slcm.api.service.application_fee_service import get_application_fee_paid_amount
+
+            remaining_balance = max(0.0, flt(applicant.application_fee_amount) - get_application_fee_paid_amount(applicant_name))
+            if applicant.application_fee_status == "Paid" and remaining_balance <= 0:
                 return {"status": "success"}
 
             # Use gateway from Payment Request (created with order), else from Programme Reservation Policy, else default
@@ -1634,12 +2080,14 @@ class FeeService:
                 frappe.throw(_("Payment is not captured"))
 
             # Step 7: mark paid
+            paid_rupees = flt(actual_amount) / 100.0 if actual_amount else flt(pr.get("grand_total") or pr.amount)
             FeeService.complete_application_fee_payment(
                 applicant,
                 razorpay_payment_id,
                 razorpay_order_id,
                 gateway,
-                response_data=payment
+                response_data=payment,
+                paid_amount=paid_rupees,
             )
 
             return {"status": "success"}
@@ -1653,10 +2101,18 @@ class FeeService:
 
     @staticmethod
     def _generate_application_fee_receipt(applicant_doc, transaction_id, payment_mode,
-            bank_name=None, cheque_number=None, cheque_date=None, upi_id=None, remarks=None):
-        """Generates Applicant Payment Receipt for application fee."""
+            bank_name=None, cheque_number=None, cheque_date=None, upi_id=None, remarks=None,
+            amount_override=None):
+        """Generates Applicant Payment Receipt for full or differential application fee."""
         try:
-            if transaction_id:
+            from slcm.api.service.application_fee_service import (
+                _get_applicant_category,
+                get_application_fee_for_category,
+                get_application_fee_paid_amount,
+                sync_application_fee_assignment_for_applicant,
+            )
+
+            if transaction_id and transaction_id != "N/A":
                 existing = frappe.db.exists(
                     "Applicant Payment Receipt",
                     {
@@ -1664,23 +2120,10 @@ class FeeService:
                         "transaction_id": transaction_id,
                         "docstatus": ["<", 2],
                     },
-                    "name",
                 )
                 if existing:
                     return existing
 
-            existing = frappe.db.sql(
-                """
-                SELECT name FROM `tabApplicant Payment Receipt`
-                WHERE applicant = %s AND IFNULL(offer_letter, '') = ''
-                ORDER BY creation DESC LIMIT 1
-                """,
-                applicant_doc.name,
-            )
-            if existing:
-                return existing[0][0]
-
-            from slcm.api.service.application_fee_service import get_application_fee_for_category, _get_applicant_category
             category = _get_applicant_category(applicant_doc.name)
             is_foreign = (getattr(applicant_doc, "foriegn_national", "") or "").strip() == "Yes"
             fee_amount = flt(
@@ -1695,15 +2138,21 @@ class FeeService:
             if fee_amount <= 0:
                 fee_amount = flt(applicant_doc.application_fee_amount or 0)
 
+            if flt(amount_override) > 0:
+                receipt_amount = flt(amount_override, 2)
+            else:
+                paid_so_far = get_application_fee_paid_amount(applicant_doc.name)
+                remaining = max(0.0, flt(fee_amount - paid_so_far, 2))
+                receipt_amount = remaining if (paid_so_far > 0 and remaining > 0) else fee_amount
+
             receipt = frappe.new_doc("Applicant Payment Receipt")
             receipt.applicant = applicant_doc.name
             receipt.fee_type = "Application Fee"
-            
-            from slcm.api.service.application_fee_service import sync_application_fee_assignment_for_applicant
+
             assignment_name = sync_application_fee_assignment_for_applicant(applicant_doc.name)
             if assignment_name:
                 receipt.assignment = assignment_name
-                
+
             receipt.program = applicant_doc.program
             receipt.academic_year = getattr(applicant_doc, "academic_year", None) or None
             tpl = get_payment_receipt_template_for_policy(
@@ -1714,8 +2163,8 @@ class FeeService:
             receipt.payment_date = frappe.utils.today()
             receipt.transaction_id = transaction_id
             receipt.payment_mode = payment_mode
-            receipt.total_amount = flt(fee_amount)
-            receipt.net_amount = flt(fee_amount)
+            receipt.total_amount = flt(receipt_amount)
+            receipt.net_amount = flt(receipt_amount)
             receipt.currency = frappe.defaults.get_global_default("currency") or "INR"
             receipt.bank_name = bank_name
             receipt.cheque_number = cheque_number
@@ -1723,7 +2172,9 @@ class FeeService:
             receipt.upi_id = upi_id
             receipt.remarks = remarks
 
-            pr = frappe.db.get_value("SLCM Payment Request", {"transaction_id": transaction_id}, "name")
+            pr = None
+            if transaction_id and transaction_id != "N/A":
+                pr = frappe.db.get_value("SLCM Payment Request", {"transaction_id": transaction_id}, "name")
             if not pr:
                 pr = frappe.db.get_value(
                     "SLCM Payment Request",
@@ -1738,20 +2189,20 @@ class FeeService:
             if pr:
                 if frappe.db.get_value("SLCM Payment Request", pr, "docstatus") != 2:
                     receipt.payment_reference = pr
-                
+
             receipt.append("fee_components", {
                 "fee_component": "Application Fee",
                 "component_name": "Application Fee",
-                "amount": fee_amount,
+                "amount": receipt_amount,
                 "is_taxable": 0,
                 "tax_rate": 0,
                 "tax_amount": 0,
-                "total_amount": fee_amount
+                "total_amount": receipt_amount
             })
 
             receipt.insert(ignore_permissions=True)
             return receipt.name
-        except Exception as e:
+        except Exception:
             frappe.log_error(frappe.get_traceback(), "Application Fee Receipt Generation Failed")
             return None
 
@@ -1759,7 +2210,7 @@ class FeeService:
     def sync_application_fee_after_gateway_capture(pr_name):
         """
         Razorpay webhook marks Payment Request Paid before client verify runs.
-        For application fee (reference Applicant), set applicant paid and create receipt. Idempotent.
+        For application fee (reference Applicant), set applicant paid/partial and create incremental receipt. Idempotent.
         """
         if not pr_name:
             return
@@ -1769,46 +2220,99 @@ class FeeService:
         if (pr.status or "").strip() != "Paid":
             return
         applicant_name = pr.reference_name
-        dup = frappe.db.sql(
-            """
-            SELECT name FROM `tabApplicant Payment Receipt`
-            WHERE applicant = %s AND IFNULL(offer_letter, '') = ''
-            LIMIT 1
-            """,
-            applicant_name,
-        )
-        if dup:
-            return
-        applicant = frappe.get_doc("Applicant", applicant_name)
-        if (applicant.application_fee_status or "").strip() != "Paid":
-            frappe.db.set_value("Applicant", applicant_name, "application_fee_status", "Paid")
         pay_ref = (getattr(pr, "razorpay_payment_id", None) or pr.transaction_id or "").strip() or pr.name
-        FeeService._generate_application_fee_receipt(applicant, pay_ref, "Online")
-        from slcm.api.service.application_fee_service import sync_application_fee_assignment_for_applicant
+        if frappe.db.exists(
+            "Applicant Payment Receipt",
+            {"applicant": applicant_name, "transaction_id": pay_ref, "docstatus": ["<", 2]},
+        ):
+            return
+
+        applicant = frappe.get_doc("Applicant", applicant_name)
+        paid_now = flt(pr.get("grand_total") or pr.amount or 0, 2) or None
+        receipt_name = FeeService._generate_application_fee_receipt(
+            applicant, pay_ref, "Online", amount_override=paid_now
+        )
+
+        from slcm.api.service.application_fee_service import (
+            get_application_fee_paid_amount,
+            sync_application_fee_assignment_for_applicant,
+        )
+        total_fee = flt(applicant.application_fee_amount or 0)
+        total_paid = get_application_fee_paid_amount(applicant_name)
+        if not receipt_name and paid_now:
+            total_paid = flt(total_paid + paid_now, 2)
+        balance = max(0.0, flt(total_fee - total_paid, 2))
+        new_status = "Paid" if balance <= 0 else "Partially Paid"
+        frappe.db.set_value(
+            "Applicant",
+            applicant_name,
+            {
+                "application_fee_status": new_status,
+                "application_fee_paid": total_paid,
+                "application_fee_balance": balance,
+            },
+        )
         sync_application_fee_assignment_for_applicant(applicant_name)
+        from slcm.api.service.application_fee_refund_service import refund_application_fee_surplus
+
+        refund_application_fee_surplus(applicant_name, pay_ref)
 
     @staticmethod
     def process_application_fee_payment(applicant_name, payment_mode="Cash", reference_number=None,
-            bank_name=None, cheque_number=None, cheque_date=None, upi_id=None, remarks=None):
-        """Records offline/manual application fee payment."""
+            bank_name=None, cheque_number=None, cheque_date=None, upi_id=None, remarks=None, amount=None):
+        """Records offline/manual full or differential balance application fee payment."""
+        from slcm.api.service.application_fee_service import (
+            get_application_fee_paid_amount,
+            sync_application_fee_assignment_for_applicant,
+        )
+
         applicant = frappe.get_doc("Applicant", applicant_name)
-        if applicant.application_fee_status == "Paid":
+        total_fee = flt(applicant.application_fee_amount or 0)
+        paid_so_far = get_application_fee_paid_amount(applicant_name)
+        remaining = max(0.0, flt(total_fee - paid_so_far, 2))
+
+        if applicant.application_fee_status == "Paid" and remaining <= 0:
             frappe.throw(_("Application fee has already been paid."))
 
+        pay_amount = flt(amount, 2) if (amount is not None and flt(amount) > 0) else (remaining if paid_so_far > 0 else total_fee)
+        if paid_so_far > 0 and amount is not None and flt(amount) > remaining + 0.01:
+            frappe.throw(_("Payment amount ({0}) cannot exceed balance due ({1}).").format(pay_amount, remaining))
+        if pay_amount <= 0:
+            frappe.throw(_("No remaining application fee balance due."))
+
         gateway = "Manual Payment"
+        tx_ref = (reference_number or "").strip() or f"MAN-{applicant_name}-{frappe.generate_hash(length=6)}"
         FeeService._update_payment_request_for_applicant(
-            applicant, gateway, reference_number or "N/A", "Paid", payment_id=reference_number
+            applicant, gateway, tx_ref, "Paid", payment_id=reference_number or tx_ref
         )
-        frappe.db.set_value("Applicant", applicant_name, "application_fee_status", "Paid")
-        frappe.db.commit()
 
         out = FeeService._generate_application_fee_receipt(
-            applicant, reference_number or "N/A", payment_mode,
+            applicant, reference_number or tx_ref, payment_mode,
             bank_name=bank_name, cheque_number=cheque_number, cheque_date=cheque_date,
-            upi_id=upi_id, remarks=remarks
+            upi_id=upi_id, remarks=remarks, amount_override=pay_amount,
         )
-        from slcm.api.service.application_fee_service import sync_application_fee_assignment_for_applicant
+
+        total_paid = get_application_fee_paid_amount(applicant_name)
+        if not out:
+            total_paid = flt(paid_so_far + pay_amount, 2)
+        balance = max(0.0, flt(total_fee - total_paid, 2))
+        new_status = "Paid" if balance <= 0 else "Partially Paid"
+
+        frappe.db.set_value(
+            "Applicant",
+            applicant_name,
+            {
+                "application_fee_status": new_status,
+                "application_fee_paid": total_paid,
+                "application_fee_balance": balance,
+            },
+        )
+        frappe.db.commit()
+
         sync_application_fee_assignment_for_applicant(applicant_name)
+        from slcm.api.service.application_fee_refund_service import refund_application_fee_surplus
+
+        refund_application_fee_surplus(applicant_name, reference_number or tx_ref)
         frappe.db.commit()
         return out
 
@@ -1976,11 +2480,22 @@ def verify_offer_payment(razorpay_payment_id, razorpay_order_id, razorpay_signat
 @frappe.whitelist(methods=["POST"])
 def process_fee_payment(offer_name, payment_mode="Cash", reference_number=None,
                        bank_name=None, cheque_number=None, cheque_date=None,
-                       upi_id=None, remarks=None):
+                       upi_id=None, remarks=None, amount=None):
     require_desk_user()
     return FeeService.process_fee_payment(
         offer_name, payment_mode, reference_number,
-        bank_name, cheque_number, cheque_date, upi_id, remarks
+        bank_name, cheque_number, cheque_date, upi_id, remarks, amount=amount
+    )
+
+@frappe.whitelist(methods=["POST"])
+def recalculate_offer_fee_for_category(offer_name, new_category=None, new_fee_structure=None, reason="", target_fee_type=None):
+    require_desk_user()
+    return FeeService.recalculate_offer_fee_for_category(
+        offer_name,
+        new_category=new_category,
+        new_fee_structure=new_fee_structure,
+        reason=reason,
+        target_fee_type=target_fee_type,
     )
 @frappe.whitelist(methods=["POST"])
 def log_payment_failure(offer_name, order_id, error_data):
@@ -1999,11 +2514,11 @@ def verify_application_fee_payment(razorpay_payment_id, razorpay_order_id, razor
 
 @frappe.whitelist(methods=["POST"])
 def process_application_fee_payment(applicant_name, payment_mode="Cash", reference_number=None,
-        bank_name=None, cheque_number=None, cheque_date=None, upi_id=None, remarks=None):
+        bank_name=None, cheque_number=None, cheque_date=None, upi_id=None, remarks=None, amount=None):
     require_desk_user()
     return FeeService.process_application_fee_payment(
         applicant_name, payment_mode, reference_number,
-        bank_name, cheque_number, cheque_date, upi_id, remarks
+        bank_name, cheque_number, cheque_date, upi_id, remarks, amount=amount
     )
 
 @frappe.whitelist(methods=["POST"])
