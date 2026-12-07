@@ -87,7 +87,7 @@
                             <!-- SET PASSWORD Button -->
                             <p style="text-align: center; margin: 30px 0;">
                                 <a
-                                    href="{{ set_password_link }}"
+                                    href="{{ link or set_password_link }}"
                                     style="
                                         background-color: #920c24;
                                         color: #ffffff;
@@ -113,10 +113,10 @@
                             <!-- Plain text URL box -->
                             <div style="background-color: #f9f9f9; border-left: 3px solid #920c24; padding: 12px 16px; margin: 10px 0 24px; word-break: break-all;">
                                 <a
-                                    href="{{ set_password_link }}"
+                                    href="{{ link or set_password_link }}"
                                     style="color: #920c24; text-decoration: underline; font-family: 'Merriweather', serif; font-size: 13px;"
                                 >
-                                    {{ set_password_link }}
+                                    {{ link or set_password_link }}
                                 </a>
                             </div>
 

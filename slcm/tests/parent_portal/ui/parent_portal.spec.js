@@ -144,10 +144,14 @@ test.describe("Parent Portal pages", () => {
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 	});
 
-	test("attendance alerts open from the bell", async ({ page }) => {
+	test("the bell opens: live attendance alerts above the notifications", async ({ page }) => {
+		// The shared portal bell (src/shared/notifications): "Needs attention" lists the courses
+		// below the attendance threshold, "Latest" the stored notifications.
 		await page.goto("/parent-portal");
-		await page.getByRole("button", { name: /Attendance alerts/ }).click();
-		await expect(page.getByText(/Attendance alerts/).last()).toBeVisible();
+		await page.getByRole("button", { name: /^Notifications/ }).click();
+		const panel = page.getByRole("dialog", { name: /^Notifications/ });
+		await expect(panel.getByText("Latest", { exact: true })).toBeVisible();
+		await expect(panel.getByRole("link", { name: "View all notifications" })).toBeVisible();
 	});
 
 	test("Grades: filters, grade colours and the marks dialog", async ({ page }) => {

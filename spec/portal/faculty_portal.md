@@ -130,8 +130,12 @@ from 1024px the full sidebar (collapsible to icons, remembered per device). Card
 columns from the space available. Checked at 320, 360, 400, 768, 1024 and 1366px: no sideways scrolling
 and no clipped content on any page or dialog.
 
-Navbar bell: Faculty Announcements plus pending attendance and condonation requests; the sidebar's
-Attendance pill and the dashboard's Attendance Tasks use the same count.
+Navbar bell: the shared portal bell ([Portal notifications](../notifications/portal_notifications.md)):
+**Needs attention** lists pending attendance sessions and condonation requests (the sidebar's
+Attendance pill and the dashboard's Attendance Tasks use the same count); **Latest** the stored
+notifications (announcements, approval requests, admin messages), with *View all* at
+`/faculty-portal/notifications` and push settings at `/faculty-portal/notifications/settings`.
+Signing out unsubscribes this browser from push.
 
 ## Responsive layout
 
@@ -147,7 +151,7 @@ can't widen the page.
 ## Installable app (PWA)
 
 Same approach as the Parent Portal. `slcm/faculty_portal/pwa.py` serves the manifest and the service
-worker from the site root; **scope `/faculty`** covers `/faculty` (sign-in) and `/faculty-portal/...`.
+worker (the shared portal worker, `slcm/portal_pwa/service-worker.js`, which also receives push) from the site root; **scope `/faculty`** covers `/faculty` (sign-in) and `/faculty-portal/...`.
 The install popup shows on `/faculty` and inside the portal (not in an admin preview): one-click Install
 where the browser offers it, otherwise the steps (iPhone / iPad: Share → Add to Home Screen). "Not now"
 hides it for the visit; the account menu's **Install app** brings it back. The worker never caches

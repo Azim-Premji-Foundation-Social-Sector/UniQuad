@@ -15,6 +15,21 @@ const routes = [
 	{ path: "/faculty-portal/profile", name: "profile", component: () => import("../pages/Profile.vue"), meta: { title: "My Profile" } },
 	{ path: "/faculty-portal/settings", name: "settings", component: () => import("../pages/Settings.vue"), meta: { title: "Settings" } },
 	// Old links (/faculty-portal/index, the removed course-offerings page, a mistyped page) land on the home page
+	// Portal notifications (shared with the other portals: src/shared/notifications)
+	{
+		path: "/faculty-portal/notifications",
+		name: "notifications",
+		component: () => import("../../shared/notifications/NotificationCentre.vue"),
+		props: { portal: "faculty", settingsRoute: { name: "notification-settings" } },
+		meta: { title: "Notifications" },
+	},
+	{
+		path: "/faculty-portal/notifications/settings",
+		name: "notification-settings",
+		component: () => import("../../shared/notifications/NotificationSettingsPage.vue"),
+		props: () => ({ portal: "faculty", user: session.user.email, appName: "Faculty Portal", centreRoute: { name: "notifications" } }),
+		meta: { title: "Notification settings" },
+	},
 	{ path: "/faculty-portal/course-offerings", redirect: (to) => ({ name: "my-classes", query: to.query }) },
 	{ path: "/faculty-portal/:rest(.*)*", redirect: () => ({ name: "dashboard" }) },
 ];

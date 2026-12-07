@@ -191,3 +191,10 @@
 .slcm-fui .pp-fade {
 	animation: pp-fade-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* Portal notifications (src/shared/notifications) take the portal's accent colour */
+.slcm-fui.pp-app {
+	--nt-accent: var(--pp-accent);
+	--nt-accent-soft: var(--pp-accent-soft);
+	--nt-on-accent: var(--pp-on-accent);
+}

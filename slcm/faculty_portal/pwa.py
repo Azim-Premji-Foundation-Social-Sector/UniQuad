@@ -3,7 +3,7 @@
 Two root-level files, served by FacultyPortalPWAPage (hooks.page_renderer):
 
 	/faculty-portal.webmanifest  the web app manifest, named and coloured from Faculty Portal Settings
-	/faculty-portal-sw.js        the service worker (service-worker.js beside this file)
+	/faculty-portal-sw.js        the service worker (slcm/portal_pwa/service-worker.js, shared)
 
 The app's scope is "/faculty": that prefix covers both /faculty (the sign-in page on the Faculty &
 Student tab, where the install popup first shows, and the app's start page) and /faculty-portal/...
@@ -12,7 +12,6 @@ path matches the "/faculty-portal/<path:app_path>" route rule, so they reach thi
 """
 
 import re
-from pathlib import Path
 
 import frappe
 from frappe.utils import get_url
@@ -20,7 +19,6 @@ from frappe.website.page_renderers.base_renderer import BaseRenderer
 
 MANIFEST_PATH = "faculty-portal.webmanifest"
 SW_PATH = "faculty-portal-sw.js"
-SW_FILE = Path(__file__).with_name("service-worker.js")
 
 APP_SCOPE = "/faculty"
 START_URL = "/faculty"
@@ -100,7 +98,10 @@ class FacultyPortalPWAPage(BaseRenderer):
 	def render(self):
 		if self.path == SW_PATH:
 			# no-cache: the browser revalidates the worker on every visit
-			return self.build_response(SW_FILE.read_text(), headers={"Cache-Control": "no-cache"})
+			from slcm.portal_pwa import render_service_worker
+
+			source = render_service_worker("faculty", APP_SCOPE, "/faculty-portal", ICON_DIR, app_names()[1], theme_color())
+			return self.build_response(source, headers={"Cache-Control": "no-cache"})
 		return self.build_response(
 			frappe.as_json(build_manifest(), indent=None), headers={"Cache-Control": "public, max-age=600"}
 		)

@@ -7,6 +7,7 @@ import { session } from "./stores/session";
 import { applyTheme } from "./utils/theme";
 import { configurePWA } from "../shared/pwa";
 import "./index.css";
+import "../shared/notifications/notifications.css";
 
 configurePWA("faculty");
 applyTheme(session.settings);

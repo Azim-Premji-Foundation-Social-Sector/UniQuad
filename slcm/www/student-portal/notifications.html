@@ -120,6 +120,11 @@
   <p class="sp-page-sub">Announcements, assessment schedules, grades and updates on your requests</p>
 </div>
 
+{# Push notifications on this device (frontend/src/student_notifications, a scoped frappe-ui app) #}
+{% if push_assets %}
+<div id="sp-push-settings" class="fade-in" style="margin-bottom:20px;" data-user="{{ frappe.session.user | e }}"><div class="slcm-fui sn-app"></div></div>
+{% endif %}
+
 {% if portal_error %}
 <div class="sp-info-box fade-in" style="background:var(--sp-warning-bg);border-color:var(--sp-warning);margin-bottom:20px;">
   <span class="sp-ms">warning</span>
@@ -171,6 +176,7 @@
     <div class="nt-list">
       {% for n in g.entries %}
       <a href="{{ n.link or '#' }}" class="nt-item" data-id="{{ (n.id or (n.type ~ ':' ~ n.title)) | e }}"
+         data-log="{{ (n.log or '') | e }}" data-read="{{ '1' if n.read else '0' }}"
          data-category="{{ n.category | e }}" data-q="{{ (n.title ~ ' ' ~ (n.subtitle or '') ~ ' ' ~ n.category) | lower | e }}">
         <div class="nt-icon{{ ' is-urgent' if n.priority == 'Urgent' }}"><span class="sp-ms" aria-hidden="true">{{ n.icon or 'notifications' }}</span></div>
         <div class="nt-body">
@@ -201,6 +207,10 @@
 {% endblock %}
 
 {% block extra_js %}
+{% if push_assets %}
+{% for href in push_assets.css %}<link rel="stylesheet" href="{{ href }}">{% endfor %}
+<script type="module" src="{{ push_assets.js }}"></script>
+{% endif %}
 <script>
 (function () {
   var feed = document.getElementById('nt-feed');
@@ -214,7 +224,11 @@
   var markAll = document.getElementById('nt-mark-all');
   var filter = '';
 
-  function isRead(el) { return store ? store.has(el.dataset.id) : false; }
+  function isRead(el) {
+    /* Stored notifications (data-log) keep their read state on the server */
+    if (el.dataset.log && el.dataset.read === '1') return true;
+    return store ? store.has(el.dataset.id) : false;
+  }
 
   function paintRead() {
     var unread = 0;
@@ -231,7 +245,7 @@
         ? '<strong>' + unread + '</strong> unread of ' + items.length
         : 'All ' + items.length + ' read';
     }
-    if (markAll) markAll.disabled = unread === 0 || !store;
+    if (markAll) markAll.disabled = unread === 0;
     if (window.spRefreshNotifBadge) window.spRefreshNotifBadge();
   }
 
@@ -274,8 +288,9 @@
   });
 
   if (markAll) markAll.addEventListener('click', function () {
-    if (!store) return;
-    store.add(items.map(function (el) { return el.dataset.id; }));
+    if (store) store.add(items.map(function (el) { return el.dataset.id; }));
+    items.forEach(function (el) { if (el.dataset.log) el.dataset.read = '1'; });
+    if (window.spPortalNotify) window.spPortalNotify('mark_all_read').catch(function () {});
     paintRead(); apply();
   });
 

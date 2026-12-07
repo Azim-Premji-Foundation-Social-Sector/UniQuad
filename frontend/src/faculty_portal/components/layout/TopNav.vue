@@ -34,7 +34,13 @@
 			>
 				<span :class="[isDark ? 'lucide-sun' : 'lucide-moon', 'size-5']" aria-hidden="true" />
 			</button>
-			<NotificationsMenu />
+			<NotificationBell
+				portal="faculty"
+				:attention="attention"
+				:centre-route="{ name: 'notifications' }"
+				:settings-route="{ name: 'notification-settings' }"
+				trigger-class="text-fp-nav-text hover:bg-fp-nav-hover"
+			/>
 			<Dropdown :options="accountOptions" side="bottom" align="end">
 				<button
 					type="button"
@@ -50,10 +56,11 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Dropdown } from "frappe-ui";
-import NotificationsMenu from "./NotificationsMenu.vue";
+import NotificationBell from "../../../shared/notifications/NotificationBell.vue";
+import { loadNotifications } from "../../composables/useNotifications";
 import { session } from "../../stores/session";
 import { firstSection } from "../../router";
 import { confirmSignOut } from "../../composables/useSignOut";
@@ -116,4 +123,19 @@ const accountOptions = computed(() => [
 		],
 	},
 ]);
+
+// "Needs attention" in the bell: pending attendance and condonation requests, worked out live.
+// (Announcements arrive as stored notifications now, so they aren't repeated here.)
+onMounted(() => setTimeout(loadNotifications, 500));
+const attention = computed(() =>
+	(session.notifications.items || [])
+		.filter((x) => x.type !== "announcement")
+		.map((x) => ({
+			title: x.title,
+			subtitle: x.subtitle,
+			icon: x.icon,
+			tone: x.priority === "Urgent" ? "danger" : x.priority === "Important" ? "warning" : "info",
+			to: x.to,
+		})),
+);
 </script>
