@@ -277,12 +277,14 @@ def get_data(filters: dict) -> tuple[list[dict], list[dict]]:
 				idx += 1
 			fieldname = f"{fieldname}_{idx}"
 		used_fieldnames.add(fieldname)
-		program_fields.append({
-			"program": p,
-			"label": label,
-			"full_name": p_name,
-			"fieldname": fieldname,
-		})
+		program_fields.append(
+			{
+				"program": p,
+				"label": label,
+				"full_name": p_name,
+				"fieldname": fieldname,
+			}
+		)
 
 	# Group records per city
 	city_map = {}

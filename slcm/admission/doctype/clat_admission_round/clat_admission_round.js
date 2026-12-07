@@ -2,7 +2,7 @@
 // For license information, please see license.txt
 
 const CLAT_STAGES = [
-	"Allotted", "Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient",
+	"Allotted", "Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction",
 	"Provisionally Accepted", "Fee Pending", "Fee Paid", "Admission Confirmed", "Enrolled",
 	"Withdrawn", "Cancelled", "Rejected",
 ];
@@ -84,99 +84,226 @@ const STEP_CONFIRM = {
 	create_student: __("Create Student Master records for every Admission Confirmed candidate?"),
 };
 
-// The Details tab's control panel: setup gaps, next steps (each with its action), pipeline, dates, fees.
+// The Details tab's control panel: setup checklist, figures, status mix, next steps by phase, key dates.
+const CLAT_PHASES = [
+	[__("Admission form"), ["send_form", "await_form"]],
+	[__("Online verification"), ["assign_slots", "verify", "deficient"]],
+	[__("University Fee"), ["send_fee_link", "await_fee"]],
+	[__("Reporting & enrolment"), ["send_reporting_mail", "report", "create_student"]],
+];
+// steps that wait on the candidate rather than the office
+const CLAT_CANDIDATE_STEPS = new Set(["await_form", "deficient", "await_fee"]);
+const CLAT_STATUS_COLORS = {
+	"Allotted": "#94a3b8", "Form Sent": "#64748b", "Form Submitted": "#2b4f7e", "Interview Scheduled": "#6d3b8c",
+	"Returned for Correction": "#b7651b", "Provisionally Accepted": "#0f6b63", "Fee Pending": "#8a5a00", "Fee Paid": "#4f7a28",
+	"Admission Confirmed": "#2f7d4f", "Enrolled": "#1f5f3a", "Withdrawn": "#b42318", "Cancelled": "#9f1d14", "Rejected": "#7a1410",
+};
+
 function render_summary(frm) {
 	const $w = frm.get_field("summary_html").$wrapper;
 	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
-	$w.html(`<p class="text-muted small">${__("Loading...")}</p>`);
+	const money = (v) => format_currency(v || 0, "INR", 0);
+	$w.html(`<div class="text-muted small" style="padding:12px 0">${__("Loading...")}</div>`);
 	frm.call("get_summary").then((r) => {
-		const s = r.message || { by_status: {}, total: 0, steps: [], dates: [] };
-		const setup = [];
-		if (!frm.doc.notification) setup.push(__("Attach the Admission Notification PDF (it goes with the form mail)."));
-		if (!s.fee_rows) setup.push(__("Fill the Fee Table: fee links need it."));
-		if (!s.slots.count) setup.push(__("Add Interview Slots before assigning interviews."));
-		if (frm.doc.status !== "Active") setup.push(__("Set Status to Active: the daily reminders and fee checks run only for Active rounds."));
+		const s = r.message || { by_status: {}, total: 0, steps: [], dates: [], slots: {} };
+		const slots = s.slots || {};
 
-		const steps = (s.steps || []).map((st, i) => `
-			<div class="clat-step ${st.count ? "has" : ""}">
-				<div class="clat-step-top"><span class="clat-step-no">${i + 1}</span>
-					<span class="clat-step-n">${cint(st.count)}</span></div>
-				<div class="clat-step-title">${esc(st.title)}</div>
-				<div class="clat-step-hint">${esc(st.hint)}</div>
-				<div class="clat-step-actions">
-					${st.count
-						? `${st.button ? `<button class="btn btn-xs btn-primary" data-act="${esc(st.key)}">${esc(st.button)}</button>` : ""}
-							<button class="btn btn-xs btn-default" data-view="${i}">${__("View")}</button>`
-						: `<span class="clat-step-empty">${st.button ? __("Nothing waiting · {0} appears here when candidates reach this step", [esc(st.button)]) : __("Nothing waiting")}</span>`}
+		// ── setup checklist ──
+		const setup = [
+			[!!frm.doc.notification, __("Admission Notification attached"), __("It goes with the form mail."), "notification"],
+			[!!s.fee_rows, __("Fee Table filled"), __("Fee links need it."), "fees"],
+			[!!slots.count, __("Interview slots added"), __("Needed before assigning interviews."), "interview_slots"],
+			[frm.doc.status === "Active", __("Round is Active"), __("Daily reminders and fee checks run only for Active rounds."), "status"],
+		];
+		const done = setup.filter((x) => x[0]).length;
+		const setup_html = done === setup.length ? "" : `
+			<div class="crs-card crs-setup">
+				<div class="crs-setup-head">
+					<div><div class="crs-title">${__("Round setup")}</div>
+						<div class="crs-sub">${__("{0} of {1} complete · finish these before sending mails", [done, setup.length])}</div></div>
+					<div class="crs-meter" aria-hidden="true"><i style="width:${(100 * done) / setup.length}%"></i></div>
 				</div>
-			</div>`).join("");
+				<ul class="crs-checklist">${setup.map(([ok, label, hint, field]) => `
+					<li class="${ok ? "is-ok" : ""}">
+						<span class="crs-tick">${ok ? "✓" : ""}</span>
+						<span class="crs-check-l">${esc(label)}${ok ? "" : `<small>${esc(hint)}</small>`}</span>
+						${ok ? "" : `<button class="btn btn-xs btn-default" data-goto="${field}">${__("Set up")}</button>`}
+					</li>`).join("")}</ul>
+			</div>`;
 
-		const chips = CLAT_STAGES.filter((st) => s.by_status[st]).map((st) =>
-			`<button class="clat-chip" data-status="${esc(st)}"><b>${cint(s.by_status[st])}</b> ${esc(__(st))}</button>`).join("");
+		// ── figures ──
+		const fig = (label, value, sub = "", tone = "") =>
+			`<div class="crs-fig ${tone}"><span>${esc(label)}</span><b>${esc(value)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
+		const figs = `<div class="crs-card crs-figs">
+			${fig(__("Candidates"), format_number(s.total || 0, null, 0), __("allotted in this round"))}
+			${fig(__("Fee collected"), money(s.fee_paid_amount), __("{0} paid", [cint(s.fee_paid_count)]))}
+			${fig(__("Fee due"), money(s.fee_due_amount), __("{0} pending", [cint(s.fee_due_count)]))}
+			${fig(__("Fee overdue"), cint(s.fee_overdue_count), __("past the deadline"), s.fee_overdue_count ? "is-bad" : "")}
+			${fig(__("Interview capacity"), cint(slots.capacity), __("{0} slots", [cint(slots.count)]))}
+		</div>`;
 
-		const now = frappe.datetime.now_datetime();
-		const dates = (s.dates || []).map((d) => {
-			const days = frappe.datetime.get_day_diff(String(d.value).slice(0, 10), frappe.datetime.get_today());
-			const passed = d.is_datetime ? d.value < now : days < 0;
-			const rel = passed ? __("passed") : days === 0 ? __("today") : days === 1 ? __("tomorrow") : __("in {0} days", [days]);
-			const shown = d.is_datetime ? frappe.datetime.str_to_user(d.value) : frappe.datetime.str_to_user(d.value);
-			return `<tr class="${passed ? "past" : days <= 2 ? "soon" : ""}"><td>${esc(d.label)}</td><td>${esc(shown)}</td>
-				<td class="rel">${esc(rel)}</td></tr>`;
+		// ── status mix ──
+		const statuses = CLAT_STAGES.filter((st) => s.by_status[st]);
+		const mix = s.total ? `<div class="crs-card">
+			<div class="crs-card-head"><div class="crs-title">${__("Where candidates are")}</div>
+				<div class="crs-sub">${__("Click a status for its list")}</div></div>
+			<div class="crs-mix">${statuses.map((st) =>
+				`<i style="width:${(100 * s.by_status[st]) / s.total}%;background:${CLAT_STATUS_COLORS[st]}" title="${esc(__(st))}: ${cint(s.by_status[st])}"></i>`).join("")}</div>
+			<div class="crs-legend">${statuses.map((st) => `
+				<button class="crs-leg" data-status="${esc(st)}"><span class="crs-dot" style="background:${CLAT_STATUS_COLORS[st]}"></span>
+					${esc(__(st))}<b>${cint(s.by_status[st])}</b></button>`).join("")}</div>
+		</div>` : "";
+
+		// ── next steps, by phase ──
+		const by_key = {};
+		(s.steps || []).forEach((st, i) => { by_key[st.key] = { ...st, i }; });
+		let no = 0;
+		const phases = CLAT_PHASES.map(([phase, keys]) => {
+			const rows = keys.filter((k) => by_key[k]).map((k) => {
+				const st = by_key[k];
+				no += 1;
+				const n = cint(st.count);
+				const who = CLAT_CANDIDATE_STEPS.has(k) ? "candidate" : "office";
+				return `<div class="crs-step ${n ? `is-live is-${who}` : "is-clear"}">
+					<span class="crs-no">${n ? no : "✓"}</span>
+					<div class="crs-step-text">
+						<div class="crs-step-title">${esc(st.title)}
+							<span class="crs-owner">${who === "office" ? __("Office") : __("Candidate")}</span></div>
+						<div class="crs-step-hint">${esc(st.hint)}</div>
+					</div>
+					<span class="crs-count">${n}</span>
+					<div class="crs-step-actions">${n ? `
+						${st.button ? `<button class="btn btn-xs btn-primary" data-act="${esc(st.key)}">${esc(st.button)}</button>` : ""}
+						<button class="btn btn-xs btn-default" data-view="${st.i}">${__("View")}</button>` : ""}</div>
+				</div>`;
+			}).join("");
+			const open = keys.reduce((a, k) => a + cint((by_key[k] || {}).count), 0);
+			return `<div class="crs-phase">
+				<div class="crs-phase-head"><span>${esc(phase)}</span>
+					<span class="crs-phase-n">${open ? __("{0} in progress", [open]) : __("Clear")}</span></div>
+				${rows}
+			</div>`;
 		}).join("");
+		const office_open = (s.steps || []).filter((st) => st.count && !CLAT_CANDIDATE_STEPS.has(st.key)).length;
+		const steps_html = `<div class="crs-card">
+			<div class="crs-card-head"><div class="crs-title">${__("Next steps")}</div>
+				<div class="crs-sub">${s.total
+					? (office_open ? __("{0} steps need the office", [office_open]) : __("Nothing waiting on the office"))
+					: ""}</div></div>
+			${s.total ? `<div class="crs-phases">${phases}</div>`
+				: `<div class="crs-empty"><div>${__("No candidates in this round yet.")}</div>
+					<button class="btn btn-sm btn-primary" data-import="1">${__("Import Allotment List")}</button></div>`}
+		</div>`;
+
+		// ── key dates ──
+		const now = frappe.datetime.now_datetime();
+		const today = frappe.datetime.get_today();
+		let next_marked = false;
+		const dates = (s.dates || []).slice().sort((a, b) => String(a.value).localeCompare(String(b.value))).map((d) => {
+			const days = frappe.datetime.get_day_diff(String(d.value).slice(0, 10), today);
+			const passed = d.is_datetime ? d.value < now : days < 0;
+			const rel = passed ? __("Done") : days === 0 ? __("Today") : days === 1 ? __("Tomorrow") : __("In {0} days", [days]);
+			const is_next = !passed && !next_marked;
+			if (is_next) next_marked = true;
+			const shown = frappe.datetime.str_to_user(d.value).replace(/:\d{2}$/, "");
+			return `<li class="${passed ? "is-past" : ""} ${is_next ? "is-next" : ""} ${!passed && days <= 2 ? "is-soon" : ""}">
+				<span class="crs-tl-dot"></span>
+				<div class="crs-tl-l">${esc(d.label)}${is_next ? `<span class="crs-next">${__("Next")}</span>` : ""}</div>
+				<div class="crs-tl-d">${esc(shown)}<small>${esc(rel)}</small></div></li>`;
+		}).join("");
+		const dates_html = `<div class="crs-card">
+			<div class="crs-card-head"><div class="crs-title">${__("Key dates")}</div>
+				<div class="crs-sub">${__("From the Schedule tab")}</div></div>
+			${dates ? `<ul class="crs-tl">${dates}</ul>`
+				: `<div class="crs-empty"><div>${__("No dates set yet.")}</div>
+					<button class="btn btn-xs btn-default" data-goto="list_published_on">${__("Open Schedule")}</button></div>`}
+		</div>`;
 
 		$w.html(`
 			<style>
-				.clat-panel{display:flex;flex-direction:column;gap:18px}
-				.clat-panel h5{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--text-color)}
-				.clat-setup{border:1px solid color-mix(in srgb,#920C24 35%,transparent);background:color-mix(in srgb,#920C24 6%,var(--card-bg));border-radius:8px;padding:10px 14px}
-				.clat-setup b{color:#920C24}
-				.clat-setup ul{margin:4px 0 0;padding-left:18px}
-				.clat-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-				.clat-kpi{border:1px solid var(--border-color);border-radius:10px;padding:10px 12px}
-				.clat-kpi span{display:block;font-size:12px;color:var(--text-muted)}
-				.clat-kpi b{font-size:20px;font-variant-numeric:tabular-nums}
-				.clat-kpi small{color:var(--text-muted)}
-				.clat-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
-				.clat-step{border:1px solid var(--border-color);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;opacity:.65}
-				.clat-step.has{opacity:1;border-color:#920C24;box-shadow:inset 3px 0 0 #920C24}
-				.clat-step-top{display:flex;justify-content:space-between;align-items:center}
-				.clat-step-no{font-size:11px;color:var(--text-muted);border:1px solid var(--border-color);border-radius:10px;padding:0 7px}
-				.clat-step-n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
-				.clat-step-title{font-weight:600}
-				.clat-step-hint{font-size:12px;color:var(--text-muted);min-height:32px}
-				.clat-step-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-				.clat-step-empty{font-size:11.5px;color:var(--text-muted);font-style:italic}
-				.clat-chips{display:flex;flex-wrap:wrap;gap:8px}
-				.clat-chip{font:inherit;padding:5px 10px;border:1px solid var(--border-color);border-radius:8px;background:none;color:var(--text-color)}
-				.clat-chip:hover{background:var(--fg-hover-color)}
-				.clat-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
-				.clat-dates{width:100%;border-collapse:collapse;font-size:12.5px}
-				.clat-dates td{padding:6px 8px;border-bottom:1px solid var(--border-color)}
-				.clat-dates td.rel{text-align:right;color:var(--text-muted);white-space:nowrap}
-				.clat-dates tr.past td{color:var(--text-muted)}
-				.clat-dates tr.soon td.rel{color:#920C24;font-weight:600}
-				@media (max-width:900px){.clat-cols{grid-template-columns:1fr}}
+				.crs{display:flex;flex-direction:column;gap:16px;font-size:13px;color:var(--text-color)}
+				.crs-card{background:var(--card-bg);border:1px solid var(--border-color);border-radius:10px;padding:14px 16px;min-width:0}
+				.crs-card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+				.crs-title{font-size:14px;font-weight:600;color:var(--heading-color,var(--text-color))}
+				.crs-sub{font-size:12px;color:var(--text-muted)}
+				.crs-empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--text-muted);padding:4px 0}
+				/* setup */
+				.crs-setup{border-color:color-mix(in srgb,#920C24 30%,var(--border-color))}
+				.crs-setup-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:10px}
+				.crs-meter{width:160px;height:6px;border-radius:99px;background:var(--gray-200,#e5e7eb);overflow:hidden;flex:none}
+				.crs-meter i{display:block;height:100%;background:#920C24;border-radius:99px}
+				.crs-checklist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}
+				.crs-checklist li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border-color)}
+				.crs-tick{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--gray-400,#9ca3af);display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff}
+				.crs-checklist li.is-ok .crs-tick{background:#2f7d4f;border-color:#2f7d4f}
+				.crs-checklist li.is-ok .crs-check-l{color:var(--text-muted)}
+				.crs-check-l{font-weight:500}
+				.crs-check-l small{display:block;font-weight:400;color:var(--text-muted);font-size:11.5px}
+				/* figures */
+				.crs-figs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0}
+				.crs-fig{display:flex;flex-direction:column;gap:2px;padding:14px 18px;min-width:0}
+				.crs-fig + .crs-fig{border-left:1px solid var(--border-color)}
+				.crs-fig span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted)}
+				.crs-fig b{font-size:22px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+				.crs-fig small{font-size:12px;color:var(--text-muted)}
+				.crs-fig.is-bad b{color:#b42318}
+				/* status mix */
+				.crs-mix{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--gray-100,#f3f4f6);gap:2px}
+				.crs-mix i{display:block;height:100%;min-width:4px}
+				.crs-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}
+				.crs-leg{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:2px 0;font:inherit;font-size:12.5px;color:var(--text-color);cursor:pointer}
+				.crs-leg b{font-variant-numeric:tabular-nums}
+				.crs-leg:hover{color:#920C24;text-decoration:underline;text-underline-offset:3px}
+				.crs-dot{width:9px;height:9px;border-radius:2px;flex:none}
+				/* steps */
+				.crs-phases{display:flex;flex-direction:column;gap:14px}
+				.crs-phase-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+					color:var(--text-muted);padding:0 0 6px;border-bottom:1px solid var(--border-color)}
+				.crs-phase-n{font-weight:600;text-transform:none;letter-spacing:0;font-size:12px}
+				.crs-step{display:grid;grid-template-columns:28px minmax(0,1fr) 48px 220px;gap:14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--border-color)}
+				.crs-phase .crs-step:last-child{border-bottom:0}
+				.crs-no{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;
+					border:1.5px solid var(--gray-300,#d1d5db);color:var(--text-muted)}
+				.crs-step.is-office .crs-no{background:#920C24;border-color:#920C24;color:#fff}
+				.crs-step.is-candidate .crs-no{border-color:#920C24;color:#920C24}
+				.crs-step.is-clear .crs-no{border-color:transparent;background:var(--gray-100,#f3f4f6);color:#2f7d4f;font-size:11px}
+				.crs-step.is-clear .crs-step-title{color:var(--text-muted);font-weight:500}
+				.crs-step.is-clear .crs-step-hint,.crs-step.is-clear .crs-count{display:none}
+				.crs-step.is-clear{padding:6px 4px}
+				.crs-step-title{font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+				.crs-owner{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:1px 6px;border-radius:4px;
+					color:var(--text-muted);background:var(--gray-100,#f3f4f6)}
+				.crs-step.is-office .crs-owner{color:#920C24;background:color-mix(in srgb,#920C24 9%,transparent)}
+				.crs-step-hint{font-size:12px;color:var(--text-muted);margin-top:1px}
+				.crs-count{font-size:20px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+				.crs-step-actions{display:flex;justify-content:flex-end;gap:6px}
+				/* dates */
+				.crs-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+				.crs-tl{list-style:none;margin:0;padding:0;position:relative}
+				.crs-tl li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:start;padding:7px 0;position:relative}
+				.crs-tl li:not(:last-child)::before{content:"";position:absolute;left:4px;top:19px;bottom:-7px;width:2px;background:var(--border-color)}
+				.crs-tl-dot{width:10px;height:10px;border-radius:50%;margin-top:4px;background:var(--card-bg);border:2px solid #920C24;position:relative;z-index:1}
+				.crs-tl li.is-past .crs-tl-dot{background:var(--gray-300,#d1d5db);border-color:var(--gray-300,#d1d5db)}
+				.crs-tl li.is-next .crs-tl-dot{background:#920C24}
+				.crs-tl li.is-past{color:var(--text-muted)}
+				.crs-tl-l{font-weight:500}
+				.crs-next{margin-left:8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#fff;background:#920C24;border-radius:4px;padding:1px 6px}
+				.crs-tl-d{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:12.5px}
+				.crs-tl-d small{display:block;font-size:11.5px;color:var(--text-muted)}
+				.crs-tl li.is-soon .crs-tl-d small{color:#920C24;font-weight:600}
+				.crs{container-type:inline-size}
+				@container (max-width:760px){.crs-figs{grid-template-columns:repeat(2,minmax(0,1fr))}.crs-fig{border-left:0 !important;border-top:1px solid var(--border-color)}
+					.crs-fig:nth-child(-n+2){border-top:0}.crs-fig:nth-child(even){border-left:1px solid var(--border-color) !important}
+					.crs-checklist{grid-template-columns:minmax(0,1fr)}
+					.crs-step{grid-template-columns:28px minmax(0,1fr) 40px}.crs-step-actions{grid-column:2 / -1;justify-content:flex-start}
+					.crs-setup-head{flex-direction:column;align-items:flex-start}.crs-meter{width:100%}}
+				@container (min-width:1150px){.crs-cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
 			</style>
-			<div class="clat-panel">
-				${setup.length ? `<div class="clat-setup"><b>${__("Before you start")}</b><ul>${setup.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-				<div class="clat-kpis">
-					<div class="clat-kpi"><span>${__("Candidates")}</span><b>${cint(s.total)}</b></div>
-					<div class="clat-kpi"><span>${__("University Fee paid")}</span><b>${cint(s.fee_paid_count)}</b>
-						<small>${esc(format_currency(s.fee_paid_amount || 0, "INR"))}</small></div>
-					<div class="clat-kpi"><span>${__("Fee pending")}</span><b>${cint(s.fee_due_count)}</b>
-						<small>${esc(format_currency(s.fee_due_amount || 0, "INR"))} ${__("due")}</small></div>
-					<div class="clat-kpi"><span>${__("Fee overdue")}</span><b>${cint(s.fee_overdue_count)}</b></div>
-					<div class="clat-kpi"><span>${__("Interview capacity")}</span><b>${cint(s.slots.capacity)}</b>
-						<small>${__("{0} slots", [cint(s.slots.count)])}</small></div>
-				</div>
-				<div><h5>${__("Next steps")}</h5>
-					${s.total ? `<div class="clat-steps">${steps}</div>`
-						: `<p class="text-muted">${__("No candidates yet.")} <button class="btn btn-xs btn-primary" data-import="1">${__("Import Allotment List")}</button></p>`}</div>
-				<div class="clat-cols">
-					<div><h5>${__("Candidates by status")}</h5><div class="clat-chips">${chips || `<span class="text-muted">—</span>`}</div></div>
-					<div><h5>${__("Key dates")}</h5>${dates ? `<table class="clat-dates">${dates}</table>`
-						: `<p class="text-muted">${__("Set the dates on the Schedule tab (Schedule → Fill Dates from D).")}</p>`}</div>
-				</div>
+			<div class="crs clat-panel">
+				${setup_html}
+				${figs}
+				${mix}
+				<div class="crs-cols">${steps_html}${dates_html}</div>
 			</div>`);
 
 		$w.off("click.clat");
@@ -194,6 +321,7 @@ function render_summary(frm) {
 		$w.on("click.clat", "[data-status]", (e) =>
 			frappe.set_route("List", "CLAT Admission Candidate", { admission_round: frm.doc.name, status: e.currentTarget.dataset.status }));
 		$w.on("click.clat", "[data-import]", () => import_dialog(frm));
+		$w.on("click.clat", "[data-goto]", (e) => frm.scroll_to_field(e.currentTarget.dataset.goto));
 	});
 }
 

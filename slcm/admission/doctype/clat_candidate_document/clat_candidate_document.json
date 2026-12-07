@@ -52,7 +52,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Verification",
-   "options": "Pending\nVerified\nDeficient\nNot Applicable"
+   "options": "Pending\nVerified\nReturned for Correction\nNot Applicable"
   },
   {
    "columns": 2,

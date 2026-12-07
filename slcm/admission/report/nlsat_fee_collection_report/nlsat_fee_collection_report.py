@@ -31,21 +31,49 @@ def get_columns(include_student_id=False):
 			{"label": _("Student ID"), "fieldname": "student_id", "fieldtype": "Data", "width": 140}
 		)
 	columns += [
-		{"label": _("Student Application Number"), "fieldname": "application_number", "fieldtype": "Link", "options": "Applicant", "width": 170},
+		{
+			"label": _("Student Application Number"),
+			"fieldname": "application_number",
+			"fieldtype": "Link",
+			"options": "Applicant",
+			"width": 170,
+		},
 		{"label": _("Student name"), "fieldname": "student_name", "fieldtype": "Data", "width": 180},
 		{"label": _("Amount paid"), "fieldname": "amount_paid", "fieldtype": "Currency", "width": 110},
 		{"label": _("Payment Date"), "fieldname": "payment_date", "fieldtype": "Datetime", "width": 150},
-		{"label": _("Settlement Date"), "fieldname": "settlement_date", "fieldtype": "Datetime", "width": 150},
+		{
+			"label": _("Settlement Date"),
+			"fieldname": "settlement_date",
+			"fieldtype": "Datetime",
+			"width": 150,
+		},
 		{"label": _("Reference Number"), "fieldname": "reference_number", "fieldtype": "Data", "width": 180},
 		{"label": _("Remarks / Description"), "fieldname": "remarks", "fieldtype": "Data", "width": 220},
 		{"label": _("Fee Component"), "fieldname": "fee_component", "fieldtype": "Data", "width": 130},
 		{"label": _("phone"), "fieldname": "phone", "fieldtype": "Data", "width": 130},
 		{"label": _("Description"), "fieldname": "description", "fieldtype": "Data", "width": 90},
 		{"label": _("Department"), "fieldname": "department", "fieldtype": "Data", "width": 110},
-		{"label": _("Programme"), "fieldname": "programme", "fieldtype": "Link", "options": "Programme", "width": 140},
+		{
+			"label": _("Programme"),
+			"fieldname": "programme",
+			"fieldtype": "Link",
+			"options": "Programme",
+			"width": 140,
+		},
 		{"label": _("Payment Status"), "fieldname": "payment_status", "fieldtype": "Data", "width": 110},
-		{"label": _("Settlement Status"), "fieldname": "settlement_status", "fieldtype": "Data", "width": 130},
-		{"label": _("Payment Request"), "fieldname": "payment_request", "fieldtype": "Link", "options": "SLCM Payment Request", "width": 150},
+		{
+			"label": _("Settlement Status"),
+			"fieldname": "settlement_status",
+			"fieldtype": "Data",
+			"width": 130,
+		},
+		{
+			"label": _("Payment Request"),
+			"fieldname": "payment_request",
+			"fieldtype": "Link",
+			"options": "SLCM Payment Request",
+			"width": 150,
+		},
 	]
 	return columns
 
@@ -176,9 +204,28 @@ def get_summary(data):
 	pending = [r for r in paid if r.settlement_status != "Settled"]
 	return [
 		{"label": _("Payments Collected"), "value": len(paid), "datatype": "Int", "indicator": "Blue"},
-		{"label": _("Amount Collected"), "value": sum(flt(r.amount_paid) for r in paid), "datatype": "Currency", "indicator": "Blue"},
-		{"label": _("Settled"), "value": sum(flt(r.amount_paid) for r in settled), "datatype": "Currency", "indicator": "Green"},
-		{"label": _("Awaiting Settlement"), "value": sum(flt(r.amount_paid) for r in pending), "datatype": "Currency",
-		 "indicator": "Orange" if pending else "Green"},
-		{"label": _("Unpaid Attempts"), "value": len(data) - len(paid), "datatype": "Int", "indicator": "Grey"},
+		{
+			"label": _("Amount Collected"),
+			"value": sum(flt(r.amount_paid) for r in paid),
+			"datatype": "Currency",
+			"indicator": "Blue",
+		},
+		{
+			"label": _("Settled"),
+			"value": sum(flt(r.amount_paid) for r in settled),
+			"datatype": "Currency",
+			"indicator": "Green",
+		},
+		{
+			"label": _("Awaiting Settlement"),
+			"value": sum(flt(r.amount_paid) for r in pending),
+			"datatype": "Currency",
+			"indicator": "Orange" if pending else "Green",
+		},
+		{
+			"label": _("Unpaid Attempts"),
+			"value": len(data) - len(paid),
+			"datatype": "Int",
+			"indicator": "Grey",
+		},
 	]

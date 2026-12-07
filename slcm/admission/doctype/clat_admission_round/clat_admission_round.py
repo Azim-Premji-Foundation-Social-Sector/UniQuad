@@ -125,7 +125,7 @@ class CLATAdmissionRound(Document):
 				title=_("No usable slots"),
 			)
 
-		statuses = ["Form Submitted", "Documents Deficient"]
+		statuses = ["Form Submitted", "Returned for Correction"]
 		if int(include_not_submitted):
 			statuses.append("Form Sent")
 		pending = frappe.get_all(
@@ -220,7 +220,7 @@ class CLATAdmissionRound(Document):
 			filters={
 				"admission_round": self.name,
 				"interview_date": ["is", "not set"],
-				"status": ["in", ["Form Submitted", "Documents Deficient"]],
+				"status": ["in", ["Form Submitted", "Returned for Correction"]],
 			},
 			fields=fields,
 			order_by="clat_rank asc, creation asc",
@@ -306,7 +306,7 @@ STAGE_ACTIONS = {
 		"title": "Assign interview slots",
 		"hint": "Submitted, no interview yet",
 		"filters": {
-			"status": ["in", ["Form Submitted", "Documents Deficient"]],
+			"status": ["in", ["Form Submitted", "Returned for Correction"]],
 			"interview_date": ["is", "not set"],
 		},
 		"button": "Assign Interview Slots",
@@ -318,8 +318,8 @@ STAGE_ACTIONS = {
 	},
 	"deficient": {
 		"title": "Waiting for corrections",
-		"hint": "Deficiency mail sent",
-		"filters": {"status": "Documents Deficient"},
+		"hint": "Correction mail sent",
+		"filters": {"status": "Returned for Correction"},
 	},
 	"send_fee_link": {
 		"title": "Send fee payment links",

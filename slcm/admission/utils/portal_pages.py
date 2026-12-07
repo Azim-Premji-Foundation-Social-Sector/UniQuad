@@ -27,7 +27,9 @@ def prepare_sidebar_page(context, page, path, allow_guest=False):
 	user = frappe.session.user
 	is_guest = not user or user == "Guest"
 	if is_guest and not allow_guest:
-		frappe.local.flags.redirect_location = get_portal_login_url() + "?redirect-to=" + quote(path, safe="/")
+		frappe.local.flags.redirect_location = (
+			get_portal_login_url() + "?redirect-to=" + quote(path, safe="/")
+		)
 		raise frappe.Redirect
 
 	if not is_guest and not (ALLOWED_ROLES & set(frappe.get_roles(user))):

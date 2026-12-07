@@ -3,6 +3,7 @@ from frappe.model.document import Document
 from frappe.utils import now_datetime, flt
 from slcm.admission.doctype.refund_request.refund_request import create_refund_request
 
+
 class AdmissionCancellation(Document):
 	def after_insert(self):
 		refund_name = create_refund_request(self)
@@ -31,7 +32,7 @@ class AdmissionCancellation(Document):
 				"Offer Letter",
 				{"applicant": self.applicant, "status": ["not in", ["Rejected", "Withdrawn"]]},
 				"name",
-				order_by="creation desc"
+				order_by="creation desc",
 			)
 			if offer_name:
 				self.offer = offer_name
@@ -49,7 +50,7 @@ class AdmissionCancellation(Document):
 			"Applicant Payment Receipt",
 			filters={"offer_letter": offer_name, "docstatus": ["<", 2]},
 			fields=["name", "net_amount", "total_amount", "transaction_id"],
-			order_by="creation desc"
+			order_by="creation desc",
 		)
 
 		if receipts:
@@ -68,12 +69,11 @@ class AdmissionCancellation(Document):
 			{"reference_doctype": "Offer Letter", "reference_name": offer_name, "status": "Paid"},
 			["name", "amount", "transaction_id"],
 			as_dict=True,
-			order_by="creation desc"
+			order_by="creation desc",
 		)
 		if pr:
 			self.amount_paid = flt(pr.amount)
 			self.razorpay_id = pr.transaction_id
-
 
 	def set_cancellation_metadata(self):
 		if self.is_new():

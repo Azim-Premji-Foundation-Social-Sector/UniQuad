@@ -13,7 +13,7 @@ from frappe import _
 def lock_seat_after_payment(payment_request):
 	"""
 	Called when a Payment Request becomes Paid (e.g. from Razorpay webhook).
-	Fetches the linked Admission Offer (Offer Letter), updates status = Payment Completed, 
+	Fetches the linked Admission Offer (Offer Letter), updates status = Payment Completed,
 	and syncs seat allocation status.
 	"""
 	if not payment_request:
@@ -59,7 +59,11 @@ def lock_seat_after_payment(payment_request):
 	OfferService.update_applicant_status(offer.applicant, status="Confirmation Fee Paid")
 
 	# Generate receipt if not already generated
-	payment_id = getattr(pr_doc, "razorpay_payment_id", None) or pr_doc.get("razorpay_payment_id") or pr_doc.get("transaction_id")
+	payment_id = (
+		getattr(pr_doc, "razorpay_payment_id", None)
+		or pr_doc.get("razorpay_payment_id")
+		or pr_doc.get("transaction_id")
+	)
 	if payment_id and frappe.db.get_value("Offer Letter", offer.name, "status") == "Payment Completed":
 		try:
 			fee_service_module.FeeService.generate_receipt(offer, payment_id, "Online")
@@ -72,6 +76,7 @@ def lock_seat_after_payment(payment_request):
 	# Optional: log communication
 	try:
 		from slcm.admission.utils.notifications import log_communication
+
 		log_communication(
 			applicant=offer.applicant,
 			communication_type="Portal Notification",

@@ -347,7 +347,7 @@
   {
    "fieldname": "tpl_deficiency",
    "fieldtype": "Link",
-   "label": "Document Deficiency Mail",
+   "label": "Returned for Correction Mail",
    "options": "Email Template"
   },
   {

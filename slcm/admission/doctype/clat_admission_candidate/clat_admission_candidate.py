@@ -22,6 +22,7 @@ from slcm.admission.clat import (
 	get_settings,
 	mailer,
 	portal_url,
+	seat_reservation,
 )
 
 XII_APPEARING = "Appearing (Declaration)"
@@ -30,15 +31,24 @@ LLB_AWAITING = "Awaiting Result (Undertaking)"
 # Where each stage action may start from.
 ALLOWED_FROM = {
 	"send_form": ("Allotted", "Form Sent"),
-	"schedule_interview": ("Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"),
-	"record_verification": ("Form Submitted", "Interview Scheduled", "Documents Deficient"),
+	"schedule_interview": ("Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"),
+	"record_verification": ("Form Submitted", "Interview Scheduled", "Returned for Correction"),
 	# asking for missing / wrong documents is possible before submission too (the office checks uploads early)
-	"request_documents": ("Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"),
+	"request_documents": ("Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"),
 	"send_fee_link": ("Provisionally Accepted", "Fee Pending"),
 	"record_fee_payment": ("Provisionally Accepted", "Fee Pending"),
 	"mark_reported": ("Fee Paid",),
 	"create_student": ("Admission Confirmed",),
 	"send_reporting_mail": ("Fee Paid", "Admission Confirmed", "Enrolled"),
+}
+
+
+# condition names used before 2026-12-07 (renamed by patch clat_seat_based_documents)
+LEGACY_CONDITIONS = {
+	"Category SC/ST/OBC": "Allotted SC/ST/OBC",
+	"EWS": "Allotted EWS",
+	"PwD": "Horizontal: PwD",
+	"Karnataka Student": "Horizontal: Karnataka Student",
 }
 
 
@@ -49,19 +59,32 @@ class CLATAdmissionCandidate(Document):
 			self.portal_token = secrets.token_urlsafe(32)
 
 	def validate(self):
+		if not self.is_new():
+			# set only by the portal (frappe.db.set_value): a form opened earlier must not wipe them
+			self.portal_password_set_on, self.portal_last_login = frappe.db.get_value(
+				self.doctype, self.name, ["portal_password_set_on", "portal_last_login"]
+			)
 		self.email = (self.email or "").strip().lower()
 		self.admit_card_number = str(self.admit_card_number or "").strip()
 		self._validate_unique_in_round()
 		self._derive_flags()
+		self.seat_reservation = seat_reservation(self)["label"]
 		self.karnataka_years_total = sum(
 			max(cint(r.year_of_leaving) - cint(r.year_of_joining), 0) for r in self.schooling
 		)
+		if self.programme_level == "PG":
+			# LLM admission needs a completed law undergraduate degree
+			self.llb_status = "Completed"
+		if not self.class_xii_status:
+			self.class_xii_status = "Passed"  # default; Appearing is the exception (Annexure-I)
 		if self.class_xii_status == XII_APPEARING:
 			if self.class_xii_compliance in (None, "", "Not Required"):
 				self.class_xii_compliance = "Pending"
 		elif self.class_xii_status == "Passed" and not self.class_xii_compliance:
 			self.class_xii_compliance = "Not Required"
 		self.accommodation_eligible = 0 if self.is_bengaluru_resident == "Yes" else 1
+		if not self.accommodation_eligible and self.hostel_required == "Yes":
+			self.hostel_required = "No"  # Bengaluru residents are not given University accommodation
 		# interview cleared by hand: back to the "waiting for a slot" queue
 		if self.status == "Interview Scheduled" and not self.interview_date:
 			self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
@@ -69,8 +92,7 @@ class CLATAdmissionCandidate(Document):
 		self.sync_required_documents()
 		if self.university_fee_status != "Paid":
 			self.compute_fee(silent=True)
-		if self.portal_token:
-			self.portal_link = portal_url(self.portal_token)
+		self.portal_link = portal_url()
 
 	def onload(self):
 		self.set_onload("checklist", get_settings().verifier_checklist)
@@ -101,17 +123,26 @@ class CLATAdmissionCandidate(Document):
 
 	# ------------------------------------------------------------------ documents
 	def _condition_met(self, when: str) -> bool:
-		cats = {self.category or "", self.allotted_category or ""}
+		"""Document conditions follow the allotted seat (vertical + horizontal reservation)."""
+		seat = seat_reservation(self)
+		vertical, horizontal = seat["vertical"], set(seat["horizontal"])
+		when = LEGACY_CONDITIONS.get(when, when)
 		return {
 			"Always": True,
 			"Class XII Passed": self.class_xii_status != XII_APPEARING,
 			"Class XII Appearing": self.class_xii_status == XII_APPEARING,
 			"LLB Completed": self.llb_status != LLB_AWAITING,
 			"LLB Awaiting Result": self.llb_status == LLB_AWAITING,
-			"Category SC/ST/OBC": bool(cats & {"SC", "ST", "OBC"}),
-			"EWS": "EWS" in cats,
-			"PwD": bool(self.is_pwd),
-			"Karnataka Student": bool(self.is_karnataka_student),
+			"LLB Degree Certificate": self.llb_certificate_type == "Degree Certificate",
+			"LLB Provisional Degree Certificate": self.llb_certificate_type
+			== "Provisional Degree Certificate",
+			"Allotted SC/ST/OBC": vertical in ("SC", "ST", "OBC"),
+			"Allotted SC/ST": vertical in ("SC", "ST"),
+			"Allotted OBC": vertical == "OBC",
+			"Allotted EWS": vertical == "EWS",
+			"Horizontal: Karnataka Student": "Karnataka Student" in horizontal,
+			"Horizontal: PwD": "PwD" in horizontal,
+			"Horizontal: Women": "Women" in horizontal,
 		}.get(when, False)
 
 	def applicable_requirements(self):
@@ -147,6 +178,10 @@ class CLATAdmissionCandidate(Document):
 					"verification_status": "Pending",
 				},
 			)
+		# settings order (an answer switched later must not push its document to the end);
+		# uploads that are no longer required go last
+		order = {d.document_type: i for i, d in enumerate(get_settings().document_requirements)}
+		self.documents = sorted(self.documents, key=lambda r: order.get(r.document_type, len(order)))
 		for idx, row in enumerate(self.documents, start=1):
 			row.idx = idx
 
@@ -168,9 +203,14 @@ class CLATAdmissionCandidate(Document):
 						self.admission_round, group
 					)
 				)
-			self.total_fee = self.less_counselling_fee = self.less_confirmation_fee = self.net_fee_payable = 0
+			self.total_fee = self.housing_fee = 0
+			self.less_counselling_fee = self.less_confirmation_fee = self.net_fee_payable = 0
 			return
-		self.total_fee = flt(row.total_fee)
+		# the round's Total includes the Housing Fee; it is charged only to candidates who opt for
+		# University accommodation and are eligible for it
+		opted = self.hostel_required == "Yes" and self.accommodation_eligible
+		self.housing_fee = flt(row.housing_fee) if opted else 0
+		self.total_fee = flt(row.total_fee) - (0 if opted else flt(row.housing_fee))
 		self.less_counselling_fee = flt(self.counselling_fee_paid) or flt(row.counselling_registration_fee)
 		self.less_confirmation_fee = flt(row.confirmation_fee)
 		self.net_fee_payable = max(self.total_fee - self.less_counselling_fee - self.less_confirmation_fee, 0)
@@ -211,7 +251,7 @@ class CLATAdmissionCandidate(Document):
 		self.form_submitted_on = now_datetime()
 		# a submitted form is read-only again, also after a late submission or corrections the office allowed
 		self.portal_open_for_corrections = 0
-		corrections = self.status == "Documents Deficient"
+		corrections = self.status == "Returned for Correction"
 		corrected = [d.document_type for d in self.documents if d.correction_requested]
 		if self.status in ("Allotted", "Form Sent"):
 			self.status = "Form Submitted"
@@ -219,14 +259,15 @@ class CLATAdmissionCandidate(Document):
 			still = [
 				d.document_type
 				for d in self.documents
-				if d.correction_requested and (not d.file or d.verification_status == "Deficient")
+				if d.correction_requested
+				and (not d.file or d.verification_status == "Returned for Correction")
 			]
 			if still:
 				frappe.throw(_("Please upload a corrected copy of: {0}").format(", ".join(still)))
 			self.document_verification_status = "Pending"
 			# back in the verification queue: the office records the result again
 			self.status = "Interview Scheduled" if self.interview_date else "Form Submitted"
-			self.add_comment("Info", _("Candidate re-submitted documents after the deficiency mail."))
+			self.add_comment("Info", _("Candidate re-submitted documents after the correction mail."))
 		self.save_as_system()
 		self._send_receipt_mails(corrections, corrected)
 
@@ -324,8 +365,8 @@ class CLATAdmissionCandidate(Document):
 		self, result, remarks=None, deficiency_details=None, mark_documents_verified=1, send_mail=None
 	):
 		self._expect("record_verification")
-		if result not in ("Verified", "Deficient", "Rejected"):
-			frappe.throw(_("Result must be Verified, Deficient or Rejected."))
+		if result not in ("Verified", "Returned for Correction", "Rejected"):
+			frappe.throw(_("Result must be Verified, Returned for Correction or Rejected."))
 		if remarks:
 			self.verification_remarks = remarks
 		self.interview_status = "Completed"
@@ -355,44 +396,46 @@ class CLATAdmissionCandidate(Document):
 			self.portal_open_for_corrections = 0
 			self.save_as_system()
 			mailer.maybe_send(self, "acceptance", send_mail)
-		elif result == "Deficient":
+		elif result == "Returned for Correction":
 			self.request_documents(deficiency_details, send_mail=send_mail, from_verification=True)
 		else:
 			self._close("Rejected", remarks or deficiency_details or _("Documents not in order"), send_mail)
 
 	def deficiency_suggestion(self) -> str:
-		"""Draft text for the deficiency mail: rows marked Deficient (with their remarks) and
+		"""Draft text for the correction mail: rows returned for correction (with their remarks) and
 		mandatory documents not uploaded yet."""
 		lines = []
 		for d in self.documents:
-			if d.verification_status == "Deficient":
+			if d.verification_status == "Returned for Correction":
 				lines.append(
 					f"- {d.document_type}: {(d.remarks or '').strip() or _('please upload a correct, clear copy')}"
 				)
 		for d in self.documents:
-			if d.is_mandatory and not d.file and d.verification_status != "Deficient":
+			if d.is_mandatory and not d.file and d.verification_status != "Returned for Correction":
 				lines.append(f"- {d.document_type}: {_('not uploaded yet')}")
 		return "\n".join(lines)
 
 	def request_documents(self, deficiency_details=None, send_mail=None, from_verification=False):
-		"""Ask the candidate for missing or deficient documents: the portal reopens for corrections
-		and the deficiency mail goes out."""
+		"""Ask the candidate for missing documents or documents returned for correction: the portal reopens for corrections
+		and the correction mail goes out."""
 		self._expect("record_verification" if from_verification else "request_documents")
 		details = (deficiency_details or "").strip() or self.deficiency_suggestion()
 		if not details:
 			frappe.throw(
-				_("Describe what is missing or wrong, or mark the documents as Deficient with a remark.")
+				_(
+					"Describe what is missing or wrong, or mark the documents as Returned for Correction with a remark."
+				)
 			)
 		self.deficiency_details = details
 		# the rows the candidate may re-upload in correction mode: sent back, or required and still missing
 		for d in self.documents:
 			d.correction_requested = int(
-				d.verification_status == "Deficient" or bool(d.is_mandatory and not d.file)
+				d.verification_status == "Returned for Correction" or bool(d.is_mandatory and not d.file)
 			)
-		self.document_verification_status = "Deficient"
+		self.document_verification_status = "Returned for Correction"
 		self.verified_by = frappe.session.user
 		self.verified_on = now_datetime()
-		self.status = "Documents Deficient"
+		self.status = "Returned for Correction"
 		self.portal_open_for_corrections = 1
 		self.save_as_system()
 		mailer.maybe_send(self, "deficiency", send_mail)
@@ -626,13 +669,15 @@ class CLATAdmissionCandidate(Document):
 		subject, body = mailer.render_mail(self, mail_type)
 		return {"subject": subject, "body": body}
 
-	@frappe.whitelist()
-	def action_regenerate_link(self):
-		"""New portal link; the old one stops working (e.g. it was forwarded to someone else)."""
+	@frappe.whitelist(methods=["POST"])
+	def action_reset_portal_password(self):
+		"""Forget the candidate's portal password (every record of this admit card) and end their
+		sessions. At the next visit they use 'First time login' (Date of Birth) and set a new one."""
 		self.check_permission("write")
-		self.portal_token = secrets.token_urlsafe(32)
-		self.save_as_system()
-		return self.portal_link
+		from slcm.admission.clat.portal import clear_portal_password
+
+		clear_portal_password(self.admit_card_number)
+		return True
 
 
 # ---------------------------------------------------------------------- bulk actions

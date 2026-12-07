@@ -131,3 +131,9 @@ slcm.patches.v2_0.clat_mail_buttons
 slcm.patches.v2_0.clat_mark_sent_back_documents
 slcm.patches.v2_0.clat_corrections_back_to_queue
 slcm.patches.v2_0.clat_receipt_mails
+slcm.patches.v2_0.clat_portal_login_mails
+slcm.patches.v2_0.clat_mails_as_office_drafts
+slcm.patches.v2_0.clat_class_xii_and_accommodation
+slcm.patches.v2_0.clat_returned_for_correction
+slcm.patches.v2_0.clat_seat_based_documents
+slcm.patches.v2_0.clat_llm_degree_documents

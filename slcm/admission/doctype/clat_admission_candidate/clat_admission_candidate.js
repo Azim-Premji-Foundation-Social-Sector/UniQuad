@@ -3,15 +3,15 @@
 
 const CLAT_STATUS_COLOR = {
 	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
-	"Documents Deficient": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
+	"Returned for Correction": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
 	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
 };
 const CLAT_FINAL = ["Withdrawn", "Cancelled", "Rejected", "Enrolled"];
 // statuses in which the candidate may still fill the form / upload (portal.py _is_open)
-const CLAT_PORTAL_EDIT_STATUSES = ["Allotted", "Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"];
+const CLAT_PORTAL_EDIT_STATUSES = ["Allotted", "Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"];
 // same as ALLOWED_FROM["request_documents"] in clat_admission_candidate.py
-const CLAT_ASK_DOCS_FROM = ["Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"];
+const CLAT_ASK_DOCS_FROM = ["Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"];
 
 frappe.ui.form.on("CLAT Admission Candidate", {
 	refresh(frm) {
@@ -66,7 +66,7 @@ function add_stage_buttons(frm) {
 			confirm_mail(__("Send the admission form mail with the candidate's personal link?"), (send_mail) =>
 				run(frm, "action_send_form", { send_mail }, __("Admission form sent"))), stage);
 	}
-	if (["Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"].includes(s)) {
+	if (["Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"].includes(s)) {
 		frm.add_custom_button(frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
 			() => schedule_interview_dialog(frm), stage);
 	}
@@ -88,11 +88,11 @@ function add_stage_buttons(frm) {
 			d.show();
 		}, stage);
 	}
-	if (["Form Submitted", "Interview Scheduled", "Documents Deficient"].includes(s)) {
+	if (["Form Submitted", "Interview Scheduled", "Returned for Correction"].includes(s)) {
 		frm.add_custom_button(__("Record Verification"), () => verification_dialog(frm), stage);
 	}
 	if (CLAT_ASK_DOCS_FROM.includes(s)) {
-		frm.add_custom_button(s === "Documents Deficient" ? __("Ask for Documents Again") : __("Ask for Documents (deficiency mail)"),
+		frm.add_custom_button(s === "Returned for Correction" ? __("Return for Correction Again") : __("Return for Correction (mail)"),
 			() => request_documents_dialog(frm), stage);
 	}
 	// Always offered before payment: when the candidate is not at the fee stage yet it says why and
@@ -188,9 +188,11 @@ function add_link_buttons(frm) {
 					: __("The portal follows the round's form deadline again.") }));
 		}, __("Portal"));
 	}
-	frm.add_custom_button(__("New Portal Link"), () =>
-		frappe.confirm(__("The old link stops working. Continue?"), () =>
-			run(frm, "action_regenerate_link", {}, __("New link created. Resend the admission form mail if needed."))), __("Portal"));
+	if (frm.doc.portal_password_set_on) {
+		frm.add_custom_button(__("Reset Portal Password"), () =>
+			frappe.confirm(__("The candidate is logged out and sets a new password at the next visit (Admit Card Number, then Date of Birth). Continue?"), () =>
+				run(frm, "action_reset_portal_password", {}, __("Portal password reset. The candidate sets a new password at the next visit."))), __("Portal"));
+	}
 }
 
 function confirm_mail(question, fn) {
@@ -270,15 +272,15 @@ function open_verification_dialog(frm, suggestion) {
 			{ fieldname: "result", fieldtype: "Select", label: __("Are the documents in order?"), reqd: 1,
 				options: [
 					{ value: "Verified", label: __("Yes: provisionally accept") },
-					{ value: "Deficient", label: __("No: send a deficiency mail") },
+					{ value: "Returned for Correction", label: __("No: return for correction (mail to the candidate)") },
 					{ value: "Rejected", label: __("Reject the candidate") },
 				], default: "Verified" },
 			{ fieldname: "mark_documents_verified", fieldtype: "Check", default: 1,
 				label: __("Mark every uploaded document that is still Pending as Verified"),
 				depends_on: "eval:doc.result=='Verified'" },
-			{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("Deficiency (goes to the candidate)"),
-				depends_on: "eval:doc.result=='Deficient'", mandatory_depends_on: "eval:doc.result=='Deficient'",
-				description: __("Filled in from documents marked Deficient in the Documents tab (save the form first)."),
+			{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("Correction needed (goes to the candidate)"),
+				depends_on: "eval:doc.result=='Returned for Correction'", mandatory_depends_on: "eval:doc.result=='Returned for Correction'",
+				description: __("Filled in from documents returned for correction in the Documents tab (save the form first)."),
 				default: suggestion || frm.doc.deficiency_details },
 			{ fieldname: "remarks", fieldtype: "Small Text", label: __("Verifier remarks (internal)"),
 				mandatory_depends_on: "eval:doc.result=='Rejected'" },
@@ -359,32 +361,32 @@ function close_dialog(frm) {
 	d.show();
 }
 
-// A document marked Deficient in the grid: point to the step that tells the candidate.
+// A document returned for correction in the grid: point to the step that tells the candidate.
 function show_deficiency_headline(frm) {
-	const bad = (frm.doc.documents || []).filter((d) => d.verification_status === "Deficient");
+	const bad = (frm.doc.documents || []).filter((d) => d.verification_status === "Returned for Correction");
 	if (!bad.length || frm.is_new() || !CLAT_ASK_DOCS_FROM.includes(frm.doc.status)) return;
 	const names = bad.map((d) => frappe.utils.escape_html(d.document_type)).join(", ");
-	const waiting = frm.doc.status === "Documents Deficient" && frm.doc.deficiency_mail_sent_on;
+	const waiting = frm.doc.status === "Returned for Correction" && frm.doc.deficiency_mail_sent_on;
 	frm.dashboard.set_headline_alert(
 		waiting
-			? `${__("Waiting for the candidate to correct")}: ${names}. ${__("Deficiency mail sent on {0}.", [frappe.datetime.str_to_user(frm.doc.deficiency_mail_sent_on)])}`
-			: `${__("Marked Deficient")}: ${names}. <a href="#" class="clat-ask-docs">${__("Send the deficiency mail")}</a>`,
+			? `${__("Waiting for the candidate to correct")}: ${names}. ${__("Correction mail sent on {0}.", [frappe.datetime.str_to_user(frm.doc.deficiency_mail_sent_on)])}`
+			: `${__("Returned for correction")}: ${names}. <a href="#" class="clat-ask-docs">${__("Send the correction mail")}</a>`,
 		waiting ? "blue" : "yellow"
 	);
 }
 
 function request_documents_dialog(frm) {
-	// grid changes (Deficient + remarks) must be saved first: the mail text is built from them
+	// grid changes (Returned for Correction + remarks) must be saved first: the mail text is built from them
 	const ready = frm.is_dirty() ? frm.save() : Promise.resolve();
 	ready.then(() => frm.call({ method: "action_deficiency_suggestion", doc: frm.doc })).then((r) => {
 		const d = new frappe.ui.Dialog({
 			title: __("Ask for Documents"),
 			fields: [
 				{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
-					"The candidate gets the deficiency mail with this text, and their portal reopens so they can upload again. Tip: mark each document as Deficient in the Documents tab and write what is wrong in Remarks; it is filled in here and shown next to that document on the portal.")}</p>` },
+					"The candidate gets the correction mail with this text, and their portal reopens so they can upload again. Tip: mark each document as Returned for Correction in the Documents tab and write what is wrong in Remarks; it is filled in here and shown next to that document on the portal.")}</p>` },
 				{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("What the candidate must fix (goes in the mail)"), reqd: 1,
 					default: (r && r.message) || frm.doc.deficiency_details || "" },
-				{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the deficiency mail now"), default: 1 },
+				{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the correction mail now"), default: 1 },
 			],
 			primary_action_label: __("Send"),
 			primary_action(v) {
@@ -413,7 +415,7 @@ function fee_link_action(frm) {
 		"Form Sent": [__("The candidate has not submitted the form yet. After they submit, schedule the interview and record the verification."), null, null],
 		"Form Submitted": [__("Verify the documents first (interview, then Record Verification → Yes)."), __("Record Verification"), () => verification_dialog(frm)],
 		"Interview Scheduled": [__("Record the verification result first. Choose Yes to accept the documents."), __("Record Verification"), () => verification_dialog(frm)],
-		"Documents Deficient": [__("Waiting for corrected documents. Record Verification → Yes once they are in order."), __("Record Verification"), () => verification_dialog(frm)],
+		"Returned for Correction": [__("Waiting for corrected documents. Record Verification → Yes once they are in order."), __("Record Verification"), () => verification_dialog(frm)],
 	}[s] || [__("Not possible at this stage."), null, null];
 	const d = new frappe.ui.Dialog({
 		title: __("Fee link not available yet"),
@@ -462,7 +464,7 @@ function bind_banner_links(frm) {
 }
 
 // Documents tab: one table row per document with a small preview, status, upload date, View / Download and
-// Verified / Deficient buttons; Frappe's raw grid is behind "Show table (advanced)".
+// Verified / Return for Correction buttons; Frappe's raw grid is behind "Show table (advanced)".
 function render_document_links(frm) {
 	const field = frm.fields_dict.documents;
 	if (!field || !field.$wrapper) return;
@@ -476,7 +478,7 @@ function render_document_links(frm) {
 	rows.forEach((d) => {
 		if (!d.file) counts.missing += d.is_mandatory ? 1 : 0;
 		else if (d.verification_status === "Verified") counts.verified += 1;
-		else if (d.verification_status === "Deficient") counts.deficient += 1;
+		else if (d.verification_status === "Returned for Correction") counts.deficient += 1;
 		else counts.toVerify += 1;
 	});
 	const pct = Math.round((100 * counts.verified) / Math.max(rows.filter((d) => d.file).length, 1));
@@ -492,9 +494,10 @@ function render_document_links(frm) {
 				: `<a class="clat-thumb pdf" href="${esc(url)}" target="_blank" rel="noopener">${esc(ext.toUpperCase() || "FILE")}</a>`;
 		const state = !url ? (d.is_mandatory ? "missing" : "optional")
 			: d.correction_requested && d.verification_status === "Pending" ? "reup"
+			: d.verification_status === "Returned for Correction" ? "deficient"  // style key
 			: (d.verification_status || "Pending").toLowerCase();
 		const label = { missing: __("Missing"), optional: __("Not uploaded"), reup: __("Re-uploaded · to verify"),
-			pending: __("To verify"), verified: __("Verified"), deficient: __("Needs correction"),
+			pending: __("To verify"), verified: __("Verified"), deficient: __("Returned for correction"),
 			"not applicable": __("Not applicable") }[state] || __(d.verification_status);
 		const cls = esc(state.replace(" ", "-"));
 		return `<tr class="${cls}">
@@ -509,7 +512,7 @@ function render_document_links(frm) {
 			<td class="clat-act">${url ? `<a class="btn btn-xs btn-default" href="${esc(url)}" target="_blank" rel="noopener">${__("View")}</a>
 				<a class="btn btn-xs btn-default" href="${esc(url)}" download="${esc(name)}">${__("Download")}</a>` : ""}</td>
 			<td class="clat-act">${canEdit && url ? `<button class="btn btn-xs ${d.verification_status === "Verified" ? "btn-primary" : "btn-default"}" data-verify="${esc(d.name)}">✓ ${__("Verified")}</button>
-				<button class="btn btn-xs ${d.verification_status === "Deficient" ? "btn-primary" : "btn-default"}" data-deficient="${esc(d.name)}">✗ ${__("Deficient")}</button>` : ""}</td>
+				<button class="btn btn-xs ${d.verification_status === "Returned for Correction" ? "btn-primary" : "btn-default"}" data-deficient="${esc(d.name)}">✗ ${__("Returned for Correction")}</button>` : ""}</td>
 		</tr>`;
 	};
 
@@ -596,19 +599,19 @@ function render_document_links(frm) {
 		frappe.prompt(
 			[{ fieldname: "remarks", fieldtype: "Small Text", label: __("What is wrong (the candidate sees this)"), reqd: 1,
 				default: row && row.remarks }],
-			(v) => setRow(rowName, { verification_status: "Deficient", remarks: v.remarks }),
-			__("Mark {0} as Deficient", [row ? row.document_type : ""]),
-			__("Mark Deficient")
+			(v) => setRow(rowName, { verification_status: "Returned for Correction", remarks: v.remarks }),
+			__("Return {0} for correction", [row ? row.document_type : ""]),
+			__("Return for Correction")
 		);
 	});
 }
 
-// One chip per document: re-uploaded after a deficiency → "Re-uploaded · to verify"; still sent back → "Sent back".
+// One chip per document: re-uploaded after a return for correction → "Re-uploaded · to verify"; still sent back → "Sent back".
 function doc_state_chip(d, chip) {
 	if (d.correction_requested && d.file && d.verification_status === "Pending") {
 		return `<span class="clat-doc-chip reup">${__("Re-uploaded · to verify")}</span>`;
 	}
-	if (d.correction_requested && d.verification_status === "Deficient") {
+	if (d.correction_requested && d.verification_status === "Returned for Correction") {
 		return `<span class="clat-doc-chip bad">${__("Sent back")}</span>`;
 	}
 	return chip(d.verification_status === "Pending" && d.file ? "To verify" : d.verification_status);

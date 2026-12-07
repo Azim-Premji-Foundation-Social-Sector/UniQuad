@@ -47,22 +47,26 @@ def get_active_cycle_programs(doctype, txt, searchfield, start, page_len, filter
 	Returns only programmes offered in active Admission Cycles.
 	"""
 	active_cycles = frappe.db.get_all("Admission Cycle", filters={"status": "Active"}, pluck="name")
-	
+
 	if not active_cycles:
 		# Fallback to all admission cycles if no cycle is explicitly marked 'Active'
 		active_cycles = frappe.db.get_all("Admission Cycle", pluck="name")
 
 	if not active_cycles:
-		return frappe.db.sql("""
+		return frappe.db.sql(
+			"""
 			SELECT name, program_name
 			FROM `tabProgramme`
 			WHERE (name LIKE %(txt)s OR program_name LIKE %(txt)s)
 			ORDER BY name ASC
 			LIMIT %(page_len)s OFFSET %(start)s
-		""", {"txt": f"%{txt}%", "page_len": int(page_len), "start": int(start)})
+		""",
+			{"txt": f"%{txt}%", "page_len": int(page_len), "start": int(start)},
+		)
 
 	escaped_cycles = ", ".join(frappe.db.escape(c) for c in active_cycles)
-	return frappe.db.sql(f"""
+	return frappe.db.sql(
+		f"""
 		SELECT DISTINCT p.name, p.program_name
 		FROM `tabProgramme` p
 		INNER JOIN `tabAdmission Cycle Program` acp ON acp.program = p.name
@@ -70,37 +74,32 @@ def get_active_cycle_programs(doctype, txt, searchfield, start, page_len, filter
 		  AND (p.name LIKE %(txt)s OR p.program_name LIKE %(txt)s)
 		ORDER BY p.name ASC
 		LIMIT %(page_len)s OFFSET %(start)s
-	""", {
-		"txt": f"%{txt}%",
-		"page_len": int(page_len),
-		"start": int(start)
-	})
+	""",
+		{"txt": f"%{txt}%", "page_len": int(page_len), "start": int(start)},
+	)
 
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
 def get_user_query(doctype, txt, searchfield, start, page_len, filters):
 	role = "Entrance Test Provider"
-	
+
 	# Users who have the Role Profile named 'Entrance Test Provider'
 	users_with_profile = frappe.db.get_all("User", filters={"role_profile_name": role}, pluck="name")
-	
+
 	# Users who have the Role 'Entrance Test Provider' directly
 	users_with_role = frappe.db.get_all("Has Role", filters={"role": role}, pluck="parent")
-	
+
 	# Combine and deduplicate
 	user_ids = list(set(users_with_profile + users_with_role))
-	
+
 	if not user_ids:
 		return []
 
 	query_filters = {"name": ["in", user_ids]}
 	or_filters = None
 	if txt:
-		or_filters = {
-			"name": ["like", f"%{txt}%"],
-			"full_name": ["like", f"%{txt}%"]
-		}
+		or_filters = {"name": ["like", f"%{txt}%"], "full_name": ["like", f"%{txt}%"]}
 
 	return frappe.get_all(
 		"User",
@@ -109,5 +108,5 @@ def get_user_query(doctype, txt, searchfield, start, page_len, filters):
 		fields=["name", "full_name"],
 		as_list=True,
 		start=start,
-		page_length=page_len
+		page_length=page_len,
 	)

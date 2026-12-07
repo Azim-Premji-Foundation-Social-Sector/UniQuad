@@ -4,10 +4,12 @@
 
 Flow (see spec/admission/clat-admission.md):
   Allotted -> Form Sent -> Form Submitted -> Interview Scheduled
-    -> Provisionally Accepted | Documents Deficient | Rejected
+    -> Provisionally Accepted | Returned for Correction | Rejected
     -> Fee Pending -> Fee Paid -> Admission Confirmed -> Enrolled
   Withdrawn / Cancelled / Rejected close a candidate.
 """
+
+import re
 
 import frappe
 from frappe.utils import get_url
@@ -33,7 +35,7 @@ MAIL_TYPES = {
 		"stamp": "interview_mail_sent_on",
 	},
 	"deficiency": {
-		"label": "Document Deficiency",
+		"label": "Returned for Correction",
 		"template": "tpl_deficiency",
 		"stamp": "deficiency_mail_sent_on",
 	},
@@ -89,6 +91,52 @@ def get_settings():
 	return frappe.get_cached_doc(SETTINGS)
 
 
+VERTICALS = ("General", "EWS", "OBC", "SC", "ST")
+# prefix of a Consortium horizontal code ("OBC-KA*", "GC-KA") -> vertical category of the seat
+VERTICAL_PREFIX = {
+	"GC": "General",
+	"GEN": "General",
+	"UR": "General",
+	"OBC": "OBC",
+	"EWS": "EWS",
+	"SC": "SC",
+	"ST": "ST",
+}
+
+
+def seat_reservation(doc) -> dict:
+	"""The allotted seat as vertical + horizontal reservation, from the Consortium list.
+
+	Vertical: the allotted category (General / EWS / OBC / SC / ST); "KA-Students" is a General seat
+	under the Karnataka quota. When the allotted category is missing, the prefix of the horizontal
+	code is used ("SC-KA*" -> SC), then the candidate's own category.
+	Horizontal (any combination): Karnataka Student ("…-KA", "KA-Students" or ticked by staff),
+	PwD ("PWD", or ticked by staff) and Women ("W"). The "*" in Consortium codes does not change
+	the reservation and is ignored. Documents are required for the seat held, not the candidate's
+	own category: an OBC candidate on a General seat needs no caste certificate, a General
+	candidate on an EWS seat needs the EWS certificate.
+	"""
+	allotted = doc.get("allotted_category") or ""
+	code = (doc.get("horizontal_category") or "").upper().replace("*", "")
+	tokens = {t for t in re.split(r"[^A-Z]+", code) if t}
+	vertical = allotted if allotted in VERTICALS else ""
+	if not vertical and allotted != "KA-Students":
+		vertical = next((VERTICAL_PREFIX[t] for t in tokens if t in VERTICAL_PREFIX), "")
+	vertical = vertical or ("General" if allotted == "KA-Students" else (doc.get("category") or "General"))
+	horizontal = []
+	if "KA" in tokens or allotted == "KA-Students" or doc.get("is_karnataka_student"):
+		horizontal.append("Karnataka Student")
+	if "PWD" in tokens or doc.get("is_pwd"):
+		horizontal.append("PwD")
+	if tokens & {"W", "WOMEN"}:
+		horizontal.append("Women")
+	return {
+		"vertical": vertical,
+		"horizontal": horizontal,
+		"label": " · ".join([vertical, *horizontal]),
+	}
+
+
 def fee_category_group(doc) -> str:
 	"""Fee column of the notification's fee table that applies to this candidate.
 
@@ -103,7 +151,9 @@ def fee_category_group(doc) -> str:
 	return FEE_GROUP_GENERAL
 
 
-def portal_url(token: str) -> str:
+def portal_url(token: str | None = None) -> str:
+	"""The candidate portal's login page. `token` is ignored: since candidates log in with their
+	admit card and password, the mailed link no longer carries anything secret."""
 	base = (get_settings().portal_base_url or "").strip().rstrip("/")
-	path = f"/clat-admission?token={token}"
+	path = "/clat-admission"
 	return f"{base}{path}" if base else get_url(path)

@@ -1,22 +1,30 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
-"""Candidate portal API (/clat-admission?token=...).
+"""Candidate portal API (/clat-admission).
 
-Candidates do not log in: the admission form mail carries a personal link with a random
-256-bit token, like the Google Form the office used before. Every endpoint here is Guest,
-resolves the candidate from that token only, is rate-limited per IP, and returns or changes
-only that candidate's own form fields.
+Candidates log in with their CLAT Admit Card Number and a password. The first time, they prove
+who they are with their Date of Birth (from the Consortium list) and set the password; a
+forgotten password is reset through a link mailed to their registered email, or by the office
+(Portal → Reset Portal Password). Passwords are hashed in __Auth like Frappe's own.
+
+A login returns a random 256-bit session token (kept in the browser tab's sessionStorage, sent
+with every call; 4 hours, renewed on use). Every endpoint is Guest, resolves the candidate only
+from that session, is rate-limited per IP, and returns or changes only that candidate's own
+form fields. Five failed attempts on one admit card lock it for 15 minutes. Error messages never
+say whether an admit card exists.
 The guest endpoints below carry `# nosemgrep` (guest-whitelisted-method) after this review.
 """
 
 import base64
 import os
 import re
+import secrets
 
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, get_datetime, now_datetime
+from frappe.utils import cint, get_datetime, getdate, now_datetime
+from frappe.utils.password import check_password, remove_encrypted_password, update_password
 
 from slcm.admission.clat import CANDIDATE, ROUND, get_settings
 
@@ -62,11 +70,13 @@ FORM_FIELDS = (
 	"class_xii_board",
 	"class_xii_year",
 	"class_xii_percentage",
-	"llb_status",
+	"llb_degree",
 	"llb_college",
+	"llb_university",
 	"llb_city",
 	"llb_year",
 	"llb_percentage",
+	"llb_certificate_type",
 	"previous_counselling_fee_details",
 	"applied_pm_vidyalaxmi",
 	"financial_aid_status",
@@ -92,7 +102,14 @@ REQUIRED_ON_SUBMIT = (
 	"class_x_year",
 	"class_xii_status",
 )
-REQUIRED_PG = ("llb_status", "llb_college", "llb_year")
+REQUIRED_PG = (
+	"llb_degree",
+	"llb_college",
+	"llb_university",
+	"llb_year",
+	"llb_percentage",
+	"llb_certificate_type",
+)
 DECLARATIONS = (
 	"decl_information_accurate",
 	"decl_share_information",
@@ -111,17 +128,228 @@ XII_FINAL = "__class_xii_final__"
 # ---------------------------------------------------------------------- helpers
 
 
+SESSION_TTL = 4 * 3600
+RESET_TTL = 3600
+LOCK_AFTER = 5
+LOCK_SECONDS = 15 * 60
+PASSWORD_FIELD = "portal_password"
+CLOSED = ("Withdrawn", "Cancelled", "Rejected")
+BAD_LOGIN = "The admit card number or password is not correct."
+BAD_FIRST = "The admit card number or date of birth does not match our records."
+
+
+def _session_key(token: str) -> str:
+	return f"clat_portal_session:{token}"
+
+
 def _candidate(token: str):
+	"""The candidate of a live portal session (token = the session token from a login)."""
+	ended = _("Your session has ended. Please log in again.")
 	if not isinstance(token, str) or not TOKEN_RE.match(token or ""):
-		frappe.throw(
-			_("This link is not valid. Please use the link from your email."), frappe.PermissionError
+		frappe.throw(ended, frappe.PermissionError)
+	sess = frappe.cache.get_value(_session_key(token))
+	if not sess or not frappe.db.exists(CANDIDATE, sess.get("name")):
+		frappe.throw(ended, frappe.PermissionError)
+	c = frappe.get_doc(CANDIDATE, sess["name"])
+	# a password reset (by the candidate or the office) ends every older session
+	if not c.portal_password_set_on or get_datetime(sess["issued"]) < get_datetime(c.portal_password_set_on):
+		frappe.cache.delete_value(_session_key(token))
+		frappe.throw(ended, frappe.PermissionError)
+	frappe.cache.set_value(_session_key(token), sess, expires_in_sec=SESSION_TTL)  # sliding expiry
+	return c
+
+
+def _clean_admit(admit_card_number) -> str:
+	admit = str(admit_card_number or "").strip()
+	if not re.match(r"^[A-Za-z0-9/-]{4,30}$", admit):
+		frappe.throw(_(BAD_LOGIN), frappe.AuthenticationError)
+	return admit
+
+
+def _records(admit: str) -> list:
+	"""Every candidate record of one admit card (a candidate can be allotted in several rounds),
+	newest first. Login logic runs as Guest, so this is an internal lookup."""
+	return frappe.get_all(
+		CANDIDATE,
+		filters={"admit_card_number": admit},
+		fields=["name", "status", "date_of_birth", "email", "candidate_name", "portal_password_set_on"],
+		order_by="creation desc",
+	)
+
+
+def _current(records: list):
+	"""The record the portal opens: the newest one still in process, else the newest."""
+	return next((r for r in records if r.status not in CLOSED), records[0] if records else None)
+
+
+def _fail_key(admit: str) -> str:
+	return f"clat_portal_fail:{admit}"
+
+
+def _check_lock(admit: str):
+	if cint(frappe.cache.get_value(_fail_key(admit))) >= LOCK_AFTER:
+		frappe.throw(_("Too many attempts. Please try again in 15 minutes."), frappe.AuthenticationError)
+
+
+def _failed(admit: str, message: str):
+	frappe.cache.set_value(
+		_fail_key(admit), cint(frappe.cache.get_value(_fail_key(admit))) + 1, expires_in_sec=LOCK_SECONDS
+	)
+	frappe.throw(_(message), frappe.AuthenticationError)
+
+
+def _validate_new_password(pwd, admit: str):
+	if not isinstance(pwd, str) or not 8 <= len(pwd) <= 128:
+		frappe.throw(_("The password must be 8 to 128 characters long."))
+	if not (re.search(r"[A-Za-z]", pwd) and re.search(r"[0-9]", pwd)):
+		frappe.throw(_("The password must contain both letters and numbers."))
+	if admit in pwd:
+		frappe.throw(_("The password must not contain your admit card number."))
+
+
+def _set_password(admit: str, pwd: str):
+	"""Hash the password onto every record of this admit card; older sessions end."""
+	stamp = now_datetime()
+	for r in _records(admit):
+		update_password(r.name, pwd, doctype=CANDIDATE, fieldname=PASSWORD_FIELD)
+		# system action from the Guest portal: stamp only, no controller run
+		frappe.db.set_value(CANDIDATE, r.name, "portal_password_set_on", stamp, update_modified=False)
+
+
+def _start_session(name: str) -> dict:
+	token = secrets.token_urlsafe(32)
+	now = now_datetime()
+	frappe.cache.set_value(
+		_session_key(token), {"name": name, "issued": str(now)}, expires_in_sec=SESSION_TTL
+	)
+	frappe.db.set_value(CANDIDATE, name, "portal_last_login", now, update_modified=False)
+	return {"token": token}
+
+
+def clear_portal_password(admit: str):
+	"""Office reset: the candidate sets a new password at the next first login (Date of Birth)."""
+	for r in _records(admit):
+		remove_encrypted_password(CANDIDATE, r.name, fieldname=PASSWORD_FIELD)
+		frappe.db.set_value(CANDIDATE, r.name, "portal_password_set_on", None, update_modified=False)
+
+
+# ---------------------------------------------------------------------- login
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=20, seconds=60)
+def check_admit_card(admit_card_number: str):
+	"""Step 1 of the login page: does this admit card ask for a password or for first-time setup?
+	An unknown admit card gets the same answer as a new one ("first"), so this step does not
+	say whether an admit card exists unless its candidate has already set a password."""
+	admit = _clean_admit(admit_card_number)
+	_check_lock(admit)
+	has_password = any(r.portal_password_set_on for r in _records(admit))
+	return {"next": "password" if has_password else "first"}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=10, seconds=60)
+def login(admit_card_number: str, password: str):
+	admit = _clean_admit(admit_card_number)
+	_check_lock(admit)
+	records = _records(admit)
+	if not isinstance(password, str) or not password or len(password) > 128:
+		_failed(admit, BAD_LOGIN)
+	matched = None
+	for r in records:
+		if not r.portal_password_set_on:
+			continue
+		try:
+			check_password(
+				r.name, password, doctype=CANDIDATE, fieldname=PASSWORD_FIELD, delete_tracker_cache=False
+			)
+			matched = r
+			break
+		except frappe.AuthenticationError:
+			continue
+	if not matched:
+		_failed(admit, BAD_LOGIN)
+	frappe.cache.delete_value(_fail_key(admit))
+	current = _current(records)
+	if not current.portal_password_set_on:
+		# allotted again in a later round: carry the password over to the new record
+		_set_password(admit, password)
+	return _start_session(current.name)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=5, seconds=60)
+def first_login(admit_card_number: str, date_of_birth: str, new_password: str):
+	"""First visit: admit card + Date of Birth from the Consortium list, then a new password."""
+	admit = _clean_admit(admit_card_number)
+	_check_lock(admit)
+	current = _current(_records(admit))
+	try:
+		dob_ok = bool(
+			current and current.date_of_birth and getdate(date_of_birth) == getdate(current.date_of_birth)
 		)
-	name = frappe.db.get_value(CANDIDATE, {"portal_token": token}, "name")
-	if not name:
-		frappe.throw(
-			_("This link is not valid. Please use the link from your email."), frappe.PermissionError
-		)
-	return frappe.get_doc(CANDIDATE, name)
+	except Exception:
+		dob_ok = False
+	if not dob_ok:
+		_failed(admit, BAD_FIRST)
+	if any(r.portal_password_set_on for r in _records(admit)):
+		frappe.throw(_("You have already set a password. Please log in with it, or use 'Forgot password'."))
+	_validate_new_password(new_password, admit)
+	frappe.cache.delete_value(_fail_key(admit))
+	_set_password(admit, new_password)
+	return _start_session(current.name)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=3, seconds=60)
+def request_password_reset(admit_card_number: str):
+	"""Mail a one-hour reset link to the registered email. The reply is the same whether or not
+	the admit card exists, so the form cannot be used to find admit card numbers."""
+	reply = _(
+		"If this admit card has a portal password, a reset link has been sent to the email "
+		"registered with CLAT. The link works for one hour."
+	)
+	try:
+		admit = _clean_admit(admit_card_number)
+	except frappe.AuthenticationError:
+		return reply
+	records = _records(admit)
+	current = _current(records)
+	if not current or not current.email or not any(r.portal_password_set_on for r in records):
+		return reply
+	token = secrets.token_urlsafe(32)
+	frappe.cache.set_value(f"clat_portal_reset:{token}", admit, expires_in_sec=RESET_TTL)
+	from slcm.admission.clat import portal_url
+	from slcm.admission.clat.mailer import send_portal_reset_mail
+
+	send_portal_reset_mail(current, f"{portal_url()}?reset={token}")
+	return reply
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=5, seconds=60)
+def reset_password(reset_token: str, new_password: str):
+	if not isinstance(reset_token, str) or not TOKEN_RE.match(reset_token):
+		frappe.throw(_("This reset link is not valid or has expired."), frappe.AuthenticationError)
+	key = f"clat_portal_reset:{reset_token}"
+	admit = frappe.cache.get_value(key)
+	current = _current(_records(admit)) if admit else None
+	if not current:
+		frappe.throw(_("This reset link is not valid or has expired."), frappe.AuthenticationError)
+	_validate_new_password(new_password, admit)
+	frappe.cache.delete_value(key)  # one use only
+	frappe.cache.delete_value(_fail_key(admit))
+	_set_password(admit, new_password)
+	return _start_session(current.name)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=30, seconds=60)
+def logout(token: str):
+	if isinstance(token, str) and TOKEN_RE.match(token):
+		frappe.cache.delete_value(_session_key(token))
+	return True
 
 
 def _is_open(candidate, round_doc) -> bool:
@@ -138,7 +366,7 @@ def _is_open(candidate, round_doc) -> bool:
 
 def _corrections_only(candidate) -> bool:
 	"""Submitted, then sent back by the office: only the documents sent back may change."""
-	return candidate.status == "Documents Deficient" and bool(candidate.form_submitted_on)
+	return candidate.status == "Returned for Correction" and bool(candidate.form_submitted_on)
 
 
 def _can_reupload(candidate, row) -> bool:
@@ -146,9 +374,9 @@ def _can_reupload(candidate, row) -> bool:
 		return True
 	if any(d.correction_requested for d in candidate.documents):
 		return bool(row.correction_requested)
-	# no row marked (sent back before rows were marked): the Deficient ones; with free text only, any
-	if any(d.verification_status == "Deficient" for d in candidate.documents):
-		return row.verification_status == "Deficient"
+	# no row marked (sent back before rows were marked): the ones returned for correction; with free text only, any
+	if any(d.verification_status == "Returned for Correction" for d in candidate.documents):
+		return row.verification_status == "Returned for Correction"
 	return True
 
 
@@ -183,6 +411,7 @@ def get_portal_data(token: str):
 			"email": c.email,
 			"category": c.category,
 			"allotted_category": c.allotted_category,
+			"seat_reservation": c.seat_reservation,
 			"is_pwd": c.is_pwd,
 			"is_karnataka_student": c.is_karnataka_student,
 			"programme_level": c.programme_level,
@@ -207,8 +436,8 @@ def get_portal_data(token: str):
 				"uploaded": bool(d.file),
 				"file_name": _file_name(d.file),
 				"verification_status": d.verification_status,
-				# the office's note is shown to the candidate only for a document sent back as Deficient
-				"remarks": d.remarks if d.verification_status == "Deficient" else None,
+				# the office's note is shown to the candidate only for a document sent back as Returned for Correction
+				"remarks": d.remarks if d.verification_status == "Returned for Correction" else None,
 				# in correction mode only the documents sent back can be replaced
 				"can_upload": _can_reupload(c, d),
 				"sent_back": _corrections_only(c) and _can_reupload(c, d),
@@ -228,7 +457,7 @@ def get_portal_data(token: str):
 			"class_xii_deadline": r.class_xii_deadline,
 		},
 		"editable": _is_open(c, r),
-		"deficiency": c.deficiency_details if c.status == "Documents Deficient" else None,
+		"deficiency": c.deficiency_details if c.status == "Returned for Correction" else None,
 		# corrections sent back in and waiting for the office's check (status back in the verification queue)
 		"corrections_submitted": bool(
 			c.status in ("Form Submitted", "Interview Scheduled")
@@ -243,11 +472,13 @@ def get_portal_data(token: str):
 			"passcode": c.meeting_passcode,
 			"status": c.interview_status,
 		}
-		if c.interview_date and c.status in ("Interview Scheduled", "Documents Deficient")
+		if c.interview_date and c.status in ("Interview Scheduled", "Returned for Correction")
 		else None,
 		"fee": {
 			"status": c.university_fee_status,
 			"total_fee": c.total_fee,
+			"housing_fee": c.housing_fee,
+			"accommodation": c.hostel_required,
 			"less_counselling_fee": c.less_counselling_fee,
 			"less_confirmation_fee": c.less_confirmation_fee,
 			"net_fee_payable": c.net_fee_payable,
@@ -352,10 +583,17 @@ def _validate_submission(c):
 	missing = [c.meta.get_label(f) for f in REQUIRED_ON_SUBMIT if not c.get(f)]
 	if c.programme_level == "PG":
 		missing += [c.meta.get_label(f) for f in REQUIRED_PG if not c.get(f)]
+		if c.llb_year and cint(c.llb_year) > now_datetime().year:
+			frappe.throw(
+				_(
+					"LLM admission needs a completed law degree: the LLB year of completion cannot be in the future."
+				)
+			)
 	if c.class_xii_status == "Passed" and not c.class_xii_board:
 		missing.append(c.meta.get_label("class_xii_board"))
-	if not (c.father_name or c.mother_name or c.guardian_name):
-		missing.append(_("Parent or guardian name"))
+	# none of the three is mandatory, but at least one of them must be given with a mobile number
+	if not any(c.get(f"{who}_name") and c.get(f"{who}_mobile") for who in ("father", "mother", "guardian")):
+		missing.append(_("Name and mobile of at least one of father, mother or local guardian"))
 	if missing:
 		frappe.throw(_("Please fill: {0}").format(", ".join(missing)))
 	if not all(c.get(f) for f in DECLARATIONS):

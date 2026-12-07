@@ -87,7 +87,7 @@ def _slcm_inject_web_form_module_assets(web_form, context: dict, web_form_module
 
 	try:
 		web_form_module = frappe.get_module(web_form_module_qualname)
-	except Exception: 
+	except Exception:
 		return
 
 	get_ctx = getattr(web_form_module, "get_context", None)
@@ -196,7 +196,10 @@ def patch_web_form_program_link_options_once() -> None:
 	_orig = wf_mod.process_link_field
 
 	def _process_link_field(field, web_form_name, *args, **kwargs):
-		if web_form_name in _APPLICANT_PORTAL_WEB_FORM_NAMES and field.get("options") in ["Programme", "PACE Programme"]:
+		if web_form_name in _APPLICANT_PORTAL_WEB_FORM_NAMES and field.get("options") in [
+			"Programme",
+			"PACE Programme",
+		]:
 			field["allow_read_on_all_link_options"] = 1
 		return _orig(field, web_form_name, *args, **kwargs)
 
@@ -206,8 +209,10 @@ def patch_web_form_program_link_options_once() -> None:
 
 from werkzeug.exceptions import HTTPException
 
+
 class CleanNotPermittedException(HTTPException):
 	"""Custom HTTPException to render a clean Not Permitted page with a logout button."""
+
 	code = 403
 
 	def get_response(self, environ=None):
@@ -229,6 +234,7 @@ class CleanNotPermittedException(HTTPException):
 
 		try:
 			from frappe.sessions import get_csrf_token
+
 			csrf_token = get_csrf_token()
 		except Exception:
 			csrf_token = ""
@@ -305,7 +311,7 @@ class CleanNotPermittedException(HTTPException):
 	</div>
 </body>
 </html>"""
-		return Response(html, status=403, mimetype='text/html')
+		return Response(html, status=403, mimetype="text/html")
 
 
 def slcm_before_request() -> None:
@@ -343,4 +349,3 @@ def slcm_before_request() -> None:
 	except (frappe.PermissionError, Exception) as e:
 		if isinstance(e, (frappe.PermissionError, CleanNotPermittedException)):
 			raise
-

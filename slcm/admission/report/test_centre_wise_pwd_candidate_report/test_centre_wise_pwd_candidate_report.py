@@ -115,7 +115,9 @@ def get_chart_data(data: list[dict]) -> dict | None:
 
 	sorted_centres = sorted(
 		centre_map.keys(),
-		key=lambda c: centre_map[c]["univ_scribe"] + centre_map[c]["self_scribe"] + centre_map[c]["no_scribe"],
+		key=lambda c: (
+			centre_map[c]["univ_scribe"] + centre_map[c]["self_scribe"] + centre_map[c]["no_scribe"]
+		),
 		reverse=True,
 	)[:15]
 
@@ -246,10 +248,14 @@ def get_data(filters: dict) -> list[dict]:
 		conditions.append("(sa.pwd = 1 OR app.pwd = 'Yes')")
 
 	if filters.get("scribe_required_only"):
-		conditions.append("(app.pwd_required_test = 'Yes' OR (app.scribe_allotment IS NOT NULL AND app.scribe_allotment != ''))")
+		conditions.append(
+			"(app.pwd_required_test = 'Yes' OR (app.scribe_allotment IS NOT NULL AND app.scribe_allotment != ''))"
+		)
 
-	if filters.get("city"): 
-		conditions.append("(prov.city = %(city)s OR sa.center_name LIKE %(city_like)s OR sa.re_center_name LIKE %(city_like)s)")
+	if filters.get("city"):
+		conditions.append(
+			"(prov.city = %(city)s OR sa.center_name LIKE %(city_like)s OR sa.re_center_name LIKE %(city_like)s)"
+		)
 		values["city"] = filters.get("city")
 		values["city_like"] = f"%{filters.get('city')}%"
 
@@ -348,7 +354,9 @@ def get_data(filters: dict) -> list[dict]:
 			centre = r.get("center_name") or r.get("entrance_test_provider") or "International Applicant"
 
 		# PWD status determination
-		is_pwd_val = "Yes" if (r.get("sa_pwd") == 1 or (r.get("app_pwd") or "").strip().lower() == "yes") else "No"
+		is_pwd_val = (
+			"Yes" if (r.get("sa_pwd") == 1 or (r.get("app_pwd") or "").strip().lower() == "yes") else "No"
+		)
 
 		# Scribe details determination
 		req_scribe = (r.get("pwd_required_test") or "").strip()
@@ -371,25 +379,27 @@ def get_data(filters: dict) -> list[dict]:
 		application_no = r.get("applicant") or r.get("applicant_id") or ""
 		admit_card_no = r.get("admit_card_number") or (f"AC-{application_no}" if application_no else "")
 
-		data.append({
-			"sl_no": idx,
-			"test_centre": centre,
-			"program": r.get("program") or "",
-			"academic_year": r.get("academic_year") or "",
-			"applicant": application_no,
-			"admit_card_number": admit_card_no,
-			"candidate_name": r.get("candidate_name") or "",
-			"is_pwd": is_pwd_val,
-			"pwd_required_test": scribe_req_disp,
-			"scribe_details": scribe_info,
-			"entrance_test_status": r.get("entrance_test_status") or "Scheduled",
-		})
+		data.append(
+			{
+				"sl_no": idx,
+				"test_centre": centre,
+				"program": r.get("program") or "",
+				"academic_year": r.get("academic_year") or "",
+				"applicant": application_no,
+				"admit_card_number": admit_card_no,
+				"candidate_name": r.get("candidate_name") or "",
+				"is_pwd": is_pwd_val,
+				"pwd_required_test": scribe_req_disp,
+				"scribe_details": scribe_info,
+				"entrance_test_status": r.get("entrance_test_status") or "Scheduled",
+			}
+		)
 
 	return data
 
 
 def _safe_filename(name: str) -> str:
-	clean = re.sub(r'[\\/*?:"<>|]', '_', str(name or "")).strip()
+	clean = re.sub(r'[\\/*?:"<>|]', "_", str(name or "")).strip()
 	return clean or "Test_Centre"
 
 
@@ -398,15 +408,28 @@ def _format_candidate_sheet(ws, title_text: str, rows: list[dict], include_centr
 
 	if include_centre:
 		headers = [
-			"Sl No", "Test Centre", "Programme", "Application Number",
-			"Admit Card Number", "Student Name", "Is PWD?", "Scribe Required", "Attendance"
+			"Sl No",
+			"Test Centre",
+			"Programme",
+			"Application Number",
+			"Admit Card Number",
+			"Student Name",
+			"Is PWD?",
+			"Scribe Required",
+			"Attendance",
 		]
 		alignments = ["center", "left", "left", "center", "center", "left", "center", "center", "center"]
 		widths = [10, 32, 28, 22, 24, 30, 12, 16, 14]
 	else:
 		headers = [
-			"Sl No", "Programme", "Application Number",
-			"Admit Card Number", "Student Name", "Is PWD?", "Scribe Required", "Attendance"
+			"Sl No",
+			"Programme",
+			"Application Number",
+			"Admit Card Number",
+			"Student Name",
+			"Is PWD?",
+			"Scribe Required",
+			"Attendance",
 		]
 		alignments = ["center", "left", "center", "center", "left", "center", "center", "center"]
 		widths = [10, 28, 22, 24, 30, 12, 16, 14]
@@ -439,7 +462,7 @@ def _format_candidate_sheet(ws, title_text: str, rows: list[dict], include_centr
 		left=Side(style="thin", color="9CA3AF"),
 		right=Side(style="thin", color="9CA3AF"),
 		top=Side(style="thin", color="9CA3AF"),
-		bottom=Side(style="thin", color="9CA3AF")
+		bottom=Side(style="thin", color="9CA3AF"),
 	)
 	hdr_fill = PatternFill(start_color="F3F4F6", end_color="F3F4F6", fill_type="solid")
 
@@ -456,7 +479,7 @@ def _format_candidate_sheet(ws, title_text: str, rows: list[dict], include_centr
 		left=Side(style="thin", color="E5E7EB"),
 		right=Side(style="thin", color="E5E7EB"),
 		top=Side(style="thin", color="E5E7EB"),
-		bottom=Side(style="thin", color="E5E7EB")
+		bottom=Side(style="thin", color="E5E7EB"),
 	)
 	alt_fill = PatternFill(start_color="F9FAFB", end_color="F9FAFB", fill_type="solid")
 
@@ -527,7 +550,7 @@ def download_candidate_detail_excel(filters=None, download_type="overall"):
 
 	ay_part = ""
 	if ay:
-		cleaned_ay = re.sub(r'[^a-zA-Z0-9]+', '_', str(ay)).strip('_')
+		cleaned_ay = re.sub(r"[^a-zA-Z0-9]+", "_", str(ay)).strip("_")
 		if cleaned_ay:
 			ay_part = f"_{cleaned_ay}"
 
@@ -569,6 +592,7 @@ def download_candidate_detail_excel(filters=None, download_type="overall"):
 	elif download_type in ("centre_wise", "center_wise"):
 		# Group by test centre and package into a ZIP
 		from collections import OrderedDict
+
 		centre_groups = OrderedDict()
 		for d in data:
 			c_name = (d.get("test_centre") or "Unassigned Centre").strip()

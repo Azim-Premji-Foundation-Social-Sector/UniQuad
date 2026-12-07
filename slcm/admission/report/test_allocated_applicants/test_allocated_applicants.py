@@ -23,11 +23,7 @@ def execute(filters: dict | None = None):
 		}
 	]
 
-	message = (
-		_("Allocated applicant counts by programme.")
-		if data
-		else _("No allocated applicants found.")
-	)
+	message = _("Allocated applicant counts by programme.") if data else _("No allocated applicants found.")
 
 	return columns, data, message, None, summary
 

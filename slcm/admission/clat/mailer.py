@@ -4,7 +4,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import fmt_money, format_date, format_datetime, now_datetime
+from frappe.utils import fmt_money, format_date, format_datetime, get_datetime, now_datetime
 
 from slcm.admission.clat import MAIL_TYPES, ROUND, get_settings, portal_url
 
@@ -13,6 +13,15 @@ def _template_name(mail_type: str, programme_level: str) -> str | None:
 	spec = MAIL_TYPES[mail_type]["template"]
 	field = spec if isinstance(spec, str) else (spec[1] if programme_level == "PG" else spec[0])
 	return get_settings().get(field)
+
+
+def _fmt_datetime_ampm(d) -> str:
+	if not d:
+		return ""
+	dt = get_datetime(d)
+	hour = dt.hour % 12 or 12
+	clock = f"{hour}{dt.strftime(':%M') if dt.minute else ''} {'am' if dt.hour < 12 else 'pm'}"
+	return f"{dt:%H%M} hours ({clock}), {format_date(dt, 'MMMM dd, yyyy')}"
 
 
 def build_context(candidate, extra: dict | None = None) -> dict:
@@ -24,7 +33,7 @@ def build_context(candidate, extra: dict | None = None) -> dict:
 		"round": round_doc,
 		"settings": settings,
 		"programme_name": programme_name,
-		"portal_link": portal_url(candidate.portal_token) if candidate.portal_token else "",
+		"portal_link": portal_url(),
 		"fee_details_url": settings.fee_details_url_pg
 		if candidate.programme_level == "PG"
 		else settings.fee_details_url_ug,
@@ -32,6 +41,10 @@ def build_context(candidate, extra: dict | None = None) -> dict:
 		"fmt_date": lambda d: format_date(d, "MMMM dd, yyyy") if d else "",
 		"fmt_datetime": lambda d: format_datetime(d, "HHmm 'hours,' MMMM dd, yyyy") if d else "",
 		"fmt_money": lambda v: fmt_money(v or 0, currency="INR"),
+		# draft formats: "1300 hours on January 15, 2026", "1700 hours", "1700 hours (5 pm), March 15, 2026"
+		"fmt_on": lambda d: format_datetime(d, "HHmm 'hours on' MMMM dd, yyyy") if d else "",
+		"fmt_time": lambda d: format_datetime(d, "HHmm 'hours'") if d else "",
+		"fmt_datetime_ampm": _fmt_datetime_ampm,
 	}
 	ctx.update(extra or {})
 	return ctx
@@ -98,3 +111,29 @@ def maybe_send(candidate, mail_type: str, send: bool | None = None, extra: dict 
 	if send:
 		send_mail(candidate, mail_type, extra)
 	return bool(send)
+
+
+def send_portal_reset_mail(candidate, reset_link: str) -> None:
+	"""The 'forgot password' mail of the candidate portal (one-hour link)."""
+	settings = get_settings()
+	sender = None
+	if settings.sender_email_account:
+		sender = frappe.db.get_value("Email Account", settings.sender_email_account, "email_id")
+	name = frappe.utils.escape_html(candidate.candidate_name or "")
+	link = frappe.utils.escape_html(reset_link)
+	frappe.sendmail(
+		recipients=[candidate.email],
+		sender=sender,
+		reply_to=settings.admissions_email or None,
+		subject=_("{0} CLAT Admission portal: reset your password")
+		.format(settings.university_short_name or "")
+		.strip(),
+		message=_(
+			"<p>Dear {0},</p><p>We received a request to reset your CLAT Admission portal password. "
+			'Set a new password here (the link works for one hour): <a href="{1}">{1}</a></p>'
+			"<p>If you did not ask for this, ignore this mail: your password stays the same.</p>"
+			"<p>Admissions Office</p>"
+		).format(name, link),
+		reference_doctype="CLAT Admission Candidate",
+		reference_name=candidate.name,
+	)

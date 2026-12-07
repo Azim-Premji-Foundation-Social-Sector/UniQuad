@@ -20,65 +20,29 @@ def get_columns() -> list[dict]:
 			"fieldname": "applicant_id",
 			"fieldtype": "Link",
 			"options": "Applicant",
-			"width": 140
+			"width": 140,
 		},
-		{
-			"label": _("Applicant Name"),
-			"fieldname": "applicant_name",
-			"fieldtype": "Data",
-			"width": 180
-		},
-		{
-			"label": _("Email"),
-			"fieldname": "email",
-			"fieldtype": "Data",
-			"width": 180
-		},
-		{
-			"label": _("Mobile"),
-			"fieldname": "mobile_number",
-			"fieldtype": "Data",
-			"width": 120
-		},
-		{
-			"label": _("Program Level"),
-			"fieldname": "program_level",
-			"fieldtype": "Data",
-			"width": 100
-		},
-		{
-			"label": _("Programme"),
-			"fieldname": "program",
-			"fieldtype": "Data",
-			"width": 180
-		},
-		{
-			"label": _("Campus"),
-			"fieldname": "campus",
-			"fieldtype": "Link",
-			"options": "Campus",
-			"width": 120
-		},
-		{
-			"label": _("Application Status"),
-			"fieldname": "status",
-			"fieldtype": "Data",
-			"width": 140
-		},
+		{"label": _("Applicant Name"), "fieldname": "applicant_name", "fieldtype": "Data", "width": 180},
+		{"label": _("Email"), "fieldname": "email", "fieldtype": "Data", "width": 180},
+		{"label": _("Mobile"), "fieldname": "mobile_number", "fieldtype": "Data", "width": 120},
+		{"label": _("Program Level"), "fieldname": "program_level", "fieldtype": "Data", "width": 100},
+		{"label": _("Programme"), "fieldname": "program", "fieldtype": "Data", "width": 180},
+		{"label": _("Campus"), "fieldname": "campus", "fieldtype": "Link", "options": "Campus", "width": 120},
+		{"label": _("Application Status"), "fieldname": "status", "fieldtype": "Data", "width": 140},
 		{
 			"label": _("Admission Year"),
 			"fieldname": "admission_year",
 			"fieldtype": "Link",
 			"options": "Admission Year",
-			"width": 120
-		}
+			"width": 120,
+		},
 	]
 
 
 def get_data(filters: dict | None) -> list[dict]:
 	"""Return data for the report based on filters."""
 	query_filters = {"docstatus": ["<", 2]}
-	
+
 	if not filters:
 		filters = {}
 
@@ -109,9 +73,9 @@ def get_data(filters: dict | None) -> list[dict]:
 			"campus",
 			"status",
 			"admission_year",
-			"admission_cycle"
+			"admission_cycle",
 		],
-		order_by="program asc, applicant_id asc"
+		order_by="program asc, applicant_id asc",
 	)
 
 	for row in data:
@@ -132,7 +96,17 @@ def get_chart(data: list[dict]) -> dict:
 		program_counts[program] = program_counts.get(program, 0) + 1
 
 	# Generate a list of colors for each program
-	colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#17a2b8', '#6610f2', '#e83e8c', '#fd7e14', '#20c997']
+	colors = [
+		"#007bff",
+		"#28a745",
+		"#ffc107",
+		"#dc3545",
+		"#17a2b8",
+		"#6610f2",
+		"#e83e8c",
+		"#fd7e14",
+		"#20c997",
+	]
 	chart_colors = [colors[i % len(colors)] for i in range(len(program_counts))]
 
 	return {
@@ -141,7 +115,7 @@ def get_chart(data: list[dict]) -> dict:
 			"datasets": [{"name": _("Applicants"), "values": list(program_counts.values())}],
 		},
 		"type": "bar",
-		"colors": chart_colors
+		"colors": chart_colors,
 	}
 
 

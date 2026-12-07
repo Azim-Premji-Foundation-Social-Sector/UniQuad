@@ -3,13 +3,13 @@
 
 const CLAT_LIST_COLORS = {
 	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
-	"Documents Deficient": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
+	"Returned for Correction": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
 	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
 };
 // same keys as MAIL_TYPES in slcm/admission/clat/__init__.py, in the order of the CLAT Admission Settings mail templates
 const CLAT_MAIL_TYPES = [
-	["form", __("Admission Form")], ["interview", __("Interview Schedule")], ["deficiency", __("Document Deficiency")],
+	["form", __("Admission Form")], ["interview", __("Interview Schedule")], ["deficiency", __("Returned for Correction")],
 	["form_received", __("Application Form Received")], ["corrections_received", __("Corrected Documents Received")],
 	["acceptance", __("Provisional Acceptance")], ["fee", __("University Fee Payment")], ["fee_reminder", __("Fee Reminder")],
 	["fee_received", __("Fee Received")], ["cancellation", __("Admission Cancelled")], ["reporting", __("Reporting Day")],
@@ -34,7 +34,7 @@ frappe.listview_settings["CLAT Admission Candidate"] = {
 			{ action: "send_form", label: __("Send Admission Form") },
 			{ action: "schedule_interview", label: __("Schedule Interview (same slot)…"), dialog: schedule_fields },
 			{ action: "send_interview_mail", label: __("Resend Interview Mail") },
-			{ action: "request_documents", label: __("Ask for Documents (deficiency mail)…"), dialog: documents_fields },
+			{ action: "request_documents", label: __("Return for Correction (mail)…"), dialog: documents_fields },
 			{ action: "mark_confirmation_fee", label: __("Mark Consortium Confirmation Fee Paid…"), dialog: confirmation_fields },
 			{ action: "send_fee_link", label: __("Send Fee Payment Link") },
 			{ action: "close", label: __("Withdraw / Cancel…"), dialog: close_fields },
@@ -153,9 +153,9 @@ function schedule_fields() {
 
 function documents_fields() {
 	return [
-		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Leave the text empty to use, for each candidate, the documents marked Deficient (with their remarks) and the mandatory documents not uploaded yet.")}</p>` },
+		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Leave the text empty to use, for each candidate, the documents returned for correction (with their remarks) and the mandatory documents not uploaded yet.")}</p>` },
 		{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("What the candidates must fix (optional, same for all)") },
-		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the deficiency mail"), default: 1 },
+		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the correction mail"), default: 1 },
 	];
 }
 

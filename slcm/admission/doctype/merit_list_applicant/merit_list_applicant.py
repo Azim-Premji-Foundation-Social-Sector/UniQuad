@@ -1,6 +1,7 @@
 import frappe
 from frappe.model.document import Document
 
+
 class MeritListApplicant(Document):
 	def before_save(self):
 		if self.applicant:
