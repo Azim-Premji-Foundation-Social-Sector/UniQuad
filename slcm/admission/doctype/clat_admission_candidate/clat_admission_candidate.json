@@ -162,8 +162,10 @@
   "cancelled_on",
   "mails_tab",
   "form_mail_sent_on",
+  "form_received_mail_sent_on",
   "interview_mail_sent_on",
   "deficiency_mail_sent_on",
+  "corrections_received_mail_sent_on",
   "acceptance_mail_sent_on",
   "fee_mail_sent_on",
   "cb_mails",
@@ -1064,6 +1066,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "form_received_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Form received mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "interview_mail_sent_on",
    "fieldtype": "Datetime",
    "label": "Interview schedule mail",
@@ -1074,6 +1083,13 @@
    "fieldname": "deficiency_mail_sent_on",
    "fieldtype": "Datetime",
    "label": "Deficiency mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "corrections_received_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Corrections received mail",
    "no_copy": 1,
    "read_only": 1
   },
@@ -1143,7 +1159,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 12:00:00.000000",
+ "modified": "2026-12-07 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

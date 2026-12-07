@@ -8,6 +8,8 @@ const CLAT_STATUS_COLOR = {
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
 };
 const CLAT_FINAL = ["Withdrawn", "Cancelled", "Rejected", "Enrolled"];
+// statuses in which the candidate may still fill the form / upload (portal.py _is_open)
+const CLAT_PORTAL_EDIT_STATUSES = ["Allotted", "Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"];
 // same as ALLOWED_FROM["request_documents"] in clat_admission_candidate.py
 const CLAT_ASK_DOCS_FROM = ["Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"];
 
@@ -27,7 +29,11 @@ frappe.ui.form.on("CLAT Admission Candidate", {
 		);
 		frm.page.set_indicator(__(frm.doc.status), CLAT_STATUS_COLOR[frm.doc.status] || "gray");
 		render_checklist(frm);
+		render_document_links(frm);
+		bind_banner_links(frm);
+		show_deadline_headline(frm);
 		show_deficiency_headline(frm);
+		show_corrections_headline(frm);
 		if (frm.is_new()) return;
 		add_stage_buttons(frm);
 		add_mail_buttons(frm);
@@ -63,6 +69,24 @@ function add_stage_buttons(frm) {
 	if (["Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"].includes(s)) {
 		frm.add_custom_button(frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
 			() => schedule_interview_dialog(frm), stage);
+	}
+	if (s === "Interview Scheduled") {
+		frm.add_custom_button(__("Cancel Interview"), () => {
+			const d = new frappe.ui.Dialog({
+				title: __("Cancel Interview"),
+				fields: [
+					{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
+						"Clears the date, slot and Teams details. The candidate goes back to the 'Waiting for a slot' list, and Assign Interview Slots can place them again.")}</p>` },
+					{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason (kept on the timeline)") },
+				],
+				primary_action_label: __("Cancel Interview"),
+				primary_action(v) {
+					d.hide();
+					run(frm, "action_cancel_interview", { reason: v.reason }, __("Interview cancelled"));
+				},
+			});
+			d.show();
+		}, stage);
 	}
 	if (["Form Submitted", "Interview Scheduled", "Documents Deficient"].includes(s)) {
 		frm.add_custom_button(__("Record Verification"), () => verification_dialog(frm), stage);
@@ -153,6 +177,17 @@ function add_link_buttons(frm) {
 		frappe.utils.copy_to_clipboard(frm.doc.portal_link);
 	}, __("Portal"));
 	frm.add_custom_button(__("Open Portal"), () => window.open(frm.doc.portal_link, "_blank"), __("Portal"));
+	// a late form / re-upload for this candidate only (the portal locks at the round's form deadline)
+	if (CLAT_PORTAL_EDIT_STATUSES.includes(frm.doc.status)) {
+		frm.add_custom_button(frm.doc.portal_open_for_corrections ? __("Close Form Again") : __("Allow Late Submission"), () => {
+			const open = frm.doc.portal_open_for_corrections ? 0 : 1;
+			frm.set_value("portal_open_for_corrections", open)
+				.then(() => frm.save())
+				.then(() => frappe.show_alert({ indicator: "green", message: open
+					? __("The portal is open for this candidate until you close it or verification is recorded.")
+					: __("The portal follows the round's form deadline again.") }));
+		}, __("Portal"));
+	}
 	frm.add_custom_button(__("New Portal Link"), () =>
 		frappe.confirm(__("The old link stops working. Continue?"), () =>
 			run(frm, "action_regenerate_link", {}, __("New link created. Resend the admission form mail if needed."))), __("Portal"));
@@ -173,10 +208,19 @@ function confirm_mail(question, fn) {
 
 function schedule_interview_dialog(frm) {
 	frappe.db.get_doc("CLAT Admission Round", frm.doc.admission_round).then((round) => {
-		const slots = (round.interview_slots || []).map((s) => {
-			const label = `${(s.from_time || "").slice(0, 5)} - ${(s.to_time || "").slice(0, 5)}`;
-			return { value: s.name, label: `${frappe.datetime.str_to_user(s.slot_date)} ${label} (${s.assigned || 0}/${s.capacity})`, s, label };
-		});
+		// only slots that have not started; flag the ones without a Teams link
+		const now = frappe.datetime.now_datetime();
+		const slots = (round.interview_slots || [])
+			.filter((s) => `${s.slot_date} ${s.from_time || "00:00:00"}` > now)
+			.map((s) => {
+				const label = `${(s.from_time || "").slice(0, 5)} - ${(s.to_time || "").slice(0, 5)}`;
+				const full = (s.assigned || 0) >= (s.capacity || 0) ? ` · ${__("full")}` : "";
+				const nolink = s.meeting_link ? "" : ` · ${__("no Teams link")}`;
+				return { value: s.name, label: `${frappe.datetime.str_to_user(s.slot_date)} ${label} (${s.assigned || 0}/${s.capacity})${full}${nolink}`, s, label };
+			});
+		if (!slots.length) {
+			frappe.show_alert({ indicator: "orange", message: __("No upcoming slots on the round. Enter the date, time and Teams details here, or add slots on the round's Interview Slots tab.") }, 8);
+		}
 		const d = new frappe.ui.Dialog({
 			title: __("Schedule Interview"),
 			fields: [
@@ -324,10 +368,9 @@ function show_deficiency_headline(frm) {
 	frm.dashboard.set_headline_alert(
 		waiting
 			? `${__("Waiting for the candidate to correct")}: ${names}. ${__("Deficiency mail sent on {0}.", [frappe.datetime.str_to_user(frm.doc.deficiency_mail_sent_on)])}`
-			: `${__("Marked Deficient")}: ${names}. <a class="clat-ask-docs">${__("Send the deficiency mail")}</a>`,
+			: `${__("Marked Deficient")}: ${names}. <a href="#" class="clat-ask-docs">${__("Send the deficiency mail")}</a>`,
 		waiting ? "blue" : "yellow"
 	);
-	frm.dashboard.wrapper.find(".clat-ask-docs").off("click").on("click", () => request_documents_dialog(frm));
 }
 
 function request_documents_dialog(frm) {
@@ -382,4 +425,204 @@ function fee_link_action(frm) {
 		primary_action() { d.hide(); next[2] && next[2](); },
 	});
 	d.show();
+}
+
+// Form deadline passed and the candidate has not submitted: say so, and offer the late-submission switch.
+function show_deadline_headline(frm) {
+	if (frm.is_new() || frm.doc.form_submitted_on || frm.doc.portal_open_for_corrections) return;
+	if (!["Allotted", "Form Sent"].includes(frm.doc.status) || !frm.doc.admission_round) return;
+	frappe.db.get_value("CLAT Admission Round", frm.doc.admission_round, "form_deadline").then((r) => {
+		const deadline = r && r.message && r.message.form_deadline;
+		if (!deadline || deadline > frappe.datetime.now_datetime()) return;
+		frm.dashboard.set_headline_alert(
+			`${__("The form deadline ({0}) has passed, so the candidate's portal is read-only.", [frappe.datetime.str_to_user(deadline)])}
+			<a href="#" class="clat-allow-late">${__("Allow late submission for this candidate")}</a>`,
+			"yellow"
+		);
+	});
+}
+
+// Links inside the headline banners. The banner is drawn by frm.layout.show_message, so the click is
+// handled on the form wrapper (bound once per form) rather than on the banner element itself.
+function bind_banner_links(frm) {
+	$(frm.wrapper)
+		.off("click.clat_banner")
+		.on("click.clat_banner", ".clat-ask-docs", (e) => {
+			e.preventDefault();
+			request_documents_dialog(frm);
+		})
+		.on("click.clat_banner", ".clat-record-verification", (e) => {
+			e.preventDefault();
+			verification_dialog(frm);
+		})
+		.on("click.clat_banner", ".clat-allow-late", (e) => {
+			e.preventDefault();
+			frm.set_value("portal_open_for_corrections", 1).then(() => frm.save());
+		});
+}
+
+// Documents tab: one table row per document with a small preview, status, upload date, View / Download and
+// Verified / Deficient buttons; Frappe's raw grid is behind "Show table (advanced)".
+function render_document_links(frm) {
+	const field = frm.fields_dict.documents;
+	if (!field || !field.$wrapper) return;
+	field.$wrapper.find(".clat-board").remove();
+	const rows = frm.doc.documents || [];
+	if (!rows.length) return;
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+	const canEdit = frm.perm && frm.perm[0] && frm.perm[0].write && !["Withdrawn", "Cancelled", "Rejected"].includes(frm.doc.status);
+
+	const counts = { total: rows.length, verified: 0, toVerify: 0, deficient: 0, missing: 0 };
+	rows.forEach((d) => {
+		if (!d.file) counts.missing += d.is_mandatory ? 1 : 0;
+		else if (d.verification_status === "Verified") counts.verified += 1;
+		else if (d.verification_status === "Deficient") counts.deficient += 1;
+		else counts.toVerify += 1;
+	});
+	const pct = Math.round((100 * counts.verified) / Math.max(rows.filter((d) => d.file).length, 1));
+
+	const row = (d, i) => {
+		const url = d.file && /^\/(private\/)?files\//.test(d.file) ? d.file : null;
+		const ext = url ? url.split(".").pop().toLowerCase() : "";
+		const name = url ? url.split("/").pop() : "";
+		const thumb = !url
+			? `<span class="clat-thumb empty">${frappe.utils.icon("file-x", "sm")}</span>`
+			: ["png", "jpg", "jpeg"].includes(ext)
+				? `<a class="clat-thumb" href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="" loading="lazy"></a>`
+				: `<a class="clat-thumb pdf" href="${esc(url)}" target="_blank" rel="noopener">${esc(ext.toUpperCase() || "FILE")}</a>`;
+		const state = !url ? (d.is_mandatory ? "missing" : "optional")
+			: d.correction_requested && d.verification_status === "Pending" ? "reup"
+			: (d.verification_status || "Pending").toLowerCase();
+		const label = { missing: __("Missing"), optional: __("Not uploaded"), reup: __("Re-uploaded · to verify"),
+			pending: __("To verify"), verified: __("Verified"), deficient: __("Needs correction"),
+			"not applicable": __("Not applicable") }[state] || __(d.verification_status);
+		const cls = esc(state.replace(" ", "-"));
+		return `<tr class="${cls}">
+			<td class="clat-num">${i + 1}</td>
+			<td><div class="clat-doc">${thumb}<div class="clat-doc-text">
+				<div class="clat-doc-title">${esc(d.document_type)}${d.is_mandatory ? ' <span class="clat-req">*</span>' : ""}</div>
+				${d.remarks ? `<div class="clat-remark">${esc(d.remarks)}</div>` : ""}
+				${d.guidance ? `<div class="clat-guide" title="${esc(d.guidance)}">${esc(d.guidance)}</div>` : ""}
+			</div></div></td>
+			<td><span class="clat-pill ${cls}">${esc(label)}</span></td>
+			<td class="clat-date">${d.uploaded_on ? esc(frappe.datetime.str_to_user(d.uploaded_on).split(" ")[0]) : "—"}</td>
+			<td class="clat-act">${url ? `<a class="btn btn-xs btn-default" href="${esc(url)}" target="_blank" rel="noopener">${__("View")}</a>
+				<a class="btn btn-xs btn-default" href="${esc(url)}" download="${esc(name)}">${__("Download")}</a>` : ""}</td>
+			<td class="clat-act">${canEdit && url ? `<button class="btn btn-xs ${d.verification_status === "Verified" ? "btn-primary" : "btn-default"}" data-verify="${esc(d.name)}">✓ ${__("Verified")}</button>
+				<button class="btn btn-xs ${d.verification_status === "Deficient" ? "btn-primary" : "btn-default"}" data-deficient="${esc(d.name)}">✗ ${__("Deficient")}</button>` : ""}</td>
+		</tr>`;
+	};
+
+	const $board = $(`<div class="clat-board">
+		<style>
+			.clat-board{margin-bottom:16px}
+			.clat-board-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+			.clat-board-stats{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted)}
+			.clat-board-stats b{color:var(--text-color);font-size:15px;margin-right:4px}
+			.clat-board-bar{height:6px;border-radius:99px;background:var(--gray-200,#ececec);overflow:hidden;margin-bottom:14px}
+			.clat-board-bar i{display:block;height:100%;background:#920C24}
+			.clat-doc-table-wrap{border:1px solid var(--border-color);border-radius:12px;overflow:auto}
+			.clat-doc-table{width:100%;border-collapse:collapse;font-size:12.5px}
+			.clat-doc-table th{text-align:left;font-size:11.5px;font-weight:600;color:var(--text-muted);padding:9px 12px;
+				background:color-mix(in srgb,#920C24 5%,var(--card-bg));border-bottom:1px solid var(--border-color);white-space:nowrap}
+			.clat-doc-table td{padding:10px 12px;border-bottom:1px solid var(--border-color);vertical-align:middle}
+			.clat-doc-table tr:last-child td{border-bottom:0}
+			.clat-doc-table tr:hover td{background:var(--fg-hover-color,#fafafa)}
+			.clat-doc-table tr.deficient td:first-child,.clat-doc-table tr.missing td:first-child,
+			.clat-doc-table tr.reup td:first-child{box-shadow:inset 3px 0 0 #920C24}
+			.clat-num{width:36px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+			.clat-doc{display:flex;gap:10px;align-items:center;min-width:240px}
+			.clat-thumb{flex:none;width:40px;height:40px;border-radius:8px;overflow:hidden;display:grid;place-items:center;
+				border:1px solid var(--border-color);background:color-mix(in srgb,#920C24 5%,var(--card-bg));color:#920C24;
+				font-size:10px;font-weight:700;text-decoration:none}
+			.clat-thumb img{width:100%;height:100%;object-fit:cover}
+			.clat-thumb.empty{color:var(--text-muted)}
+			.clat-thumb svg{stroke:currentColor}
+			.clat-doc-text{min-width:0}
+			.clat-doc-title{font-weight:600;font-size:13px}
+			.clat-req{color:#920C24}
+			.clat-remark{font-size:12px;color:#920C24;margin-top:2px}
+			.clat-guide{font-size:11.5px;color:var(--text-muted);max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+			.clat-pill{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 9px;white-space:nowrap;
+				background:var(--gray-100,#f3f3f3);color:var(--text-muted)}
+			.clat-pill.verified{background:color-mix(in srgb,#920C24 10%,transparent);color:#920C24}
+			.clat-pill.deficient,.clat-pill.missing{background:#920C24;color:#fff}
+			.clat-pill.reup{background:#fff;color:#920C24;border:1px solid #920C24}
+			.clat-date{white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
+			.clat-act{white-space:nowrap;text-align:right}
+			.clat-act .btn{margin-left:4px}
+			.clat-toggle-grid{font-size:12px;color:var(--text-muted);cursor:pointer;text-decoration:underline}
+		</style>
+		<div class="clat-board-head">
+			<div class="clat-board-stats">
+				<span><b>${counts.total}</b>${__("documents")}</span>
+				<span><b>${counts.verified}</b>${__("verified")}</span>
+				<span><b>${counts.toVerify}</b>${__("to verify")}</span>
+				<span><b>${counts.deficient}</b>${__("need correction")}</span>
+				${counts.missing ? `<span><b>${counts.missing}</b>${__("required, missing")}</span>` : ""}
+			</div>
+			<a class="clat-toggle-grid">${__("Show table (advanced)")}</a>
+		</div>
+		<div class="clat-board-bar"><i style="width:${pct}%"></i></div>
+		<div class="clat-doc-table-wrap"><table class="clat-doc-table">
+			<thead><tr><th>#</th><th>${__("Document")}</th><th>${__("Status")}</th><th>${__("Uploaded")}</th>
+				<th class="clat-act">${__("File")}</th><th class="clat-act">${__("Verify")}</th></tr></thead>
+			<tbody>${rows.map(row).join("")}</tbody></table></div>
+	</div>`);
+	$board.prependTo(field.$wrapper);
+
+	// the raw grid stays available for edge cases (adding a row, editing a remark), hidden by default
+	const $grid = field.grid && field.grid.wrapper ? $(field.grid.wrapper) : null;
+	if ($grid) {
+		if (!frm.__clat_show_grid) $grid.hide();
+		$board.find(".clat-toggle-grid").text(frm.__clat_show_grid ? __("Hide table") : __("Show table (advanced)"))
+			.on("click", () => {
+				frm.__clat_show_grid = !frm.__clat_show_grid;
+				$grid.toggle(!!frm.__clat_show_grid);
+				$board.find(".clat-toggle-grid").text(frm.__clat_show_grid ? __("Hide table") : __("Show table (advanced)"));
+			});
+	}
+
+	const setRow = (rowName, values) => {
+		const row = rows.find((r) => r.name === rowName);
+		if (!row) return Promise.resolve();
+		return Promise.all(Object.entries(values).map(([k, v]) => frappe.model.set_value(row.doctype, row.name, k, v)))
+			.then(() => frm.save());
+	};
+	$board.on("click", "[data-verify]", (e) => setRow(e.currentTarget.dataset.verify, { verification_status: "Verified" }));
+	$board.on("click", "[data-deficient]", (e) => {
+		const rowName = e.currentTarget.dataset.deficient;
+		const row = rows.find((r) => r.name === rowName);
+		frappe.prompt(
+			[{ fieldname: "remarks", fieldtype: "Small Text", label: __("What is wrong (the candidate sees this)"), reqd: 1,
+				default: row && row.remarks }],
+			(v) => setRow(rowName, { verification_status: "Deficient", remarks: v.remarks }),
+			__("Mark {0} as Deficient", [row ? row.document_type : ""]),
+			__("Mark Deficient")
+		);
+	});
+}
+
+// One chip per document: re-uploaded after a deficiency → "Re-uploaded · to verify"; still sent back → "Sent back".
+function doc_state_chip(d, chip) {
+	if (d.correction_requested && d.file && d.verification_status === "Pending") {
+		return `<span class="clat-doc-chip reup">${__("Re-uploaded · to verify")}</span>`;
+	}
+	if (d.correction_requested && d.verification_status === "Deficient") {
+		return `<span class="clat-doc-chip bad">${__("Sent back")}</span>`;
+	}
+	return chip(d.verification_status === "Pending" && d.file ? "To verify" : d.verification_status);
+}
+
+// The candidate sent corrections back: tell the verifier what to check again.
+function show_corrections_headline(frm) {
+	if (!["Form Submitted", "Interview Scheduled"].includes(frm.doc.status)) return;
+	const redo = (frm.doc.documents || []).filter((d) => d.correction_requested && d.file && d.verification_status === "Pending");
+	if (!redo.length) return;
+	const names = redo.map((d) => frappe.utils.escape_html(d.document_type)).join(", ");
+	frm.dashboard.set_headline_alert(
+		`${__("Corrections received on {0}: verify {1}.", [frappe.datetime.str_to_user(frm.doc.form_submitted_on), names])}
+		<a href="#" class="clat-record-verification">${__("Record Verification")}</a>`,
+		"blue"
+	);
 }

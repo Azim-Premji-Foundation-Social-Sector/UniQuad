@@ -124,7 +124,7 @@ class ClatDashboard {
 		if (!spec || !round) return;
 		frappe.confirm(spec.confirm, () => {
 			const method = key === "assign_slots" ? "assign_interview_slots" : "run_stage_action";
-			const args = key === "assign_slots" ? { send_mail: 1 } : { action: key };
+			const args = key === "assign_slots" ? { send_mail: 1, reslot_missed: 1 } : { action: key };
 			frappe.call({
 				method: "run_doc_method",
 				args: { dt: "CLAT Admission Round", dn: round, method, args: JSON.stringify(args) },
@@ -138,7 +138,10 @@ class ClatDashboard {
 					frappe.msgprint(m.message);
 				} else {
 					const failed = (m.failed || []).map((x) => `<li><b>${cd_esc(x.name)}</b>: ${cd_esc(x.error)}</li>`).join("");
-					const done = key === "assign_slots" ? __("Assigned {0}. Waiting for a slot: {1}.", [m.assigned || 0, m.unassigned || 0])
+					const skipped = (m.skipped_slots || []).map((x) => `<li>${cd_esc(x)}</li>`).join("");
+					const done = key === "assign_slots"
+						? __("Assigned {0}. Waiting for a slot: {1}.", [m.assigned || 0, m.unassigned || 0])
+							+ (skipped ? `<br><b>${__("Slots skipped")}:</b><ul>${skipped}</ul>` : "")
 						: __("Done for {0}.", [m.done || 0]);
 					frappe.msgprint({ title: __("Done"), indicator: failed ? "orange" : "green",
 						message: done + (failed ? `<br>${__("Not done")}:<ul>${failed}</ul>` : "") });

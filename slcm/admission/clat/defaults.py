@@ -104,6 +104,84 @@ VERIFIER_CHECKLIST = """
 
 SIGN = "<p>Sincerely,<br>{{ (settings.signature or 'Admissions Office').replace('\\n', '<br>') }}</p>"
 
+
+def button(label: str, url: str = "{{ portal_link }}") -> str:
+	"""Email-safe call-to-action button in NLS maroon (table-based so Outlook and Gmail render it),
+	with a small copy-the-link line for mail apps that block buttons."""
+	return (
+		'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 6px">'
+		'<tr><td align="center" bgcolor="#920C24" style="border-radius:6px;background:#920C24">'
+		'<a href="' + url + '" target="_blank" style="display:inline-block;padding:12px 26px;'
+		"font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;"
+		'text-decoration:none;border-radius:6px">' + label + "</a></td></tr></table>"
+		'<p style="font-size:12px;color:#6b6b6b;margin:4px 0 14px">If the button does not open, copy this link '
+		'into your browser: <a href="' + url + '" style="color:#920C24">' + url + "</a></p>"
+	)
+
+
+# Original link markup -> button markup. Used for the defaults below and, by a patch, to upgrade
+# templates already saved on a site (only where the original text is still there).
+LINK_UPGRADES = [
+	(
+		'using your personal link: <a href="{{ portal_link }}">{{ portal_link }}</a></p>',
+		"using the button below.</p>" + button("Fill the Admission Form"),
+	),
+	(
+		'through this payment link: <a href="{{ portal_link }}">{{ portal_link }}</a></p>',
+		"using the button below.</p>" + button("Pay the University Fee"),
+	),
+	(
+		'Meeting link: {% if doc.meeting_link %}<a href="{{ doc.meeting_link }}">Join the meeting</a>'
+		"{% else %}will be shared separately{% endif %}<br>",
+		"Meeting link: {% if doc.meeting_link %}use the button below{% else %}will be shared separately{% endif %}<br>",
+	),
+	(
+		"Time Slot: <b>{{ doc.interview_time }}</b></p>",
+		"Time Slot: <b>{{ doc.interview_time }}</b></p>"
+		"{% if doc.meeting_link %}"
+		+ button("Join the Teams Meeting", "{{ doc.meeting_link }}")
+		+ "{% endif %}",
+	),
+	(
+		'using your link: <a href="{{ portal_link }}">{{ portal_link }}</a></p>',
+		"using the button below.</p>" + button("Open Your Admission Form"),
+	),
+	(
+		'using your link at the earliest: <a href="{{ portal_link }}">{{ portal_link }}</a>. Your provisional '
+		"admission can be accepted only after the documents are in order.</p>",
+		"at the earliest using the button below. Your provisional admission can be accepted only after the "
+		"documents are in order.</p>" + button("Upload Documents"),
+	),
+	(
+		'<p>Pay through your link: <a href="{{ portal_link }}">{{ portal_link }}</a></p>',
+		button("Pay the University Fee"),
+	),
+	(
+		'<p>Upload it through your link: <a href="{{ portal_link }}">{{ portal_link }}</a></p>',
+		button("Upload Class XII Marksheet"),
+	),
+]
+
+
+def with_buttons(html: str) -> str:
+	for old, new in LINK_UPGRADES:
+		if old in html and new not in html:
+			html = html.replace(old, new)
+	return html
+
+
+def upgrade_links_to_buttons():
+	"""Patch helper: turn the original links in saved CLAT templates into buttons. Templates the
+	office has reworded keep their text; only the exact original link markup is replaced."""
+	for _field, (name, _subject, _body) in TEMPLATES.items():
+		if not frappe.db.exists("Email Template", name):
+			continue
+		current = frappe.db.get_value("Email Template", name, "response_html") or ""
+		upgraded = with_buttons(current)
+		if upgraded != current:
+			frappe.db.set_value("Email Template", name, "response_html", upgraded)
+
+
 FORM_COMMON_TOP = """
 <p>Dear {{ doc.candidate_name | e }},</p>
 <p>Congratulations on being provisionally selected to the {{ programme_name }} programme at the {{ settings.university_name }} ({{ settings.university_short_name }}), Bengaluru.</p>
@@ -276,6 +354,29 @@ Time Slot: <b>{{ doc.interview_time }}</b></p>
 """
 		+ SIGN,
 	),
+	"tpl_form_received": (
+		"CLAT - Form Received",
+		"CLAT {{ round.clat_year }}: Application form received",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>We have received your {{ settings.university_short_name }} Application Form and documents for the {{ programme_name }} Programme{% if doc.form_submitted_on %} on <b>{{ fmt_datetime(doc.form_submitted_on) }}</b>{% endif %}.</p>
+<p>Your documents will now be verified. You will receive your online verification interview slot and the Microsoft Teams meeting details by email. Please keep the originals of all uploaded documents ready for the interview.</p>
+"""
+		+ button("View Your Application")
+		+ SIGN,
+	),
+	"tpl_corrections_received": (
+		"CLAT - Corrections Received",
+		"CLAT {{ round.clat_year }}: Corrected documents received",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>Thank you. We have received your corrected documents for the {{ programme_name }} Programme:</p>
+{% if corrected_documents %}<ul>{% for d in corrected_documents %}<li>{{ d | e }}</li>{% endfor %}</ul>{% endif %}
+<p>The Admissions Office will verify them and write to you. You do not need to do anything else for now.</p>
+"""
+		+ button("View Your Application")
+		+ SIGN,
+	),
 	"tpl_xii_reminder": (
 		"CLAT - Class XII Marksheet Reminder",
 		"Reminder: submit your Class XII marksheet by {{ fmt_date(round.class_xii_deadline) }}",
@@ -302,7 +403,7 @@ def apply_defaults():
 					"name": name,
 					"subject": subject,
 					"use_html": 1,
-					"response_html": body.strip(),
+					"response_html": with_buttons(body.strip()),
 				}
 			).insert(ignore_permissions=True)  # setup: runs from a patch
 		if not settings.get(field):
@@ -342,7 +443,8 @@ def apply_defaults():
 		"fee_reminder_days": "7, 3, 1",
 		"xii_reminder_days_before": 15,
 		"auto_send_mails": 1,
-		"allow_edit_after_submit": 1,
+		"allow_edit_after_submit": 0,
+		"notify_office_on_corrections": 1,
 	}
 	saved = {
 		r[0]

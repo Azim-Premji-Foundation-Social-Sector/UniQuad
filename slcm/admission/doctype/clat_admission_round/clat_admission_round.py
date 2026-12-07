@@ -5,7 +5,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, get_datetime
+from frappe.utils import flt, get_datetime, getdate, now_datetime
 
 CANDIDATE = "CLAT Admission Candidate"
 ROUND_DOCTYPE = "CLAT Admission Round"
@@ -55,8 +55,20 @@ class CLATAdmissionRound(Document):
 
 	def _validate_slots(self):
 		for row in self.interview_slots:
-			if row.from_time and row.to_time and str(row.to_time) <= str(row.from_time):
-				frappe.throw(_("Interview slot row {0}: 'To' must be after 'From'.").format(row.idx))
+			# whole minutes: the time picker fills in "now" with seconds (13:02:08)
+			for f in ("from_time", "to_time"):
+				if row.get(f):
+					hh, mm = str(row.get(f)).split(":")[:2]
+					row.set(f, f"{int(hh):02d}:{int(mm):02d}:00")
+			if row.from_time and row.to_time:
+				start = get_datetime(f"2000-01-01 {row.from_time}")
+				end = get_datetime(f"2000-01-01 {row.to_time}")
+				if end <= start:
+					frappe.throw(_("Interview slot row {0}: 'To' must be after 'From'.").format(row.idx))
+				if (end - start).total_seconds() < 5 * 60:
+					frappe.throw(
+						_("Interview slot row {0}: a slot must be at least 5 minutes long.").format(row.idx)
+					)
 			if (row.capacity or 0) < 1:
 				row.capacity = 1
 
@@ -83,12 +95,35 @@ class CLATAdmissionRound(Document):
 
 	# ------------------------------------------------------------------ interview slots
 	@frappe.whitelist(methods=["POST"])
-	def assign_interview_slots(self, send_mail: int = 1, include_not_submitted: int = 0):
-		"""Fill the slots in rank order with candidates who have no interview yet."""
+	def assign_interview_slots(
+		self, send_mail: int = 1, include_not_submitted: int = 0, reslot_missed: int = 0
+	):
+		"""Fill the usable slots in rank order with candidates who need an interview.
+
+		A slot is usable when it has not started yet and has a Teams link (the link, meeting ID and
+		passcode on the slot are what the candidate receives). Skipped slots are reported back."""
 		self.check_permission("write")
 		frappe.has_permission(CANDIDATE, "write", throw=True)
 		if not self.interview_slots:
 			frappe.throw(_("Add interview slots on the Interview Slots tab first."))
+
+		now = now_datetime()
+		usable, skipped = [], []
+		for slot in sorted(self.interview_slots, key=lambda x: (str(x.slot_date), str(x.from_time))):
+			when = f"{frappe.utils.format_date(slot.slot_date)} {slot_label(slot)}"
+			if get_datetime(f"{slot.slot_date} {slot.from_time}") <= now:
+				skipped.append(_("{0}: already started or over").format(when))
+			elif not (slot.meeting_link or "").strip():
+				skipped.append(_("{0}: no Teams meeting link").format(when))
+			else:
+				usable.append(slot)
+		if not usable:
+			frappe.throw(
+				_("No usable interview slot. Add future slots with a Teams link on the Interview Slots tab.")
+				+ "<br>"
+				+ "<br>".join(skipped),
+				title=_("No usable slots"),
+			)
 
 		statuses = ["Form Submitted", "Documents Deficient"]
 		if int(include_not_submitted):
@@ -100,12 +135,23 @@ class CLATAdmissionRound(Document):
 				"status": ["in", statuses],
 				"interview_date": ["is", "not set"],
 			},
-			fields=["name"],
 			order_by="clat_rank asc, creation asc",
 			pluck="name",
 		)
+		if int(reslot_missed):
+			# scheduled for a day that has passed and no result recorded: give them a new slot
+			pending += frappe.get_all(
+				CANDIDATE,
+				filters={
+					"admission_round": self.name,
+					"status": "Interview Scheduled",
+					"interview_date": ["<", getdate(now)],
+				},
+				order_by="clat_rank asc, creation asc",
+				pluck="name",
+			)
 		if not pending:
-			return {"assigned": 0, "unassigned": 0, "failed": []}
+			return {"assigned": 0, "unassigned": 0, "failed": [], "skipped_slots": skipped}
 
 		used = dict(
 			frappe.db.sql(
@@ -115,9 +161,9 @@ class CLATAdmissionRound(Document):
 				self.name,
 			)
 		)
-		queue = list(pending)
+		queue = list(dict.fromkeys(pending))
 		assigned, failed = 0, []
-		for slot in sorted(self.interview_slots, key=lambda s: (str(s.slot_date), str(s.from_time))):
+		for slot in usable:
 			label = slot_label(slot)
 			free = (slot.capacity or 0) - (used.get(f"{slot.slot_date} {label}") or 0)
 			while free > 0 and queue:
@@ -141,7 +187,46 @@ class CLATAdmissionRound(Document):
 					frappe.clear_last_message()
 					failed.append({"name": name, "error": frappe.utils.strip_html(str(e))[:300]})
 		self._refresh_slot_counts()
-		return {"assigned": assigned, "unassigned": len(queue), "failed": failed}
+		return {"assigned": assigned, "unassigned": len(queue), "failed": failed, "skipped_slots": skipped}
+
+	@frappe.whitelist()
+	def get_interview_schedule(self):
+		"""Who is in which slot (rank order) and who is still waiting for one (rank order)."""
+		self.check_permission("read")
+		fields = [
+			"name",
+			"candidate_name",
+			"clat_rank",
+			"admit_card_number",
+			"status",
+			"interview_date",
+			"interview_time",
+			"interview_status",
+			"verifier",
+		]
+		scheduled = frappe.get_list(
+			CANDIDATE,
+			filters={
+				"admission_round": self.name,
+				"interview_date": ["is", "set"],
+				"status": ["not in", ["Withdrawn", "Cancelled", "Rejected"]],
+			},
+			fields=fields,
+			order_by="interview_date asc, interview_time asc, clat_rank asc",
+			limit_page_length=0,
+		)
+		waiting = frappe.get_list(
+			CANDIDATE,
+			filters={
+				"admission_round": self.name,
+				"interview_date": ["is", "not set"],
+				"status": ["in", ["Form Submitted", "Documents Deficient"]],
+			},
+			fields=fields,
+			order_by="clat_rank asc, creation asc",
+			limit_page_length=0,
+		)
+		return {"scheduled": scheduled, "waiting": waiting}
 
 	def _refresh_slot_counts(self):
 		rows = frappe.db.sql(

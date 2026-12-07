@@ -20,6 +20,7 @@ frappe.ui.form.on("CLAT Admission Round", {
 		);
 		if (frm.is_new()) return;
 		render_summary(frm);
+		render_interview_schedule(frm);
 
 		frm.add_custom_button(__("Import Allotment List"), () => import_dialog(frm));
 		frm.add_custom_button(__("Candidates"), () =>
@@ -253,25 +254,87 @@ function slots_dialog(frm) {
 		title: __("Assign Interview Slots"),
 		fields: [
 			{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
-				"Candidates without an interview are placed into the slots on the Interview Slots tab in rank order, up to each slot's capacity.")}</p>` },
+				"Candidates without an interview are placed into the upcoming slots on the Interview Slots tab in rank order, up to each slot's capacity. Each candidate gets the slot's Teams link, Meeting ID and Passcode, so slots without a Teams link, and slots already past, are skipped.")}</p>` },
 			{ fieldname: "include_not_submitted", fieldtype: "Check", label: __("Include candidates who have not submitted the form yet") },
+			{ fieldname: "reslot_missed", fieldtype: "Check", default: 1,
+				label: __("Also give a new slot to candidates whose interview date passed without a result") },
 			{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the interview mail"), default: 1 },
 		],
 		primary_action_label: __("Assign"),
 		primary_action(v) {
 			d.hide();
 			frm.call({ method: "assign_interview_slots", doc: frm.doc,
-				args: { send_mail: v.send_mail ? 1 : 0, include_not_submitted: v.include_not_submitted ? 1 : 0 },
+				args: { send_mail: v.send_mail ? 1 : 0, include_not_submitted: v.include_not_submitted ? 1 : 0,
+					reslot_missed: v.reslot_missed ? 1 : 0 },
 				freeze: true, freeze_message: __("Assigning...") }).then((r) => {
 				const m = r.message || {};
 				const errs = (m.failed || []).map((f) => `<li>${frappe.utils.escape_html(f.name)}: ${frappe.utils.escape_html(f.error)}</li>`).join("");
 				frappe.msgprint({ title: __("Interview slots"), indicator: (m.unassigned || errs) ? "orange" : "green",
 					message: __("Assigned {0}. Waiting for a slot: {1}.", [m.assigned || 0, m.unassigned || 0]) +
 						(m.unassigned ? `<br>${__("Add more slots or capacity and run again.")}` : "") +
-						(errs ? `<ul>${errs}</ul>` : "") });
+						(errs ? `<ul>${errs}</ul>` : "") +
+						((m.skipped_slots || []).length ? `<br><b>${__("Slots skipped")}:</b><ul>${m.skipped_slots
+							.map((x) => `<li>${frappe.utils.escape_html(x)}</li>`).join("")}</ul>` : "") });
 				frm.reload_doc();
 			});
 		},
 	});
 	d.show();
+}
+
+// Interview Slots tab: candidates per slot in rank order, and who is waiting for a slot (rank order).
+function render_interview_schedule(frm) {
+	const field = frm.get_field("slots_schedule_html");
+	if (!field) return;
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+	frm.call("get_interview_schedule").then((r) => {
+		const m = r.message || { scheduled: [], waiting: [] };
+		const slotInfo = {};
+		(frm.doc.interview_slots || []).forEach((sl) => {
+			const label = `${(sl.from_time || "").slice(0, 5)} - ${(sl.to_time || "").slice(0, 5)}`;
+			slotInfo[`${sl.slot_date}|${label}`] = sl;
+		});
+		const groups = {};
+		m.scheduled.forEach((c) => { (groups[`${c.interview_date}|${c.interview_time}`] ||= []).push(c); });
+		const row = (c, i) => `<tr>
+			<td class="num">${i + 1}</td><td class="num"><b>${esc(c.clat_rank || "—")}</b></td>
+			<td><a href="/desk/clat-admission-candidate/${encodeURIComponent(c.name)}">${esc(c.candidate_name)}</a></td>
+			<td>${esc(c.admit_card_number)}</td><td>${esc(__(c.interview_status || c.status))}</td><td>${esc(c.verifier || "—")}</td></tr>`;
+		const head = `<tr><th class="num">#</th><th class="num">${__("Rank")}</th><th>${__("Candidate")}</th>
+			<th>${__("Admit Card")}</th><th>${__("Interview")}</th><th>${__("Verifier")}</th></tr>`;
+		const now = frappe.datetime.now_datetime();
+		const blocks = Object.entries(groups).map(([key, list]) => {
+			const [date, time] = key.split("|");
+			const sl = slotInfo[key];
+			const past = `${date} ${time.slice(0, 5)}:00` < now;
+			const notes = [
+				sl ? `${list.length}/${sl.capacity}` : __("not one of the round's slots"),
+				sl && !sl.meeting_link ? `<span class="clat-sch-warn">${__("no Teams link")}</span>` : "",
+				past ? `<span class="clat-sch-warn">${__("date passed")}</span>` : "",
+			].filter(Boolean).join(" · ");
+			return `<div class="clat-sch-slot"><div class="clat-sch-title"><b>${esc(frappe.datetime.str_to_user(date))} · ${esc(time)}</b>
+				<span class="text-muted small">${notes}</span></div>
+				<table class="clat-sch-table">${head}${list.map(row).join("")}</table></div>`;
+		}).join("");
+		const waiting = m.waiting.length
+			? `<div class="clat-sch-slot"><div class="clat-sch-title"><b>${__("Waiting for a slot")} (${m.waiting.length})</b>
+				<span class="text-muted small">${__("next in line, by rank")}</span></div>
+				<table class="clat-sch-table">${head}${m.waiting.map(row).join("")}</table></div>` : "";
+		field.$wrapper.html(`
+			<style>
+				.clat-sch{margin-top:16px}
+				.clat-sch h5{font-size:13px;font-weight:600;margin:0 0 8px}
+				.clat-sch-slot{border:1px solid var(--border-color);border-radius:10px;margin-bottom:12px;overflow:auto}
+				.clat-sch-title{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:color-mix(in srgb,#920C24 6%,transparent);border-bottom:1px solid var(--border-color)}
+				.clat-sch-table{width:100%;border-collapse:collapse;font-size:12.5px}
+				.clat-sch-table th{text-align:left;color:var(--text-muted);font-weight:600;padding:6px 12px;border-bottom:1px solid var(--border-color)}
+				.clat-sch-table td{padding:6px 12px;border-bottom:1px solid var(--border-color)}
+				.clat-sch-table tr:last-child td{border-bottom:0}
+				.clat-sch-table .num{text-align:right;width:56px;font-variant-numeric:tabular-nums}
+				.clat-sch-warn{color:#920C24;font-weight:600}
+			</style>
+			<div class="clat-sch"><h5>${__("Interview schedule")} <span class="text-muted small">${__("candidates in each slot, in rank order")}</span></h5>
+				${blocks || `<p class="text-muted">${__("No interviews scheduled yet. Use Assign Interview Slots on the Details tab.")}</p>`}
+				${waiting}</div>`);
+	});
 }

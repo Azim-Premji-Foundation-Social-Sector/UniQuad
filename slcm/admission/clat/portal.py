@@ -136,6 +136,22 @@ def _is_open(candidate, round_doc) -> bool:
 	return False
 
 
+def _corrections_only(candidate) -> bool:
+	"""Submitted, then sent back by the office: only the documents sent back may change."""
+	return candidate.status == "Documents Deficient" and bool(candidate.form_submitted_on)
+
+
+def _can_reupload(candidate, row) -> bool:
+	if not _corrections_only(candidate):
+		return True
+	if any(d.correction_requested for d in candidate.documents):
+		return bool(row.correction_requested)
+	# no row marked (sent back before rows were marked): the Deficient ones; with free text only, any
+	if any(d.verification_status == "Deficient" for d in candidate.documents):
+		return row.verification_status == "Deficient"
+	return True
+
+
 def _require_open(candidate):
 	if not _is_open(candidate, frappe.get_cached_doc(ROUND, candidate.admission_round)):
 		frappe.throw(_("The form is closed. Please write to the Admissions Office if you need a change."))
@@ -193,9 +209,13 @@ def get_portal_data(token: str):
 				"verification_status": d.verification_status,
 				# the office's note is shown to the candidate only for a document sent back as Deficient
 				"remarks": d.remarks if d.verification_status == "Deficient" else None,
+				# in correction mode only the documents sent back can be replaced
+				"can_upload": _can_reupload(c, d),
+				"sent_back": _corrections_only(c) and _can_reupload(c, d),
 			}
 			for d in c.documents
 		],
+		"corrections_only": _corrections_only(c),
 		"round": {
 			"title": r.round_title,
 			"form_deadline": r.form_deadline,
@@ -209,6 +229,12 @@ def get_portal_data(token: str):
 		},
 		"editable": _is_open(c, r),
 		"deficiency": c.deficiency_details if c.status == "Documents Deficient" else None,
+		# corrections sent back in and waiting for the office's check (status back in the verification queue)
+		"corrections_submitted": bool(
+			c.status in ("Form Submitted", "Interview Scheduled")
+			and c.deficiency_details
+			and c.document_verification_status == "Pending"
+		),
 		"interview": {
 			"date": c.interview_date,
 			"time": c.interview_time,
@@ -271,6 +297,12 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 	data = frappe.parse_json(data) if isinstance(data, str) else (data or {})
 	if not isinstance(data, dict):
 		frappe.throw(_("Invalid form data."))
+
+	if _corrections_only(c):
+		# correction mode: the form itself is locked; only re-uploads (upload_document) and submitting
+		if cint(submit):
+			c.submit_form()
+		return get_portal_data(token)
 
 	values = {f: data.get(f) for f in FORM_FIELDS if f in data}
 	for f in DECLARATIONS:
@@ -356,6 +388,8 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		row = next((d for d in c.documents if d.document_type == document_type), None)
 		if not row:
 			frappe.throw(_("Unknown document."))
+		if not _can_reupload(c, row):
+			frappe.throw(_("Only the documents sent back for correction can be uploaded now."))
 
 	ext = (os.path.splitext(filename or "")[1] or "").lower().lstrip(".")
 	allowed = [t.strip().lower().lstrip(".") for t in (s.allowed_file_types or "pdf").split(",") if t.strip()]
@@ -409,6 +443,40 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 	if old_url and old_url != f.file_url:
 		_remove_file(c.name, old_url)
 	return {"file_name": _file_name(f.file_url)}
+
+
+VIEW_TYPES = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
+@rate_limit(limit=60, seconds=60)
+def view_document(token: str, document_type: str, download: int = 0):
+	"""Open one of the candidate's own uploads in the browser (files are private, so the portal
+	serves them after checking the token). Only files attached to this candidate, only PDF/JPG/PNG."""
+	c = _candidate(token)
+	if document_type == XII_FINAL:
+		url = c.class_xii_final_marksheet
+	else:
+		row = next((d for d in c.documents if d.document_type == document_type), None)
+		url = row.file if row else None
+	if not url:
+		frappe.throw(_("This document has not been uploaded."), frappe.DoesNotExistError)
+	file_name = frappe.db.get_value(
+		"File", {"file_url": url, "attached_to_doctype": CANDIDATE, "attached_to_name": c.name}, "name"
+	)
+	ext = (os.path.splitext(url)[1] or "").lower().lstrip(".")
+	if not file_name or ext not in VIEW_TYPES:
+		frappe.throw(_("This document cannot be shown."), frappe.DoesNotExistError)
+	# raw bytes: File.get_content() would try to decode a PDF/image as text. The path is the stored File
+	# attached to this candidate (not user input), and get_full_path() keeps it inside the site's files.
+	path = frappe.get_doc("File", file_name).get_full_path()
+	with open(path, "rb") as fh:  # nosemgrep: frappe-security-file-traversal
+		content = fh.read()
+	frappe.response.filename = os.path.basename(url)
+	frappe.response.filecontent = content
+	frappe.response.content_type = VIEW_TYPES[ext]
+	frappe.response.display_content_as = "attachment" if cint(download) else "inline"
+	frappe.response.type = "download"
 
 
 def _remove_file(candidate_name, url):

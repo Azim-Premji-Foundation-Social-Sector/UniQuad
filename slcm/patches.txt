@@ -127,3 +127,7 @@ slcm.patches.v2_0.block_slcm_area_modules_like_slcm
 slcm.patches.v2_0.backfill_applicant_submitted_device
 slcm.patches.v2_0.clat_admission_defaults
 slcm.patches.v2_0.add_clat_icon_to_saved_desktops
+slcm.patches.v2_0.clat_mail_buttons
+slcm.patches.v2_0.clat_mark_sent_back_documents
+slcm.patches.v2_0.clat_corrections_back_to_queue
+slcm.patches.v2_0.clat_receipt_mails

@@ -211,7 +211,8 @@ def read_rows(file_url: str) -> list[list]:
 		return read_csv_content(content)
 	from frappe.utils.xlsxutils import read_xlsx_file_from_attached_file
 
-	return read_xlsx_file_from_attached_file(fcontent=file_doc.get_content())
+	# read the workbook from disk: File.get_content() decodes bytes as text (windows-1252 accepts anything)
+	return read_xlsx_file_from_attached_file(filepath=file_doc.get_full_path())
 
 
 def map_header(rows: list[list]) -> tuple[int, dict]:

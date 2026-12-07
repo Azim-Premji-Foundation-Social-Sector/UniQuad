@@ -106,6 +106,9 @@ def make_round(**kw):
 					"from_time": "14:00:00",
 					"to_time": "15:00:00",
 					"capacity": 1,
+					"meeting_link": "https://teams.microsoft.com/l/test2",
+					"meeting_id": "456",
+					"passcode": "def",
 				},
 			],
 			**kw,
@@ -194,6 +197,16 @@ class TestCLATAdmission(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		apply_defaults()
+		# settings the tests change; a Student Master hook commits mid-run, so put them back at the end
+		cls._saved_settings = {
+			f: frappe.db.get_single_value("CLAT Admission Settings", f)
+			for f in (
+				"office_notification_emails",
+				"auto_send_mails",
+				"allow_edit_after_submit",
+				"auto_cancel_on_fee_default",
+			)
+		}
 		if not frappe.db.get_value("Programme", {}, "name"):
 			raise cls.skipTest(cls, "needs at least one Programme")
 
@@ -201,12 +214,18 @@ class TestCLATAdmission(IntegrationTestCase):
 	def tearDownClass(cls):
 		# Student Master's own fee hook commits mid-test (_rebuild_fee_invoices), so remove what the tests made
 		frappe.set_user("Administrator")
+		for f, v in cls._saved_settings.items():
+			frappe.db.set_single_value("CLAT Admission Settings", f, v)
 		cleanup_test_data()
 		super().tearDownClass()
 
 	def setUp(self):
 		frappe.set_user("Administrator")
 		frappe.db.set_single_value("CLAT Admission Settings", "auto_send_mails", 1)
+		# office notifications in tests never go to a real inbox
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", "office_notification_emails", "clat-office@example.com"
+		)
 		self.round = make_round(round_title=f"_Test CLAT {self._testMethodName}")
 
 	def tearDown(self):
@@ -296,6 +315,22 @@ class TestCLATAdmission(IntegrationTestCase):
 		asha.reload()
 		self.assertEqual((asha.clat_rank, asha.status), (4, "Form Sent"))
 
+	def test_import_real_xlsx_file(self):
+		from frappe.utils.file_manager import save_file
+
+		from slcm.admission.clat.export import office_xlsx
+		from slcm.admission.clat.importer import TEMPLATE_HEADERS, TEMPLATE_ROWS
+
+		f = save_file(
+			"allotment.xlsx",
+			office_xlsx([TEMPLATE_HEADERS, *TEMPLATE_ROWS]),
+			"CLAT Admission Round",
+			self.round.name,
+			is_private=1,
+		)
+		res = self.round.import_allotment(f.file_url)
+		self.assertEqual((res["created"], res["errors"]), (3, []))
+
 	def test_duplicate_admit_card_in_round_rejected(self):
 		make_candidate(self.round.name, "900000010")
 		with self.assertRaises(frappe.ValidationError):
@@ -383,6 +418,71 @@ class TestCLATAdmission(IntegrationTestCase):
 			if d.is_mandatory:
 				self.assertRegex(d.file, r"^/private/files/900000033_[a-z0-9_]+\.pdf$")
 
+	def test_form_read_only_after_submit(self):
+		frappe.db.set_single_value("CLAT Admission Settings", "allow_edit_after_submit", 0)
+		cand = make_candidate(self.round.name, "900000034")
+		cand.send_form()
+		cand.db_set("portal_open_for_corrections", 1)  # the office allowed a late form
+		frappe.set_user("Guest")
+		fill_and_submit(frappe.get_doc(CANDIDATE, cand.name))
+		data = portal.get_portal_data(cand.portal_token)
+		self.assertEqual(data["profile"]["status"], "Form Submitted")
+		self.assertFalse(data["editable"])  # read-only again, late-submission switch closed
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(cand.portal_token, {"city": "Changed"}, 0)
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "portal_open_for_corrections"), 0)
+
+	def test_corrections_only_documents_sent_back(self):
+		cand = make_candidate(self.round.name, "900000035")
+		cand.send_form()
+		frappe.set_user("Guest")
+		fill_and_submit(frappe.get_doc(CANDIDATE, cand.name))
+		frappe.set_user("Administrator")
+		cand.reload()
+		photo = next(d for d in cand.documents if d.document_type.startswith("Passport-size"))
+		photo.verification_status = "Deficient"
+		photo.remarks = "Photo is blurred"
+		cand.save_as_system()
+		cand.request_documents()
+
+		frappe.set_user("Guest")
+		data = portal.get_portal_data(cand.portal_token)
+		self.assertTrue(data["corrections_only"])
+		open_docs = [d["document_type"] for d in data["documents"] if d["can_upload"]]
+		self.assertEqual(open_docs, [photo.document_type])
+		with self.assertRaises(frappe.ValidationError):  # not sent back: locked
+			portal.upload_document(cand.portal_token, "Class X Marksheet", "x.pdf", PDF)
+		portal.save_form(cand.portal_token, {"city": "Changed"}, 0)  # form fields are ignored
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "city"), "Pune")
+		with self.assertRaises(frappe.ValidationError):  # not re-uploaded yet
+			portal.save_form(cand.portal_token, {}, 1)
+
+		portal.upload_document(cand.portal_token, photo.document_type, "photo.pdf", PDF)
+		data = portal.save_form(cand.portal_token, {}, 1)
+		self.assertEqual(data["profile"]["status"], "Form Submitted")  # back in the verification queue
+		self.assertTrue(data["corrections_submitted"])
+		self.assertFalse(data["editable"])
+		self.assertIsNone(data["deficiency"])
+		frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.get_value(CANDIDATE, cand.name, "corrections_received_mail_sent_on"))
+		self.assertTrue(frappe.db.exists("Email Queue Recipient", {"recipient": "clat-office@example.com"}))
+
+	def test_form_received_mail_and_view_document(self):
+		cand = make_candidate(self.round.name, "900000036")
+		cand.send_form()
+		frappe.set_user("Guest")
+		fill_and_submit(frappe.get_doc(CANDIDATE, cand.name))
+		portal.view_document(cand.portal_token, "Class X Marksheet")
+		self.assertEqual(frappe.response.content_type, "application/pdf")
+		self.assertEqual(frappe.response.display_content_as, "inline")
+		self.assertTrue(frappe.response.filecontent.startswith(b"%PDF"))
+		portal.view_document(cand.portal_token, "Class X Marksheet", download=1)
+		self.assertEqual(frappe.response.display_content_as, "attachment")
+		with self.assertRaises(frappe.DoesNotExistError):  # optional row, nothing uploaded
+			portal.view_document(cand.portal_token, "Any other relevant document")
+		frappe.set_user("Administrator")
+		self.assertTrue(frappe.db.get_value(CANDIDATE, cand.name, "form_received_mail_sent_on"))
+
 	def test_portal_closed_after_deadline(self):
 		cand = make_candidate(self.round.name, "900000031")
 		cand.send_form()
@@ -429,6 +529,75 @@ class TestCLATAdmission(IntegrationTestCase):
 			("Interview Scheduled", "11:00 - 12:00", "123"),
 		)
 		self.assertFalse(frappe.db.get_value(CANDIDATE, names[0], "interview_date"))  # rank 30 waits
+
+	def test_slots_skip_past_and_linkless_and_reslot(self):
+		self.round.append(
+			"interview_slots",
+			{
+				"slot_date": add_days(today(), -1),
+				"from_time": "11:00:00",
+				"to_time": "12:00:00",
+				"capacity": 5,
+				"meeting_link": "https://teams.microsoft.com/l/old",
+			},
+		)
+		self.round.append(
+			"interview_slots",
+			{
+				"slot_date": add_days(today(), 2),
+				"from_time": "11:00:00",
+				"to_time": "12:00:00",
+				"capacity": 5,
+			},
+		)  # no Teams link
+		self.round.save(ignore_permissions=True)
+		missed = make_candidate(self.round.name, "900000045", rank=1)
+		missed.db_set(
+			{
+				"status": "Interview Scheduled",
+				"form_submitted_on": now_datetime(),
+				"interview_date": add_days(today(), -1),
+				"interview_time": "11:00 - 12:00",
+			}
+		)
+		res = self.round.assign_interview_slots(send_mail=0, reslot_missed=1)
+		self.assertEqual(res["assigned"], 1)
+		self.assertEqual(len(res["skipped_slots"]), 2)  # yesterday's and the one without a link
+		missed.reload()
+		self.assertEqual(
+			(str(missed.interview_date), missed.meeting_id, missed.interview_status),
+			(add_days(today(), 1), "123", "Rescheduled"),
+		)
+
+	def test_slot_times_whole_minutes_and_min_length(self):
+		self.round.interview_slots[0].from_time = "13:02:08"
+		self.round.interview_slots[0].to_time = "15:02:03"
+		self.round.save(ignore_permissions=True)
+		self.assertEqual(
+			(str(self.round.interview_slots[0].from_time), str(self.round.interview_slots[0].to_time)),
+			("13:02:00", "15:02:00"),
+		)
+		self.round.interview_slots[0].to_time = "13:04:00"
+		with self.assertRaises(frappe.ValidationError):
+			self.round.save(ignore_permissions=True)
+
+	def test_cancel_interview_back_to_queue(self):
+		c = make_candidate(self.round.name, "900000046", rank=2)
+		c.db_set({"status": "Form Submitted", "form_submitted_on": now_datetime()})
+		self.round.assign_interview_slots(send_mail=0)
+		c.reload()
+		self.assertEqual(c.status, "Interview Scheduled")
+		c.cancel_interview("Candidate unwell")
+		c.reload()
+		self.assertEqual((c.status, c.interview_date, c.meeting_id), ("Form Submitted", None, None))
+		waiting = [w.name for w in self.round.get_interview_schedule()["waiting"]]
+		self.assertIn(c.name, waiting)
+		# clearing the date by hand gives the same result
+		self.round.assign_interview_slots(send_mail=0)
+		c.reload()
+		c.interview_date = None
+		c.save_as_system()
+		self.assertEqual(c.status, "Form Submitted")
 
 	def test_verification_outcomes(self):
 		cand = make_candidate(self.round.name, "900000050")

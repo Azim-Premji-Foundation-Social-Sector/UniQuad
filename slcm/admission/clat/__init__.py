@@ -62,6 +62,16 @@ MAIL_TYPES = {
 		"template": "tpl_cancellation",
 		"stamp": "cancellation_mail_sent_on",
 	},
+	"form_received": {
+		"label": "Application Form Received",
+		"template": "tpl_form_received",
+		"stamp": "form_received_mail_sent_on",
+	},
+	"corrections_received": {
+		"label": "Corrected Documents Received",
+		"template": "tpl_corrections_received",
+		"stamp": "corrections_received_mail_sent_on",
+	},
 	"reporting": {"label": "Reporting Day", "template": "tpl_reporting", "stamp": "reporting_mail_sent_on"},
 	"xii_reminder": {
 		"label": "Class XII Reminder",

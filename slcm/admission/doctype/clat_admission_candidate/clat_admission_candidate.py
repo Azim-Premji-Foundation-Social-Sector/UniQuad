@@ -62,6 +62,10 @@ class CLATAdmissionCandidate(Document):
 		elif self.class_xii_status == "Passed" and not self.class_xii_compliance:
 			self.class_xii_compliance = "Not Required"
 		self.accommodation_eligible = 0 if self.is_bengaluru_resident == "Yes" else 1
+		# interview cleared by hand: back to the "waiting for a slot" queue
+		if self.status == "Interview Scheduled" and not self.interview_date:
+			self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
+			self.interview_status = ""
 		self.sync_required_documents()
 		if self.university_fee_status != "Paid":
 			self.compute_fee(silent=True)
@@ -205,13 +209,67 @@ class CLATAdmissionCandidate(Document):
 		if missing:
 			frappe.throw(_("Please upload: {0}").format(", ".join(missing)))
 		self.form_submitted_on = now_datetime()
+		# a submitted form is read-only again, also after a late submission or corrections the office allowed
+		self.portal_open_for_corrections = 0
+		corrections = self.status == "Documents Deficient"
+		corrected = [d.document_type for d in self.documents if d.correction_requested]
 		if self.status in ("Allotted", "Form Sent"):
 			self.status = "Form Submitted"
-		elif self.status == "Documents Deficient":
-			self.portal_open_for_corrections = 0
+		elif corrections:
+			still = [
+				d.document_type
+				for d in self.documents
+				if d.correction_requested and (not d.file or d.verification_status == "Deficient")
+			]
+			if still:
+				frappe.throw(_("Please upload a corrected copy of: {0}").format(", ".join(still)))
 			self.document_verification_status = "Pending"
+			# back in the verification queue: the office records the result again
+			self.status = "Interview Scheduled" if self.interview_date else "Form Submitted"
 			self.add_comment("Info", _("Candidate re-submitted documents after the deficiency mail."))
 		self.save_as_system()
+		self._send_receipt_mails(corrections, corrected)
+
+	def _send_receipt_mails(self, corrections, corrected):
+		"""Confirmation to the candidate (form / corrections received) and, for corrections, a heads-up
+		to the Admissions Email. A mail problem never blocks the submission itself."""
+		try:
+			if corrections:
+				mailer.maybe_send(self, "corrections_received", extra={"corrected_documents": corrected})
+			else:
+				mailer.maybe_send(self, "form_received")
+		except Exception:
+			frappe.log_error(title=f"CLAT receipt mail failed: {self.name}")
+		settings = get_settings()
+		office = [
+			e.strip()
+			for e in (settings.office_notification_emails or "")
+			.replace(";", ",")
+			.replace("\n", ",")
+			.split(",")
+			if frappe.utils.validate_email_address(e.strip())
+		] or ([settings.admissions_email] if settings.admissions_email else [])
+		if corrections and settings.notify_office_on_corrections and office:
+			try:
+				link = frappe.utils.get_url_to_form(self.doctype, self.name)
+				docs = "".join(f"<li>{frappe.utils.escape_html(d)}</li>" for d in corrected)
+				frappe.sendmail(
+					recipients=office,
+					subject=_("CLAT: corrected documents received from {0} ({1})").format(
+						self.candidate_name, self.admit_card_number
+					),
+					message=_("{0} ({1}, {2}) has re-uploaded:").format(
+						frappe.utils.escape_html(self.candidate_name),
+						frappe.utils.escape_html(self.admit_card_number),
+						frappe.utils.escape_html(self.admission_round),
+					)
+					+ f"<ul>{docs}</ul>"
+					+ _('Open the candidate and use Record Verification: <a href="{0}">{0}</a>').format(link),
+					reference_doctype=self.doctype,
+					reference_name=self.name,
+				)
+			except Exception:
+				frappe.log_error(title=f"CLAT office notification failed: {self.name}")
 
 	def schedule_interview(
 		self,
@@ -237,6 +295,30 @@ class CLATAdmissionCandidate(Document):
 		self.status = "Interview Scheduled"
 		self.save_as_system()
 		mailer.maybe_send(self, "interview", send_mail)
+
+	def cancel_interview(self, reason=None):
+		"""Call off a scheduled interview: clear the slot and put the candidate back in the queue."""
+		if self.status != "Interview Scheduled":
+			frappe.throw(_("Only a scheduled interview can be cancelled."))
+		when = f"{frappe.utils.format_date(self.interview_date)} {self.interview_time or ''}".strip()
+		for f in (
+			"interview_date",
+			"interview_time",
+			"meeting_link",
+			"meeting_id",
+			"meeting_passcode",
+			"verifier",
+		):
+			self.set(f, None)
+		self.interview_status = ""
+		self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
+		self.save_as_system()
+		self.add_comment(
+			"Info",
+			_("Interview on {0} cancelled{1}.").format(
+				when, f": {reason.strip()}" if (reason or "").strip() else ""
+			),
+		)
 
 	def record_verification(
 		self, result, remarks=None, deficiency_details=None, mark_documents_verified=1, send_mail=None
@@ -267,6 +349,8 @@ class CLATAdmissionCandidate(Document):
 				frappe.throw(
 					_("Mark these mandatory documents as Verified first: {0}").format(", ".join(open_docs))
 				)
+			for d in self.documents:
+				d.correction_requested = 0
 			self.status = "Provisionally Accepted"
 			self.portal_open_for_corrections = 0
 			self.save_as_system()
@@ -300,6 +384,11 @@ class CLATAdmissionCandidate(Document):
 				_("Describe what is missing or wrong, or mark the documents as Deficient with a remark.")
 			)
 		self.deficiency_details = details
+		# the rows the candidate may re-upload in correction mode: sent back, or required and still missing
+		for d in self.documents:
+			d.correction_requested = int(
+				d.verification_status == "Deficient" or bool(d.is_mandatory and not d.file)
+			)
 		self.document_verification_status = "Deficient"
 		self.verified_by = frappe.session.user
 		self.verified_on = now_datetime()
@@ -314,7 +403,20 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(_("The candidate has chosen {0} at the Consortium.").format(self.consortium_status))
 		self.compute_fee()
 		if flt(self.net_fee_payable) <= 0:
-			frappe.throw(_("Net Fee Payable is zero. Check the round's Fee Table."))
+			money = lambda v: frappe.format_value(flt(v), {"fieldtype": "Currency", "options": "INR"})  # noqa: E731
+			frappe.throw(
+				_(
+					"Net Fee Payable is zero: Total Fee {0} minus Counselling Registration Fee {1} minus Confirmation Fee {2}. "
+					"Check the {3} row of the round's Fee Table (the counselling fee is what the candidate paid "
+					"the Consortium, from the allotment list)."
+				).format(
+					money(self.total_fee),
+					money(self.less_counselling_fee),
+					money(self.less_confirmation_fee),
+					self.fee_category_group,
+				),
+				title=_("Fee not set"),
+			)
 		self.university_fee_status = "Pending"
 		self.status = "Fee Pending"
 		self.save_as_system()
@@ -434,6 +536,11 @@ class CLATAdmissionCandidate(Document):
 			verifier,
 			send_mail=cint(send_mail),
 		)
+
+	@frappe.whitelist()
+	def action_cancel_interview(self, reason: str | None = None):
+		self.check_permission("write")
+		self.cancel_interview(reason)
 
 	@frappe.whitelist()
 	def action_record_verification(

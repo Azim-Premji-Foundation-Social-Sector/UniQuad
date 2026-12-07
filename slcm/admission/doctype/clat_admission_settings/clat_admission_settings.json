@@ -39,6 +39,8 @@
   "document_requirements",
   "automation_tab",
   "auto_send_mails",
+  "notify_office_on_corrections",
+  "office_notification_emails",
   "fee_reminder_days",
   "auto_cancel_on_fee_default",
   "cb_automation",
@@ -52,6 +54,8 @@
   "cb_tpl1",
   "tpl_interview",
   "tpl_deficiency",
+  "tpl_form_received",
+  "tpl_corrections_received",
   "tpl_stage2",
   "tpl_acceptance_ug",
   "tpl_acceptance_pg",
@@ -187,7 +191,8 @@
    "fieldtype": "Column Break"
   },
   {
-   "default": "1",
+   "default": "0",
+   "description": "Off (recommended): a submitted form is read-only; the office reopens it with Ask for Documents or Allow Late Submission.",
    "fieldname": "allow_edit_after_submit",
    "fieldtype": "Check",
    "label": "Let candidates edit the form after submitting, until the form deadline"
@@ -257,6 +262,19 @@
    "fieldname": "auto_send_mails",
    "fieldtype": "Check",
    "label": "Send the stage mail automatically when an action is done"
+  },
+  {
+   "default": "1",
+   "fieldname": "notify_office_on_corrections",
+   "fieldtype": "Check",
+   "label": "Tell the Admissions Email when a candidate re-submits corrected documents"
+  },
+  {
+   "depends_on": "notify_office_on_corrections",
+   "description": "Comma-separated emails for office notifications (e.g. corrections received). Empty = the Admissions Email.",
+   "fieldname": "office_notification_emails",
+   "fieldtype": "Small Text",
+   "label": "Send office notifications to"
   },
   {
    "default": "7, 3, 1",
@@ -330,6 +348,18 @@
    "fieldname": "tpl_deficiency",
    "fieldtype": "Link",
    "label": "Document Deficiency Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_form_received",
+   "fieldtype": "Link",
+   "label": "Application Form Received Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_corrections_received",
+   "fieldtype": "Link",
+   "label": "Corrected Documents Received Mail",
    "options": "Email Template"
   },
   {
@@ -408,7 +438,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-05 14:10:00.000000",
+ "modified": "2026-12-07 11:10:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

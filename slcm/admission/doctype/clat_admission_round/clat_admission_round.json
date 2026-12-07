@@ -46,7 +46,8 @@
   "payment_gateway",
   "slots_tab",
   "slots_help",
-  "interview_slots"
+  "interview_slots",
+  "slots_schedule_html"
  ],
  "fields": [
   {
@@ -287,11 +288,16 @@
    "fieldtype": "Table",
    "label": "Interview Slots",
    "options": "CLAT Interview Slot"
+  },
+  {
+   "fieldname": "slots_schedule_html",
+   "fieldtype": "HTML",
+   "label": "Interview Schedule"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 12:00:00.000000",
+ "modified": "2026-12-07 11:30:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",

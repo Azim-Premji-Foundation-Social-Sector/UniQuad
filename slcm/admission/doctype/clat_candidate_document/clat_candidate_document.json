@@ -11,7 +11,8 @@
   "uploaded_on",
   "verification_status",
   "remarks",
-  "guidance"
+  "guidance",
+  "correction_requested"
  ],
  "fields": [
   {
@@ -65,12 +66,19 @@
    "fieldtype": "Small Text",
    "label": "Guidance",
    "read_only": 1
+  },
+  {
+   "description": "Set by Ask for Documents: in correction mode the candidate can re-upload only these.",
+   "fieldname": "correction_requested",
+   "fieldtype": "Check",
+   "label": "Sent Back for Correction",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-05 12:00:00.000000",
+ "modified": "2026-12-07 10:40:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Candidate Document",
