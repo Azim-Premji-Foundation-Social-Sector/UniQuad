@@ -7,13 +7,13 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, flt, today
 
-from slcm.api.service.application_fee_service import (
-	change_applicant_category_and_recalculate,
-	get_application_fee_details,
-)
 from slcm.api.service.application_fee_refund_service import (
 	approve_overpayment_refund,
 	mark_overpayment_refund_processed,
+)
+from slcm.api.service.application_fee_service import (
+	change_applicant_category_and_recalculate,
+	get_application_fee_details,
 )
 from slcm.api.service.fee_service import FeeService, recalculate_offer_fee_for_category
 from slcm.slcm.doctype.student_master.student_master import change_student_category_and_sync_demands
@@ -227,19 +227,6 @@ class TestCategoryDifferentialFees(unittest.TestCase):
 
 	def tearDown(self):
 		frappe.db.rollback()
-		for dt in (
-			"Admission Audit Log",
-			"Applicant Payment Receipt",
-			"SLCM Payment Request",
-			"Applicant Fee Assignment",
-			"Fee Demand",
-			"Student Master",
-			"Offer Letter",
-			"Applicant",
-		):
-			# Clean any records created against this cycle/programme/student
-			pass
-
 		for dt, name in reversed(self._cleanup):
 			if not frappe.db.exists(dt, name):
 				continue
@@ -252,7 +239,8 @@ class TestCategoryDifferentialFees(unittest.TestCase):
 				frappe.delete_doc(dt, name, force=1, ignore_permissions=True)
 			except Exception:
 				pass
-		frappe.db.commit()
+		# Plain unittest.TestCase has no per-test rollback: persist the fixture cleanup.
+		frappe.db.commit()  # nosemgrep
 		frappe.set_user(self._orig_user)
 
 	def _create_applicant(self, category="OBC-NCL", fee_amount=3000, status="Draft"):

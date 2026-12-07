@@ -1,8 +1,8 @@
 # Copyright (c) 2026, Azim Premji Foundation and contributors
 # For license information, please see license.txt
 
-from datetime import datetime, timezone
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -14,7 +14,9 @@ from slcm.slcm.report.fee_payment_zoho_journal_upload.fee_payment_zoho_journal_u
 	download_zoho_upload_file,
 	execute,
 )
-from slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source import _fetch_live_razorpay_settlements
+from slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source import (
+	_fetch_live_razorpay_settlements,
+)
 
 
 class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
