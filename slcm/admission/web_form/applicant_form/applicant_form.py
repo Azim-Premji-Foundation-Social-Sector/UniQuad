@@ -180,6 +180,7 @@ def get_portal_shell_data():
     pace_enabled = int(pc.get("enable_pace_admission") or 0) if pc else 0
     portal_active = int(pc.get("portal_active") or 0) if pc else 0
     powerd_by = (pc.get("powerd_by") or "boscosoft") if pc else "boscosoft"
+    nav = _portal_navbar_links(pc)
 
     return {
         "site_title":      ws.get("title") or "SLCM",
@@ -210,6 +211,7 @@ def get_portal_shell_data():
         "full_name":       full_name,
         "user_image":      user_image,
         "is_guest":        user == "Guest",
+        "nav":             nav,
         "institution_logo": frappe.db.get_single_value("Institution Settings", "logo") or "",
         "social_links": [
             {
@@ -218,6 +220,25 @@ def get_portal_shell_data():
                 "is_active": row.get("is_active")
             } for row in (pc.get("social_links") or [])
         ],
+    }
+
+
+def _portal_navbar_links(pc):
+    """Navbar links from the same rules as the portal pages' navbar (www/admission/_navbar.py)."""
+    from slcm.www.admission._navbar import get_nlsat_navbar_context
+
+    try:
+        nav = get_nlsat_navbar_context(pc, "/nlsat/application-form")
+    except Exception:
+        frappe.log_error(title="Applicant form navbar context failed")
+        return {"show_announcements": False}
+
+    return {
+        "portal_type":        nav.portal_type,
+        "show_announcements": nav.show_announcements,
+        "announcements_url":  nav.announcements_url,
+        "helpdesk_url":       nav.helpdesk_url,
+        "profile_url":        nav.profile_url,
     }
 
 

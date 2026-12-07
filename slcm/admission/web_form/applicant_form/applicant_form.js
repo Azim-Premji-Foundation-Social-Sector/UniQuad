@@ -341,8 +341,18 @@ function _injectCSS() {
 			'font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%;margin-top: 1rem!important}',
 		'.adm-nav-brand img{height:clamp(28px,6vw,36px);width:auto;flex-shrink:0;}',
 		'.adm-nav-links{display:flex;gap:clamp(10px,2vw,20px);align-items:center;}',
-		'.adm-nav-links a{color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;font-weight:500;}',
+		'.adm-nav-links a{color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;}',
 		'.adm-nav-links a:hover{color:#fff;}',
+		'.adm-nav-links a:focus-visible,.slcm-nav-bell:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:2px;}',
+		/* Bell: same icon + badge as the portal navbar (_navbar.html) */
+		'.slcm-nav-bell{position:relative;display:flex;align-items:center;padding:4px 8px;background:none;border:none;' +
+			'color:#fff;cursor:pointer;}',
+		'.slcm-nav-bell-badge{position:absolute;top:-4px;right:-4px;display:flex;align-items:center;justify-content:center;' +
+			'min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:50%;' +
+			'background:#fff;color:var(--slcm-primary,#920c24);border:1.5px solid var(--slcm-primary,#920c24);' +
+			'font-size:10px;font-weight:700;line-height:1;}',
+		'.slcm-nav-bell-badge[hidden]{display:none;}',
+		'@media (max-width:640px){ .adm-nav{padding:10px 14px;}.adm-nav-links .nav-hide-mobile{display:none;} }',
 		'#adm-avatar-btn{user-select:none;-webkit-user-select:none;transition:all .2s;overflow:hidden;padding:0;}',
 		'#adm-avatar-btn:hover{border-color:rgba(255,255,255,.7)!important;box-shadow:0 0 0 3px rgba(255,255,255,.2)!important;}',
 		'#adm-avatar-menu a:hover{background:#f8fafc!important;}',
@@ -483,6 +493,7 @@ function _injectAdmissionShell() {
 					admission_footer: d.admission_footer || [],
 					footer_text:     d.footer_text || '',
 					portal_active:   d.portal_active || 0,
+					nav:             d.nav || {},
 				},
 				d.user || 'Guest',
 				{ full_name: d.full_name, user_image: d.user_image }
@@ -510,6 +521,47 @@ function _injectAdmissionShell() {
 
 /** Portal primary colour for inline styles; fallback = _buildShell's default primary. */
 var SLCM_PRIMARY_CSS = 'var(--slcm-primary, #920c24)';
+
+/** Navbar links in the portal navbar's order (www/admission/_navbar.html); `nav` from get_portal_shell_data. */
+function _slcmNavLinksHtml(nav, portalActive, isGuest) {
+	var html = '';
+	if (portalActive) html += '<a href="' + _nlsatPortalBase() + '">' + __('Admission') + '</a>';
+	if (nav.show_announcements) {
+		html += '<a href="' + _esc(nav.announcements_url || '/nlsat/announcements') + '">' + __('Announcements') + '</a>';
+	}
+	html += '<a href="' + _esc(nav.helpdesk_url || '/nlsat/helpdesk') + '">' + __('Helpdesk') + '</a>';
+	if (!isGuest) {
+		html +=
+			'<button type="button" id="slcm-bell-btn" class="slcm-nav-bell" aria-label="' + __('Notifications') + '">' +
+				'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
+				' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+				'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' +
+				'<span id="slcm-bell-badge" class="slcm-nav-bell-badge" hidden></span>' +
+			'</button>';
+	}
+	return html;
+}
+
+/** Unread notifications + announcements, same count as the portal bell. Quietly skipped on error. */
+function _slcmLoadBellCount(portalType) {
+	frappe.call({
+		method: 'slcm.admission.utils.web.get_portal_notifications',
+		args: { page_length: 5, portal_type: portalType || '' },
+		callback: function (r) {
+			var m = (r && r.message) || {};
+			var unread = (m.notif_unread_count || 0) + (m.ann_unread_count || 0);
+			var badge = document.getElementById('slcm-bell-badge');
+			var btn = document.getElementById('slcm-bell-btn');
+			if (!badge || !btn) return;
+			badge.hidden = unread <= 0;
+			badge.textContent = unread > 99 ? '99+' : String(unread);
+			btn.setAttribute('aria-label', unread > 0
+				? __('Notifications, {0} unread', [unread])
+				: __('Notifications'));
+		},
+		error: function () {},
+	});
+}
 
 function _buildShell(ws, cfg, user, uinfo) {
 	if (document.getElementById('slcm-adm-nav')) return;
@@ -823,9 +875,7 @@ function _buildShell(ws, cfg, user, uinfo) {
 			_esc(title) +
 		'</h1>' +
 		'<div class="adm-nav-links">' +
-			(portalActive ? '<a href="' + _nlsatPortalBase() + '" style="color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;" onmouseover="this.style.color=\'#fff\'" onmouseout="this.style.color=\'rgba(255,255,255,.85)\'">Admission</a>' : '') +
-			// Same route as the admission portal navbar (admission_base.html)
-			'<a href="/nlsat/helpdesk" style="color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;" onmouseover="this.style.color=\'#fff\'" onmouseout="this.style.color=\'rgba(255,255,255,.85)\'">Helpdesk</a>' +
+			_slcmNavLinksHtml(cfg.nav || {}, portalActive, isGuest) +
 			(isGuest
 				? '<a href="/login" style="display:inline-flex;align-items:center;background:' + primary + ';color:#fff;padding:8px 20px;border-radius:8px;font-weight:400;font-size:14px;text-decoration:none;">Login / Apply</a>'
 				: '<div style="position:relative;display:flex;align-items:center;gap:10px;">' +
@@ -843,7 +893,7 @@ function _buildShell(ws, cfg, user, uinfo) {
 							'<div style="font-size:11px;color:#94a3b8;font-weight:300;letter-spacing:.05em;">Signed in as</div>' +
 							'<div style="font-size:13px;color:#1e293b;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px;">' + _esc(user) + '</div>' +
 						'</div>' +
-						'<a href="/nlsat/my-profile" style="display:flex;align-items:center;gap:10px;padding:12px 16px;text-decoration:none;color:#334155;font-size:14px;font-weight:300;">' +
+						'<a href="' + _esc((cfg.nav && cfg.nav.profile_url) || '/nlsat/my-profile') + '" style="display:flex;align-items:center;gap:10px;padding:12px 16px;text-decoration:none;color:#334155;font-size:14px;font-weight:300;">' +
 							'<span style="font-family:\'Material Symbols Outlined\' !important;font-size:18px;color:' + primary + '">account_circle</span>Profile</a>' +
 						'<a href="/nlsat/dashboard?panel=applications" style="display:flex;align-items:center;gap:10px;padding:12px 16px;text-decoration:none;color:#334155;font-size:14px;font-weight:300;">' +
 							'<span style="font-family:\'Material Symbols Outlined\' !important;font-size:18px;color:' + primary + '">description</span>My Applications</a>' +
@@ -885,6 +935,7 @@ function _buildShell(ws, cfg, user, uinfo) {
 				window.location.href = '/nlsat/dashboard';
 			});
 		});
+		_slcmLoadBellCount((cfg.nav || {}).portal_type);
 	}
 
 	// ── FOOTER — mirrors admission_base.html exactly ────────────────
