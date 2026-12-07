@@ -101,7 +101,9 @@ def intercept_login():
             portal_type = "International" if frappe.form_dict.get("foriegn_national") == "Yes" else None
             raise AuthRedirect(f"{get_portal_login_url(portal_type)}?redirect-to={encoded_url}#register")
 
-        if path.startswith("/student-portal"):
+        # Exact portal paths only: /student-portal.webmanifest and /student-portal-sw.js (the
+        # installable app and its push worker, slcm/portal_pwa/student.py) must stay public.
+        if path == "/student-portal" or path.startswith("/student-portal/"):
             encoded_url = urllib.parse.quote(path, safe='')
             raise AuthRedirect(f"/login?tab=faculty-student&redirect-to={encoded_url}")
 

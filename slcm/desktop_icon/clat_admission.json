@@ -1,0 +1,46 @@
+{
+ "app": "slcm",
+ "bg_color": "red",
+ "creation": "2026-12-05 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_image": "",
+ "icon_type": "Link",
+ "idx": 0,
+ "label": "CLAT Admission",
+ "link_to": "CLAT Admission",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-12-05 13:30:00.000000",
+ "modified_by": "Administrator",
+ "name": "CLAT Admission",
+ "owner": "Administrator",
+ "parent_icon": "Admission",
+ "restrict_removal": 0,
+ "roles": [
+  {
+   "role": "Admission Admin"
+  },
+  {
+   "role": "Admission Manager"
+  },
+  {
+   "role": "Admission Officer"
+  },
+  {
+   "role": "AAD"
+  },
+  {
+   "role": "AAD Staff"
+  },
+  {
+   "role": "slcm_FINO Officer"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sidebar": "CLAT Admission",
+ "standard": 1,
+ "icon": "landmark"
+}

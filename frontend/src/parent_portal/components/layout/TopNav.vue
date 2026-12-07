@@ -37,7 +37,13 @@
 			>
 				<span :class="[isDark ? 'lucide-sun' : 'lucide-moon', 'size-5']" aria-hidden="true" />
 			</button>
-			<AlertsMenu />
+			<NotificationBell
+				portal="parent"
+				:attention="attention"
+				:centre-route="{ name: 'notifications', query: { ward: session.activeWard } }"
+				:settings-route="{ name: 'notification-settings', query: { ward: session.activeWard } }"
+				trigger-class="border border-pp-accent-mid bg-pp-accent-soft text-pp-accent hover:bg-pp-accent-mid"
+			/>
 			<Dropdown :options="accountOptions" side="bottom" align="end">
 				<button
 					type="button"
@@ -54,10 +60,11 @@
 <script setup>
 import { computed, ref } from "vue";
 import { Dropdown } from "frappe-ui";
-import AlertsMenu from "./AlertsMenu.vue";
+import NotificationBell from "../../../shared/notifications/NotificationBell.vue";
 import { session } from "../../stores/session";
 import { confirmSignOut } from "../../composables/useSignOut";
 import { installAvailable, openInstallGuide } from "../../../shared/pwa";
+import { percent } from "../../utils/format";
 
 defineProps({ menuOpen: { type: Boolean, default: false } });
 defineEmits(["toggle-menu"]);
@@ -66,6 +73,17 @@ const settings = computed(() => session.settings);
 const title = computed(() => settings.value.portal_title || "Parent Portal");
 const brandText = computed(() => settings.value.nav_brand_text || title.value);
 const homeLink = computed(() => ({ name: "dashboard", query: { ward: session.activeWard } }));
+
+// "Needs attention" in the bell: the ward's courses below the attendance threshold (live data)
+const attention = computed(() =>
+	(session.alerts.attendance || []).map((a) => ({
+		title: a.course_name,
+		subtitle: `${percent(a.pct)} · needs ${Math.round(session.alerts.threshold)}% to be eligible`,
+		icon: "lucide-calendar-x",
+		tone: "danger",
+		to: { name: "attendance", query: { ward: session.activeWard } },
+	})),
+);
 const logoFailed = ref(false);
 
 // Dark mode: frappe-ui reads data-theme on <html>; "pp-dark" is the old portal's preference key

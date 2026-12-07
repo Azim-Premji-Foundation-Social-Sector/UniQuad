@@ -267,3 +267,10 @@ html:not([data-theme="dark"]) .slcm-fui.fp-sidebar-dark .fp-nav-item.active .fp-
 .slcm-fui .fp-fade {
 	animation: fp-fade-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* Portal notifications (src/shared/notifications) take the portal's accent colour */
+.slcm-fui.fp-app {
+	--nt-accent: var(--fp-accent);
+	--nt-accent-soft: var(--fp-accent-soft);
+	--nt-on-accent: var(--fp-on-accent);
+}

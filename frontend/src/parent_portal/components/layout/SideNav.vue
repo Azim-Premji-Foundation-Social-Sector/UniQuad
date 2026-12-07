@@ -69,6 +69,24 @@
 				>
 			</RouterLink>
 
+			<RouterLink
+				:to="{ name: 'notifications', query: { ward: session.activeWard } }"
+				class="mb-0.5 mt-1 flex items-center gap-2.5 rounded-5 px-3 py-2.5 text-sm-medium transition-colors"
+				:class="route.name === 'notifications' || route.name === 'notification-settings' ? 'bg-pp-accent text-pp-on-accent' : 'text-pp-sidebar-text hover:bg-surface-gray-2 hover:text-ink-gray-9'"
+				:aria-current="route.name === 'notifications' ? 'page' : undefined"
+				@click="$emit('close')"
+			>
+				<span class="lucide-bell size-5 shrink-0" aria-hidden="true" />
+				<span class="flex-1">Notifications</span>
+				<span
+					v-if="unread"
+					class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+					:class="route.name === 'notifications' ? 'bg-white text-pp-accent' : 'bg-pp-accent text-pp-on-accent'"
+					:aria-label="`${unread} unread`"
+					>{{ unread > 99 ? "99+" : unread }}</span
+				>
+			</RouterLink>
+
 			<hr class="mx-2 my-4 border-pp-border" />
 			<button
 				type="button"
@@ -88,6 +106,7 @@ import { useRoute } from "vue-router";
 import { NAV_ITEMS } from "../../config/nav";
 import { session } from "../../stores/session";
 import { confirmSignOut } from "../../composables/useSignOut";
+import { useNotificationFeed } from "../../../shared/notifications/feed";
 
 defineProps({ open: { type: Boolean, default: false } });
 const emit = defineEmits(["close", "select-ward"]);
@@ -95,6 +114,7 @@ const emit = defineEmits(["close", "select-ward"]);
 const route = useRoute();
 const items = computed(() => NAV_ITEMS.filter((i) => session.menu[i.key]));
 const alertCount = computed(() => session.alerts.attendance.length);
+const unread = computed(() => useNotificationFeed("parent").state.unread);
 
 const isActive = (w) => (session.switchingTo || session.activeWard) === w.name;
 const isCurrent = (item) => route.name === item.route;

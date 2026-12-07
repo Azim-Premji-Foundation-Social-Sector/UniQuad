@@ -8,7 +8,7 @@ from frappe import _
 from frappe.utils import flt, now_datetime
 
 
-ADMISSION_REF_DOCTYPES = ("PACE Applicant Fee Assignment", "Offer Letter", "Applicant")
+ADMISSION_REF_DOCTYPES = ("PACE Applicant Fee Assignment", "Offer Letter", "Applicant", "CLAT Admission Candidate")
 
 
 def get_razorpay_client():
@@ -81,6 +81,8 @@ def get_expected_amount_paise(ref_doctype, ref_name, pr_amount_fallback=None):
 			)
 		else:
 			amount = app_row.get("application_fee_amount")
+	elif ref_doctype == "CLAT Admission Candidate":
+		amount = frappe.db.get_value("CLAT Admission Candidate", ref_name, "net_fee_payable")
 	else:
 		amount = pr_amount_fallback
 	return int(flt(amount or pr_amount_fallback or 0) * 100)
@@ -314,6 +316,11 @@ def complete_admission_payment_from_gateway(
 		FeeService.complete_application_fee_payment(
 			applicant, payment_id, order_id, gateway, response_data=response_data, paid_amount=paid_rupees
 		)
+	elif ref_doctype == "CLAT Admission Candidate":
+		from slcm.admission.clat.payment import complete_from_gateway
+
+		if not complete_from_gateway(ref_name, pr_name, order_id, payment_id, payment):
+			return False
 	else:
 		return False
 

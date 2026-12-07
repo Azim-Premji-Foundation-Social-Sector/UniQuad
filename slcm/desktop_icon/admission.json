@@ -11,7 +11,7 @@
  "label": "Admission",
  "link": "",
  "link_type": "External",
- "modified": "2026-09-29 16:08:42.645597",
+ "modified": "2026-12-05 12:00:00.000000",
  "modified_by": "Administrator",
  "name": "Admission",
  "owner": "Administrator",
@@ -67,6 +67,18 @@
   },
   {
    "role": "slcm_Registration Officer"
+  },
+  {
+   "role": "Admission Manager"
+  },
+  {
+   "role": "Admission Officer"
+  },
+  {
+   "role": "AAD"
+  },
+  {
+   "role": "AAD Staff"
   }
  ],
  "standard": 1

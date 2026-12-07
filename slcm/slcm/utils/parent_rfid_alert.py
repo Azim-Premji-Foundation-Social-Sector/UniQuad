@@ -136,6 +136,11 @@ def _send_alerts(student, parents, last_swipe, settings):
         format_datetime(last_swipe, "dd MMM yyyy, hh:mm a") if last_swipe else "No swipe on record"
     )
 
+    # Same alert in the Parent Portal (bell + push); never raises
+    from slcm.notifications.events import rfid_no_swipe
+
+    rfid_no_swipe(student, last_swipe_time)
+
     context = {
         "student_name": student_name,
         "programme": programme,

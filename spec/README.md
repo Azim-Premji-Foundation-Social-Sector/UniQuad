@@ -8,6 +8,8 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [Interview — Test Scenarios & Specifications](admission/interview_test_scenarios.md)
 - [Interview — Test Scenario Matrix Table](admission/interview_test_scenarios_table.md)
 - [Eligibility Evaluation & National Test Exemption — QA Test Specification](admission/eligibility_test_scenarios.md)
+- [CLAT Counselling Admission: flow, settings, mails, payments and access](admission/clat_admission.md)
+- [CLAT Admission: Testing Guide](admission/clat_admission_testing_guide.md) (sample list: [clat_sample_allotment_list.csv](admission/clat_sample_allotment_list.csv))
 
 ## Attendance
 - [Comprehensive Attendance System Workflow](attendance/attendance_workflows.md)
@@ -38,6 +40,9 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [Parent Portal — Vue app, settings, API and installable app (PWA)](portal/parent_portal.md)
 - [Faculty Portal — Vue app, settings, API and installable app (PWA)](portal/faculty_portal.md)
 - [Faculty Portal — audit before the Vue rebuild (bugs and gaps)](portal/faculty_portal_audit.md)
+
+## Notifications
+- [Portal notifications — push and in-app for the Parent, Faculty and Student portals](notifications/portal_notifications.md)
 
 ## Campus & Support
 - [IT Team workspace home](campus_support/it_team_workspace_home.md)
