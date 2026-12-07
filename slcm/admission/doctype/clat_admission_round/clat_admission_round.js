@@ -382,7 +382,7 @@ function slots_dialog(frm) {
 		title: __("Assign Interview Slots"),
 		fields: [
 			{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
-				"Candidates without an interview are placed into the upcoming slots on the Interview Slots tab in rank order, up to each slot's capacity. Each candidate gets the slot's Teams link, Meeting ID and Passcode, so slots without a Teams link, and slots already past, are skipped.")}</p>` },
+				"Candidates without an interview are placed into the upcoming slots on the Interview Slots tab in rank order, up to each slot's capacity. Each candidate gets the slot's meeting link (pasted from Zoom), Meeting ID and Passcode by mail, so slots without a link, and slots already past, are skipped.")}</p>` },
 			{ fieldname: "include_not_submitted", fieldtype: "Check", label: __("Include candidates who have not submitted the form yet") },
 			{ fieldname: "reslot_missed", fieldtype: "Check", default: 1,
 				label: __("Also give a new slot to candidates whose interview date passed without a result") },
@@ -437,7 +437,7 @@ function render_interview_schedule(frm) {
 			const past = `${date} ${time.slice(0, 5)}:00` < now;
 			const notes = [
 				sl ? `${list.length}/${sl.capacity}` : __("not one of the round's slots"),
-				sl && !sl.meeting_link ? `<span class="clat-sch-warn">${__("no Teams link")}</span>` : "",
+				sl && !sl.meeting_link ? `<span class="clat-sch-warn">${__("no meeting link")}</span>` : "",
 				past ? `<span class="clat-sch-warn">${__("date passed")}</span>` : "",
 			].filter(Boolean).join(" · ");
 			return `<div class="clat-sch-slot"><div class="clat-sch-title"><b>${esc(frappe.datetime.str_to_user(date))} · ${esc(time)}</b>

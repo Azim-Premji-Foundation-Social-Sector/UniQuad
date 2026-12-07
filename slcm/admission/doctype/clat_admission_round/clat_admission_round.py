@@ -100,7 +100,7 @@ class CLATAdmissionRound(Document):
 	):
 		"""Fill the usable slots in rank order with candidates who need an interview.
 
-		A slot is usable when it has not started yet and has a Teams link (the link, meeting ID and
+		A slot is usable when it has not started yet and has a meeting link (pasted from Zoom) (the link, meeting ID and
 		passcode on the slot are what the candidate receives). Skipped slots are reported back."""
 		self.check_permission("write")
 		frappe.has_permission(CANDIDATE, "write", throw=True)
@@ -114,12 +114,14 @@ class CLATAdmissionRound(Document):
 			if get_datetime(f"{slot.slot_date} {slot.from_time}") <= now:
 				skipped.append(_("{0}: already started or over").format(when))
 			elif not (slot.meeting_link or "").strip():
-				skipped.append(_("{0}: no Teams meeting link").format(when))
+				skipped.append(_("{0}: no meeting link").format(when))
 			else:
 				usable.append(slot)
 		if not usable:
 			frappe.throw(
-				_("No usable interview slot. Add future slots with a Teams link on the Interview Slots tab.")
+				_(
+					"No usable interview slot. Add future slots with a meeting link on the Interview Slots tab."
+				)
 				+ "<br>"
 				+ "<br>".join(skipped),
 				title=_("No usable slots"),
@@ -179,6 +181,8 @@ class CLATAdmissionRound(Document):
 						slot.passcode,
 						slot.verifier,
 						send_mail=bool(int(send_mail)),
+						interview_start_time=slot.from_time,
+						interview_end_time=slot.to_time,
 					)
 					assigned += 1
 					free -= 1

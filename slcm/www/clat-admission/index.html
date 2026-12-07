@@ -164,6 +164,16 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 .ca-admit-shown b{font-size:15px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .ca-field{margin-bottom:14px}
 .ca-section-note{margin:-4px 0 10px}
+.ca-iv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;margin:8px 0 6px}
+.ca-iv-when{background:var(--ca-tint);border:1px solid var(--ca-tint-border);border-radius:10px;padding:16px 18px}
+.ca-iv-date{font-size:18px;font-weight:700;color:var(--ca-primary-dark)}
+.ca-iv-time{font-size:16px;margin:4px 0}
+.ca-iv-meet{border:1px solid var(--ca-border);border-radius:10px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.ca-iv-row{display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%}
+.ca-iv-row span{color:var(--ca-muted);font-size:13px}
+.ca-iv-row b{overflow-wrap:anywhere}
+.ca-iv-list{margin:4px 0 0;padding-left:20px}
+@media (max-width:640px){.ca-iv{grid-template-columns:minmax(0,1fr)}}
 .ca-dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:8px}
 .ca-field small{display:block;color:var(--ca-muted);font-size:12px;margin-top:4px}
 .ca-auth .ca-btn{width:100%;padding:12px}
@@ -344,6 +354,9 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			{ key: "documents", label: "Documents", badge: s.corrections_only ? (toFix ? `${toFix} to fix` : "✓") : `${up}/${req.length}`,
 				attention: s.corrections_only && toFix > 0, body: () => docsCard(s) },
 			s.editable ? { key: "submit", label: s.corrections_only ? "Submit Corrections" : "Submit", body: () => submitCard(s, p) } : null,
+			s.interview || (p.form_submitted_on && ["Form Submitted", "Returned for Correction"].includes(p.status))
+				? { key: "interview", label: "Interview", badge: s.interview ? fmtShort(s.interview.date) : null,
+					attention: !!s.interview, body: () => interviewCard(s) } : null,
 			s.fee ? { key: "fee", label: "Fee", badge: s.fee.status === "Paid" ? "Paid" : s.fee.can_pay ? "Due" : null,
 				attention: s.fee.can_pay, body: () => feeCard(s) } : null,
 			s.xii_upload_open ? { key: "xii", label: "Class XII", badge: s.xii_uploaded ? "✓" : "Due", attention: !s.xii_uploaded,
@@ -485,9 +498,9 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			out.push(h("div", { class: "ca-alert info" },
 				h("b", {}, "Online verification interview"),
 				h("div", { class: "ca-grid", style: "margin-top:8px" },
-					kv("Date", fmtDate(i.date)), kv("Time slot", i.time), kv("Meeting ID", i.meeting_id || "-"), kv("Passcode", i.passcode || "-")),
-				i.meeting_link && /^https:\/\//.test(i.meeting_link)
-					? h("div", { style: "margin-top:10px" }, h("a", { class: "ca-btn", href: i.meeting_link, target: "_blank", rel: "noopener noreferrer" }, "Join Microsoft Teams meeting"))
+					kv("Date", fmtDate(i.date)), kv("Time", interviewTime(i)), kv("Meeting ID", i.meeting_id || "-"), kv("Passcode", i.passcode || "-")),
+				safeLink(i.meeting_link)
+					? h("div", { style: "margin-top:10px" }, h("a", { class: "ca-btn", href: i.meeting_link, target: "_blank", rel: "noopener noreferrer" }, `Join ${i.platform} meeting`))
 					: null,
 				h("div", { class: "ca-muted", style: "margin-top:8px" }, "Join at your slot with the originals of all uploaded documents and wait in the waiting room.")));
 		}
@@ -869,6 +882,47 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			s.xii_uploaded ? h("div", { class: "ca-alert ok" }, "Uploaded. The Admissions Office will verify it.",
 				h("div", { class: "ca-doc-actions", style: "justify-content:flex-start;margin-top:8px" }, fileLinks("__class_xii_final__"))) : null,
 			uploadButton("__class_xii_final__", s.xii_uploaded ? "Replace marksheet" : "Upload marksheet"));
+	}
+
+	// a meeting link is shown as a link only when it is a plain https URL (it is pasted by the office)
+	const safeLink = (u) => typeof u === "string" && /^https:\/\/[^\s<>"']+$/.test(u);
+	const fmtShort = (d) => d ? new Date(String(d) + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "";
+	const to12 = (t) => {
+		if (!t) return "";
+		const [hh, mm] = t.split(":").map(Number);
+		return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;
+	};
+	const interviewTime = (i) => i.start && i.end ? `${to12(i.start)} – ${to12(i.end)}` : (i.time || "-");
+
+	function interviewCard(s) {
+		const i = s.interview;
+		if (!i) {
+			return h("section", { class: "ca-card" }, h("h2", {}, "Online verification interview"),
+				h("p", {}, "Your interview has not been scheduled yet. You will receive the date, time and meeting link by email, and they will appear here."),
+				h("p", { class: "ca-muted" }, "Please check your spam folder if the mail does not reach your inbox."));
+		}
+		const status = i.status === "Rescheduled" ? h("span", { class: "ca-chip warn" }, "Rescheduled") : null;
+		const copy = (text, label) => text ? h("button", { class: "ca-link", type: "button",
+			onclick: () => navigator.clipboard && navigator.clipboard.writeText(text).then(() => toast(`${label} copied.`)) }, "Copy") : null;
+		return h("section", { class: "ca-card" },
+			h("h2", {}, "Online verification interview ", status),
+			h("div", { class: "ca-iv" },
+				h("div", { class: "ca-iv-when" },
+					h("div", { class: "ca-iv-date" }, fmtDate(i.date)),
+					h("div", { class: "ca-iv-time" }, interviewTime(i)),
+					h("div", { class: "ca-muted" }, `on ${i.platform}`)),
+				h("div", { class: "ca-iv-meet" },
+					h("div", { class: "ca-iv-row" }, h("span", {}, "Meeting ID"), h("b", {}, i.meeting_id || "-"), copy(i.meeting_id, "Meeting ID")),
+					h("div", { class: "ca-iv-row" }, h("span", {}, "Passcode"), h("b", {}, i.passcode || "-"), copy(i.passcode, "Passcode")),
+					safeLink(i.meeting_link)
+						? h("a", { class: "ca-btn", href: i.meeting_link, target: "_blank", rel: "noopener noreferrer" }, `Join ${i.platform} meeting`)
+						: h("div", { class: "ca-muted" }, "The meeting link will be shared by email."))),
+			h("h3", {}, "Before the interview"),
+			h("ul", { class: "ca-iv-list" },
+				h("li", {}, "Join at your slot and wait in the waiting room until you are admitted."),
+				h("li", {}, "Keep the originals of all the documents you uploaded ready for verification."),
+				h("li", {}, "The verification takes about five minutes, but stay available online for the whole slot."),
+				h("li", {}, "Use the name on your CLAT Admit Card when you join.")));
 	}
 
 	function helpCard(s) {

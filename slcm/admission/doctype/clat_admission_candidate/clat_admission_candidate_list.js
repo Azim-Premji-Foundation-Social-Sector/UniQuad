@@ -137,17 +137,30 @@ function import_allotment_dialog(listview) {
 }
 
 function schedule_fields() {
+	// dropdowns: the next 30 days, and 15-minute steps from 7 am to 9 pm
+	const today = frappe.datetime.get_today();
+	const dates = [{ value: "", label: "" }];
+	for (let i = 0; i < 30; i++) {
+		const d = frappe.datetime.add_days(today, i);
+		dates.push({ value: d, label: frappe.datetime.str_to_obj(d).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }) });
+	}
+	const times = [{ value: "", label: "" }];
+	for (let m = 7 * 60; m <= 21 * 60; m += 15) {
+		const hh = Math.floor(m / 60), mm = m % 60;
+		times.push({ value: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`, label: `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}` });
+	}
 	return [
-		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Every selected candidate gets this slot and the interview mail. To spread candidates over several slots by rank, use the round's Assign Interview Slots instead.")}</p>` },
-		{ fieldname: "interview_date", fieldtype: "Date", label: __("Date"), reqd: 1 },
-		{ fieldname: "interview_time", fieldtype: "Data", label: __("Time Slot"), reqd: 1, description: __("e.g. 14:00 - 15:00") },
+		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Every selected candidate gets this slot and the interview mail with the meeting details. Create the meeting in Zoom first and paste its link. To spread candidates over several slots by rank, use the round's Assign Interview Slots instead.")}</p>` },
+		{ fieldname: "interview_date", fieldtype: "Select", label: __("Date"), reqd: 1, options: dates },
+		{ fieldname: "interview_start_time", fieldtype: "Select", label: __("Start time"), reqd: 1, options: times },
+		{ fieldname: "interview_end_time", fieldtype: "Select", label: __("End time"), reqd: 1, options: times },
 		{ fieldname: "verifier", fieldtype: "Link", options: "User", label: __("Verifier") },
 		{ fieldname: "cb", fieldtype: "Column Break" },
-		{ fieldname: "meeting_link", fieldtype: "Small Text", label: __("Teams Meeting Link") },
+		{ fieldname: "meeting_link", fieldtype: "Small Text", label: __("Meeting link (paste from Zoom)"), reqd: 1,
+			description: __("Starts with https://") },
 		{ fieldname: "meeting_id", fieldtype: "Data", label: __("Meeting ID") },
 		{ fieldname: "meeting_passcode", fieldtype: "Data", label: __("Passcode") },
-		{ fieldname: "sb", fieldtype: "Section Break" },
-		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the interview mail"), default: 1 },
+		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the interview mail"), default: 1, hidden: 1 },
 	];
 }
 

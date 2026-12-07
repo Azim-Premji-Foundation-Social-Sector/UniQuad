@@ -236,7 +236,7 @@ def upgrade_links_to_buttons():
 
 # ---------------------------------------------------------------------- mail templates
 # Wording follows the Admissions Office drafts (~/Desktop/SLCM/CLAT, 2026 cycle): the Welcome
-# Message (BA LLB / LLM), the Teams interview cover mail, the Provisional Verification letter and
+# Message (BA LLB / LLM), the interview cover mail, the Provisional Verification letter and
 # the Payment Gateway mail. Mails with no draft use the same voice. Every portal link is the login
 # page: the candidate logs in with the admit card (LOGIN_BOX / LOGIN_HINT).
 SIGN_PLAIN = "<p>{{ (settings.signature or 'Admissions Office').replace('\\n', '<br>') }}</p>"
@@ -259,7 +259,7 @@ def _form(programme_html, link_line, accommodation):
 		+ """
 <p>Please refer to the attached admission notification, which sets out steps for the online document verification process at {{ settings.university_short_name }} and the documents you have to upload while filling up this form. We request you to upload the documents by <b>{{ fmt_datetime(round.form_deadline) }}</b>. In case of any difficulty in submission of documents, you can email {{ settings.admissions_email }}.</p>
 {% if fee_details_url or settings.financial_aid_policy_url %}<p>{% if fee_details_url %}The details of the fees of the {{ programme_name }} Programme can be found <a href="{{ fee_details_url }}">here</a>. {% endif %}{% if settings.financial_aid_policy_url %}Those interested in financial aid may refer to <a href="{{ settings.financial_aid_policy_url }}">this page</a> for {{ settings.university_short_name }} Financial Aid Policy. {% endif %}{% if settings.financial_aid_form_url %}Candidates may apply for financial aid through <a href="{{ settings.financial_aid_form_url }}">this application form</a>. Please fill up the form with the same email address that has been registered with CLAT {{ round.clat_year }} in your application form.{% endif %}</p>{% endif %}
-<p>You will receive a separate email with your scheduled interview slot for the online document verification, along with a Microsoft Teams meeting link. Please ensure you join the meeting at the designated time and have the original copies of all documents submitted on the portal ready for verification. While the verification itself may take no more than five minutes, you may need to remain available online for the entire duration of the assigned time slot.</p>
+<p>You will receive a separate email with your scheduled interview slot for the online document verification, along with a {{ settings.meeting_platform or 'Zoom' }} meeting link. Please ensure you join the meeting at the designated time and have the original copies of all documents submitted on the portal ready for verification. While the verification itself may take no more than five minutes, you may need to remain available online for the entire duration of the assigned time slot.</p>
 """
 		+ accommodation
 		+ """
@@ -345,16 +345,16 @@ TEMPLATES = {
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
 <p>This is with reference to your provisional selection to {{ settings.university_name }} ({{ settings.university_short_name }}) against the {{ round.allotment_list }} Allotment List of CLAT {{ round.clat_year }} published by CLAT Consortium of NLUs.</p>
-<p>In furtherance of the Admission Notification published on the {{ settings.university_short_name }} Website, you are hereby informed that your interview on Microsoft Teams is scheduled for <b>{{ fmt_date(doc.interview_date) }}</b>.</p>
-<p>Please find below the Teams meeting details:</p>
+<p>In furtherance of the Admission Notification published on the {{ settings.university_short_name }} Website, you are hereby informed that your interview on {{ settings.meeting_platform or 'Zoom' }} is scheduled for <b>{{ fmt_date(doc.interview_date) }}</b>.</p>
+<p>Please find below the {{ settings.meeting_platform or 'Zoom' }} meeting details:</p>
 <p>Meeting link: {% if doc.meeting_link %}<a href="{{ doc.meeting_link }}">{{ doc.meeting_link }}</a>{% else %}will be shared separately{% endif %}<br>
 Meeting ID: {{ doc.meeting_id or '-' }}<br>
 Passcode: {{ doc.meeting_passcode or '-' }}<br>
 Time Slot: <b>{{ doc.interview_time or '-' }}</b></p>
 {% if doc.meeting_link %}"""
-		+ button("Join the Teams Meeting", "{{ doc.meeting_link }}")
+		+ button("Join the Meeting", "{{ doc.meeting_link }}")
 		+ """{% endif %}
-<p>You are required to join the Teams meeting room at the notified slot and wait in the waiting room. Though each interview may not take longer than 5 minutes, you may be required to be online for the duration of the slot notified.</p>
+<p>You are required to join the meeting room at the notified slot and wait in the waiting room. Though each interview may not take longer than 5 minutes, you may be required to be online for the duration of the slot notified.</p>
 <p>Please note that you would have received an email with the link to the Application Form. Please check the spam folder if the above mail is not in the inbox of your email account.</p>
 <p>Please follow the instructions provided therein and in the Admission Notification to complete the process of uploading required documents before the scheduled interview. The Application Form is on the admission portal: <a href="{{ portal_link }}">{{ portal_link }}</a></p>
 """
@@ -452,7 +452,7 @@ Time Slot: <b>{{ doc.interview_time or '-' }}</b></p>
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
 <p>This is to acknowledge the receipt of your {{ settings.university_short_name }} Application Form and documents for the {{ programme_name }} Programme{% if doc.form_submitted_on %} on <b>{{ fmt_datetime(doc.form_submitted_on) }}</b>{% endif %}.</p>
-<p>Your documents will now be verified. You will receive a separate email with your scheduled interview slot for the online document verification, along with a Microsoft Teams meeting link. Please have the original copies of all documents submitted on the portal ready for verification.</p>
+<p>Your documents will now be verified. You will receive a separate email with your scheduled interview slot for the online document verification, along with a {{ settings.meeting_platform or 'Zoom' }} meeting link. Please have the original copies of all documents submitted on the portal ready for verification.</p>
 """
 		+ button("View Your Application")
 		+ LOGIN_HINT

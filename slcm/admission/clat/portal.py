@@ -467,6 +467,9 @@ def get_portal_data(token: str):
 		"interview": {
 			"date": c.interview_date,
 			"time": c.interview_time,
+			"start": str(c.interview_start_time or "")[:5] or None,
+			"end": str(c.interview_end_time or "")[:5] or None,
+			"platform": s.meeting_platform or "Zoom",
 			"meeting_link": c.meeting_link,
 			"meeting_id": c.meeting_id,
 			"passcode": c.meeting_passcode,

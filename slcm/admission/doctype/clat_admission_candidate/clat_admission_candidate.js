@@ -76,7 +76,7 @@ function add_stage_buttons(frm) {
 				title: __("Cancel Interview"),
 				fields: [
 					{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
-						"Clears the date, slot and Teams details. The candidate goes back to the 'Waiting for a slot' list, and Assign Interview Slots can place them again.")}</p>` },
+						"Clears the date, time and meeting details. The candidate goes back to the 'Waiting for a slot' list, and Assign Interview Slots can place them again.")}</p>` },
 					{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason (kept on the timeline)") },
 				],
 				primary_action_label: __("Cancel Interview"),
@@ -208,53 +208,80 @@ function confirm_mail(question, fn) {
 	d.show();
 }
 
+// Interview time choices: 15-minute steps, 7 am to 9 pm (shown as "2:30 pm", stored as "14:30").
+function clat_time_options() {
+	const out = [{ value: "", label: "" }];
+	for (let m = 7 * 60; m <= 21 * 60; m += 15) {
+		const hh = Math.floor(m / 60), mm = m % 60;
+		const value = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+		out.push({ value, label: `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}` });
+	}
+	return out;
+}
+// Interview dates: the round's online-verification window, else today + 3 weeks (and the current date).
+function clat_date_options(round, current) {
+	const today = frappe.datetime.get_today();
+	let from = round.verification_from && round.verification_from > today ? round.verification_from : today;
+	let to = round.verification_to && round.verification_to >= from ? round.verification_to : frappe.datetime.add_days(from, 21);
+	const dates = [];
+	for (let d = from; d <= to && dates.length < 60; d = frappe.datetime.add_days(d, 1)) dates.push(d);
+	if (current && current >= today && !dates.includes(current)) dates.unshift(current);
+	return [{ value: "", label: "" }].concat(dates.map((d) => ({ value: d,
+		label: frappe.datetime.str_to_obj(d).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }) })));
+}
+const clat_hhmm = (t) => (t || "").slice(0, 5);
+
 function schedule_interview_dialog(frm) {
 	frappe.db.get_doc("CLAT Admission Round", frm.doc.admission_round).then((round) => {
-		// only slots that have not started; flag the ones without a Teams link
-		const now = frappe.datetime.now_datetime();
-		const slots = (round.interview_slots || [])
-			.filter((s) => `${s.slot_date} ${s.from_time || "00:00:00"}` > now)
-			.map((s) => {
-				const label = `${(s.from_time || "").slice(0, 5)} - ${(s.to_time || "").slice(0, 5)}`;
-				const full = (s.assigned || 0) >= (s.capacity || 0) ? ` · ${__("full")}` : "";
-				const nolink = s.meeting_link ? "" : ` · ${__("no Teams link")}`;
-				return { value: s.name, label: `${frappe.datetime.str_to_user(s.slot_date)} ${label} (${s.assigned || 0}/${s.capacity})${full}${nolink}`, s, label };
-			});
-		if (!slots.length) {
-			frappe.show_alert({ indicator: "orange", message: __("No upcoming slots on the round. Enter the date, time and Teams details here, or add slots on the round's Interview Slots tab.") }, 8);
-		}
+		const platform = (frm.doc.__onload && frm.doc.__onload.meeting_platform) || "Zoom";
 		const d = new frappe.ui.Dialog({
-			title: __("Schedule Interview"),
+			title: frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
 			fields: [
-				{ fieldname: "slot", fieldtype: "Select", label: __("Pick a slot from the round"),
-					options: [{ value: "", label: "" }].concat(slots.map(({ value, label }) => ({ value, label }))),
-					onchange() {
-						const pick = slots.find((x) => x.value === d.get_value("slot"));
-						if (!pick) return;
-						d.set_values({ interview_date: pick.s.slot_date, interview_time: pick.label,
-							meeting_link: pick.s.meeting_link, meeting_id: pick.s.meeting_id,
-							meeting_passcode: pick.s.passcode, verifier: pick.s.verifier });
-					} },
-				{ fieldname: "interview_date", fieldtype: "Date", label: __("Date"), reqd: 1, default: frm.doc.interview_date },
-				{ fieldname: "interview_time", fieldtype: "Data", label: __("Time Slot"), reqd: 1, default: frm.doc.interview_time,
-					description: __("e.g. 14:00 - 15:00") },
+				{ fieldname: "interview_date", fieldtype: "Select", label: __("Date"), reqd: 1,
+					options: clat_date_options(round, frm.doc.interview_date), default: frm.doc.interview_date || "",
+					onchange: () => fill_from_slot() },
+				{ fieldname: "interview_start_time", fieldtype: "Select", label: __("Start time"), reqd: 1,
+					options: clat_time_options(), default: clat_hhmm(frm.doc.interview_start_time), onchange: () => fill_from_slot() },
+				{ fieldname: "interview_end_time", fieldtype: "Select", label: __("End time"), reqd: 1,
+					options: clat_time_options(), default: clat_hhmm(frm.doc.interview_end_time) },
+				{ fieldname: "verifier", fieldtype: "Link", options: "User", label: __("Verifier"), default: frm.doc.verifier },
 				{ fieldname: "cb", fieldtype: "Column Break" },
-				{ fieldname: "meeting_link", fieldtype: "Small Text", label: __("Teams Meeting Link"), default: frm.doc.meeting_link },
+				{ fieldname: "meeting_link", fieldtype: "Small Text", label: __("Meeting link (paste from {0})", [platform]), reqd: 1,
+					default: frm.doc.meeting_link,
+					description: __("Create the meeting in {0} first, then paste its link here (https://…).", [platform]) },
 				{ fieldname: "meeting_id", fieldtype: "Data", label: __("Meeting ID"), default: frm.doc.meeting_id },
 				{ fieldname: "meeting_passcode", fieldtype: "Data", label: __("Passcode"), default: frm.doc.meeting_passcode },
-				{ fieldname: "verifier", fieldtype: "Link", options: "User", label: __("Verifier"), default: frm.doc.verifier },
 				{ fieldname: "sb", fieldtype: "Section Break" },
-				{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the interview mail"), default: 1 },
+				{ fieldtype: "HTML", options: `<p class="text-muted small">${frm.doc.interview_date
+					? __("The candidate gets the interview mail again with the new date, time and meeting details, and sees them on the portal's Interview tab.")
+					: __("The candidate gets the interview mail with the date, time and meeting details, and sees them on the portal's Interview tab.")}</p>` },
 			],
 			size: "large",
-			primary_action_label: __("Schedule"),
+			primary_action_label: frm.doc.interview_date ? __("Reschedule and send mail") : __("Schedule and send mail"),
 			primary_action(v) {
+				if (v.interview_end_time <= v.interview_start_time) {
+					frappe.msgprint(__("The end time must be after the start time."));
+					return;
+				}
+				if (!/^https:\/\/\S+$/.test((v.meeting_link || "").trim())) {
+					frappe.msgprint(__("Paste the full meeting link from {0}, starting with https://", [platform]));
+					return;
+				}
 				d.hide();
-				delete v.slot;
-				v.send_mail = v.send_mail ? 1 : 0;
-				run(frm, "action_schedule_interview", v, __("Interview scheduled"));
+				run(frm, "action_schedule_interview", Object.assign({}, v, { send_mail: 1 }), __("Interview scheduled; mail sent"));
 			},
 		});
+		// a date + start time that matches one of the round's slots brings in that slot's meeting details
+		function fill_from_slot() {
+			const date = d.get_value("interview_date"), start = d.get_value("interview_start_time");
+			const slot = (round.interview_slots || []).find((s) => s.slot_date === date && clat_hhmm(s.from_time) === start);
+			if (!slot) return;
+			const vals = { interview_end_time: clat_hhmm(slot.to_time) };
+			if (slot.meeting_link) Object.assign(vals, { meeting_link: slot.meeting_link, meeting_id: slot.meeting_id, meeting_passcode: slot.passcode });
+			if (slot.verifier) vals.verifier = slot.verifier;
+			d.set_values(vals);
+			frappe.show_alert({ indicator: "blue", message: __("Filled in from the round's slot {0}", [`${clat_hhmm(slot.from_time)} - ${clat_hhmm(slot.to_time)}`]) });
+		}
 		d.show();
 	});
 }

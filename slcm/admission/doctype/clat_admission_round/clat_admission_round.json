@@ -281,7 +281,7 @@
    "fieldname": "slots_help",
    "fieldtype": "HTML",
    "label": "Slots Help",
-   "options": "<p class='text-muted small'>Add one row per Teams room and time slot. <b>Assign Interview Slots</b> fills them in rank order with candidates who have submitted the form.</p>"
+   "options": "<p class='text-muted small'>Add one row per meeting and time slot: create the meeting in Zoom and paste its link, Meeting ID and Passcode. <b>Assign Interview Slots</b> fills them in rank order with candidates who have submitted the form.</p>"
   },
   {
    "fieldname": "interview_slots",
@@ -297,7 +297,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-07 11:30:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",

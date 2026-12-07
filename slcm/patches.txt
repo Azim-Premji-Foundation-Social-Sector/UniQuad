@@ -137,3 +137,4 @@ slcm.patches.v2_0.clat_class_xii_and_accommodation
 slcm.patches.v2_0.clat_returned_for_correction
 slcm.patches.v2_0.clat_seat_based_documents
 slcm.patches.v2_0.clat_llm_degree_documents
+slcm.patches.v2_0.clat_interview_meeting_platform

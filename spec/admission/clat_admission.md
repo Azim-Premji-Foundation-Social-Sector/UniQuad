@@ -44,6 +44,14 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
 
 ## Rules built in
 
+- **Interviews** (2026-12-08): meetings are created in **Zoom** by the office (Settings → *Interview
+  Meeting Platform*, default Zoom); Uniquad only stores the pasted link, Meeting ID and Passcode
+  (link must start with `https://`). *Schedule Interview* (form and bulk) takes **Date**, **Start
+  time** and **End time** from dropdowns (dates of the round's verification window, 15-minute
+  times); a date + start time matching a round slot fills in that slot's meeting details. Scheduling
+  always sends the interview mail with the meeting details; the candidate sees them on the portal's
+  **Interview** tab (date, time, Meeting ID / Passcode with Copy, Join button, instructions).
+  *Time Slot* is now derived from the start and end time.
 - **LL.M.** (2026-12-07): admission needs a **completed** law undergraduate degree (LLB status is
   always Completed; the old "Awaiting Result / LLB Undertaking" path and the combined "LLB Degree
   Certificate and Marksheet" row are switched off). Mandatory on submit: law degree (LL.B. 3-year /

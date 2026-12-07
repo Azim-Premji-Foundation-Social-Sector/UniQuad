@@ -13,6 +13,7 @@
   "sender_email_account",
   "signature",
   "portal_base_url",
+  "meeting_platform",
   "links_section",
   "faq_url",
   "fee_details_url_ug",
@@ -123,6 +124,14 @@
    "fieldname": "portal_base_url",
    "fieldtype": "Data",
    "label": "Portal Base URL"
+  },
+  {
+   "fieldname": "meeting_platform",
+   "fieldtype": "Select",
+   "label": "Interview Meeting Platform",
+   "options": "Zoom\nMicrosoft Teams\nGoogle Meet",
+   "default": "Zoom",
+   "description": "Named in the mails and the portal. Meetings are created in this platform by the office; only the link is pasted into Uniquad."
   },
   {
    "fieldname": "links_section",
@@ -438,7 +447,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-07 11:10:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

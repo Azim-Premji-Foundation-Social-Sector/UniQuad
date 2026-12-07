@@ -632,6 +632,62 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.save(ignore_permissions=True)
 		self.assertEqual(with_housing - cand.total_fee, 60000)
 
+	def test_schedule_interview_with_times_and_zoom_link(self):
+		cand = make_candidate(self.round.name, "900000401")
+		cand.send_form()
+		day = add_days(today(), 2)
+		link = "https://zoom.us/j/1234567890?pwd=abc"
+		for bad in (
+			{
+				"interview_start_time": "11:00",
+				"interview_end_time": "10:30",
+				"meeting_link": link,
+			},  # end first
+			{
+				"interview_start_time": "10:00",
+				"interview_end_time": "10:30",
+				"meeting_link": "zoom.us/j/1",
+			},  # no https
+		):
+			with self.assertRaises(frappe.ValidationError):
+				cand.action_schedule_interview(day, **bad)
+		with self.assertRaises(frappe.ValidationError):
+			cand.action_schedule_interview(
+				add_days(today(), -1), "10:00", "10:30", meeting_link=link
+			)  # past date
+		cand.action_schedule_interview(
+			day, "10:00", "10:30", meeting_link=link, meeting_id="123 456 7890", meeting_passcode="abc"
+		)
+		cand.reload()
+		self.assertEqual(
+			(cand.status, cand.interview_time, str(cand.interview_start_time)[:5]),
+			("Interview Scheduled", "10:00 - 10:30", "10:00"),
+		)
+		self.assertTrue(cand.interview_mail_sent_on)  # scheduling sends the mail
+		msg = frappe.get_all(
+			"Email Queue",
+			filters={"reference_doctype": CANDIDATE, "reference_name": cand.name},
+			fields=["message"],
+			order_by="creation desc",
+			limit=1,
+		)[0].message
+		import email
+
+		body = "".join(
+			part.get_payload(decode=True).decode()
+			for part in email.message_from_string(msg).walk()
+			if part.get_content_type() == "text/html"
+		)
+		for text in ("zoom.us/j/1234567890", "123 456 7890", "10:00 - 10:30", "Zoom"):
+			self.assertIn(text, body)
+		self.assertNotIn("Teams", body)
+		# the candidate sees it on the portal's Interview tab
+		frappe.set_user("Guest")
+		iv = portal.get_portal_data(_tok(cand))["interview"]
+		self.assertEqual(
+			(iv["start"], iv["end"], iv["platform"], iv["meeting_link"]), ("10:00", "10:30", "Zoom", link)
+		)
+
 	def test_reserved_category_documents_upload(self):
 		# document names with "/" and brackets must still make valid file names
 		cand = make_candidate(

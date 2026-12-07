@@ -112,6 +112,8 @@
   "checklist_html",
   "interview_section",
   "interview_date",
+  "interview_start_time",
+  "interview_end_time",
   "interview_time",
   "verifier",
   "interview_status",
@@ -794,9 +796,21 @@
    "label": "Interview Date"
   },
   {
+   "fieldname": "interview_start_time",
+   "fieldtype": "Time",
+   "label": "Start Time"
+  },
+  {
+   "fieldname": "interview_end_time",
+   "fieldtype": "Time",
+   "label": "End Time"
+  },
+  {
    "fieldname": "interview_time",
    "fieldtype": "Data",
-   "label": "Time Slot"
+   "label": "Time Slot",
+   "read_only": 1,
+   "description": "Filled from the start and end time."
   },
   {
    "fieldname": "verifier",
@@ -817,7 +831,8 @@
   {
    "fieldname": "meeting_link",
    "fieldtype": "Small Text",
-   "label": "Teams Meeting Link"
+   "label": "Meeting Link (paste from Zoom)",
+   "description": "Create the meeting in Zoom, then paste its link here (https://…). Uniquad does not create meetings."
   },
   {
    "fieldname": "meeting_id",
@@ -1220,7 +1235,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-07 23:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

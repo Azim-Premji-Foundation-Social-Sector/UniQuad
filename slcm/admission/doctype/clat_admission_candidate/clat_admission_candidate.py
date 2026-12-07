@@ -6,12 +6,13 @@ Plain methods (send_form, record_verification, ...) hold the stage logic and are
 the scheduler. The `action_*` methods are what the form calls: each checks write permission first.
 """
 
+import re
 import secrets
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, flt, get_datetime, getdate, now_datetime, today
+from frappe.utils import cint, flt, get_datetime, get_time, getdate, now_datetime, today
 
 from slcm.admission.clat import (
 	CLOSED_STATUSES,
@@ -41,6 +42,37 @@ ALLOWED_FROM = {
 	"create_student": ("Admission Confirmed",),
 	"send_reporting_mail": ("Fee Paid", "Admission Confirmed", "Enrolled"),
 }
+
+
+def interview_times(start=None, end=None, legacy=None):
+	"""Start and end time of an interview; the older "HH:MM - HH:MM" text is still accepted."""
+	if (not start or not end) and legacy:
+		m = re.match(r"^\s*(\d{1,2}[:.]\d{2})\s*(?:-|\u2013|to)\s*(\d{1,2}[:.]\d{2})\s*$", str(legacy))
+		if m:
+			start, end = m.group(1).replace(".", ":"), m.group(2).replace(".", ":")
+	if not start or not end:
+		frappe.throw(_("Interview start and end time are required."))
+	try:
+		start, end = get_time(start), get_time(end)
+	except Exception:
+		frappe.throw(_("Invalid interview time."))
+	if end <= start:
+		frappe.throw(_("The interview end time must be after the start time."))
+	return start, end
+
+
+def time_slot_label(start, end) -> str:
+	return f"{str(get_time(start))[:5]} - {str(get_time(end))[:5]}"
+
+
+def clean_meeting_link(link):
+	"""The meeting is created in Zoom by the office; only its link is pasted here."""
+	link = (link or "").strip()
+	if not link:
+		return None
+	if len(link) > 500 or not re.match(r"^https://[^\s<>\"']+$", link):
+		frappe.throw(_("Paste the full meeting link from Zoom, starting with https://"))
+	return link
 
 
 # condition names used before 2026-12-07 (renamed by patch clat_seat_based_documents)
@@ -75,6 +107,8 @@ class CLATAdmissionCandidate(Document):
 		if self.programme_level == "PG":
 			# LLM admission needs a completed law undergraduate degree
 			self.llb_status = "Completed"
+		if self.interview_start_time and self.interview_end_time:
+			self.interview_time = time_slot_label(self.interview_start_time, self.interview_end_time)
 		if not self.class_xii_status:
 			self.class_xii_status = "Passed"  # default; Appearing is the exception (Annexure-I)
 		if self.class_xii_status == XII_APPEARING:
@@ -97,6 +131,7 @@ class CLATAdmissionCandidate(Document):
 	def onload(self):
 		self.set_onload("checklist", get_settings().verifier_checklist)
 		self.set_onload("mail_types", {k: v["label"] for k, v in MAIL_TYPES.items()})
+		self.set_onload("meeting_platform", get_settings().meeting_platform or "Zoom")
 
 	def _validate_unique_in_round(self):
 		dup = frappe.db.get_value(
@@ -315,22 +350,31 @@ class CLATAdmissionCandidate(Document):
 	def schedule_interview(
 		self,
 		interview_date,
-		interview_time,
+		interview_time=None,
 		meeting_link=None,
 		meeting_id=None,
 		meeting_passcode=None,
 		verifier=None,
 		send_mail=None,
+		interview_start_time=None,
+		interview_end_time=None,
 	):
+		"""Date + start and end time (or the older "HH:MM - HH:MM" text) and the meeting details
+		pasted from Zoom (the meeting is created in Zoom, never here). The interview mail with the
+		meeting details goes to the candidate."""
 		self._expect("schedule_interview")
-		if not interview_date or not interview_time:
-			frappe.throw(_("Interview date and time slot are required."))
+		if not interview_date:
+			frappe.throw(_("Interview date is required."))
+		start, end = interview_times(interview_start_time, interview_end_time, interview_time)
+		if getdate(interview_date) < getdate(today()):
+			frappe.throw(_("The interview date cannot be in the past."))
 		rescheduled = bool(self.interview_date)
 		self.interview_date = getdate(interview_date)
-		self.interview_time = interview_time
-		self.meeting_link = meeting_link
-		self.meeting_id = meeting_id
-		self.meeting_passcode = meeting_passcode
+		self.interview_start_time, self.interview_end_time = start, end
+		self.interview_time = time_slot_label(start, end)
+		self.meeting_link = clean_meeting_link(meeting_link)
+		self.meeting_id = (meeting_id or "").strip()[:140] or None
+		self.meeting_passcode = (meeting_passcode or "").strip()[:140] or None
 		self.verifier = verifier
 		self.interview_status = "Rescheduled" if rescheduled else "Scheduled"
 		self.status = "Interview Scheduled"
@@ -344,6 +388,8 @@ class CLATAdmissionCandidate(Document):
 		when = f"{frappe.utils.format_date(self.interview_date)} {self.interview_time or ''}".strip()
 		for f in (
 			"interview_date",
+			"interview_start_time",
+			"interview_end_time",
 			"interview_time",
 			"meeting_link",
 			"meeting_id",
@@ -562,7 +608,9 @@ class CLATAdmissionCandidate(Document):
 	def action_schedule_interview(
 		self,
 		interview_date: str,
-		interview_time: str,
+		interview_start_time: str | None = None,
+		interview_end_time: str | None = None,
+		interview_time: str | None = None,
 		meeting_link: str | None = None,
 		meeting_id: str | None = None,
 		meeting_passcode: str | None = None,
@@ -578,6 +626,8 @@ class CLATAdmissionCandidate(Document):
 			meeting_passcode,
 			verifier,
 			send_mail=cint(send_mail),
+			interview_start_time=interview_start_time,
+			interview_end_time=interview_end_time,
 		)
 
 	@frappe.whitelist()
@@ -706,6 +756,8 @@ BULK_ACTIONS = {
 		p.get("meeting_passcode"),
 		p.get("verifier"),
 		send_mail=cint(p.get("send_mail", 1)),
+		interview_start_time=p.get("interview_start_time"),
+		interview_end_time=p.get("interview_end_time"),
 	),
 	"send_interview_mail": lambda d, p: mailer.send_mail(d, "interview"),
 	"request_documents": lambda d, p: d.request_documents(
@@ -721,6 +773,8 @@ BULK_ACTIONS = {
 BULK_PARAMS = {
 	"schedule_interview": (
 		"interview_date",
+		"interview_start_time",
+		"interview_end_time",
 		"interview_time",
 		"meeting_link",
 		"meeting_id",
