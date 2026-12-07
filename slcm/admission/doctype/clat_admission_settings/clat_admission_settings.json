@@ -34,6 +34,10 @@
   "cb_rules",
   "karnataka_min_years",
   "pwd_min_benchmark",
+  "verifier_team_section",
+  "verifiers_ug",
+  "cb_verifiers",
+  "verifiers_pg",
   "checklist_section",
   "verifier_checklist",
   "document_section",
@@ -238,6 +242,28 @@
    "fieldname": "pwd_min_benchmark",
    "fieldtype": "Int",
    "label": "PwD: minimum benchmark disability (%)"
+  },
+  {
+   "fieldname": "verifier_team_section",
+   "fieldtype": "Section Break",
+   "label": "Verifier teams",
+   "description": "The staff who take the online verification interviews. Schedule Interview and the round's interview slots offer only the team of the candidate's programme."
+  },
+  {
+   "fieldname": "verifiers_ug",
+   "fieldtype": "Table MultiSelect",
+   "label": "Verifier Team (BA LLB)",
+   "options": "CLAT Verifier"
+  },
+  {
+   "fieldname": "cb_verifiers",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "verifiers_pg",
+   "fieldtype": "Table MultiSelect",
+   "label": "Verifier Team (LLM)",
+   "options": "CLAT Verifier"
   },
   {
    "fieldname": "checklist_section",
@@ -447,7 +473,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 10:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

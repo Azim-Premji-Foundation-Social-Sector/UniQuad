@@ -19,11 +19,14 @@ from slcm.admission.clat import (
 	FINAL_STATUSES,
 	MAIL_TYPES,
 	ROUND,
+	check_verifier,
 	fee_category_group,
 	get_settings,
 	mailer,
+	parse_verifiers,
 	portal_url,
 	seat_reservation,
+	verifier_options,
 )
 
 XII_APPEARING = "Appearing (Declaration)"
@@ -107,6 +110,8 @@ class CLATAdmissionCandidate(Document):
 		if self.programme_level == "PG":
 			# LLM admission needs a completed law undergraduate degree
 			self.llb_status = "Completed"
+		if self.get("interview_verifiers"):
+			self.verifier = self.interview_verifiers[0].user
 		if self.interview_start_time and self.interview_end_time:
 			self.interview_time = time_slot_label(self.interview_start_time, self.interview_end_time)
 		if not self.class_xii_status:
@@ -132,6 +137,7 @@ class CLATAdmissionCandidate(Document):
 		self.set_onload("checklist", get_settings().verifier_checklist)
 		self.set_onload("mail_types", {k: v["label"] for k, v in MAIL_TYPES.items()})
 		self.set_onload("meeting_platform", get_settings().meeting_platform or "Zoom")
+		self.set_onload("verifier_team", verifier_options(self.programme_level))
 
 	def _validate_unique_in_round(self):
 		dup = frappe.db.get_value(
@@ -375,7 +381,10 @@ class CLATAdmissionCandidate(Document):
 		self.meeting_link = clean_meeting_link(meeting_link)
 		self.meeting_id = (meeting_id or "").strip()[:140] or None
 		self.meeting_passcode = (meeting_passcode or "").strip()[:140] or None
-		self.verifier = verifier
+		verifiers = parse_verifiers(verifier)
+		check_verifier(self.programme_level, verifiers)
+		self.set("interview_verifiers", [{"user": v} for v in verifiers])
+		self.verifier = verifiers[0] if verifiers else None
 		self.interview_status = "Rescheduled" if rescheduled else "Scheduled"
 		self.status = "Interview Scheduled"
 		self.save_as_system()
@@ -397,6 +406,7 @@ class CLATAdmissionCandidate(Document):
 			"verifier",
 		):
 			self.set(f, None)
+		self.set("interview_verifiers", [])
 		self.interview_status = ""
 		self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
 		self.save_as_system()
@@ -614,7 +624,7 @@ class CLATAdmissionCandidate(Document):
 		meeting_link: str | None = None,
 		meeting_id: str | None = None,
 		meeting_passcode: str | None = None,
-		verifier: str | None = None,
+		verifier: str | list | None = None,
 		send_mail: int = 1,
 	):
 		self.check_permission("write")
@@ -811,9 +821,13 @@ def bulk_action(names: list | str, action: str, params: dict | str | None = None
 	params = frappe.parse_json(params) if isinstance(params, str) else (params or {})
 	if not isinstance(params, dict):
 		frappe.throw(_("Invalid parameters"))
-	# only the parameters this action takes, as short strings
+	# only the parameters this action takes, as short strings (lists, e.g. verifiers, stay JSON)
 	params = {
-		k: (str(v)[:2000] if v is not None else None)
+		k: (
+			(frappe.as_json(v, indent=None) if isinstance(v, list) else str(v))[:2000]
+			if v is not None
+			else None
+		)
 		for k, v in params.items()
 		if k in BULK_PARAMS.get(action, ())
 	}

@@ -164,6 +164,10 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 .ca-admit-shown b{font-size:15px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .ca-field{margin-bottom:14px}
 .ca-section-note{margin:-4px 0 10px}
+.ca-vstep-link{border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.ca-vstep-link:hover b{color:var(--ca-primary);text-decoration:underline;text-underline-offset:3px}
+.ca-vstep-link:focus-visible{outline:2px solid var(--ca-primary);outline-offset:2px;border-radius:4px}
+.ca-vsteps li.has-iv small{color:var(--ca-primary);font-weight:600}
 .ca-iv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;margin:8px 0 6px}
 .ca-iv-when{background:var(--ca-tint);border:1px solid var(--ca-tint-border);border-radius:10px;padding:16px 18px}
 .ca-iv-date{font-size:18px;font-weight:700;color:var(--ca-primary-dark)}
@@ -354,7 +358,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			{ key: "documents", label: "Documents", badge: s.corrections_only ? (toFix ? `${toFix} to fix` : "✓") : `${up}/${req.length}`,
 				attention: s.corrections_only && toFix > 0, body: () => docsCard(s) },
 			s.editable ? { key: "submit", label: s.corrections_only ? "Submit Corrections" : "Submit", body: () => submitCard(s, p) } : null,
-			s.interview || (p.form_submitted_on && ["Form Submitted", "Returned for Correction"].includes(p.status))
+			s.interview || ["Allotted", "Form Sent", "Form Submitted", "Returned for Correction"].includes(p.status)
 				? { key: "interview", label: "Interview", badge: s.interview ? fmtShort(s.interview.date) : null,
 					attention: !!s.interview, body: () => interviewCard(s) } : null,
 			s.fee ? { key: "fee", label: "Fee", badge: s.fee.status === "Paid" ? "Paid" : s.fee.can_pay ? "Due" : null,
@@ -439,18 +443,25 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const r = s.round;
 		const steps = [
 			["Application form", p.form_submitted_on ? `Submitted ${fmtDate(p.form_submitted_on)}` : r.form_deadline ? `By ${fmtDT(r.form_deadline)}` : "Fill and upload"],
-			["Document verification", s.interview ? `Interview ${fmtDate(s.interview.date)}` : p.status === "Returned for Correction" ? "Returned for correction" : "Online interview"],
-			["Provisionally accepted", "Documents verified"],
+			["Online interview", s.interview
+				? `${s.interview.status === "Rescheduled" ? "Rescheduled: " : ""}${fmtShort(s.interview.date)} · ${interviewTime(s.interview)}`
+				: p.status === "Returned for Correction" ? "Returned for correction"
+				: p.form_submitted_on ? "Slot will be emailed to you" : "Scheduled after you submit the form", "interview"],
+			["Documents verified", "Provisional acceptance"],
 			["University Fee", s.fee && s.fee.status === "Paid" ? "Paid" : r.fee_deadline ? `By ${fmtDT(r.fee_deadline)}` : "Payment"],
 			["Reporting", r.reporting_date ? fmtDate(r.reporting_date) : "On campus"],
 		];
 		return h("section", { class: "ca-card ca-process" },
 			h("div", { class: "ca-side-title" }, "Admission progress"),
-			h("ol", { class: "ca-vsteps" }, steps.map(([label, note], i) => {
+			h("ol", { class: "ca-vsteps" }, steps.map(([label, note, tab], i) => {
 				const state_ = i < at ? "done" : i === at ? "now" : "todo";
-				return h("li", { class: state_ },
-					h("span", { class: "ca-vdot", "aria-hidden": "true" }, i < at ? "✓" : String(i + 1)),
-					h("div", {}, h("b", {}, label), h("small", {}, note)));
+				// a step with its own tab (the interview) opens it
+				const text = tab
+					? h("button", { type: "button", class: "ca-vstep-link", onclick: () => { showTab(tab); window.scrollTo({ top: 0, behavior: "smooth" }); } },
+						h("b", {}, label), h("small", {}, note))
+					: h("div", {}, h("b", {}, label), h("small", {}, note));
+				return h("li", { class: state_ + (tab === "interview" && s.interview ? " has-iv" : "") },
+					h("span", { class: "ca-vdot", "aria-hidden": "true" }, i < at ? "✓" : String(i + 1)), text);
 			})));
 	}
 
@@ -898,7 +909,9 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const i = s.interview;
 		if (!i) {
 			return h("section", { class: "ca-card" }, h("h2", {}, "Online verification interview"),
-				h("p", {}, "Your interview has not been scheduled yet. You will receive the date, time and meeting link by email, and they will appear here."),
+				h("p", {}, state.profile.form_submitted_on
+					? "Your interview has not been scheduled yet. You will receive the date, time and meeting link by email, and they will appear here."
+					: "Your online verification interview is scheduled after you submit the application form with all documents. The date, time and meeting link will then be emailed to you and shown here."),
 				h("p", { class: "ca-muted" }, "Please check your spam folder if the mail does not reach your inbox."));
 		}
 		const status = i.status === "Rescheduled" ? h("span", { class: "ca-chip warn" }, "Rescheduled") : null;

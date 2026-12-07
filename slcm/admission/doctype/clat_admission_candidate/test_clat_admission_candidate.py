@@ -688,6 +688,78 @@ class TestCLATAdmission(IntegrationTestCase):
 			(iv["start"], iv["end"], iv["platform"], iv["meeting_link"]), ("10:00", "10:30", "Zoom", link)
 		)
 
+	def test_verifier_must_be_in_programme_team(self):
+		users = frappe.get_all(
+			"User", {"enabled": 1, "name": ["not in", ["Administrator", "Guest"]]}, pluck="name", limit=2
+		)
+		if len(users) < 2:
+			self.skipTest("needs two users")
+		ug_user, pg_user = users
+		settings = frappe.get_single("CLAT Admission Settings")
+		saved = ([r.user for r in settings.verifiers_ug], [r.user for r in settings.verifiers_pg])
+		try:
+			settings.set("verifiers_ug", [{"user": ug_user}])
+			settings.set("verifiers_pg", [{"user": pg_user}])
+			settings.save()
+			cand = make_candidate(self.round.name, "900000501")
+			cand.send_form()
+			args = dict(
+				meeting_link="https://zoom.us/j/111", interview_start_time="10:00", interview_end_time="10:30"
+			)
+			with self.assertRaises(frappe.ValidationError):
+				cand.action_schedule_interview(
+					add_days(today(), 2), verifier=pg_user, **args
+				)  # LLM team member
+			cand.action_schedule_interview(add_days(today(), 2), verifier=ug_user, **args)
+			self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "verifier"), ug_user)
+			# several verifiers (JSON list from the dialog); the first is the lead
+			settings = frappe.get_single("CLAT Admission Settings")
+			settings.set("verifiers_ug", [{"user": ug_user}, {"user": pg_user}])
+			settings.save()
+			cand.reload()
+			cand.action_schedule_interview(
+				add_days(today(), 2), verifier=frappe.as_json([pg_user, ug_user]), **args
+			)
+			cand.reload()
+			self.assertEqual(
+				([r.user for r in cand.interview_verifiers], cand.verifier), ([pg_user, ug_user], pg_user)
+			)
+			# bulk: the list survives the bulk parameters
+			from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import bulk_action
+
+			bulk_action(
+				[cand.name],
+				"schedule_interview",
+				{"interview_date": add_days(today(), 3), "verifier": [ug_user], "send_mail": 0, **args},
+			)
+			cand.reload()
+			self.assertEqual([r.user for r in cand.interview_verifiers], [ug_user])
+			settings = frappe.get_single("CLAT Admission Settings")
+			settings.set("verifiers_ug", [{"user": ug_user}])
+			settings.save()
+			cand.reload()
+			self.assertEqual([o["value"] for o in cand.get_onload().get("verifier_team") or []] or None, None)
+			cand.run_method("onload")
+			self.assertEqual([o["value"] for o in cand.get_onload()["verifier_team"]], [ug_user])
+			# round slots follow the same team
+			self.round.append(
+				"interview_slots",
+				{
+					"slot_date": add_days(today(), 3),
+					"from_time": "10:00",
+					"to_time": "11:00",
+					"capacity": 2,
+					"verifier": pg_user,
+				},
+			)
+			with self.assertRaises(frappe.ValidationError):
+				self.round.save()
+		finally:
+			settings = frappe.get_single("CLAT Admission Settings")
+			settings.set("verifiers_ug", [{"user": u} for u in saved[0]])
+			settings.set("verifiers_pg", [{"user": u} for u in saved[1]])
+			settings.save()
+
 	def test_reserved_category_documents_upload(self):
 		# document names with "/" and brackets must still make valid file names
 		cand = make_candidate(

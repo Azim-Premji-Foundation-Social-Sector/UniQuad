@@ -12,6 +12,7 @@ Flow (see spec/admission/clat-admission.md):
 import re
 
 import frappe
+from frappe import _
 from frappe.utils import get_url
 
 CANDIDATE = "CLAT Admission Candidate"
@@ -135,6 +136,65 @@ def seat_reservation(doc) -> dict:
 		"horizontal": horizontal,
 		"label": " · ".join([vertical, *horizontal]),
 	}
+
+
+def verifier_team(programme_level: str | None) -> list[str]:
+	"""Verifiers set in CLAT Admission Settings for BA LLB (UG) or LLM (PG); empty = no team set."""
+	settings = get_settings()
+	rows = settings.verifiers_pg if programme_level == "PG" else settings.verifiers_ug
+	return list(dict.fromkeys(r.user for r in rows or [] if r.user))
+
+
+def verifier_options(programme_level: str | None) -> list[dict]:
+	"""The team as dropdown options: "Full Name (email)", enabled users only."""
+	team = verifier_team(programme_level)
+	if not team:
+		return []
+	names = {
+		u.name: u.full_name
+		for u in frappe.get_all(
+			"User", filters={"name": ["in", team], "enabled": 1}, fields=["name", "full_name"]
+		)
+	}
+	return [{"value": u, "label": f"{names[u]} ({u})" if names.get(u) else u} for u in team if u in names]
+
+
+def parse_verifiers(value) -> list[str]:
+	"""One verifier, a list, a JSON list or a comma-separated string -> unique user ids."""
+	if not value:
+		return []
+	if isinstance(value, str):
+		value = value.strip()
+		value = frappe.parse_json(value) if value.startswith("[") else value.split(",")
+	if not isinstance(value, list | tuple):
+		frappe.throw(_("Invalid verifiers."))
+	out = []
+	for v in value:
+		v = (v.get("user") if isinstance(v, dict) else str(v or "")).strip()
+		if v and v not in out:
+			out.append(v)
+	return out
+
+
+def check_verifier(programme_level: str | None, verifier):
+	"""Every verifier must be in the programme's team (no team set = any user)."""
+	team = verifier_team(programme_level)
+	for v in parse_verifiers(verifier):
+		if not frappe.db.exists("User", v):
+			frappe.throw(_("User {0} not found.").format(v))
+		if team and v not in team:
+			frappe.throw(
+				_(
+					"{0} is not in the verifier team for {1}. Add them in CLAT Admission Settings → Verifier teams."
+				).format(v, "LLM" if programme_level == "PG" else "BA LLB")
+			)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_verifier_teams():
+	"""Verifier dropdowns of the candidate list and the round form."""
+	frappe.has_permission("CLAT Admission Candidate", "read", throw=True)
+	return {"UG": verifier_options("UG"), "PG": verifier_options("PG")}
 
 
 def fee_category_group(doc) -> str:

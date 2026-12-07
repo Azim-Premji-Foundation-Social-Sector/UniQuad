@@ -116,6 +116,7 @@
   "interview_end_time",
   "interview_time",
   "verifier",
+  "interview_verifiers",
   "interview_status",
   "cb_interview",
   "meeting_link",
@@ -815,8 +816,17 @@
   {
    "fieldname": "verifier",
    "fieldtype": "Link",
-   "label": "Verifier",
-   "options": "User"
+   "label": "Lead Verifier",
+   "options": "User",
+   "read_only": 1,
+   "description": "The first of the Interview Verifiers."
+  },
+  {
+   "fieldname": "interview_verifiers",
+   "fieldtype": "Table MultiSelect",
+   "label": "Interview Verifiers",
+   "options": "CLAT Verifier",
+   "description": "Everyone taking this interview (from the programme's verifier team). Verifier above is the first of them."
   },
   {
    "fieldname": "interview_status",
@@ -1235,7 +1245,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 10:00:00.000000",
+ "modified": "2026-12-08 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

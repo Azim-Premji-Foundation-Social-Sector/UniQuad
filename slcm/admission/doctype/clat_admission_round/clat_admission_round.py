@@ -69,6 +69,10 @@ class CLATAdmissionRound(Document):
 					frappe.throw(
 						_("Interview slot row {0}: a slot must be at least 5 minutes long.").format(row.idx)
 					)
+			if row.verifier:
+				from slcm.admission.clat import check_verifier
+
+				check_verifier(self.programme_level, row.verifier)
 			if (row.capacity or 0) < 1:
 				row.capacity = 1
 
@@ -230,6 +234,22 @@ class CLATAdmissionRound(Document):
 			order_by="clat_rank asc, creation asc",
 			limit_page_length=0,
 		)
+		# every interview verifier (the candidate rows were read through get_list above)
+		names = [c.name for c in scheduled]
+		team = {}
+		for r in frappe.get_all(
+			"CLAT Verifier",
+			filters={
+				"parenttype": CANDIDATE,
+				"parentfield": "interview_verifiers",
+				"parent": ["in", names or [""]],
+			},
+			fields=["parent", "user"],
+			order_by="idx asc",
+		):
+			team.setdefault(r.parent, []).append(r.user)
+		for c in scheduled:
+			c.verifiers = team.get(c.name) or ([c.verifier] if c.verifier else [])
 		return {"scheduled": scheduled, "waiting": waiting}
 
 	def _refresh_slot_counts(self):

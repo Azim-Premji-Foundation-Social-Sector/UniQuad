@@ -234,6 +234,31 @@ const clat_hhmm = (t) => (t || "").slice(0, 5);
 function schedule_interview_dialog(frm) {
 	frappe.db.get_doc("CLAT Admission Round", frm.doc.admission_round).then((round) => {
 		const platform = (frm.doc.__onload && frm.doc.__onload.meeting_platform) || "Zoom";
+		const programme = frm.doc.programme_level === "PG" ? __("LLM") : __("BA LLB");
+		// Verifier: the team of the candidate's programme from CLAT Admission Settings
+		function verifier_field() {
+			const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
+			const current = (frm.doc.interview_verifiers || []).map((r) => r.user);
+			if (!current.length && frm.doc.verifier) current.push(frm.doc.verifier);
+			// the control renders labels as HTML: escape names and emails
+			const esc = frappe.utils.escape_html;
+			const options = team.map((o) => ({ value: o.value, label: esc(o.label), description: "", text: o.label }));
+			current.filter((u) => !team.some((o) => o.value === u))
+				.forEach((u) => options.push({ value: u, label: esc(__("{0} (not in the team)", [u])), description: "", text: u }));
+			return { fieldname: "verifier", fieldtype: "MultiSelectList", label: team.length ? __("Verifiers ({0} team)", [programme]) : __("Verifiers"),
+				default: current, reqd: team.length ? 1 : 0,
+				get_data: (txt) => {
+					if (!team.length) {
+						return frappe.xcall("frappe.desk.search.search_link", { doctype: "User", txt: txt || "",
+							filters: { enabled: 1, user_type: "System User" } })
+							.then((rows) => (rows || []).map((r) => ({ value: r.value, label: esc(r.value), description: esc(r.description || "") })));
+					}
+					const q = (txt || "").toLowerCase();
+					return options.filter((o) => !q || o.text.toLowerCase().includes(q));
+				},
+				description: team.length ? __("Pick one or more. The first one is the lead verifier.")
+					: __("No verifier team for {0} yet: add it in CLAT Admission Settings → Verifier teams.", [programme]) };
+		}
 		const d = new frappe.ui.Dialog({
 			title: frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
 			fields: [
@@ -244,7 +269,7 @@ function schedule_interview_dialog(frm) {
 					options: clat_time_options(), default: clat_hhmm(frm.doc.interview_start_time), onchange: () => fill_from_slot() },
 				{ fieldname: "interview_end_time", fieldtype: "Select", label: __("End time"), reqd: 1,
 					options: clat_time_options(), default: clat_hhmm(frm.doc.interview_end_time) },
-				{ fieldname: "verifier", fieldtype: "Link", options: "User", label: __("Verifier"), default: frm.doc.verifier },
+				verifier_field(),
 				{ fieldname: "cb", fieldtype: "Column Break" },
 				{ fieldname: "meeting_link", fieldtype: "Small Text", label: __("Meeting link (paste from {0})", [platform]), reqd: 1,
 					default: frm.doc.meeting_link,
@@ -268,7 +293,8 @@ function schedule_interview_dialog(frm) {
 					return;
 				}
 				d.hide();
-				run(frm, "action_schedule_interview", Object.assign({}, v, { send_mail: 1 }), __("Interview scheduled; mail sent"));
+				run(frm, "action_schedule_interview", Object.assign({}, v, { send_mail: 1, verifier: JSON.stringify(v.verifier || []) }),
+					__("Interview scheduled; mail sent"));
 			},
 		});
 		// a date + start time that matches one of the round's slots brings in that slot's meeting details
@@ -278,7 +304,10 @@ function schedule_interview_dialog(frm) {
 			if (!slot) return;
 			const vals = { interview_end_time: clat_hhmm(slot.to_time) };
 			if (slot.meeting_link) Object.assign(vals, { meeting_link: slot.meeting_link, meeting_id: slot.meeting_id, meeting_passcode: slot.passcode });
-			if (slot.verifier) vals.verifier = slot.verifier;
+			if (slot.verifier) {
+				const picked = d.get_value("verifier") || [];
+				vals.verifier = picked.includes(slot.verifier) ? picked : [slot.verifier, ...picked];
+			}
 			d.set_values(vals);
 			frappe.show_alert({ indicator: "blue", message: __("Filled in from the round's slot {0}", [`${clat_hhmm(slot.from_time)} - ${clat_hhmm(slot.to_time)}`]) });
 		}

@@ -52,6 +52,13 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   always sends the interview mail with the meeting details; the candidate sees them on the portal's
   **Interview** tab (date, time, Meeting ID / Passcode with Copy, Join button, instructions).
   *Time Slot* is now derived from the start and end time.
+- **Verifier teams** (2026-12-08): CLAT Admission Settings → *Verifier teams* has a multi-select team
+  for BA LLB and for LLM (child DocType *CLAT Verifier*). Schedule Interview offers only the team of
+  the candidate's programme; the round's interview slots and the bulk dialog search only the teams.
+  The server refuses a verifier outside the programme's team (no team set = any user).
+  An interview can have **several verifiers** (*Interview Verifiers*, multi-select in Schedule
+  Interview and the bulk dialog); the first is the *Lead Verifier* (field `verifier`, kept for
+  exports and the round's schedule). A round slot has one verifier; more are added per candidate.
 - **LL.M.** (2026-12-07): admission needs a **completed** law undergraduate degree (LLB status is
   always Completed; the old "Awaiting Result / LLB Undertaking" path and the combined "LLB Degree
   Certificate and Marksheet" row are switched off). Mandatory on submit: law degree (LL.B. 3-year /

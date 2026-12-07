@@ -18,6 +18,11 @@ frappe.ui.form.on("CLAT Admission Round", {
 				slots_tab: ["video", "#920C24"],
 			})
 		);
+		// slot verifiers: only the verifier team of this round's programme (CLAT Admission Settings)
+		frappe.xcall("slcm.admission.clat.get_verifier_teams", {}, "GET").then((teams) => {
+			const team = (teams[frm.doc.programme_level === "PG" ? "PG" : "UG"] || []).map((o) => o.value);
+			frm.set_query("verifier", "interview_slots", () => team.length ? { filters: { name: ["in", team] } } : {});
+		});
 		if (frm.is_new()) return;
 		render_summary(frm);
 		render_interview_schedule(frm);
@@ -427,7 +432,7 @@ function render_interview_schedule(frm) {
 		const row = (c, i) => `<tr>
 			<td class="num">${i + 1}</td><td class="num"><b>${esc(c.clat_rank || "—")}</b></td>
 			<td><a href="/desk/clat-admission-candidate/${encodeURIComponent(c.name)}">${esc(c.candidate_name)}</a></td>
-			<td>${esc(c.admit_card_number)}</td><td>${esc(__(c.interview_status || c.status))}</td><td>${esc(c.verifier || "—")}</td></tr>`;
+			<td>${esc(c.admit_card_number)}</td><td>${esc(__(c.interview_status || c.status))}</td><td>${esc((c.verifiers || []).join(", ") || c.verifier || "—")}</td></tr>`;
 		const head = `<tr><th class="num">#</th><th class="num">${__("Rank")}</th><th>${__("Candidate")}</th>
 			<th>${__("Admit Card")}</th><th>${__("Interview")}</th><th>${__("Verifier")}</th></tr>`;
 		const now = frappe.datetime.now_datetime();

@@ -136,6 +136,16 @@ function import_allotment_dialog(listview) {
 	d.show();
 }
 
+// BA LLB + LLM verifier teams (each candidate is still checked against their own programme's team)
+let CLAT_VERIFIERS = [];
+frappe.xcall("slcm.admission.clat.get_verifier_teams", {}, "GET")
+	.then((t) => {
+		const seen = new Set();
+		CLAT_VERIFIERS = [...(t.UG || []), ...(t.PG || [])].filter((o) => !seen.has(o.value) && seen.add(o.value))
+			.map((o) => ({ value: o.value, label: frappe.utils.escape_html(o.label), description: "", text: o.label }));
+	})
+	.catch(() => { /* no access: the field stays a plain user search */ });
+
 function schedule_fields() {
 	// dropdowns: the next 30 days, and 15-minute steps from 7 am to 9 pm
 	const today = frappe.datetime.get_today();
@@ -154,7 +164,12 @@ function schedule_fields() {
 		{ fieldname: "interview_date", fieldtype: "Select", label: __("Date"), reqd: 1, options: dates },
 		{ fieldname: "interview_start_time", fieldtype: "Select", label: __("Start time"), reqd: 1, options: times },
 		{ fieldname: "interview_end_time", fieldtype: "Select", label: __("End time"), reqd: 1, options: times },
-		{ fieldname: "verifier", fieldtype: "Link", options: "User", label: __("Verifier") },
+		{ fieldname: "verifier", fieldtype: "MultiSelectList", label: __("Verifiers"),
+			description: __("From the verifier teams in CLAT Admission Settings; the first one is the lead."),
+			get_data: (txt) => {
+				const q = (txt || "").toLowerCase();
+				return CLAT_VERIFIERS.filter((o) => !q || o.text.toLowerCase().includes(q));
+			} },
 		{ fieldname: "cb", fieldtype: "Column Break" },
 		{ fieldname: "meeting_link", fieldtype: "Small Text", label: __("Meeting link (paste from Zoom)"), reqd: 1,
 			description: __("Starts with https://") },
