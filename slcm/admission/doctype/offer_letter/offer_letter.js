@@ -70,94 +70,189 @@ frappe.ui.form.on("Offer Letter", {
             }
         });
 
-        if (frm.doc.status === "Accepted") {
-            frm.add_custom_button(__('Record Manual Payment'), function () {
-                if (frm.doc.status === "Payment Completed") {
-                    frappe.msgprint(__('Fee has already been paid for this offer.'));
-                    return;
-                }
-
-                let d = new frappe.ui.Dialog({
-                    title: __('Record Manual Payment'),
-                    fields: [
-                        {
-                            label: __('Payment Mode'),
-                            fieldname: 'payment_mode',
-                            fieldtype: 'Select',
-                            options: 'Cash\nCheque\nUPI\nQR Code\nBank Transfer\nDemand Draft',
-                            default: 'Cash',
-                            reqd: 1
-                        },
-                        {
-                            label: __('Reference No / TXN ID'),
-                            fieldname: 'transaction_id',
-                            fieldtype: 'Data',
-                            depends_on: 'eval:doc.payment_mode !== "Cash"'
-                        },
-                        {
-                            label: __('Bank Name'),
-                            fieldname: 'bank_name',
-                            fieldtype: 'Data',
-                            depends_on: 'eval:["Cheque", "Bank Transfer", "Demand Draft"].includes(doc.payment_mode)'
-                        },
-                        {
-                            label: __('Cheque Number'),
-                            fieldname: 'cheque_number',
-                            fieldtype: 'Data',
-                            depends_on: 'eval:doc.payment_mode === "Cheque"'
-                        },
-                        {
-                            label: __('Cheque Date'),
-                            fieldname: 'cheque_date',
-                            fieldtype: 'Date',
-                            depends_on: 'eval:doc.payment_mode === "Cheque"'
-                        },
-                        {
-                            label: __('UPI ID'),
-                            fieldname: 'upi_id',
-                            fieldtype: 'Data',
-                            depends_on: 'eval:["UPI", "QR Code"].includes(doc.payment_mode)'
-                        },
-                        {
-                            label: __('Remarks'),
-                            fieldname: 'remarks',
-                            fieldtype: 'Small Text'
-                        }
-                    ],
-                    primary_action_label: __('Submit Payment'),
-                    primary_action(values) {
-                        frappe.confirm(__('Are you sure you want to record this {0} payment of {1}?', [values.payment_mode, format_currency(frm.doc.payable_amount)]), () => {
+        if (!frm.doc.__islocal && !["Rejected", "Expired", "Withdrawn"].includes(frm.doc.status)) {
+            frm.add_custom_button(__('Change Category / Recalculate Fee'), function () {
+                frappe.db.get_value('Applicant', frm.doc.applicant, 'whether_scstobc_ncl', (app) => {
+                    const currentCat = (app && app.whether_scstobc_ncl) || '';
+                    let d = new frappe.ui.Dialog({
+                        title: __('Change Category & Recalculate Offer Fee'),
+                        fields: [
+                            {
+                                fieldtype: 'HTML',
+                                fieldname: 'offer_fee_summary',
+                                options: `
+                                    <div style="padding:10px 12px;border-radius:8px;background:var(--subtle-fg);border:1px solid var(--border-color);margin-bottom:8px;font-size:13px;">
+                                        <strong>${__('Current Category')}:</strong> ${frappe.utils.escape_html(currentCat || __('Unset'))} &nbsp;|&nbsp;
+                                        <strong>${__('Fee Structure')}:</strong> ${frappe.utils.escape_html(frm.doc.fee_structure || __('None'))} &nbsp;|&nbsp;
+                                        <strong>${__('Current Balance')}:</strong> ${format_currency(frm.doc.payable_amount || 0)}
+                                    </div>
+                                `
+                            },
+                            {
+                                label: __('New Category'),
+                                fieldname: 'new_category',
+                                fieldtype: 'Select',
+                                options: '\nGeneral\nOBC-NCL\nOBC\nSC\nST\nEWS\nOther',
+                                default: currentCat
+                            },
+                            {
+                                label: __('Fee Structure (Optional Override)'),
+                                fieldname: 'new_fee_structure',
+                                fieldtype: 'Link',
+                                options: 'Fee Structure',
+                                default: frm.doc.fee_structure,
+                                get_query: () => ({ filters: { program: frm.doc.program, status: 'Active' } })
+                            },
+                            {
+                                label: __('Fee Stage to Recalculate'),
+                                fieldname: 'target_fee_type',
+                                fieldtype: 'Select',
+                                options: '\nConfirmation Fee\nAdmission Fee',
+                                default: ''
+                            },
+                            {
+                                label: __('Reason for Recalculation'),
+                                fieldname: 'reason',
+                                fieldtype: 'Small Text',
+                                reqd: 1
+                            }
+                        ],
+                        primary_action_label: __('Recalculate Offer Fee'),
+                        primary_action(values) {
                             frappe.call({
-                                method: 'slcm.api.service.fee_service.process_fee_payment',
+                                method: 'slcm.api.service.fee_service.recalculate_offer_fee_for_category',
                                 args: {
                                     offer_name: frm.doc.name,
-                                    payment_mode: values.payment_mode,
-                                    reference_number: values.transaction_id,
-                                    bank_name: values.bank_name,
-                                    cheque_number: values.cheque_number,
-                                    cheque_date: values.cheque_date,
-                                    upi_id: values.upi_id,
-                                    remarks: values.remarks
+                                    new_category: values.new_category || null,
+                                    new_fee_structure: values.new_fee_structure || null,
+                                    reason: values.reason,
+                                    target_fee_type: values.target_fee_type || null
                                 },
                                 freeze: true,
-                                freeze_message: __("Recording Payment..."),
+                                freeze_message: __('Recalculating Offer Fee...'),
                                 callback: function (r) {
-                                    if (r.message && !r.exc) {
+                                    if (!r.exc && r.message) {
                                         d.hide();
+                                        const res = r.message;
+                                        let msg = __('Category: <b>{0}</b> &rarr; <b>{1}</b><br>Remaining Balance Due: <b>{2}</b>', [
+                                            frappe.utils.escape_html(res.old_category || 'Unset'),
+                                            frappe.utils.escape_html(res.new_category || 'Unset'),
+                                            format_currency(res.outstanding_amount || 0)
+                                        ]);
+                                        if (res.overpaid_amount > 0) {
+                                            msg += `<br><span style="color:#c53030;">${__('Overpayment detected: {0} (handle via Refund Request).', [format_currency(res.overpaid_amount)])}</span>`;
+                                        }
                                         frappe.msgprint({
-                                            title: __('Payment Status'),
-                                            message: __('Payment recorded successfully. Receipt <b>{0}</b> has been generated.', [r.message]),
-                                            indicator: 'green'
+                                            title: __('Offer Fee Recalculated'),
+                                            message: msg,
+                                            indicator: res.outstanding_amount > 0 ? 'orange' : 'green'
                                         });
                                         frm.reload_doc();
                                     }
                                 }
                             });
-                        });
-                    }
+                        }
+                    });
+                    d.show();
                 });
-                d.show();
             }, __('Actions'));
+        }
+
+        if (["Accepted", "Confirmation Fee Paid"].includes(frm.doc.status) || flt(frm.doc.payable_amount) > 0) {
+            if (!["Draft", "Issued", "Rejected", "Expired", "Withdrawn"].includes(frm.doc.status)) {
+                frm.add_custom_button(__('Record Manual Payment'), function () {
+                    const defaultAmt = flt(frm.doc.payable_amount || 0);
+                    let d = new frappe.ui.Dialog({
+                        title: __('Record Manual Payment'),
+                        fields: [
+                            {
+                                label: __('Amount to Collect'),
+                                fieldname: 'amount',
+                                fieldtype: 'Currency',
+                                default: defaultAmt,
+                                reqd: 1
+                            },
+                            {
+                                label: __('Payment Mode'),
+                                fieldname: 'payment_mode',
+                                fieldtype: 'Select',
+                                options: 'Cash\nCheque\nUPI\nQR Code\nBank Transfer\nDemand Draft',
+                                default: 'Cash',
+                                reqd: 1
+                            },
+                            {
+                                label: __('Reference No / TXN ID'),
+                                fieldname: 'transaction_id',
+                                fieldtype: 'Data',
+                                depends_on: 'eval:doc.payment_mode !== "Cash"'
+                            },
+                            {
+                                label: __('Bank Name'),
+                                fieldname: 'bank_name',
+                                fieldtype: 'Data',
+                                depends_on: 'eval:["Cheque", "Bank Transfer", "Demand Draft"].includes(doc.payment_mode)'
+                            },
+                            {
+                                label: __('Cheque Number'),
+                                fieldname: 'cheque_number',
+                                fieldtype: 'Data',
+                                depends_on: 'eval:doc.payment_mode === "Cheque"'
+                            },
+                            {
+                                label: __('Cheque Date'),
+                                fieldname: 'cheque_date',
+                                fieldtype: 'Date',
+                                depends_on: 'eval:doc.payment_mode === "Cheque"'
+                            },
+                            {
+                                label: __('UPI ID'),
+                                fieldname: 'upi_id',
+                                fieldtype: 'Data',
+                                depends_on: 'eval:["UPI", "QR Code"].includes(doc.payment_mode)'
+                            },
+                            {
+                                label: __('Remarks'),
+                                fieldname: 'remarks',
+                                fieldtype: 'Small Text'
+                            }
+                        ],
+                        primary_action_label: __('Submit Payment'),
+                        primary_action(values) {
+                            const payAmt = flt(values.amount) > 0 ? flt(values.amount) : defaultAmt;
+                            frappe.confirm(__('Are you sure you want to record this {0} payment of {1}?', [values.payment_mode, format_currency(payAmt)]), () => {
+                                frappe.call({
+                                    method: 'slcm.api.service.fee_service.process_fee_payment',
+                                    args: {
+                                        offer_name: frm.doc.name,
+                                        payment_mode: values.payment_mode,
+                                        reference_number: values.transaction_id,
+                                        bank_name: values.bank_name,
+                                        cheque_number: values.cheque_number,
+                                        cheque_date: values.cheque_date,
+                                        upi_id: values.upi_id,
+                                        remarks: values.remarks,
+                                        amount: payAmt
+                                    },
+                                    freeze: true,
+                                    freeze_message: __("Recording Payment..."),
+                                    callback: function (r) {
+                                        if (r.message && !r.exc) {
+                                            d.hide();
+                                            frappe.msgprint({
+                                                title: __('Payment Status'),
+                                                message: __('Payment recorded successfully. Receipt <b>{0}</b> has been generated.', [r.message]),
+                                                indicator: 'green'
+                                            });
+                                            frm.reload_doc();
+                                        }
+                                    }
+                                });
+                            });
+                        }
+                    });
+                    d.show();
+                }, __('Actions'));
+            }
         }
 
         if (frm.doc.status === "Payment Completed") {

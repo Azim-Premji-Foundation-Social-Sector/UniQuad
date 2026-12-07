@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 from frappe.utils import random_string
 
@@ -19,15 +20,17 @@ class Faculty(Document):
 		(not System User) and the slcm_Faculty role, so Google OAuth sign-in on
 		the Faculty Portal works immediately without a separate manual step.
 		"""
+		if self.user_id:
+			# Already linked to a User — nothing to create. Checked first: the box stays ticked
+			# after the user is created, and the faculty member saving their own profile from the
+			# Faculty Portal must not be refused as "not a System Manager".
+			return
+
 		if "System Manager" not in frappe.get_roles(frappe.session.user):
-			frappe.throw("Only a System Manager can enable Auto Create User.")
+			frappe.throw(_("Only a System Manager can enable Auto Create User."))
 
 		if not self.official_email_id:
-			frappe.throw("Please set the Official Email ID before enabling Auto Create User.")
-
-		if self.user_id:
-			# Already linked to a User — nothing to create.
-			return
+			frappe.throw(_("Please set the Official Email ID before enabling Auto Create User."))
 
 		existing_user = frappe.db.exists("User", self.official_email_id)
 		if existing_user:

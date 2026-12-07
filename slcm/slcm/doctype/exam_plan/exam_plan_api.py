@@ -3,6 +3,8 @@
 
 import frappe
 
+from slcm.slcm.utils.exam_plan_access import check_plan_access, scope_plan_filters
+
 
 # ── Settings helper ────────────────────────────────────────────────────────────
 
@@ -116,7 +118,7 @@ def get_exam_plans(search=None):
 		filters["exam_name"] = ["like", f"%{search}%"]
 	return frappe.get_all(
 		"Exam Plan",
-		filters=filters,
+		filters=scope_plan_filters(filters),
 		fields=["name", "exam_name", "term", "status"],
 		order_by="creation desc",
 	)
@@ -378,6 +380,7 @@ def get_courses_for_plan(exam_plan, search=""):
 	`name` of each row is the Course; `programme` lists the programmes of the
 	Classes teaching it in the term.
 	"""
+	check_plan_access(exam_plan)
 	settings = _get_settings()
 	page_length = settings.get("courses_per_page") or 500
 
@@ -468,6 +471,8 @@ def get_courses_for_plan(exam_plan, search=""):
 def save_course_schema(exam_plan, assignments, reason=None):
 	"""Create or update Course Schema Assignment records."""
 	import json
+
+	check_plan_access(exam_plan)
 
 	settings = _get_settings()
 
@@ -632,6 +637,8 @@ def unmap_course_schema(exam_plan, courses):
 	"""Delete Course Schema Assignment records for the given courses."""
 	import json
 
+	check_plan_access(exam_plan)
+
 	settings = _get_settings()
 	_check_lock(settings)
 
@@ -671,6 +678,7 @@ def unmap_course_schema(exam_plan, courses):
 @frappe.whitelist()
 def sync_course_schedule_from_assignments(exam_plan):
 	"""Backfill course_schedules from all existing Course Schema Assignments for this exam plan."""
+	check_plan_access(exam_plan)
 	assignments = frappe.db.sql(
 		"SELECT DISTINCT course FROM `tabCourse Schema Assignment` WHERE exam_plan=%s",
 		(exam_plan,),

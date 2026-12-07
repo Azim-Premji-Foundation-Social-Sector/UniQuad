@@ -277,7 +277,7 @@ class TestSLCMBatch(RollbackTestCase):
 
 class TestFacultyMasters(RollbackTestCase):
 	def test_department_designation_on_faculty(self):
-		from slcm.utils.faculty_portal import set_faculty_nav
+		from slcm.faculty_portal.profile import get_profile
 
 		department = self.make_department()
 		designation = frappe.get_doc({"doctype": "SLCM Designation", "__newname": "ZZT Associate Professor"}).insert()
@@ -296,10 +296,10 @@ class TestFacultyMasters(RollbackTestCase):
 			}
 		).insert()
 
-		context = frappe._dict()
-		set_faculty_nav(context, faculty)
-		self.assertEqual(context.faculty_department, "ZZT Constitutional & Administrative Law")
-		self.assertEqual(context.faculty_designation, "ZZT Associate Professor")
+		# The Faculty Portal profile shows the SLCM Department's name and the SLCM Designation
+		shown = get_profile(faculty.name)["faculty"]
+		self.assertEqual(shown["department"], "ZZT Constitutional & Administrative Law")
+		self.assertEqual(shown["designation"], "ZZT Associate Professor")
 
 	def test_department_on_curriculum_target(self):
 		department = self.make_department()

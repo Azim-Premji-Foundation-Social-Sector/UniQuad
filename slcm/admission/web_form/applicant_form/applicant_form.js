@@ -246,7 +246,7 @@ function _injectCSS() {
 		'@media (max-width:480px){ #slcm-fee-box{padding:24px 18px 20px;}.slcm-fee-amount-box{margin:0 0 12px;}' +
 			'#slcm-fee-amount{font-size:26px;}.slcm-fee-title{font-size:20px;}}',
 		/* Top-bar: Back (left) + Receipt icon-btn (right) */
-		'#slcm-form-topbar{display:flex;align-items:center;justify-content:space-between;' +
+		'#slcm-form-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;' +
 			'padding:8px 4px 4px;margin-bottom:4px;}',
 		'#slcm-form-topbar-left{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;flex:1;min-width:0;}',
 		'#slcm-back-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 10px;' +
@@ -257,11 +257,12 @@ function _injectCSS() {
 		'#slcm-applying-for-wrap{font-size:14px;line-height:1.45;color:#475569;min-width:0;}',
 		'#slcm-applying-for-wrap .slcm-applying-for-lbl{font-weight:300;color:#64748b;margin-right:6px;}',
 		'#slcm-applying-for-prog{color:#0f172a;font-weight:400;}',
-		'#slcm-fee-receipt-wrap{display:flex;align-items:center;}',
-		'#slcm-fee-receipt-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 10px;' +
+		'#slcm-fee-receipt-wrap{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:flex-end;}',
+		'.slcm-fee-doc-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 10px;' +
 			'border-radius:8px;font-size:13px;font-weight:300;border:1.5px solid var(--slcm-primary,#1a73e8);' +
-			'background:#fff;color:var(--slcm-primary,#1a73e8);cursor:pointer;transition:background .15s;}',
-		'#slcm-fee-receipt-btn:hover{background:color-mix(in srgb,var(--slcm-primary,#1a73e8) 8%,#fff);}',
+			'background:#fff;color:var(--slcm-primary,#1a73e8);cursor:pointer;transition:background .15s;white-space:nowrap;}',
+		'.slcm-fee-doc-btn:hover{background:color-mix(in srgb,var(--slcm-primary,#1a73e8) 8%,#fff);}',
+		'.slcm-fee-doc-btn:focus-visible{outline:2px solid var(--slcm-primary,#1a73e8);outline-offset:2px;}',
 		/* Student Photo — square preview only; default Frappe attach styling (no dashed wrapper override) */
 		'.slcm-candidate-photo-preview{margin:0 0 14px;display:flex;align-items:flex-start;}',
 		'.slcm-candidate-photo-preview img{display:block;width:140px;height:140px;object-fit:cover;' +
@@ -340,8 +341,18 @@ function _injectCSS() {
 			'font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65%;margin-top: 1rem!important}',
 		'.adm-nav-brand img{height:clamp(28px,6vw,36px);width:auto;flex-shrink:0;}',
 		'.adm-nav-links{display:flex;gap:clamp(10px,2vw,20px);align-items:center;}',
-		'.adm-nav-links a{color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;font-weight:500;}',
+		'.adm-nav-links a{color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;}',
 		'.adm-nav-links a:hover{color:#fff;}',
+		'.adm-nav-links a:focus-visible,.slcm-nav-bell:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:2px;}',
+		/* Bell: same icon + badge as the portal navbar (_navbar.html) */
+		'.slcm-nav-bell{position:relative;display:flex;align-items:center;padding:4px 8px;background:none;border:none;' +
+			'color:#fff;cursor:pointer;}',
+		'.slcm-nav-bell-badge{position:absolute;top:-4px;right:-4px;display:flex;align-items:center;justify-content:center;' +
+			'min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:50%;' +
+			'background:#fff;color:var(--slcm-primary,#920c24);border:1.5px solid var(--slcm-primary,#920c24);' +
+			'font-size:10px;font-weight:700;line-height:1;}',
+		'.slcm-nav-bell-badge[hidden]{display:none;}',
+		'@media (max-width:640px){ .adm-nav{padding:10px 14px;}.adm-nav-links .nav-hide-mobile{display:none;} }',
 		'#adm-avatar-btn{user-select:none;-webkit-user-select:none;transition:all .2s;overflow:hidden;padding:0;}',
 		'#adm-avatar-btn:hover{border-color:rgba(255,255,255,.7)!important;box-shadow:0 0 0 3px rgba(255,255,255,.2)!important;}',
 		'#adm-avatar-menu a:hover{background:#f8fafc!important;}',
@@ -482,6 +493,7 @@ function _injectAdmissionShell() {
 					admission_footer: d.admission_footer || [],
 					footer_text:     d.footer_text || '',
 					portal_active:   d.portal_active || 0,
+					nav:             d.nav || {},
 				},
 				d.user || 'Guest',
 				{ full_name: d.full_name, user_image: d.user_image }
@@ -509,6 +521,47 @@ function _injectAdmissionShell() {
 
 /** Portal primary colour for inline styles; fallback = _buildShell's default primary. */
 var SLCM_PRIMARY_CSS = 'var(--slcm-primary, #920c24)';
+
+/** Navbar links in the portal navbar's order (www/admission/_navbar.html); `nav` from get_portal_shell_data. */
+function _slcmNavLinksHtml(nav, portalActive, isGuest) {
+	var html = '';
+	if (portalActive) html += '<a href="' + _nlsatPortalBase() + '">' + __('Admission') + '</a>';
+	if (nav.show_announcements) {
+		html += '<a href="' + _esc(nav.announcements_url || '/nlsat/announcements') + '">' + __('Announcements') + '</a>';
+	}
+	html += '<a href="' + _esc(nav.helpdesk_url || '/nlsat/helpdesk') + '">' + __('Helpdesk') + '</a>';
+	if (!isGuest) {
+		html +=
+			'<button type="button" id="slcm-bell-btn" class="slcm-nav-bell" aria-label="' + __('Notifications') + '">' +
+				'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"' +
+				' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+				'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' +
+				'<span id="slcm-bell-badge" class="slcm-nav-bell-badge" hidden></span>' +
+			'</button>';
+	}
+	return html;
+}
+
+/** Unread notifications + announcements, same count as the portal bell. Quietly skipped on error. */
+function _slcmLoadBellCount(portalType) {
+	frappe.call({
+		method: 'slcm.admission.utils.web.get_portal_notifications',
+		args: { page_length: 5, portal_type: portalType || '' },
+		callback: function (r) {
+			var m = (r && r.message) || {};
+			var unread = (m.notif_unread_count || 0) + (m.ann_unread_count || 0);
+			var badge = document.getElementById('slcm-bell-badge');
+			var btn = document.getElementById('slcm-bell-btn');
+			if (!badge || !btn) return;
+			badge.hidden = unread <= 0;
+			badge.textContent = unread > 99 ? '99+' : String(unread);
+			btn.setAttribute('aria-label', unread > 0
+				? __('Notifications, {0} unread', [unread])
+				: __('Notifications'));
+		},
+		error: function () {},
+	});
+}
 
 function _buildShell(ws, cfg, user, uinfo) {
 	if (document.getElementById('slcm-adm-nav')) return;
@@ -822,9 +875,7 @@ function _buildShell(ws, cfg, user, uinfo) {
 			_esc(title) +
 		'</h1>' +
 		'<div class="adm-nav-links">' +
-			(portalActive ? '<a href="' + _nlsatPortalBase() + '" style="color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;" onmouseover="this.style.color=\'#fff\'" onmouseout="this.style.color=\'rgba(255,255,255,.85)\'">Admission</a>' : '') +
-			// Same route as the admission portal navbar (admission_base.html)
-			'<a href="/nlsat/helpdesk" style="color:rgba(255,255,255,.85);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;" onmouseover="this.style.color=\'#fff\'" onmouseout="this.style.color=\'rgba(255,255,255,.85)\'">Helpdesk</a>' +
+			_slcmNavLinksHtml(cfg.nav || {}, portalActive, isGuest) +
 			(isGuest
 				? '<a href="/login" style="display:inline-flex;align-items:center;background:' + primary + ';color:#fff;padding:8px 20px;border-radius:8px;font-weight:400;font-size:14px;text-decoration:none;">Login / Apply</a>'
 				: '<div style="position:relative;display:flex;align-items:center;gap:10px;">' +
@@ -842,7 +893,7 @@ function _buildShell(ws, cfg, user, uinfo) {
 							'<div style="font-size:11px;color:#94a3b8;font-weight:300;letter-spacing:.05em;">Signed in as</div>' +
 							'<div style="font-size:13px;color:#1e293b;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px;">' + _esc(user) + '</div>' +
 						'</div>' +
-						'<a href="/nlsat/my-profile" style="display:flex;align-items:center;gap:10px;padding:12px 16px;text-decoration:none;color:#334155;font-size:14px;font-weight:300;">' +
+						'<a href="' + _esc((cfg.nav && cfg.nav.profile_url) || '/nlsat/my-profile') + '" style="display:flex;align-items:center;gap:10px;padding:12px 16px;text-decoration:none;color:#334155;font-size:14px;font-weight:300;">' +
 							'<span style="font-family:\'Material Symbols Outlined\' !important;font-size:18px;color:' + primary + '">account_circle</span>Profile</a>' +
 						'<a href="/nlsat/dashboard?panel=applications" style="display:flex;align-items:center;gap:10px;padding:12px 16px;text-decoration:none;color:#334155;font-size:14px;font-weight:300;">' +
 							'<span style="font-family:\'Material Symbols Outlined\' !important;font-size:18px;color:' + primary + '">description</span>My Applications</a>' +
@@ -884,6 +935,7 @@ function _buildShell(ws, cfg, user, uinfo) {
 				window.location.href = '/nlsat/dashboard';
 			});
 		});
+		_slcmLoadBellCount((cfg.nav || {}).portal_type);
 	}
 
 	// ── FOOTER — mirrors admission_base.html exactly ────────────────
@@ -1776,20 +1828,63 @@ function _ensureTopBar() {
 
 function _slcmAppendFeeReceiptButton(applicant, receiptWrap) {
 	if (!receiptWrap || document.getElementById('slcm-fee-receipt-btn')) return;
-	var btn = document.createElement('button');
-	btn.type = 'button';
-	btn.id = 'slcm-fee-receipt-btn';
-	btn.title = 'Download application fee receipt';
-	btn.innerHTML = _SVG_DOWNLOAD + '<span>Receipt</span>';
-	btn.onclick = function () {
-		var url =
-			slcmPortalAbsUrl(
-				'/api/method/slcm.admission.web_form.applicant_form.applicant_form.download_portal_application_fee_receipt'
-			) + '?applicant_name=' + encodeURIComponent(applicant);
-		window.open(url, '_blank', 'noopener,noreferrer');
-	};
+	var btn = _slcmFeeDocButton(
+		'slcm-fee-receipt-btn',
+		'Receipt',
+		'Download application fee receipt',
+		'/api/method/slcm.admission.web_form.applicant_form.applicant_form.download_portal_application_fee_receipt' +
+			'?applicant_name=' + encodeURIComponent(applicant)
+	);
 	receiptWrap.appendChild(btn);
 	receiptWrap.style.display = 'flex';
+	_slcmAddFeeHistoryButtons(applicant, receiptWrap);
+}
+
+/** Several receipts (category top-up) or a processed refund: one button per document. */
+function _slcmAddFeeHistoryButtons(applicant, receiptWrap) {
+	frappe.call({
+		method: 'slcm.admission.web_form.applicant_form.applicant_form.portal_application_fee_receipt_ready',
+		args: { applicant_name: applicant },
+		callback: function (r) {
+			var m = (r && r.message) || {};
+			var receipts = m.receipts || [];
+			var refunds = (m.refunds || []).filter(function (x) { return x.status === 'Processed'; });
+			if (receipts.length < 2 && !refunds.length) return;
+
+			receiptWrap.innerHTML = '';
+			receipts.forEach(function (name, i) {
+				receiptWrap.appendChild(_slcmFeeDocButton(
+					i === receipts.length - 1 ? 'slcm-fee-receipt-btn' : '',
+					__('Receipt {0}', [i + 1]),
+					__('Download payment receipt {0} of {1}', [i + 1, receipts.length]),
+					'/api/method/slcm.admission.web_form.applicant_form.applicant_form.download_portal_application_fee_receipt' +
+						'?applicant_name=' + encodeURIComponent(applicant) + '&receipt_name=' + encodeURIComponent(name)
+				));
+			});
+			refunds.forEach(function (rf) {
+				receiptWrap.appendChild(_slcmFeeDocButton(
+					'',
+					__('Refund note'),
+					__('Download refund note for {0}', [rf.refund_amount]),
+					'/api/method/slcm.admission.utils.web.download_refund_receipt?refund_request=' + encodeURIComponent(rf.name)
+				));
+			});
+		},
+	});
+}
+
+function _slcmFeeDocButton(id, label, title, path) {
+	var btn = document.createElement('button');
+	btn.type = 'button';
+	if (id) btn.id = id;
+	btn.className = 'slcm-fee-doc-btn';
+	btn.title = title;
+	btn.setAttribute('aria-label', title);
+	btn.innerHTML = _SVG_DOWNLOAD + '<span>' + _esc(label) + '</span>';
+	btn.onclick = function () {
+		window.open(slcmPortalAbsUrl(path), '_blank', 'noopener,noreferrer');
+	};
+	return btn;
 }
 
 /** Paid → show Receipt (client); optional server ready for cases where status is not hydrated yet. */
@@ -2818,6 +2913,7 @@ function _showFeeModal(feeDetails, onPaid) {
 					'<div id="slcm-fee-amount"></div>' +
 					'<span class="slcm-fee-secured"><span class="slcm-fee-ms">verified_user</span>Secured</span>' +
 				'</div>' +
+				'<div id="slcm-fee-partial-breakdown" style="display:none;margin:-4px 0 12px;padding:10px 14px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;font-size:13px;color:#9a3412;"></div>' +
 				'<div class="slcm-fee-review" id="slcm-fee-review" style="display:none"></div>' +
 				'<div class="slcm-fee-callout slcm-fee-note">' +
 					'<div class="slcm-fee-callout-icon"><span class="slcm-fee-ms">warning</span></div>' +
@@ -2835,8 +2931,29 @@ function _showFeeModal(feeDetails, onPaid) {
 	var feeNum = Number(feeDetails.fee_amount || 0);
 	var cur = feeDetails.currency || 'INR';
 	var curPrefix = cur === 'INR' ? '\u20B9 ' : (cur + ' ');
-	var amountFormatted = curPrefix + feeNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-	document.getElementById('slcm-fee-amount').textContent = amountFormatted;
+	var fmtAmt = function (val) {
+		return curPrefix + Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	};
+	document.getElementById('slcm-fee-amount').textContent = fmtAmt(feeNum);
+
+	var titleEl = document.getElementById('slcm-fee-title');
+	var partialBox = document.getElementById('slcm-fee-partial-breakdown');
+	if (feeDetails.is_partial || Number(feeDetails.paid_amount || 0) > 0) {
+		if (titleEl) titleEl.textContent = __('Pay Remaining Balance Fee');
+		if (partialBox) {
+			partialBox.innerHTML =
+				'<div style="display:flex;justify-content:space-between;"><span>' + _esc(__('Revised Category Fee')) + '</span><strong>' + _esc(fmtAmt(feeDetails.total_fee_amount)) + '</strong></div>' +
+				'<div style="display:flex;justify-content:space-between;margin-top:4px;color:#15803d;"><span>' + _esc(__('Already Paid')) + '</span><strong>- ' + _esc(fmtAmt(feeDetails.paid_amount)) + '</strong></div>' +
+				'<div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px dashed #fdba74;font-weight:700;"><span>' + _esc(__('Balance Payable Now')) + '</span><span>' + _esc(fmtAmt(feeNum)) + '</span></div>';
+			partialBox.style.display = '';
+		}
+	} else {
+		if (titleEl) titleEl.textContent = __('Confirm Your Payment');
+		if (partialBox) {
+			partialBox.style.display = 'none';
+			partialBox.innerHTML = '';
+		}
+	}
 	var payBtnEl = document.getElementById('slcm-fee-pay-btn');
 	if (payBtnEl) {
 		payBtnEl.disabled = false;
@@ -2948,7 +3065,21 @@ function _openRazorpay(orderData, feeDetails, onPaid, payBtn, closeModal) {
 					if (vr && vr.message && vr.message.status === 'success') {
 						showToast('Payment successful!', 'success');
 						closeModal();
-						_doFinalSubmit(feeDetails.applicant_name, 'Submitted and Paid');
+						var liveStatus = (resolveField('status') || '').trim();
+						if (!liveStatus || liveStatus === 'Draft' || liveStatus === 'Submitted') {
+							_doFinalSubmit(feeDetails.applicant_name, 'Submitted and Paid');
+						} else {
+							_hideSubmitOverlay();
+							if (typeof onPaid === 'function') {
+								onPaid();
+							} else {
+								_showSuccessModal(
+									__('Balance Payment Completed'),
+									__('Your differential fee payment has been verified and recorded.'),
+									'/nlsat/my-applications?app=' + encodeURIComponent(feeDetails.applicant_name)
+								);
+							}
+						}
 					} else {
 						_hideSubmitOverlay();
 						showToast((vr && vr.message && vr.message.message) || 'Verification failed.', 'error');
@@ -7250,115 +7381,25 @@ function scheduleApplicantCountryStateCityFilter() {
 function slcmSetupPayButton() {
 	setInterval(function () {
 		if (document.getElementById('slcm-pay-btn')) return;
-		var status = (resolveField('status') || '').trim().toLowerCase();
-		if (status === 'draft' || status === 'new' || !status) return;
-		
-		var feeStatus = resolveApplicationFeeStatus();
+		var status = (resolveField('status') || '').trim();
+		var feeStatus = (resolveApplicationFeeStatus() || '').trim();
+		if (!status || status.toLowerCase() === 'draft' || status.toLowerCase() === 'new') return;
 		if (feeStatus === 'Paid' || feeStatus === 'Waived') return;
-		if (document.getElementById('slcm-fee-receipt-btn')) return;
+		if (feeStatus !== 'Partially Paid' && status !== 'Submitted') return;
 
-		var $topbar = $('#slcm-form-topbar');
-		if ($topbar.length) {
-			var btn = $('<button id="slcm-pay-btn" class="slcm-btn-pay" style="padding: 7px 14px; font-size: 13px; margin-left: auto; background: var(--slcm-primary, #1a3c6e); color: #fff; border: none; border-radius: 4px; cursor: pointer;">Pay Application Fee</button>');
-			btn.on('click', function () {
-				var applicantName = getDocName();
-				if (!applicantName) return;
-				
-				var payBtnDom = btn.get(0);
-				payBtnDom.disabled = true;
-				_feePayBtnSetLoading(payBtnDom, true, 'Checking fee\u2026');
-
-				frappe.call({
-					method: 'slcm.api.service.application_fee_service.get_application_fee_details',
-					args: { applicant_name: applicantName },
-					callback: function (fr) {
-						var fd = fr && fr.message;
-						var feeAmount = fd && (fd.fee_amount || 0);
-						var canSubmit = fd && fd.can_submit;
-						
-						if (feeAmount > 0 && !canSubmit) {
-							_feePayBtnSetLoading(payBtnDom, true, 'Creating order\u2026');
-							frappe.call({
-								method: 'slcm.api.service.fee_service.create_application_fee_razorpay_order',
-								args: { applicant_name: fd.applicant_name },
-								callback: function (r) {
-									var d = r && r.message;
-									if (d && d.already_paid) {
-										payBtnDom.disabled = false;
-										_feePayBtnSetLoading(payBtnDom, false);
-										showToast('Application fee has already been paid.', 'success');
-										_doFinalSubmit(applicantName, 'Submitted and Paid');
-										return;
-									}
-									if (!d || !d.order_id) {
-										payBtnDom.disabled = false;
-										_feePayBtnSetLoading(payBtnDom, false);
-										showToast('Could not create payment order. Please try again.', 'error');
-										return;
-									}
-
-									var onPaid = function () {
-										_doFinalSubmit(applicantName, 'Submitted and Paid');
-									};
-									var closeModal = function () {};
-
-									if (typeof Razorpay === 'undefined') {
-										_feePayBtnSetLoading(payBtnDom, true, 'Loading checkout\u2026');
-										var sc = document.createElement('script');
-										sc.src = 'https://checkout.razorpay.com/v1/checkout.js';
-										sc.onload = function () { _openRazorpay(d, fd, onPaid, payBtnDom, closeModal); };
-										sc.onerror = function () {
-											payBtnDom.disabled = false;
-											_feePayBtnSetLoading(payBtnDom, false);
-											showToast('Payment gateway script failed to load. Please refresh.', 'error');
-										};
-										document.head.appendChild(sc);
-									} else {
-										_feePayBtnSetLoading(payBtnDom, true, 'Opening checkout\u2026');
-										_openRazorpay(d, fd, onPaid, payBtnDom, closeModal);
-									}
-								},
-								error: function (r) {
-									payBtnDom.disabled = false;
-									_feePayBtnSetLoading(payBtnDom, false);
-									// A server refusal (e.g. mandatory fields missing) is already shown by Frappe
-									if (!(r && (r._server_messages || r.exc))) {
-										showToast('Network error while creating payment order.', 'error');
-									}
-								}
-							});
-						} else {
-							payBtnDom.disabled = false;
-							_feePayBtnSetLoading(payBtnDom, false);
-							showToast('Application fee is already paid or waived.', 'success');
-							_doFinalSubmit(applicantName, 'Submitted and Paid');
-						}
-					},
-					error: function () {
-						payBtnDom.disabled = false;
-						_feePayBtnSetLoading(payBtnDom, false);
-						showToast('Could not verify fee status. Please try again.', 'error');
-					}
-				});
-			});
-			$topbar.append(btn);
+		var $target = $('#slcm-form-topbar');
+		var inTopbar = $target.length > 0;
+		if (!inTopbar) {
+			$target = $('.slcm-app-heading-row');
 		}
-	}, 2000);
-}
-
-function slcmSetupPayButton() {
-	setInterval(function () {
-		if (document.getElementById('slcm-pay-btn')) return;
-		var status = resolveField('status');
-		if (status !== 'Submitted') return;
-
-		var $title = $('.slcm-app-heading-row');
-		if ($title.length) {
-			var btn = $('<button id="slcm-pay-btn" class="slcm-btn-pay" style="padding: 7px 14px; font-size: 13px; margin-left: 15px; background: var(--slcm-primary, #1a3c6e); color: #fff; border: none; border-radius: 4px; cursor: pointer;">Pay Application Fee</button>');
+		if ($target.length) {
+			var label = feeStatus === 'Partially Paid' ? __('Pay Balance Fee') : __('Pay Application Fee');
+			var marginCss = inTopbar ? 'margin-left: auto;' : 'margin-left: 15px;';
+			var btn = $('<button type="button" id="slcm-pay-btn" class="slcm-btn-pay" style="padding: 7px 14px; font-size: 13px; ' + marginCss + ' background: var(--slcm-primary, #1a3c6e); color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">' + _esc(label) + '</button>');
 			btn.on('click', function () {
 				var applicantName = getDocName();
 				if (!applicantName) return;
-				
+
 				_showSubmitOverlay('Checking application fee, Please don\'t refresh or close the page \u2026');
 				frappe.call({
 					method: 'slcm.api.service.application_fee_service.get_application_fee_details',
@@ -7368,14 +7409,22 @@ function slcmSetupPayButton() {
 						var fd = fr && fr.message;
 						var feeAmount = fd && (fd.fee_amount || 0);
 						var canSubmit = fd && fd.can_submit;
-						
+
 						if (feeAmount > 0 && !canSubmit) {
 							_showFeeModal(fd, function () {
-								_doFinalSubmit(applicantName, 'Submitted and Paid');
+								if (status === 'Submitted') {
+									_doFinalSubmit(applicantName, 'Submitted and Paid');
+								} else {
+									window.location.href = '/nlsat/my-applications?app=' + encodeURIComponent(applicantName);
+								}
 							});
 						} else {
 							showToast('Application fee is already paid or waived.', 'success');
-							_doFinalSubmit(applicantName, 'Submitted and Paid');
+							if (status === 'Submitted') {
+								_doFinalSubmit(applicantName, 'Submitted and Paid');
+							} else {
+								window.location.reload();
+							}
 						}
 					},
 					error: function () {
@@ -7384,7 +7433,7 @@ function slcmSetupPayButton() {
 					}
 				});
 			});
-			$title.append(btn);
+			$target.append(btn);
 		}
 	}, 2000);
 }

@@ -121,5 +121,15 @@ slcm.patches.v2_0.fee_certificate_education_loan_format
 slcm.patches.v2_0.seed_portal_account_email_templates
 slcm.patches.v2_0.fee_certificate_loan_programme_title
 slcm.patches.v2_0.fee_certificate_loan_year_of
+slcm.patches.v2_0.exam_plan_team_from_owner
+slcm.patches.v2_0.add_area_sidebars_to_saved_docks
+slcm.patches.v2_0.block_slcm_area_modules_like_slcm
 slcm.patches.v2_0.backfill_applicant_submitted_device
 slcm.patches.v2_0.class_faculty_multiselect
+slcm.patches.v2_0.disable_zoho_journal_prepared_report
+slcm.patches.v2_0.clat_admission_defaults
+slcm.patches.v2_0.add_clat_icon_to_saved_desktops
+slcm.patches.v2_0.clat_mail_buttons
+slcm.patches.v2_0.clat_mark_sent_back_documents
+slcm.patches.v2_0.clat_corrections_back_to_queue
+slcm.patches.v2_0.clat_receipt_mails

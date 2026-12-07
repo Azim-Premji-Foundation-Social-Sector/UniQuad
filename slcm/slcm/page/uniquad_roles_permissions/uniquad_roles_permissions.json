@@ -5,7 +5,7 @@
  "doctype": "Page",
  "icon": "shield",
  "idx": 0,
- "modified": "2026-11-06 12:00:00.000000",
+ "modified": "2026-11-30 11:00:29.901805",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "uniquad-roles-permissions",
@@ -19,6 +19,6 @@
  "script": null,
  "standard": "Yes",
  "style": null,
- "system_page": 1,
+ "system_page": 0,
  "title": "Roles & Permissions"
 }

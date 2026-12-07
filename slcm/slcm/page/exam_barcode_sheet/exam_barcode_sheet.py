@@ -4,6 +4,8 @@
 import frappe
 from frappe import _
 
+from slcm.slcm.utils.exam_plan_access import check_request_plan, scope_plan_filters
+
 EXAM_BARCODE_SHEET_ROLES = {"System Manager", "Academics User", "AAD"}
 
 
@@ -14,6 +16,8 @@ def _check_access():
 	group, email, phone) or generate/export exam barcodes."""
 	if not EXAM_BARCODE_SHEET_ROLES & set(frappe.get_roles()):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	# the exam plan the call names must be one the user may see (Exam Planner Access)
+	check_request_plan()
 
 
 @frappe.whitelist()
@@ -22,7 +26,7 @@ def get_exam_plans():
 	_check_access()
 	return frappe.db.get_all(
 		"Exam Plan",
-		filters={"status": "Active"},
+		filters=scope_plan_filters({"status": "Active"}),
 		fields=["name", "exam_name", "term"],
 		order_by="exam_name asc",
 	)

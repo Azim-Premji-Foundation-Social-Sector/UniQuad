@@ -4,6 +4,7 @@
 import frappe
 import json
 from frappe import _
+from slcm.slcm.utils.exam_plan_access import check_request_plan, scope_plan_filters
 
 RE_EXAM_ROLES = {"System Manager", "Academics User", "AAD"}
 
@@ -15,6 +16,8 @@ def _check_access():
 	role themselves."""
 	if not RE_EXAM_ROLES & set(frappe.get_roles()):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	# the exam plan the call names must be one the user may see (Exam Planner Access)
+	check_request_plan()
 
 
 def _get_academic_term(exam_plan, course):
@@ -35,7 +38,7 @@ def get_exam_plans(search=None):
 		filters["exam_name"] = ["like", f"%{search}%"]
 	return frappe.get_all(
 		"Exam Plan",
-		filters=filters,
+		filters=scope_plan_filters(filters),
 		fields=["name", "exam_name", "term", "status"],
 		order_by="creation desc",
 	)

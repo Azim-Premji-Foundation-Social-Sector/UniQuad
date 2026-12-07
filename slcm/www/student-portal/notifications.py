@@ -20,6 +20,10 @@ def get_context(context):
 
 	context.is_guest = False
 	context.active_page = "notifications"
+	# Push notification settings (frontend/src/student_notifications); None until `bench build`
+	from slcm.utils.vite_assets import get_entry_assets
+
+	context.push_assets = get_entry_assets("src/student_notifications/main.js")
 
 	student_name = get_student_name()
 	if not student_name:

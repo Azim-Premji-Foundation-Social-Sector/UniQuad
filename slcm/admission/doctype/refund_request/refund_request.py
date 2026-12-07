@@ -12,6 +12,14 @@ class RefundRequest(Document):
 			self.sync_cancellation_status()
 
 	def sync_cancellation_status(self):
+		if self.is_overpayment_refund:
+			# Not tied to a cancellation: only the applicant's fee figures change.
+			if self.status == "Processed":
+				from slcm.api.service.application_fee_refund_service import on_overpayment_refund_processed
+
+				on_overpayment_refund_processed(self)
+			return
+
 		# Map Refund Request status to Admission Cancellation status
 		status_map = {
 			"Approved": "Approved",
@@ -78,10 +86,15 @@ class RefundRequest(Document):
 				frappe.logger().info(f"Seat released for Applicant {self.applicant} in Allocation {parent_allocation}")
 
 	def validate(self):
-		self.validate_afa_fee_type()
-		self.fetch_payment_details()
-		self.apply_refund_policy()
-		self.handle_refund_type()
+		if self.is_overpayment_refund:
+			# Amount is the exact excess set by the system; refund policies don't apply.
+			self.validate_overpayment_approver()
+			self.fetch_payment_details()
+		else:
+			self.validate_afa_fee_type()
+			self.fetch_payment_details()
+			self.apply_refund_policy()
+			self.handle_refund_type()
 		self.validate_refund_amount()
 		self.set_approval_details()
 		# NOTE: process_gateway_refund() is intentionally NOT called here.
@@ -89,6 +102,19 @@ class RefundRequest(Document):
 		# (slcm.admission_cancel_api.process_refund) which sets a Processing lock
 		# before calling Razorpay, preventing duplicate API calls.
 
+
+	def validate_overpayment_approver(self):
+		if self.is_new() or not self.has_value_changed("status"):
+			return
+		if self.status not in ("Approved", "Processing", "Processed"):
+			return
+		from slcm.api.service.application_fee_refund_service import is_finance_user
+
+		if not is_finance_user():
+			frappe.throw(
+				_("Only Accounts Manager or FINO Officer can approve an Application Fee overpayment refund."),
+				frappe.PermissionError,
+			)
 
 	def validate_afa_fee_type(self):
 		"""Ensure only Admission Fee or Confirmation Fee type AFA can be linked to a Refund Request."""

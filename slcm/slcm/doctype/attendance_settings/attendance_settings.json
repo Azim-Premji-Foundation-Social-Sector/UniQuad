@@ -51,6 +51,8 @@
   "column_break_parent_alert",
   "parent_alert_from_time",
   "parent_alert_to_time",
+  "class_absence_section",
+  "notify_class_absence",
   "tab_rfid",
   "rfid_general_note",
   "enable_rfid",
@@ -381,6 +383,18 @@
    "label": "Alert Window: To"
   },
   {
+   "fieldname": "class_absence_section",
+   "fieldtype": "Section Break",
+   "label": "Class Absence Notification"
+  },
+  {
+   "default": "0",
+   "description": "Sends a portal notification (bell and push) to the student's parents and to the student when attendance is saved as Absent. Only for today's and yesterday's classes, so imports of older registers send nothing.",
+   "fieldname": "notify_class_absence",
+   "fieldtype": "Check",
+   "label": "Notify when a student is marked absent in class"
+  },
+  {
    "fieldname": "tab_rfid",
    "fieldtype": "Tab Break",
    "label": "RFID Configuration"
@@ -428,7 +442,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-16 12:00:00.000000",
+ "modified": "2026-12-03 17:32:18.743051",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Attendance Settings",

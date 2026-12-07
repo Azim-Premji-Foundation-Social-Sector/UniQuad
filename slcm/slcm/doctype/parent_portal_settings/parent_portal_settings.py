@@ -21,7 +21,7 @@ _DEFAULTS = {
     "secondary_color":       "#c9a84c",
     "background_color":      "#f0f2f5",
     "card_background":       "#ffffff",
-    "nav_text_color":        "#ffffff",
+    "nav_text_color":        "#920c24",
     "sidebar_bg_color":      "#ffffff",
     "sidebar_text_color":    "#475569",
     # Status colors

@@ -41,14 +41,24 @@ def can_preview_portal(user=None):
     return user == "Administrator" or bool(set(PREVIEW_ROLES) & set(frappe.get_roles(user)))
 
 
-def _get_preview_rows(context):
+def _requested_ward(ward=None):
+    """The ward asked for: an explicit argument (API calls), else ?ward= on the page URL."""
+    if ward:
+        return ward
+    try:
+        return frappe.request.args.get("ward") if frappe.request else None
+    except Exception:
+        return None
+
+
+def _get_preview_rows(context, ward=None):
     """Pick the student an admin previews the portal for.
 
-    ?ward=<Student Master> chooses the student; otherwise the first student
+    The requested ward chooses the student; otherwise the first student
     with a linked parent (falling back to any student). Returns [] when the
     site has no students yet.
     """
-    requested = frappe.request.args.get("ward") if frappe.request else None
+    requested = _requested_ward(ward)
     row = None
     if requested:
         row = _fetch_ward_row("WHERE sm.name = %s", (requested,))
@@ -89,11 +99,15 @@ def _fetch_ward_row(where, values):
     return rows[0] if rows else None
 
 
-def get_parent_context(context):
+def get_parent_context(context, ward=None):
     """
     Shared setup for all parent portal pages.
     Resolves which student(s) the logged-in user is a parent of,
     sets nav variables, and returns the active Student Master doc.
+
+    `ward` picks the student (it must be one of the parent's own wards, or
+    any student in an admin preview); without it ?ward= on the request is used,
+    and an unknown ward falls back to the first one.
 
     Returns the active Student Master doc, or None if not a parent.
     """
@@ -128,7 +142,7 @@ def get_parent_context(context):
     # Admins who aren't parents get a read-only preview as one student's parent
     context.is_preview = False
     if not rows and can_preview_portal(user):
-        rows = _get_preview_rows(context)
+        rows = _get_preview_rows(context, ward)
 
     if not rows:
         context.not_a_parent = True
@@ -158,7 +172,7 @@ def get_parent_context(context):
     context.wards = rows
 
     # Active ward: from ?ward= query param, default to first
-    active_ward = frappe.request.args.get("ward") if frappe.request else None
+    active_ward = _requested_ward(ward)
     ward_names = [r.name for r in rows]
     if active_ward not in ward_names:
         active_ward = ward_names[0]

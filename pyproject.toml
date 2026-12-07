@@ -17,7 +17,9 @@ dependencies = [
     "pypdf>=3.0.0",
     "pyodbc>=5.0.0",
     "dnspython",
-    "xlsxwriter"
+    "xlsxwriter",
+    # Web Push (VAPID) for portal notifications: slcm/notifications/webpush.py
+    "pywebpush>=2.0.3,<3"
 ]
 
 [build-system]

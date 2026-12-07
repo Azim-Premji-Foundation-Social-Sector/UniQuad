@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from slcm.slcm.doctype.academic_term.academic_term import get_current_term
 
+from slcm.slcm.utils.exam_plan_access import check_request_plan, scope_plan_filters
 from slcm.slcm.utils.result_access import (
 	MARKS_STATUSES,
 	arrear_badge,
@@ -28,6 +29,8 @@ def _check_access():
 	the same role itself, since it's directly callable via /api/method/."""
 	if not EXAMINATION_RESULT_ROLES & set(frappe.get_roles()):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
+	# the exam plan the call names must be one the user may see (Exam Planner Access)
+	check_request_plan()
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -167,7 +170,7 @@ def get_exam_plans(search=None):
 		filters["exam_name"] = ["like", f"%{search}%"]
 	return frappe.get_all(
 		"Exam Plan",
-		filters=filters,
+		filters=scope_plan_filters(filters),
 		fields=["name", "exam_name", "term", "status"],
 		order_by="creation desc",
 	)

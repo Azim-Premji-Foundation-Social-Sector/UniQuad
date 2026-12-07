@@ -17,7 +17,9 @@
   "reexam_schedules",
   "reexam_timetable_published",
   "reexam_show_invigilator",
-  "ce_extra_columns"
+  "ce_extra_columns",
+  "section_team",
+  "team"
  ],
  "fields": [
   {
@@ -103,12 +105,25 @@
    "hidden": 1,
    "allow_on_submit": 1,
    "description": "[{key, label}] extra columns of the Continuing Evaluation Schedule"
+  },
+  {
+   "collapsible": 0,
+   "description": "The people who work on this exam plan, with Read & write or Read only access, for every programme or only some. When Examination Settings > Exam Planner Access is on, only they (and the roles listed there) can see the plan. Whoever creates a plan is added here.",
+   "fieldname": "section_team",
+   "fieldtype": "Section Break",
+   "label": "Team"
+  },
+  {
+   "fieldname": "team",
+   "fieldtype": "Table",
+   "label": "Team",
+   "options": "Exam Plan Member"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-24 15:00:00.000000",
+ "modified": "2026-11-27 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Exam Plan",
@@ -150,5 +165,6 @@
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
- "title_field": "exam_name"
+ "title_field": "exam_name",
+ "track_changes": 1
 }

@@ -48,7 +48,15 @@ frappe.query_reports["Fee Payment Zoho Journal Upload"] = {
 			fieldname: "fee_source",
 			label: __("Fee Source"),
 			fieldtype: "Select",
-			options: ["", "Student Fee", "Application Fee", "Regular Application Fee", "PACE Application Fee"],
+			options: [
+				"",
+				"Student Fee",
+				"Application Fee",
+				"Regular Application Fee",
+				"PACE Application Fee",
+				"PACE Course Fee",
+				"Admission Fee"
+			],
 			default: ""
 		},
 		{
@@ -90,27 +98,38 @@ frappe.query_reports["Fee Payment Zoho Journal Upload"] = {
 		}
 	],
 	onload: function (report) {
+		var group = __("Export to Zoho Books");
 		report.page.add_inner_button(__("Export with Filter"), function () {
-			_fpzju_download(report, "Student Level");
-		}, __("Export to Zoho Books"));
-		
-		report.page.add_inner_button(__("Student Level"), function () {
-			_fpzju_download(report, "Student Level");
-		}, __("Export to Zoho Books"));
+			_fpzju_download(report, "Student Level", "xlsx");
+		}, group);
 
-		report.page.add_inner_button(__("Grouped"), function () {
-			_fpzju_download(report, "Grouped");
-		}, __("Export to Zoho Books"));
+		report.page.add_inner_button(__("Student Level (Excel)"), function () {
+			_fpzju_download(report, "Student Level", "xlsx");
+		}, group);
+
+		report.page.add_inner_button(__("Grouped (Excel)"), function () {
+			_fpzju_download(report, "Grouped", "xlsx");
+		}, group);
+
+		report.page.add_inner_button(__("Student Level (CSV)"), function () {
+			_fpzju_download(report, "Student Level", "csv");
+		}, group);
+
+		report.page.add_inner_button(__("Grouped (CSV)"), function () {
+			_fpzju_download(report, "Grouped", "csv");
+		}, group);
 	}
 };
 
-function _fpzju_download(report, mode) {
+function _fpzju_download(report, mode, file_format) {
 	var filters = report.get_filter_values() || {};
 	filters.export_mode = mode;
 
 	frappe.call({
 		method: "slcm.slcm.report.fee_payment_zoho_journal_upload.fee_payment_zoho_journal_upload.download_zoho_upload_file",
-		args:   { filters: filters, file_format: "csv" },
+		args:   { filters: filters, file_format: file_format },
+		freeze: true,
+		freeze_message: __("Preparing export..."),
 		callback: function (r) {
 			if (!r || !r.message || !r.message.content) {
 				frappe.msgprint({
@@ -125,7 +144,7 @@ function _fpzju_download(report, mode) {
 			var binary = atob(b64);
 			var bytes  = new Uint8Array(binary.length);
 			for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-			var blob = new Blob([bytes], { type: "text/csv" });
+			var blob = new Blob([bytes], { type: msg.mime || "application/octet-stream" });
 			var url  = URL.createObjectURL(blob);
 			var a    = document.createElement("a");
 			a.href = url; a.download = msg.filename;

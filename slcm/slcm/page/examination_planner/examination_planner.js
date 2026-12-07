@@ -1,4 +1,7 @@
-// Exam Plan page: one exam plan, five steps (see examination_planner.py)
+// Exam Plan page: one exam plan as a workspace (see examination_planner.py).
+// Overview and Courses show every course's status and next step; the other
+// sections are the original five steps. Only the plan's team sees a plan when
+// Examination Settings › Exam Planner Access is on.
 frappe.pages['examination-planner'].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({ parent: wrapper, title: __('Exam Plan'), single_column: true });
 	$(wrapper).addClass('er-theme');
@@ -8,6 +11,8 @@ frappe.pages['examination-planner'].on_page_load = function (wrapper) {
 		);
 	}
 	frappe.require('/assets/slcm/css/exam_results_theme.css');
+	// the desk container triggers "hide" on the page being left
+	$(wrapper).on('hide', () => xp_restore_sidebar());
 	wrapper.planner = new ExamPlanner(page, wrapper);
 };
 
@@ -15,6 +20,7 @@ frappe.pages['examination-planner'].on_page_show = function (wrapper) {
 	// The page is also linked from other sidebars; keep the Examinations one
 	setTimeout(() => {
 		if (frappe.app.sidebar && frappe.app.sidebar.sidebar_title !== 'Examinations') frappe.app.sidebar.setup('Examinations');
+		xp_collapse_sidebar();
 	}, 200);
 	// Coming back (e.g. after entering marks on Course Results) shows the latest state
 	const planner = wrapper.planner, plan = frappe.get_route()[1];
@@ -24,29 +30,66 @@ frappe.pages['examination-planner'].on_page_show = function (wrapper) {
 	else planner.refresh();
 };
 
+// The planner needs the width: the workspace sidebar folds while it is open and
+// comes back as the user had it when they leave.
+// Frappe v16.61+ folds it for this page only (fold_for_page), never touching the
+// user's saved choice, so a reload, a typed URL or a new tab can't leave every
+// page without a sidebar. close()/open() save the choice in the browser, so they
+// are only the fallback for older desks, with a marker saying the planner (not
+// the user) collapsed it. sidebar_toggle.js clears a marker left behind.
+const XP_SIDEBAR_KEY = 'xp-sidebar-collapsed-by-planner';
+function xp_collapse_sidebar() {
+	const sb = frappe.app && frappe.app.sidebar;
+	if (!sb || frappe.is_mobile()) return;
+	if (sb.fold_for_page) return sb.fold_for_page();
+	if (!sb.sidebar_expanded) return;
+	try { localStorage.setItem(XP_SIDEBAR_KEY, '1'); } catch (e) { /* storage blocked */ }
+	sb.close();
+}
+function xp_restore_sidebar() {
+	const sb = frappe.app && frappe.app.sidebar;
+	if (sb && sb.unfold_after_leaving_page) return sb.unfold_after_leaving_page();
+	let ours = false;
+	try { ours = localStorage.getItem(XP_SIDEBAR_KEY) === '1'; localStorage.removeItem(XP_SIDEBAR_KEY); } catch (e) { /* storage blocked */ }
+	if (ours && sb && !frappe.is_mobile() && !sb.sidebar_expanded) sb.open();
+}
+
 const API = 'slcm.slcm.page.examination_planner.examination_planner.';
 const esc = (v) => frappe.utils.escape_html(v == null ? '' : String(v));
-const call = (method, args) => frappe.call({ method: API + method, args: args || {}, freeze: true }).then((r) => r.message);
+// Writes freeze the screen; reads (get_*) load in place, so opening a section doesn't flash the freeze overlay
+const call = (method, args) => frappe.call({ method: API + method, args: args || {}, freeze: !method.startsWith('get_') }).then((r) => r.message);
+// read-only endpoints declared methods=["GET"]
+const get = (method, args) => frappe.call({ method: API + method, args: args || {}, type: 'GET' }).then((r) => r.message);
 
-const STEPS = [
-	{ key: 'plan', label: __('Plan & courses'), hint: __('Map each course to its schemas') },
-	{ key: 'timetable', label: __('Exam timetable'), hint: __('Dates, rooms, invigilators') },
-	{ key: 'courses', label: __('Students & marks'), hint: __('Students, eligibility, barcodes, marks') },
-	{ key: 'results', label: __('Results & publish'), hint: __('Lock, term GPA, publish') },
-	// opens with step 4 and is never "done": re-exams and appeals come and go
-	{ key: 'after', label: __('After results'), hint: __('Re-exam timetable, re-exam, improvement'), always: true },
+// Workspace sections. The original five steps keep their numbers for links from
+// other pages (frappe.route_options = { step: 0-4 }).
+const SECTIONS = [
+	{ key: 'overview', label: __('Overview'), icon: 'layout-dashboard' },
+	{ key: 'board', label: __('Courses'), icon: 'list' },
+	{ key: 'plan', label: __('Schemas'), icon: 'map', step: 0, render: 'render_plan' },
+	{ key: 'timetable', label: __('Timetable'), icon: 'calendar', step: 1, render: 'render_timetable' },
+	{ key: 'courses', label: __('Students & marks'), icon: 'square-pen', step: 2, render: 'render_courses' },
+	{ key: 'results', label: __('Results'), icon: 'star', step: 3, render: 'render_results' },
+	{ key: 'after', label: __('After results'), icon: 'rotate-ccw', step: 4, render: 'render_after' },
+	{ key: 'team', label: __('Team'), icon: 'users' },
 ];
-const LAST = STEPS.length - 1;
+const STEP_KEYS = SECTIONS.filter((s) => s.step !== undefined).map((s) => s.key);
+const LAST = STEP_KEYS.length - 1;
+// Course statuses (examination_planner.STATUSES), in order
+const STATUS_TONE = { Setup: 'gray', Mapped: 'gray', Scheduled: 'blue', Marking: 'blue', Submitted: 'violet', Locked: 'green', Published: 'green' };
+const NEXT_TEXT = { action: __('Needs action'), ready: __('Ready'), wait: __('Waiting'), done: __('Done') };
+const GO_LABEL = { plan: __('Schemas'), timetable: __('Timetable'), students: __('Students & marks'), course: __('Open course'), results: __('Results') };
 // Screens from the result pages, mounted inside steps 3 and 4 (see slcm/public/js/exam/)
 const EXAM_UI = (mod) => new Promise((resolve) => frappe.require(['/assets/slcm/js/exam/common.js', `/assets/slcm/js/exam/${mod}.js`], () => resolve(slcm.exam_ui[mod])));
 
 class ExamPlanner {
 	constructor(page, wrapper) {
 		this.page = page;
-		this.step = null;   // open() lands on the first unfinished step
+		this.section = null;   // open() lands on the section last shown, else Overview
+		this.board = { tab: 'all', q: '', programme: '', status: '', group: 'status' };
 		this.take_step_option();
-		// a browser refresh reopens the course last open in step 3 (unless a link asked for a step)
-		this.restore_course = this.step === null;
+		// a browser refresh reopens the course last open in Students & marks (unless a link asked for a section)
+		this.restore_course = this.section === null;
 		this.$root = $('<div class="xp-wrap"></div>').appendTo(page.main);
 		this.add_styles();
 		page.set_primary_action(__('New Exam Plan'), () => this.new_plan_dialog(), 'add');
@@ -60,7 +103,11 @@ class ExamPlanner {
 			let last = null;
 			try { last = localStorage.getItem('xp-last-plan'); } catch (e) { /* storage blocked */ }
 			const known = (name) => name && this.plans.some((x) => x.name === name);
-			const plan = frappe.get_route()[1] || (known(last) && last) || (this.plans[0] && this.plans[0].name);
+			const asked = frappe.get_route()[1];
+			const plan = (known(asked) && asked) || (known(last) && last) || (this.plans[0] && this.plans[0].name);
+			if (asked && !known(asked)) {
+				frappe.show_alert({ message: __('You are not in the team of the exam plan {0}.', [esc(asked)]), indicator: 'orange' });
+			}
 			if (plan) this.open(plan);
 			else this.render_empty();
 		});
@@ -70,9 +117,9 @@ class ExamPlanner {
 	// (frappe.flags.exam_planner_open is used by the redirecting Re Exam / Improvement routes)
 	take_step_option() {
 		const opt = frappe.flags.exam_planner_open || frappe.route_options;
-		const want = opt && opt.step;
+		const want = opt && (opt.section || opt.step);
 		if (want === undefined || want === null) return;
-		this.step = Math.min(LAST, Math.max(0, +want || 0));
+		this.section = SECTIONS.some((s) => s.key === want) ? want : STEP_KEYS[Math.min(LAST, Math.max(0, +want || 0))];
 		if (opt.after_tab) this.after_tab = opt.after_tab;
 		this.course = null;
 		frappe.flags.exam_planner_open = null;
@@ -84,14 +131,19 @@ class ExamPlanner {
 		return call('get_plans').then((r) => {
 			this.plans = r.plans;
 			this.terms = r.terms;
+			this.plan_access = r.access || {};
 		});
 	}
 
 	render_empty() {
+		const a = this.plan_access || {};
+		const only_team = a.restricted && !a.sees_all;
 		this.$root.html(`<div class="xp-empty">
-			<h3>${__('No exam plans yet')}</h3>
-			<p>${__('Create one exam plan for the Academic Term. Its courses come from the Classes of that term.')}</p>
-			<button class="btn btn-primary xp-new">${__('New Exam Plan')}</button></div>`);
+			<h3>${only_team ? __('You are not in any exam plan’s team yet') : __('No exam plans yet')}</h3>
+			<p>${only_team
+				? __('You see only the exam plans whose team lists you. Ask someone in a plan’s team, or a plan admin, to add you. You can also create a new plan; you join its team.')
+				: __('Create one exam plan for the Academic Term. Its courses come from the Classes of that term.')}</p>
+			${a.can_create === false ? '' : `<button class="btn btn-primary xp-new">${__('New Exam Plan')}</button>`}</div>`);
 		this.$root.find('.xp-new').on('click', () => this.new_plan_dialog());
 	}
 
@@ -119,20 +171,20 @@ class ExamPlanner {
 		this.plan = plan;
 		try { localStorage.setItem('xp-last-plan', plan); } catch (e) { /* storage blocked */ }
 		if (frappe.get_route()[1] !== plan) frappe.set_route('examination-planner', plan);
-		return call('get_overview', { exam_plan: plan }).then((o) => {
-			this.o = o;
-			// step 3 covers the server's "students" and "marks" checks
+		return get('get_workspace', { exam_plan: plan }).then((ws) => {
+			this.ws = ws;
+			const o = this.o = ws.overview;
+			// Students & marks covers the server's "students" and "marks" checks
 			o.done = { plan: o.steps.plan, timetable: o.steps.timetable, courses: o.steps.students && o.steps.marks, results: o.steps.results };
-			const first_open = STEPS.findIndex((s) => !s.always && !o.done[s.key]);
-			// a refresh reopens the step last shown for this plan, else the first unfinished one
-			if (this.step === null || this.step === undefined) {
+			// a refresh reopens the section last shown for this plan, else Overview
+			if (!this.section) {
 				let saved = null;
-				try { saved = localStorage.getItem(`xp-step:${plan}`); } catch (e) { /* storage blocked */ }
-				this.step = saved !== null && STEPS[+saved] ? +saved : Math.max(0, first_open === -1 ? LAST - 1 : first_open);
+				try { saved = localStorage.getItem(`xp-view:${plan}`); } catch (e) { /* storage blocked */ }
+				this.section = SECTIONS.some((s) => s.key === saved) ? saved : 'overview';
 			}
 			if (this.restore_course) {
 				this.restore_course = false;
-				if (this.step === 2 && !this.course) this.course = this.saved_course();
+				if (this.section === 'courses' && !this.course) this.course = this.saved_course();
 			}
 			this.render();
 		});
@@ -171,34 +223,622 @@ class ExamPlanner {
 	}
 
 	render() {
+		// keep the content area's height while the next section loads, so the page doesn't collapse and jump back
+		const held = this.$body && this.$body[0] && document.body.contains(this.$body[0]) ? this.$body[0].offsetHeight : 0;
 		this.unmount();
 		const o = this.o, p = o.plan;
-		const options = this.plans.map((x) => `<option value="${esc(x.name)}" ${x.name === p.name ? 'selected' : ''}>${esc(x.exam_name)} · ${esc(x.term || '')}</option>`).join('');
-		const term = o.term ? `${frappe.datetime.str_to_user(o.term.term_start_date)} – ${frappe.datetime.str_to_user(o.term.term_end_date)}` : __('No term');
-		const steps = STEPS.map((s, i) => {
-			// every step can be opened at any time; Done only marks the finished ones
-			const done = o.done[s.key];
-			return `<button class="xp-step ${i === this.step ? 'on' : ''}" data-i="${i}">
-				<span class="xp-step-n">${i + 1}</span><span class="xp-step-t"><b>${s.label}</b><small>${s.hint}</small></span>
-				${done ? `<span class="xp-pill ok">${__('Done')}</span>` : ''}</button>`;
-		}).join('');
-		this.$root.html(`
-			<div class="xp-head">
-				<select class="form-control xp-plan">${options}</select>
-				<div class="xp-meta"><b>${esc(p.term || '')}</b> · ${term} · <a href="/desk/exam-plan/${encodeURIComponent(p.name)}">${__('Open Exam Plan form')}</a></div>
-			</div>
-			<div class="xp-steps">${steps}</div>
-			<div class="xp-body"></div>`);
-		this.$root.find('.xp-plan').on('change', (e) => { this.step = null; this.course = null; this.open($(e.target).val()); });
-		this.$root.find('.xp-step').on('click', (e) => {
-			const i = +$(e.currentTarget).data('i');
-			this.step = i;
-			this.set_course(null);
-			this.render();
+		const options = this.plans.map((x) => `<option value="${esc(x.name)}" ${x.name === p.name ? 'selected' : ''}>${esc(x.exam_name)}${x.term ? ` · ${esc(x.term)}` : ''}</option>`).join('');
+		const sec = SECTIONS.find((s) => s.key === this.section) || SECTIONS[0];
+		this.section = sec.key;
+		this.$root.html(`<div class="xw">
+			<aside class="xw-rail">
+				<label class="xw-pick"><small>${__('Exam plan')}</small><select class="form-control xp-plan" aria-label="${__('Exam plan')}">${options}</select></label>
+				<nav class="xw-nav" aria-label="${__('Exam plan sections')}">${SECTIONS.map((s) => `<button type="button" class="xw-nav-btn" data-sec="${s.key}" ${s.key === sec.key ? 'aria-current="page"' : ''}>
+					${frappe.utils.icon(s.icon, 'sm')}<span>${s.label}</span>${this.nav_count(s.key)}</button>`).join('')}</nav>
+			</aside>
+			<div class="xw-main">${this.plan_head()}${this.access_bar()}<div class="xp-body"></div></div></div>`);
+		this.$root.find('.xp-plan').on('change', (e) => {
+			const want = $(e.target).val();
+			$(e.target).val(p.name);   // stays until any unsaved team changes are settled
+			this.leave_team(() => { this.section = null; this.course = null; this.open(want); });
 		});
+		this.$root.find('.xw-nav-btn').on('click', (e) => this.go($(e.currentTarget).data('sec')));
 		this.$body = this.$root.find('.xp-body');
-		try { localStorage.setItem(`xp-step:${p.name}`, this.step); } catch (e) { /* storage blocked */ }
-		[this.render_plan, this.render_timetable, this.render_courses, this.render_results, this.render_after][this.step].call(this);
+		this.hold_height(this.$body[0], held);
+		try { localStorage.setItem(`xp-view:${p.name}`, sec.key); } catch (e) { /* storage blocked */ }
+		if (sec.key === 'overview') this.render_overview();
+		else if (sec.key === 'board') this.render_board();
+		else if (sec.key === 'team') this.render_team();
+		else this.render_section(sec);
+	}
+
+	// Hold el at height h until its new content has arrived (no change for 250 ms), at most 3 s
+	hold_height(el, h) {
+		if (!el || !h || !window.MutationObserver) return;
+		el.style.minHeight = `${h}px`;
+		let idle = null;
+		const release = () => { clearTimeout(idle); clearTimeout(cap); mo.disconnect(); el.style.minHeight = ''; };
+		const mo = new MutationObserver(() => { clearTimeout(idle); idle = setTimeout(release, 250); });
+		const cap = setTimeout(release, 3000);
+		mo.observe(el, { childList: true, subtree: true });
+		if (el.childNodes.length) idle = setTimeout(release, 250);   // sections drawn straight away
+	}
+
+	// open a section; Students & marks can open one course
+	go(key, course) {
+		if (this.team_dirty) return this.leave_team(() => this.go(key, course));
+		this.section = key;
+		this.set_course(key === 'courses' ? course || null : null);
+		// a new section starts at its top (the rail stays in place: it is sticky)
+		const scroller = this.$root.closest('.main-section')[0] || document.scrollingElement;
+		if (scroller && scroller.scrollTop) scroller.scrollTop = 0;
+		this.render();
+	}
+
+	courses() { return (this.ws && this.ws.courses) || []; }
+
+	nav_count(key) {
+		const cs = this.courses();
+		const n = (f) => cs.filter(f).length;
+		const badge = (v, cls, title) => (v ? `<span class="xw-ct ${cls || ''}" title="${esc(title)}">${v}</span>` : '');
+		if (key === 'board') return badge(n((c) => c.next.kind === 'action'), 'hot', __('Courses that need action')) || badge(cs.length, '', __('Courses'));
+		if (key === 'plan') return badge(n((c) => c.status === 'Setup'), 'hot', __('Courses without schemas'));
+		if (key === 'timetable') return badge(n((c) => c.status === 'Mapped'), 'hot', __('Courses not in the timetable'));
+		if (key === 'courses') return badge(n((c) => c.status === 'Marking'), '', __('Courses in marking'));
+		if (key === 'results') return badge(n((c) => c.next.kind === 'ready' && c.status === 'Locked'), '', __('Ready to generate or publish'));
+		if (key === 'team') return badge(((this.ws && this.ws.team) || []).length, '', __('People in the team'));
+		return '';
+	}
+
+	// One plain line about the plan: name, exam period, size, timetable and how many courses are finished
+	plan_head() {
+		const o = this.o, p = o.plan, ws = this.ws, cs = this.courses(), N = cs.length;
+		const day = (d) => (d ? moment(d).format('D MMM YYYY') : '');
+		const period = o.term ? `${day(o.term.term_start_date)} – ${day(o.term.term_end_date)}` : __('No academic term');
+		const finished = cs.filter((c) => c.status === 'Locked' || c.status === 'Published').length;
+		const pct = N ? Math.round(finished / N * 100) : 0;
+		const fact = (icon, text, title) => `<span class="xw-fact" ${title ? `title="${esc(title)}"` : ''}>${frappe.utils.icon(icon, 'xs')}${text}</span>`;
+		const term_note = p.term && !(p.exam_name || '').includes(p.term) ? fact('book-open', esc(p.term), __('Academic term')) : '';
+		return `<header class="xw-head">
+			<div class="xw-title">
+				<h2>${esc(p.exam_name || p.name)}${p.status && p.status !== 'Active' ? ` <span class="xw-pill t-gray">${esc(__(p.status))}</span>` : ''}</h2>
+				<div class="xw-facts">
+					${term_note}
+					${fact('calendar', esc(period), __('Academic term dates'))}
+					${fact('book', __('{0} courses', [N]))}
+					${fact('users', __('{0} students', [o.counts.students]))}
+					<span class="xw-badge ${ws.timetable_published ? 'on' : ''}">${ws.timetable_published ? __('Timetable published') : __('Timetable not published')}</span>
+				</div>
+			</div>
+			<div class="xw-head-side">
+				${N ? `<div class="xw-done" title="${esc(__('A course is finished when its marks are locked.'))}">
+					<span><b>${finished}</b> ${__('of {0} courses finished', [N])}</span>
+					<span class="xw-done-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${finished}"><i style="width:${pct}%"></i></span></div>` : ''}
+				<a class="btn btn-default btn-sm" href="/desk/exam-plan/${encodeURIComponent(p.name)}">${__('Exam Plan form')}</a>
+			</div>
+		</header>`;
+	}
+
+	// ── Team ─────────────────────────────────────────────────────────────
+	// Who works on the plan (Members) and every change to that list (Change log).
+	render_team() {
+		const ws = this.ws, a = ws.access || {}, n = (ws.team || []).length;
+		const tab = this.team_tab === 'log' ? 'log' : 'members';
+		this.$body.html(`<div class="xp-card xw-teamsec">
+			<div class="xw-teamsec-h">
+				<div><h4>${__('Team')}</h4><p>${a.restricted
+					? (n ? __('Only these people, System Managers and the roles in Examination Settings › Exam Planner Access can open this plan.') : __('No team yet: only plan admins can open this plan.'))
+					: __('Exam Planner Access is off in Examination Settings, so everyone with Exam Planner access can open every plan. The team applies when it is switched on.')}</p></div>
+				${a.can_edit_team ? '' : `<span class="xw-pill t-gray">${__('View only')}</span>`}
+			</div>
+			<div class="xp-rtabs" role="tablist">
+				<button type="button" role="tab" class="xp-rtab ${tab === 'members' ? 'on' : ''}" data-tab="members" aria-selected="${tab === 'members'}">${__('Members')} <span class="xw-ct">${n}</span></button>
+				<button type="button" role="tab" class="xp-rtab ${tab === 'log' ? 'on' : ''}" data-tab="log" aria-selected="${tab === 'log'}">${__('Change log')}</button>
+			</div>
+			<div class="xw-teampane"></div></div>`);
+		this.$body.find('.xw-teamsec .xp-rtab').on('click', (e) => {
+			const want = $(e.currentTarget).data('tab');
+			if (want === tab) return;
+			this.leave_team(() => { this.team_tab = want; this.render_team(); });
+		});
+		const $pane = this.$body.find('.xw-teampane');
+		if (tab === 'log') this.team_log($pane); else this.team_members($pane);
+	}
+
+	// run next, asking first when the team has unsaved changes
+	leave_team(next) {
+		if (!this.team_dirty) return next();
+		frappe.confirm(__('You have unsaved changes to the team. Leave without saving them?'), () => { this.team_dirty = false; next(); });
+	}
+
+	// Members: Read & write or Read only, for every programme or selected ones.
+	// People are added several at a time; selected members can be changed or removed together.
+	team_members($b) {
+		const ws = this.ws, a = ws.access || {}, me = frappe.session.user, edit = !!a.can_edit_team;
+		const options = ws.programme_options || [];
+		const RW = 'Read & write', RO = 'Read only';
+		const rows = (ws.team || []).map((t) => ({ user: t.user, full_name: t.full_name, access: t.access || RW,
+			programmes: [...(t.programmes || [])], some: (t.programmes || []).length > 0 }));
+		// people waiting to be added, and the access they will get
+		const add = { picks: [], access: RW, some: false, programmes: [] };
+		// selected members and the programmes to give them
+		const bulk = { sel: new Set(), some: false, programmes: [] };
+		const snapshot = () => JSON.stringify(rows.map((r) => [r.user, r.access, r.some, r.some ? [...r.programmes].sort() : []]));
+		const initial = snapshot();
+		this.team_dirty = false;
+		$b.addClass('xw-tm').html(`${edit ? `<section class="xw-tm-add">
+				<div class="xw-tm-addbar">
+					<input type="text" class="form-control input-sm xw-tm-q" placeholder="${__('Search people to add, tick as many as you need')}" aria-label="${__('Search people')}" autocomplete="off">
+					<div class="xw-tm-addset"></div>
+				</div>
+				<div class="xw-tm-res" role="listbox" aria-multiselectable="true"></div>
+				<div class="xw-tm-picks"></div>
+				<div class="xw-tm-addprogs"></div></section>` : ''}
+			<div class="xw-tm-bulk"></div>
+			<div class="xw-tm-wrap"><table class="xw-tm-table"><thead></thead><tbody></tbody></table></div>
+			<p class="xw-tm-help"><b>${__('Read only')}</b> ${__('can look but not change anything.')}
+				<b>${__('Selected programmes')}</b> ${__('limits a person to the courses of those programmes; results, re-exams and the timetable stay with people who have every programme.')}</p>
+			<div class="xw-tm-err text-danger"></div>
+			${edit ? `<div class="xw-tm-foot"><span class="xw-tm-state"></span>
+				<button type="button" class="btn btn-default btn-sm xw-tm-discard">${__('Discard')}</button>
+				<button type="button" class="btn btn-primary btn-sm xw-tm-save">${__('Save team')}</button></div>` : ''}`);
+		const $thead = $b.find('.xw-tm-table thead'), $tbody = $b.find('.xw-tm-table tbody'), $err = $b.find('.xw-tm-err'), $res = $b.find('.xw-tm-res').hide();
+
+		// unsaved changes: the footer says so, and leaving the section asks first
+		const mark = () => {
+			if (!edit) return;
+			this.team_dirty = !!add.picks.length || snapshot() !== initial;
+			$b.find('.xw-tm-foot').toggleClass('dirty', this.team_dirty);
+			$b.find('.xw-tm-state').text(this.team_dirty ? __('Unsaved changes') : __('No changes'));
+			$b.find('.xw-tm-save, .xw-tm-discard').prop('disabled', !this.team_dirty);
+		};
+
+		// the same two controls everywhere: access, then all / selected programmes (+ the programme ticks)
+		const select = (scope, key, value, items, label) => `<select class="form-control input-xs xw-tm-sel" data-scope="${scope}" data-key="${key}" aria-label="${label}">
+			${items.map(([v, l]) => `<option value="${esc(v)}" ${value === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+		const ACCESS = [[RW, __('Read & write')], [RO, __('Read only')]];
+		const SOME = [['0', __('All programmes')], ['1', __('Selected programmes')]];
+		const access_sel = (scope, v) => select(scope, 'access', v, ACCESS, __('Access'));
+		const some_sel = (scope, v) => select(scope, 'some', v ? '1' : '0', SOME, __('Programmes'));
+		const prog_ticks = (scope, picked, extra) => {
+			const opts = [...new Set([...options, ...(extra || [])])];
+			if (!opts.length) return `<div class="xw-tm-progs"><span class="text-muted">${__('No programmes have Classes in this term yet.')}</span></div>`;
+			return `<div class="xw-tm-progs">${opts.map((pr) => `<label class="xw-tm-prog"><input type="checkbox" data-scope="${scope}" data-prog="${esc(pr)}" ${picked.includes(pr) ? 'checked' : ''}><span>${esc(pr)}</span></label>`).join('')}
+				${opts.length > 1 ? `<span class="xw-tm-progact"><button type="button" class="btn btn-link btn-xs" data-scope="${scope}" data-allprogs="1">${__('Tick all')}</button><button type="button" class="btn btn-link btn-xs" data-scope="${scope}" data-allprogs="0">${__('Clear')}</button></span>` : ''}</div>`;
+		};
+		const tags = (progs) => progs.map((p) => `<span class="xw-tm-ptag">${esc(p)}</span>`).join('');
+		const scope_of = (scope) => (scope === 'add' ? add : scope === 'bulk' ? bulk : rows[+scope]);
+		const ticked = () => rows.filter((r) => bulk.sel.has(r.user));
+
+		const draw_add = () => {
+			if (!edit) return;
+			$b.find('.xw-tm-picks').html(add.picks.map((p) => `<span class="xw-chip">${esc(p.full_name)}
+				<button type="button" class="xw-chip-x" data-unpick="${esc(p.user)}" aria-label="${__('Remove {0}', [esc(p.full_name)])}">×</button></span>`).join('')).toggle(!!add.picks.length);
+			$b.find('.xw-tm-addset').html(`${access_sel('add', add.access)}${some_sel('add', add.some)}
+				<button type="button" class="btn btn-primary btn-sm xw-tm-addbtn" ${add.picks.length ? '' : 'disabled'}>${add.picks.length ? __('Add {0}', [add.picks.length]) : __('Add')}</button>`);
+			$b.find('.xw-tm-addprogs').html(add.some ? prog_ticks('add', add.programmes) : '');
+			mark();
+		};
+		const draw_bulk = () => {
+			const n = ticked().length;
+			$b.find('.xw-tm-bulk').html(edit && n ? `<div class="xw-tm-bulkbar"><b>${__('{0} selected', [n])}</b>
+					${select('bulk', 'access', '', [['', __('Set access…')], ...ACCESS], __('Set access for the selected people'))}
+					${select('bulk', 'some', bulk.some ? '1' : '', [['', __('Set programmes…')], ...SOME], __('Set programmes for the selected people'))}
+					<button type="button" class="btn btn-default btn-xs xw-tm-bulkdel">${__('Remove {0}', [n])}</button>
+					<button type="button" class="btn btn-link btn-xs xw-tm-unsel">${__('Clear selection')}</button></div>
+				${bulk.some ? `<div class="xw-tm-bulkprogs">${prog_ticks('bulk', bulk.programmes)}
+					<button type="button" class="btn btn-primary btn-xs xw-tm-bulkapply" ${bulk.programmes.length ? '' : 'disabled'}>${__('Give these programmes to {0}', [n])}</button></div>` : ''}` : '');
+		};
+		const draw = () => {
+			const n = ticked().length;
+			$thead.html(`<tr>${edit ? `<th class="xw-tm-c"><input type="checkbox" class="xw-tm-selall" ${n && n === rows.length ? 'checked' : ''} ${rows.length ? '' : 'disabled'} aria-label="${__('Select everyone')}"></th>` : ''}
+				<th>${__('Person')} <span class="xw-ct">${rows.length}</span></th><th>${__('Access')}</th><th>${__('Programmes')}</th>${edit ? '<th class="xw-tm-c"></th>' : ''}</tr>`);
+			$tbody.html(rows.length ? rows.map((r, i) => `<tr class="${r.user === me ? 'me' : ''} ${bulk.sel.has(r.user) ? 'sel' : ''}">
+				${edit ? `<td class="xw-tm-c tick"><input type="checkbox" class="xw-tm-tick" data-user="${esc(r.user)}" ${bulk.sel.has(r.user) ? 'checked' : ''} aria-label="${__('Select {0}', [esc(r.full_name || r.user)])}"></td>` : ''}
+				<td class="who"><div class="xw-tm-who">${frappe.avatar(r.user, 'avatar-small')}<span><b>${esc(r.full_name || r.user)}${r.user === me ? ` <em>${__('you')}</em>` : ''}</b><small>${esc(r.user)}</small></span></div></td>
+				<td class="acc">${edit ? access_sel(i, r.access) : `<span class="xw-tm-acc ${r.access === RO ? 'ro' : ''}">${__(r.access)}</span>`}</td>
+				<td class="prog">${edit ? some_sel(i, r.some) + (!r.some ? '' : r.open ? prog_ticks(i, r.programmes, r.programmes)
+					: `<div class="xw-tm-psum">${r.programmes.length ? tags(r.programmes) : `<span class="text-danger">${__('None ticked')}</span>`}
+						<button type="button" class="btn btn-link btn-xs xw-tm-pedit" data-i="${i}">${__('Change')}</button></div>`)
+					: r.some ? tags(r.programmes) : `<span class="text-muted">${__('All programmes')}</span>`}</td>
+				${edit ? `<td class="xw-tm-c x"><button type="button" class="btn btn-xs btn-default xw-tm-remove" data-i="${i}" aria-label="${__('Remove {0}', [esc(r.full_name || r.user)])}" title="${__('Remove from team')}">${frappe.utils.icon('x', 'xs')}</button></td>` : ''}</tr>`).join('')
+				: `<tr><td colspan="${edit ? 5 : 3}"><div class="xw-empty"><b>${__('No one in the team yet')}</b><span>${__('Add the people who work on this plan.')}</span></div></td></tr>`);
+			draw_bulk();
+			draw_add();
+			$err.text('');
+		};
+		draw();
+		if (!edit) return;
+
+		// people search: tick several; the list stays open while picking
+		let req = 0, results = [];
+		const draw_results = () => {
+			$res.html(results.length ? results.map((u) => {
+				const on = add.picks.some((p) => p.user === u.name);
+				return `<label class="xw-tm-opt"><input type="checkbox" data-pick="${esc(u.name)}" data-name="${esc(u.full_name || u.name)}" ${on ? 'checked' : ''}>
+					<span><b>${esc(u.full_name || u.name)}</b><small>${esc(u.name)}</small></span></label>`;
+			}).join('') : `<span class="text-muted">${__('No one found')}</span>`).show();
+		};
+		const search = frappe.utils.debounce(() => {
+			const my = ++req, txt = $b.find('.xw-tm-q').val().trim();
+			frappe.call({ method: API + 'search_users', type: 'GET', args: { exam_plan: this.plan, txt } }).then((r) => {
+				if (my !== req) return;   // an older answer
+				results = (r.message || []).filter((u) => !rows.some((x) => x.user === u.name));
+				draw_results();
+			});
+		}, 250);
+		$b.on('input focus', '.xw-tm-q', search);
+		$res.on('mousedown', (e) => e.preventDefault());   // keep focus in the search box while ticking
+		$res.on('click', 'label', (e) => {
+			e.preventDefault();
+			const $c = $(e.currentTarget).find('input'), user = $c.attr('data-pick');
+			if (add.picks.some((p) => p.user === user)) add.picks = add.picks.filter((p) => p.user !== user);
+			else add.picks.push({ user, full_name: $c.attr('data-name') });
+			draw_results();
+			draw_add();
+		});
+		$b.on('blur', '.xw-tm-q', () => setTimeout(() => $res.hide(), 150));
+		$b.on('keydown', '.xw-tm-q', (e) => { if (e.key === 'Escape') { e.stopPropagation(); $res.hide(); } });
+		$b.on('click', '[data-unpick]', (e) => { const u = $(e.currentTarget).attr('data-unpick'); add.picks = add.picks.filter((p) => p.user !== u); draw_add(); });
+		$b.on('click', '.xw-tm-addbtn', () => {
+			if (!add.picks.length) return;
+			if (add.some && !add.programmes.length) { $err.text(__('Tick at least one programme for the people you are adding, or choose All programmes.')); return; }
+			add.picks.forEach((p) => {
+				if (!rows.some((r) => r.user === p.user)) rows.push({ user: p.user, full_name: p.full_name, access: add.access, programmes: add.some ? [...add.programmes] : [], some: add.some });
+			});
+			add.picks = [];
+			results = [];
+			$b.find('.xw-tm-q').val('');
+			$res.hide();
+			draw();
+		});
+
+		// access / all-or-selected, for one member ("0", "1", ...), the people being added ("add") or the selected ones ("bulk")
+		$b.on('change', 'select[data-key]', (e) => {
+			const scope = $(e.currentTarget).attr('data-scope'), key = $(e.currentTarget).attr('data-key'), val = e.currentTarget.value;
+			if (scope === 'bulk') {
+				if (!val) return;
+				if (key === 'access') ticked().forEach((r) => { r.access = val; });
+				else if (val === '0') { ticked().forEach((r) => { r.some = false; r.programmes = []; }); bulk.some = false; }
+				else bulk.some = true;   // pick the programmes, then apply
+				draw();
+				return;
+			}
+			const t = scope_of(scope);
+			if (key === 'access') t.access = val;
+			else { t.some = val === '1'; t.open = t.some; if (!t.some) t.programmes = []; }
+			if (scope === 'add') draw_add(); else draw();
+		});
+		$b.on('change', 'input[data-prog]', (e) => {
+			const t = scope_of($(e.currentTarget).attr('data-scope')), pr = $(e.currentTarget).attr('data-prog');
+			t.programmes = e.currentTarget.checked ? [...new Set([...t.programmes, pr])] : t.programmes.filter((x) => x !== pr);
+			$err.text('');
+			if ($(e.currentTarget).attr('data-scope') === 'bulk') draw_bulk();
+			mark();
+		});
+		$b.on('click', '[data-allprogs]', (e) => {
+			const scope = $(e.currentTarget).attr('data-scope'), t = scope_of(scope);
+			t.programmes = $(e.currentTarget).attr('data-allprogs') === '1' ? [...new Set([...options, ...t.programmes])] : [];
+			if (scope === 'add') draw_add(); else if (scope === 'bulk') draw_bulk(); else draw();
+		});
+		$b.on('change', '.xw-tm-tick', (e) => {
+			const u = $(e.currentTarget).attr('data-user');
+			if (e.currentTarget.checked) bulk.sel.add(u); else bulk.sel.delete(u);
+			draw();
+		});
+		$b.on('change', '.xw-tm-selall', (e) => {
+			bulk.sel = new Set(e.currentTarget.checked ? rows.map((r) => r.user) : []);
+			draw();
+		});
+		$b.on('click', '.xw-tm-unsel', () => { bulk.sel.clear(); bulk.some = false; bulk.programmes = []; draw(); });
+		$b.on('click', '.xw-tm-bulkapply', () => {
+			if (!bulk.programmes.length) return;
+			ticked().forEach((r) => { r.some = true; r.programmes = [...bulk.programmes]; });
+			bulk.some = false;
+			bulk.programmes = [];
+			draw();
+		});
+		$b.on('click', '.xw-tm-bulkdel', () => {
+			for (let i = rows.length - 1; i >= 0; i--) if (bulk.sel.has(rows[i].user)) rows.splice(i, 1);
+			bulk.sel.clear();
+			bulk.some = false;
+			draw();
+		});
+		$b.on('click', '.xw-tm-pedit', (e) => { rows[+$(e.currentTarget).data('i')].open = true; draw(); });
+		$b.on('click', '.xw-tm-remove', (e) => { const r = rows.splice(+$(e.currentTarget).data('i'), 1)[0]; if (r) bulk.sel.delete(r.user); draw(); });
+		$b.on('click', '.xw-tm-discard', () => { this.team_dirty = false; this.render_team(); });
+
+		$b.on('click', '.xw-tm-save', () => {
+			if (add.picks.length) { $err.text(__('{0} picked but not added yet: click Add, or remove them.', [add.picks.map((p) => p.full_name).join(', ')])); return; }
+			const bad = rows.find((r) => r.some && !r.programmes.length);
+			if (bad) { $err.text(__('Tick at least one programme for {0}, or choose All programmes.', [bad.full_name || bad.user])); return; }
+			const members = rows.map((r) => ({ user: r.user, access: r.access, programmes: r.some ? r.programmes : [] }));
+			const mine = members.find((m) => m.user === me);
+			// a non-admin who drops out, or limits themselves, can no longer see or manage the plan the same way
+			const losing = a.restricted && !a.plan_admin && (!mine ? 'out' : (mine.access === RO || mine.programmes.length) ? 'limit' : '');
+			const save = () => frappe.call({ method: API + 'save_team', args: { exam_plan: this.plan, members: JSON.stringify(members) }, freeze: true })
+				.then(() => {
+					this.team_dirty = false;
+					frappe.show_alert({ message: __('Team saved'), indicator: 'green' });
+					if (losing === 'out') {
+						try { localStorage.removeItem('xp-last-plan'); } catch (err) { /* storage blocked */ }
+						this.plan = null;
+						this.section = null;
+						this.load_plans().then(() => (this.plans.length ? this.open(this.plans[0].name) : this.render_empty()));
+					} else this.refresh();
+				});
+			if (losing === 'out') frappe.confirm(__('You are not in this list, so you will no longer see this plan. Save anyway?'), save);
+			else if (losing === 'limit') frappe.confirm(__('You are giving yourself limited access, so you will no longer be able to change this team. Save anyway?'), save);
+			else save();
+		});
+	}
+
+	// Change log: who added, removed or changed whom, newest first (from the Exam Plan's version history)
+	team_log($p) {
+		const RO = 'Read only';
+		let entries = [], created = null, more = false, next = 0, kind = 'all', loading = false;
+		const what = (access, progs) => `${access === RO ? __('Read only') : __('Read & write')} · ${progs && progs.length ? progs.map(esc).join(', ') : __('All programmes')}`;
+		const KIND = { added: __('Added'), changed: __('Changed'), removed: __('Removed') };
+		const line = (c) => {
+			let detail = `<span class="xw-log-what">${what(c.access, c.programmes)}</span>`;
+			if (c.kind === 'changed') {
+				const parts = [];
+				if (c.old_access !== c.access) parts.push(`${__('Access')}: <s>${__(c.old_access)}</s> → <b>${__(c.access)}</b>`);
+				const before = (c.old_programmes || []).join(', '), after = (c.programmes || []).join(', ');
+				if (before !== after) parts.push(`${__('Programmes')}: <s>${esc(before) || __('All programmes')}</s> → <b>${esc(after) || __('All programmes')}</b>`);
+				detail = `<span class="xw-log-what">${parts.join('<br>')}</span>`;
+			}
+			return `<li class="k-${c.kind}"><span class="xw-log-tag k-${c.kind}">${KIND[c.kind]}</span>
+				<span class="xw-log-who"><b>${esc(c.full_name || c.user)}</b><small>${esc(c.user)}</small></span>${detail}</li>`;
+		};
+		const day = (d) => {
+			const m = moment(d);
+			if (m.isSame(moment(), 'day')) return __('Today');
+			if (m.isSame(moment().subtract(1, 'day'), 'day')) return __('Yesterday');
+			return m.format('D MMM YYYY');
+		};
+		const draw = () => {
+			const counts = { all: 0, added: 0, changed: 0, removed: 0 };
+			entries.forEach((e) => e.changes.forEach((c) => { counts.all++; counts[c.kind]++; }));
+			const shown = entries.map((e) => Object.assign({}, e, { changes: e.changes.filter((c) => kind === 'all' || c.kind === kind) })).filter((e) => e.changes.length);
+			let last = '', html = '';
+			shown.forEach((e) => {
+				const d = day(e.on);
+				if (d !== last) { html += `<li class="xw-log-day">${d}</li>`; last = d; }
+				html += `<li class="xw-log-item">
+					<div class="xw-log-head">${frappe.avatar(e.by, 'avatar-small')}<span class="xw-log-text"><b>${esc(e.by_name)}</b> ${__('changed the team')}</span>
+						<time datetime="${esc(e.on)}" title="${esc(moment(e.on).format('D MMM YYYY, h:mm a'))}">${moment(e.on).format('h:mm a')}</time></div>
+					<ul class="xw-log-lines">${e.changes.map(line).join('')}</ul></li>`;
+			});
+			if (created && kind === 'all' && !more) {
+				if (day(created.on) !== last) html += `<li class="xw-log-day">${day(created.on)}</li>`;
+				html += `<li class="xw-log-item xw-log-created">
+					<div class="xw-log-head">${frappe.avatar(created.by, 'avatar-small')}<span class="xw-log-text"><b>${esc(created.by_name)}</b> ${__('created the plan')}</span>
+						<time datetime="${esc(created.on)}" title="${esc(moment(created.on).format('D MMM YYYY, h:mm a'))}">${moment(created.on).format('h:mm a')}</time></div></li>`;
+			}
+			const chip = (k, label) => `<button type="button" class="xw-log-f ${kind === k ? 'on' : ''}" data-kind="${k}">${label} <span class="xw-ct">${counts[k]}</span></button>`;
+			$p.html(`<div class="xw-log">
+				<div class="xw-log-bar">${chip('all', __('All'))}${chip('added', __('Added'))}${chip('changed', __('Changed'))}${chip('removed', __('Removed'))}</div>
+				${html ? `<ol class="xw-log-list">${html}</ol>` : `<div class="xw-empty"><b>${counts.all ? __('No changes of this kind') : __('No team changes recorded yet')}</b>
+					<span>${counts.all ? __('Choose another filter.') : __('Every change to the team is listed here from now on: who made it, when, and what changed.')}</span></div>`}
+				${more ? `<button type="button" class="btn btn-default btn-sm xw-log-more" ${loading ? 'disabled' : ''}>${loading ? __('Loading…') : __('Show older changes')}</button>` : ''}
+			</div>`);
+			$p.find('.xw-log-f').on('click', (e) => { kind = $(e.currentTarget).data('kind'); draw(); });
+			$p.find('.xw-log-more').on('click', load);
+		};
+		const load = () => {
+			loading = true;
+			if (entries.length) draw(); else $p.html(`<div class="xw-empty"><span>${__('Loading…')}</span></div>`);
+			return get('get_team_log', { exam_plan: this.plan, start: next }).then((r) => {
+				if (!document.body.contains($p[0])) return;   // left the section meanwhile
+				entries = entries.concat(r.entries || []);
+				created = r.created || created;
+				more = !!r.has_more;
+				next = r.next_start;
+				loading = false;
+				draw();
+			});
+		};
+		load();
+	}
+
+	// One line under the header when the signed-in person has limited access
+	access_bar() {
+		const a = this.ws.access || {};
+		if (a.write && a.all_programmes) return '';
+		const parts = [];
+		if (!a.write) parts.push(__('You have <b>read-only</b> access to this plan: you can look at everything you can open, but changes are not saved.'));
+		if (!a.all_programmes) parts.push(__('You work on the courses of <b>{0}</b>. Results, re-exams and timetable changes are handled by people with every programme.', [esc((a.programmes || []).join(', '))]));
+		return `<div class="xw-access">${frappe.utils.icon('lock', 'sm')}<span>${parts.join(' ')}</span></div>`;
+	}
+
+	// Sections that need more access than the person has
+	render_section(sec) {
+		const a = this.ws.access || {};
+		if ((sec.key === 'results' || sec.key === 'after') && !a.all_programmes) {
+			this.$body.html(`<div class="xp-card"><div class="xw-empty"><b>${sec.key === 'results' ? __('Results cover the whole plan') : __('Re-exams cover the whole plan')}</b>
+				<span>${__('Your access is limited to {0}, so this section is with the people who have every programme.', [esc((a.programmes || []).join(', '))])}</span></div></div>`);
+			return;
+		}
+		if (sec.key === 'timetable' && !(a.write && a.all_programmes)) return this.render_timetable_view();
+		if (sec.key === 'plan' && !a.write) return this.render_plan_view();
+		this[sec.render]();
+	}
+
+	// Schemas, read only
+	render_plan_view() {
+		call('get_mapping', { exam_plan: this.plan }).then((m) => {
+			const rows = m.courses || [];
+			this.$body.html(`${this.card(__('Schemas'), __('The Evaluation and Grading Schema of each course.'), '')}`);
+			this.$body.find('.xp-card-body').html(rows.length ? `<div class="xp-table"><table class="table table-sm xw-table"><thead><tr>
+				<th>${__('Course')}</th><th>${__('Evaluation Schema')}</th><th>${__('Grading Schema')}</th></tr></thead><tbody>
+				${rows.map((c) => `<tr><td><b>${esc(c.course_name || c.course)}</b><small>${esc(c.course_code || c.course)}</small></td>
+					<td>${c.source === 'saved' ? esc(c.evaluation_schema) : `<span class="text-muted">${__('Not set')}</span>`}</td>
+					<td>${c.source === 'saved' ? esc(c.grade_schema) : `<span class="text-muted">${__('Not set')}</span>`}</td></tr>`).join('')}
+				</tbody></table></div>` : `<div class="xw-empty"><b>${__('No courses')}</b></div>`);
+		});
+	}
+
+	// Exam timetable, read only (only the person's courses when limited to some programmes)
+	render_timetable_view() {
+		call('get_timetable', { exam_plan: this.plan }).then((t) => {
+			const day = (d) => (d ? moment(d).format('ddd D MMM YYYY') : '');
+			const rows = (t.rows || []).filter((r) => r.course || r.paper)
+				.sort((x, y) => `${x.exam_date || '9'}${x.start_time}`.localeCompare(`${y.exam_date || '9'}${y.start_time}`));
+			this.$body.html(this.card(__('Exam timetable'), t.published ? __('Published to students.') : __('Not published to students yet.'), ''));
+			this.$body.find('.xp-card-body').html(rows.length ? `<div class="xp-table"><table class="table table-sm xw-table"><thead><tr>
+				<th>${__('Date')}</th><th>${__('Time')}</th><th>${__('Course')}</th><th>${__('Room')}</th><th>${__('Invigilator')}</th><th class="num">${__('Students')}</th></tr></thead><tbody>
+				${rows.map((r) => `<tr><td>${r.exam_date ? esc(day(r.exam_date)) : `<span class="text-muted">${__('No date yet')}</span>`}<small>${esc(r.session || '')}</small></td>
+					<td>${r.start_time ? `${esc(r.start_time)} – ${esc(r.end_time)}` : '—'}</td>
+					<td><b>${esc(r.course_name || r.paper || r.course)}</b><small>${esc(r.course || '')}</small></td>
+					<td>${esc(r.venue || r.hall || '—')}</td><td>${esc(r.invigilator_name || '—')}</td><td class="num">${r.students || 0}</td></tr>`).join('')}
+				</tbody></table></div>` : `<div class="xw-empty"><b>${__('No exam lines yet')}</b><span>${__('The exam office builds the timetable.')}</span></div>`);
+		});
+	}
+
+	// ── Overview ─────────────────────────────────────────────────────────
+	render_overview() {
+		const cs = this.courses(), o = this.o, ws = this.ws, N = cs.length;
+		if (!N) {
+			this.$body.html(`<div class="xp-card"><div class="xw-empty"><b>${__('No courses in this plan yet')}</b>
+				<span>${o.plan.term ? __('Courses come from the Classes of {0}. Create the Classes, then map their schemas.', [esc(o.plan.term)]) : __('Set the Academic Term on the Exam Plan first.')}</span>
+				<button class="btn btn-primary btn-sm xw-go" data-sec="plan">${__('Open Schemas')}</button></div></div>`);
+			this.$body.find('.xw-go').on('click', (e) => this.go($(e.currentTarget).data('sec')));
+			return;
+		}
+		const stu = cs.reduce((a, c) => a + c.marks.students, 0), entered = cs.reduce((a, c) => a + Math.min(c.marks.entered, c.marks.students), 0);
+		const locked = cs.filter((c) => c.status === 'Locked' || c.status === 'Published').length;
+		const act = cs.filter((c) => c.next.kind === 'action').length;
+		const stat = (sec, label, value, sub, cls) => `<button type="button" class="xw-stat" data-sec="${sec}"><span class="l">${label}</span><span class="v ${cls || ''}">${value}</span><span class="s">${sub}</span></button>`;
+		const stats = `<div class="xw-stats">
+			${stat('board', __('Courses'), N, __('{0} need action', [act]), act ? 'bad' : '')}
+			${stat('courses', __('Students'), o.counts.students, __('{0} detained or absent', [cs.reduce((a, c) => a + c.marks.detained + c.marks.absent, 0)]))}
+			${stat('courses', __('Marks entered'), stu ? `${(entered / stu * 100).toFixed(1)}<small>%</small>` : '—', stu ? __('{0} of {1} students', [entered, stu]) : __('No students yet'))}
+			${stat('results', __('Courses locked'), `${locked}<small> / ${N}</small>`, !this.ws.access.all_programmes ? __('of your courses') : o.counts.results ? __('{0} of {1} results published', [o.counts.published, o.counts.results]) : __('Term results not generated'))}
+		</div>`;
+		const items = this.attention();
+		const att = `<section class="xw-sec"><div class="xw-sec-h"><h4>${__('Needs attention')}</h4><span>${items.length ? __('{0} items', [items.length]) : ''}</span></div>
+			${items.length ? `<ul class="xw-att">${items.map((it, i) => `<li><span class="xw-sev ${it.sev}" aria-hidden="true"></span>
+				<div><b>${esc(it.title)}</b><small>${esc(it.sub)}</small></div>
+				<button type="button" class="btn btn-default btn-sm" data-i="${i}">${esc(it.button)}</button></li>`).join('')}</ul>`
+				: `<p class="xw-quiet">${__('Nothing needs attention. Every course has what its next step needs.')}</p>`}</section>`;
+		this.$body.html(`${stats}<div class="xw-ov">${att}</div>`);
+		this.$body.find('.xw-stat').on('click', (e) => this.go($(e.currentTarget).data('sec')));
+		this.$body.find('.xw-att button').on('click', (e) => { const it = items[+$(e.currentTarget).data('i')]; it.run(); });
+	}
+
+	// What to do next, most urgent first; each item opens where it is done
+	attention() {
+		const cs = this.courses(), out = [];
+		const names = (list) => list.slice(0, 4).map((c) => c.course_name).join(', ') + (list.length > 4 ? ` ${__('and {0} more', [list.length - 4])}` : '');
+		const board = (tab) => () => { this.board = Object.assign(this.board, { tab, status: '', q: '' }); this.go('board'); };
+		const add = (sev, list, title, button, run) => { if (list.length) out.push({ sev, title, sub: names(list), button, run }); };
+		add('r', cs.filter((c) => c.status === 'Setup'), __('{0} course(s) have no Evaluation or Grading Schema', [cs.filter((c) => c.status === 'Setup').length]), __('Map schemas'), () => this.go('plan'));
+		add('r', cs.filter((c) => c.status === 'Mapped'), __('{0} course(s) are not in the exam timetable', [cs.filter((c) => c.status === 'Mapped').length]), __('Open timetable'), () => this.go('timetable'));
+		const nostu = cs.filter((c) => c.status === 'Scheduled' && !c.marks.students);
+		add('a', nostu, __('{0} course(s) have no students yet', [nostu.length]), __('Students & marks'), () => this.go('courses'));
+		const closed = cs.filter((c) => c.status === 'Scheduled' && c.marks.students);
+		add('a', closed, __('Marks entry is not open for {0} course(s)', [closed.length]), __('Students & marks'), () => this.go('courses'));
+		const late = cs.filter((c) => c.status === 'Marking' && c.next.kind === 'action');
+		add('r', late, __('The marks deadline has passed for {0} course(s)', [late.length]), __('Show courses'), board('action'));
+		const ready = cs.filter((c) => c.next.kind === 'ready' && (c.status === 'Marking' || c.status === 'Submitted'));
+		add('g', ready, __('{0} course(s) are ready to submit or lock', [ready.length]), __('Show courses'), board('ready'));
+		const gen = cs.filter((c) => c.status === 'Locked' && c.next.kind === 'ready');
+		if (gen.length) out.push({ sev: 'g', title: gen[0].next.label, sub: __('Every course is locked.'), button: __('Open results'), run: () => this.go('results') });
+		const wait = cs.filter((c) => c.status === 'Marking' && c.next.kind === 'wait');
+		add('b', wait, __('Evaluators are entering marks in {0} course(s)', [wait.length]), __('Students & marks'), () => this.go('courses'));
+		if (!this.ws.timetable_published && cs.some((c) => this.ws.statuses.indexOf(c.status) >= 2)) {
+			out.push({ sev: 'a', title: __('The exam timetable is hidden from students'), sub: __('Publish it from the Timetable section when it is final.'), button: __('Open timetable'), run: () => this.go('timetable') });
+		}
+		return out;
+	}
+
+	// ── Courses: every course, its status and next step ──────────────────
+	render_board() {
+		const cs = this.courses(), b = this.board, ws = this.ws;
+		const TABS = [
+			['all', __('All courses'), __('Every course in the plan')],
+			['action', NEXT_TEXT.action, __('Someone in the exam office has to do something')],
+			['ready', NEXT_TEXT.ready, __('The next step can be done now')],
+			['wait', NEXT_TEXT.wait, __('Waiting for evaluators or for other courses')],
+			['done', NEXT_TEXT.done, __('Results published')],
+		];
+		const programmes = [...new Set(cs.flatMap((c) => c.programmes || []))].sort();
+		if (b.programme && !programmes.includes(b.programme)) b.programme = '';
+		const shown = () => {
+			const q = (b.q || '').trim().toLowerCase();
+			return cs.filter((c) => (b.tab === 'all' || c.next.kind === b.tab)
+				&& (!b.status || c.status === b.status)
+				&& (!b.programme || (c.programmes || []).includes(b.programme))
+				&& (!q || `${c.course} ${c.course_name} ${c.course_code} ${(c.programmes || []).join(' ')}`.toLowerCase().includes(q)));
+		};
+		const filter_chip = b.status ? __('Status: {0}', [__(b.status)]) : '';
+		this.$body.html(`<div class="xp-card xw-board">
+			<div class="xp-rtabs xw-tabs" role="tablist" aria-label="${__('Show courses')}">${TABS.map(([k, l, hint]) => {
+				const n = k === 'all' ? cs.length : cs.filter((c) => c.next.kind === k).length;
+				return `<button type="button" role="tab" class="xp-rtab ${b.tab === k ? 'on' : ''}" data-tab="${k}" aria-selected="${b.tab === k}" title="${esc(hint)}">${l}<span class="xw-n k-${k} ${n ? '' : 'zero'}">${n}</span></button>`;
+			}).join('')}</div>
+			<div class="xp-bar">
+				<input type="search" class="form-control input-sm xw-q" placeholder="${__('Search course or code')}" value="${esc(b.q)}" aria-label="${__('Search courses')}">
+				<select class="form-control input-sm xw-prog" aria-label="${__('Programme')}"><option value="">${__('All programmes')}</option>
+					${programmes.map((x) => `<option ${x === b.programme ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+				${filter_chip ? `<span class="xw-chip">${esc(filter_chip)}<button type="button" class="xw-chip-x" aria-label="${__('Clear')}">×</button></span>` : ''}
+				<span class="xp-grow"></span>
+				<label class="xw-grp">${__('Group by')}<select class="form-control input-sm xw-group">
+					${[['status', __('Status')], ['programme', __('Programme')], ['none', __('None')]].map(([k, l]) => `<option value="${k}" ${b.group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+			</div>
+			<div class="xw-rows"></div></div>`);
+		const draw = () => {
+			const rows = shown();
+			const groups = new Map();
+			rows.forEach((c) => {
+				const g = b.group === 'status' ? __(c.status) : b.group === 'programme' ? ((c.programmes || []).join(' · ') || __('No programme')) : '';
+				if (!groups.has(g)) groups.set(g, []);
+				groups.get(g).push(c);
+			});
+			const keys = [...groups.keys()];
+			if (b.group === 'status') keys.sort((x, y) => ws.statuses.map((s) => __(s)).indexOf(x) - ws.statuses.map((s) => __(s)).indexOf(y));
+			else keys.sort();
+			const exam = (c) => {
+				const e = c.exam;
+				if (!e || !e.date) return `<span class="text-muted">${__('Not scheduled')}</span>`;
+				return `${frappe.datetime.str_to_user(e.date)}${e.start ? ` · ${esc(e.start)}` : ''}<small>${esc(e.rooms.join(', ') || __('No room'))}${e.complete ? '' : ` · ${__('incomplete')}`}</small>`;
+			};
+			const marks = (c) => {
+				const m = c.marks;
+				if (!m.students) return '<span class="text-muted">—</span>';
+				const pct = Math.min(100, m.entered / m.students * 100);
+				return `<div class="xw-mini"><span><i class="${pct >= 100 ? 'full' : ''}" style="width:${pct.toFixed(1)}%"></i></span><em>${m.entered}/${m.students}</em></div>`;
+			};
+			const body = keys.map((g) => `${b.group === 'none' ? '' : `<tr class="xw-grp-row"><td colspan="8">${esc(g)} <span>${groups.get(g).length}</span></td></tr>`}
+				${groups.get(g).map((c) => `<tr class="xw-row" data-course="${esc(c.course)}" tabindex="0">
+					<td><b>${esc(c.course_name)}</b><small>${esc(c.course_code || c.course)}${c.taught ? '' : ` · ${__('not taught this term')}`}</small></td>
+					<td><small class="xw-prog-cell">${esc((c.programmes || []).join(' · ') || '—')}</small></td>
+					<td class="num">${c.marks.students || c.enrolled || 0}</td>
+					<td>${c.evaluation_schema ? `${esc(c.evaluation_schema)}<small>${esc(c.grade_schema || __('No Grading Schema'))}</small>` : `<span class="text-muted">${__('Not set')}</span>`}</td>
+					<td>${exam(c)}</td>
+					<td>${marks(c)}</td>
+					<td><span class="xw-pill t-${STATUS_TONE[c.status]}">${__(c.status)}</span></td>
+					<td><span class="xw-next k-${c.next.kind}"><i aria-hidden="true"></i>${NEXT_TEXT[c.next.kind]}</span><small>${esc(c.next.label)}</small>
+						${c.next.kind === 'done' ? '' : `<button type="button" class="btn btn-default btn-xs xw-act">${GO_LABEL[c.next.go] || __('Open')} ›</button>`}</td>
+				</tr>`).join('')}`).join('');
+			this.$body.find('.xw-rows').html(rows.length
+				? `<div class="xp-table"><table class="table table-sm xw-table"><thead><tr><th>${__('Course')}</th><th>${__('Programme')}</th><th class="num">${__('Students')}</th><th>${__('Schemas')}</th><th>${__('Exam')}</th><th>${__('Marks')}</th><th>${__('Status')}</th><th>${__('Next step')}</th></tr></thead><tbody>${body}</tbody></table></div>`
+				: `<div class="xw-empty"><b>${__('No courses match')}</b><span>${__('Change the tab, search or filters.')}</span></div>`);
+		};
+		const open = (course) => {
+			const c = cs.find((x) => x.course === course);
+			if (!c) return;
+			this.go(c.next.go === 'course' ? 'courses' : (c.next.go || 'courses'), c.next.go === 'course' ? c.course : null);
+		};
+		this.$body.find('.xw-tabs .xp-rtab').on('click', (e) => { b.tab = $(e.currentTarget).data('tab'); this.render_board(); });
+		this.$body.find('.xw-q').on('input', frappe.utils.debounce((e) => { b.q = e.target.value; draw(); }, 200));
+		this.$body.find('.xw-prog').on('change', (e) => { b.programme = e.target.value; draw(); });
+		this.$body.find('.xw-group').on('change', (e) => { b.group = e.target.value; draw(); });
+		this.$body.find('.xw-chip-x').on('click', () => { b.status = ''; this.render_board(); });
+		this.$body.on('click', '.xw-row', (e) => open($(e.currentTarget).data('course')));
+		this.$body.on('keydown', '.xw-row', (e) => { if (e.key === 'Enter') open($(e.currentTarget).data('course')); });
+		draw();
 	}
 
 	card(title, sub, saves) {
@@ -283,14 +923,14 @@ class ExamPlanner {
 				${mapped.length ? `<div class="xp-cr-group"><div class="xp-cr-title"><h5>${__('Mapped')} <span class="xp-count">${mapped.length}</span></h5></div>
 					${mapped.map(mapped_row).join('')}</div>` : ''}
 				${!unmapped.length ? `<div class="xp-next"><span>✓ ${__('Every course is mapped.')}</span>
-					<button class="btn btn-primary xp-go-next">${__('Continue to step 2: Exam timetable')} →</button></div>` : ''}`
+					<button class="btn btn-primary xp-go-next">${__('Continue to the exam timetable')} →</button></div>` : ''}`
 				: `<div class="xp-guide">${__('No Classes in this term yet. Create Classes first (Programme Management).')}</div>`));
 
 			$c.find('.xp-new-es').on('click', () => this.schema_dialog('Evaluation Schema'));
 			$c.find('.xp-new-gs').on('click', () => this.schema_dialog('Grading Schema'));
 			$c.find('.xp-add-comp').on('click', () => this.masters_dialog('Exam Component'));
 			$c.find('.xp-add-atype').on('click', () => this.masters_dialog('Exam Assessment Type'));
-			$c.find('.xp-go-next').on('click', () => { this.step = 1; this.refresh(); });
+			$c.find('.xp-go-next').on('click', () => this.go('timetable'));
 			$c.on('click', '.xp-schema-link', (e) => {
 				const $b = $(e.currentTarget);
 				if (!$b.data('for')) { this.schema_view($b.data('doctype'), $b.data('name')); return; }
@@ -1414,7 +2054,7 @@ class ExamPlanner {
 						<td><small>${esc((m.evaluators || []).join(', ') || '—')}</small></td>
 						<td><span class="xp-pill ${cls}">${label}</span></td>
 						<td class="act"><button class="btn btn-default btn-sm xp-open">${__('Open')} ›</button></td></tr>`;
-				}).join('') || `<tr><td colspan="8">${__('Map courses in step 1 first.')}</td></tr>`}
+				}).join('') || `<tr><td colspan="8">${__('Map the courses in Schemas first.')}</td></tr>`}
 				</tbody></table></div>`);
 
 			const open = (course) => { this.set_course(course); this.render_course_view(); };
@@ -1424,6 +2064,9 @@ class ExamPlanner {
 			// 	frappe.msgprint(__('{0} added, {1} already in the plan.', [r.added, r.skipped]) + (r.errors.length ? '<br><br>' + r.errors.map(esc).join('<br>') : ''));
 			// 	this.refresh();
 			// }));
+			const a = this.ws.access || {};
+			if (!(a.write && a.all_programmes)) $c.find('.xp-elig, .xp-acc, .xp-bc').remove();
+			if (!a.all_programmes) $c.find('.xp-bc-dl').remove();
 			$c.find('.xp-elig').on('click', () => call('update_eligibility', { exam_plan: this.plan }).then((r) => {
 				frappe.msgprint(__('{0} detained, {1} cleared, {2} without attendance yet.', [r.detained, r.cleared, r.no_attendance_yet]));
 				this.refresh();
@@ -1792,14 +2435,183 @@ class ExamPlanner {
 			#page-examination-planner :is(.btn-primary,.er2-btn.primary,.tr-btn.primary,.pr-btn.primary,.rs-btn.primary,.rs-btn.danger){background:var(--er-brand,#920C24);border-color:var(--er-brand,#920C24);color:#fff}
 			#page-examination-planner :is(.btn-primary,.er2-btn.primary,.tr-btn.primary,.pr-btn.primary,.rs-btn.primary,.rs-btn.danger):is(:hover,:focus-visible):not(:disabled):not([disabled]){background:var(--er-brand-dark,#6E091B);border-color:var(--er-brand-dark,#6E091B);color:#fff;opacity:1}
 			#page-examination-planner :is(.btn,.er2-btn,.tr-btn,.pr-btn,.rs-btn):focus-visible{outline:none;box-shadow:0 0 0 3px var(--er-brand-soft,#F5D9DE)}
-			.xp-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-			.xp-head .xp-plan{max-width:420px;font-weight:600}
-			.xp-meta{color:var(--text-muted)}
-			.xp-steps{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:8px;overflow-x:auto}
-			.xp-step{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--border-color);background:var(--card-bg);border-radius:8px;padding:10px 12px;cursor:pointer}
-			.xp-step.on{border-color:var(--er-brand,#920C24);box-shadow:inset 0 -3px 0 var(--er-brand,#920C24)}
-			.xp-step-n{font-family:var(--er-font);font-weight:900;color:var(--er-brand,#920C24);font-size:18px;line-height:1}
-			.xp-step-t{display:flex;flex-direction:column;flex:1;min-width:0}.xp-step-t small{color:var(--text-muted);font-size:11px}
+			/* workspace: section rail + plan header (Overview, Courses and the five steps) */
+			.xw{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
+			.xw-rail{position:sticky;align-self:start;top:calc(var(--page-head-height,45px) + 8px);display:flex;flex-direction:column;gap:14px;min-width:0}
+			.xw-pick{display:flex;flex-direction:column;gap:4px;margin:0}
+			.xw-pick small{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+			.xw-pick select{font-weight:600}
+			.xw-nav{display:flex;flex-direction:column;gap:2px}
+			.xw-nav-btn{display:flex;align-items:center;gap:9px;border:0;background:none;padding:7px 9px;border-radius:7px;color:var(--text-color);text-align:left;font-weight:500;cursor:pointer;width:100%}
+			.xw-nav-btn:hover{background:var(--subtle-fg)}
+			.xw-nav-btn[aria-current="page"]{background:var(--card-bg);box-shadow:inset 3px 0 0 var(--er-brand,#920C24),0 0 0 1px var(--border-color);color:var(--text-color)}
+			.xw-nav-btn .icon{flex:none;opacity:.75}
+			.xw-nav-btn span:not(.xw-ct){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+			.xw-ct{font-size:11px;font-weight:600;color:var(--text-muted);font-variant-numeric:tabular-nums;background:var(--subtle-fg);border-radius:999px;padding:0 7px;line-height:18px}
+			.xw-ct.hot{color:var(--red-600,#c0392b);background:var(--bg-red,#fde8e8)}
+			.xw-main{min-width:0;display:flex;flex-direction:column;gap:16px}
+			.xw-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;border-bottom:1px solid var(--border-color);padding-bottom:14px}
+			.xw-title{min-width:0}
+			.xw-title h2{font-family:var(--er-font);font-size:20px;margin:0 0 6px;line-height:1.3;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+			.xw-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:12.5px;color:var(--text-muted)}
+			.xw-fact{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+			.xw-fact .icon{opacity:.7}
+			.xw-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:1px 9px;border-radius:999px;background:var(--subtle-fg);color:var(--text-muted);white-space:nowrap}
+			.xw-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7}
+			.xw-badge.on{background:var(--bg-green,#e5f4ea);color:var(--text-on-green,#1d6b3a)}
+			.xw-head-side{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+			.xw-done{display:flex;flex-direction:column;gap:5px;min-width:180px;font-size:12.5px;color:var(--text-muted)}
+			.xw-done b{color:var(--text-color);font-variant-numeric:tabular-nums}
+			.xw-done-bar{display:block;height:6px;border-radius:3px;background:var(--subtle-fg);overflow:hidden}
+			.xw-done-bar i{display:block;height:100%;background:var(--green-500,#22c55e);border-radius:3px}
+			.xw-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--border-color);border-bottom:1px solid var(--border-color)}
+			.xw-stat{display:flex;flex-direction:column;gap:1px;border:0;background:none;text-align:left;padding:12px 14px;cursor:pointer;min-width:0}
+			.xw-stat+.xw-stat{border-left:1px solid var(--border-color)}
+			.xw-stat:hover{background:var(--subtle-fg)}
+			.xw-stat .l{font-size:12px;color:var(--text-muted)}
+			.xw-stat .v{font-size:22px;font-weight:700;color:var(--text-color);font-variant-numeric:tabular-nums;line-height:1.25}
+			.xw-stat .v small{font-size:12.5px;font-weight:500;color:var(--text-muted)}
+			.xw-stat .v.bad{color:var(--red-600,#c0392b)}
+			.xw-stat .s{font-size:12px;color:var(--text-muted)}
+			.xw-ov>*{min-width:0}
+			.xw-sec{display:flex;flex-direction:column;gap:8px}
+			.xw-sec-h{display:flex;align-items:baseline;gap:8px;border-bottom:1px solid var(--border-color);padding-bottom:6px}
+			.xw-sec-h h4{margin:0;font-size:13.5px;font-weight:700}.xw-sec-h span{font-size:12px;color:var(--text-muted)}
+			.xw-att{list-style:none;margin:0;padding:0}
+			.xw-att li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--border-color)}
+			.xw-att li:last-child{border-bottom:0}
+			.xw-att b{display:block;font-weight:600;color:var(--text-color)}
+			.xw-att small{display:block;color:var(--text-muted);font-size:12px;margin-top:1px}
+			.xw-sev{width:9px;height:9px;border-radius:50%;margin-top:6px}
+			.xw-sev.r{background:var(--red-500,#ef4444)}.xw-sev.a{background:var(--orange-500,#f59e0b)}.xw-sev.g{background:var(--green-500,#22c55e)}.xw-sev.b{background:var(--blue-500,#3b82f6)}
+			.xw-quiet{margin:0;color:var(--text-muted)}
+			.t-gray{background:var(--gray-400,#9ca3af)}.s-Setup.t-gray{background:var(--gray-300,#d1d5db)}
+			.t-blue{background:var(--blue-500,#3b82f6)}.s-Scheduled.t-blue{background:var(--blue-300,#93c5fd)}
+			.t-violet{background:var(--purple-500,#8b5cf6)}
+			.t-green{background:var(--green-500,#22c55e)}.s-Published.t-green{background:var(--green-700,#15803d)}
+			.xw-pill{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;background:var(--subtle-fg);color:var(--text-color)}
+			.xw-pill.t-gray{background:var(--subtle-fg);color:var(--text-muted)}
+			.xw-pill.t-blue{background:var(--bg-blue,#e8f0fe);color:var(--text-on-blue,#1d4ed8)}
+			.xw-pill.t-violet{background:var(--bg-purple,#f3e8ff);color:var(--text-on-purple,#6d28d9)}
+			.xw-pill.t-green{background:var(--bg-green,#e5f4ea);color:var(--text-on-green,#1d6b3a)}
+			/* Courses tabs use the page's segmented tabs (.xp-rtabs); the count says how many and how urgent */
+			.xw-n{min-width:20px;text-align:center;font-size:11px;font-weight:700;line-height:18px;border-radius:999px;padding:0 6px;font-variant-numeric:tabular-nums;background:var(--card-bg);color:var(--text-muted);font-family:var(--font-stack,inherit)}
+			.xw-n.k-action:not(.zero){background:var(--bg-red,#fde8e8);color:var(--red-600,#c0392b)}
+			.xw-n.k-ready:not(.zero){background:var(--bg-green,#e5f4ea);color:var(--text-on-green,#1d6b3a)}
+			.xw-n.zero{opacity:.6}
+			.xp-rtab.on .xw-n{background:rgba(255,255,255,.22);color:#fff;opacity:1}
+			.xw-board .xp-bar .xw-q{max-width:260px}
+			.xw-grp{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--text-muted);font-weight:400;white-space:nowrap}
+			.xw-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;background:var(--subtle-fg);border-radius:999px;padding:2px 4px 2px 10px}
+			.xw-chip-x{border:0;background:none;cursor:pointer;color:var(--text-muted);font-size:14px;line-height:1}
+			.xw-table td small{display:block;color:var(--text-muted);font-size:11.5px}
+			.xw-table td:first-child b{font-weight:600}
+			.xw-row{cursor:pointer}.xw-row:hover td{background:var(--subtle-fg)}
+			.xw-grp-row td{background:var(--subtle-fg);font-weight:700;font-size:12px}
+			.xw-grp-row span{font-weight:400;color:var(--text-muted);margin-left:4px}
+			.xw-prog-cell{max-width:160px;white-space:normal}
+			.xw-mini{display:flex;align-items:center;gap:8px;min-width:110px}
+			.xw-mini>span{flex:1;height:5px;background:var(--subtle-fg);border-radius:3px;overflow:hidden;min-width:40px}
+			.xw-mini i{display:block;height:100%;background:var(--gray-500,#6b7280)}.xw-mini i.full{background:var(--green-500,#22c55e)}
+			.xw-mini em{font-style:normal;font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+			.xw-next{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;white-space:nowrap}
+			.xw-next i{width:8px;height:8px;border-radius:50%}
+			.xw-next.k-action i{background:var(--red-500,#ef4444)}.xw-next.k-ready i{background:var(--green-500,#22c55e)}
+			.xw-next.k-wait i{border:2px solid var(--gray-400,#9ca3af)}.xw-next.k-done i{background:var(--gray-400,#9ca3af)}
+			.xw-act{margin-top:4px}
+			.xw-access{display:flex;gap:10px;align-items:flex-start;background:var(--bg-orange,#fff7ed);border-radius:8px;padding:9px 12px;font-size:12.5px;color:var(--text-color)}
+			.xw-access .icon{flex:none;margin-top:1px}
+			.xw-tm{display:flex;flex-direction:column;gap:12px}
+			.xw-tm-note{margin:0;color:var(--text-muted)}
+			.xw-tm-help{margin:0;font-size:12px;color:var(--text-muted)}
+			.xw-tm-help b{color:var(--text-color);font-weight:600}
+			.xw-tm-add{display:flex;flex-direction:column;gap:8px}
+			.xw-tm-addbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+			.xw-tm-addbar .xw-tm-q{flex:1 1 260px;min-width:0}
+			.xw-tm-addset{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+			.xw-tm-sel{width:auto;display:inline-block;height:28px;padding:2px 26px 2px 8px;font-size:12.5px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+			.xw-tm-psum{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}
+			.xw-tm-psum .xw-tm-ptag{margin:0}
+			.xw-tm-res{background:var(--card-bg);border:1px solid var(--border-color);border-radius:8px;max-height:220px;overflow:auto;padding:4px}
+			.xw-tm-res>span{display:block;padding:6px 8px}
+			.xw-tm-opt{display:flex;align-items:center;gap:9px;margin:0;padding:6px 8px;border-radius:6px;font-weight:400;cursor:pointer}
+			.xw-tm-opt:hover{background:var(--subtle-fg)}
+			.xw-tm-opt span{display:flex;flex-direction:column}
+			.xw-tm-opt small{color:var(--text-muted);font-size:11.5px}
+			.xw-tm-picks{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+			.xw-tm-bulkbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;padding:6px 10px;border-radius:8px;background:var(--bg-blue,#eff6ff)}
+			.xw-tm-bulkprogs{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:8px 10px 0}
+			.xw-tm-wrap{border:1px solid var(--border-color);border-radius:10px;overflow:hidden}
+			.xw-tm-table{width:100%;border-collapse:collapse;font-size:13px}
+			.xw-tm-table th{font-size:11.5px;font-weight:600;color:var(--text-muted);text-align:left;padding:8px 12px;background:var(--subtle-fg);border-bottom:1px solid var(--border-color);white-space:nowrap}
+			.xw-tm-table td{padding:9px 12px;border-bottom:1px solid var(--border-color);vertical-align:top}
+			.xw-tm-table tbody tr:last-child td{border-bottom:0}
+			.xw-tm-table tr.me td{background:var(--subtle-fg)}
+			.xw-tm-table tr.sel td{background:var(--bg-blue,#eff6ff)}
+			.xw-tm-table .xw-tm-c{width:36px;text-align:center}
+			.xw-tm-table td.tick,.xw-tm-table td.x{vertical-align:middle}
+			.xw-tm-table td.acc{width:160px}
+			.xw-tm-table td.prog{width:42%}
+			.xw-tm-table input[type=checkbox]{margin:0}
+			.xw-tm-who{display:flex;align-items:center;gap:9px;min-width:0}
+			.xw-tm-who span{display:flex;flex-direction:column;min-width:0}
+			.xw-tm-who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+			.xw-tm-who em{font-style:normal;font-weight:500;font-size:11px;color:var(--text-muted)}
+			.xw-tm-who small{color:var(--text-muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+			.xw-tm-progs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+			.xw-tm-prog{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400;font-size:12px;border:1px solid var(--border-color);border-radius:6px;padding:3px 8px;cursor:pointer;background:var(--card-bg)}
+			.xw-tm-prog input{margin:0}
+			.xw-tm-acc{font-size:12px;font-weight:600}
+			.xw-tm-acc.ro{color:var(--text-muted)}
+			.xw-tm-ptag{display:inline-block;font-size:12px;background:var(--subtle-fg);border-radius:6px;padding:2px 8px;margin:0 4px 4px 0}
+			.xw-tm-err{min-height:18px;font-size:12.5px}
+			.xw-teamsec{display:flex;flex-direction:column;gap:14px}
+			.xw-teamsec-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+			.xw-teamsec-h h4{margin:0 0 4px;font-size:15px;font-weight:700}
+			.xw-teamsec-h p{margin:0;font-size:12.5px;color:var(--text-muted)}
+			.xw-tm-foot{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:10px 12px;margin:0 -4px;background:var(--card-bg);border:1px solid var(--border-color);border-radius:10px}
+			.xw-tm-foot .xw-tm-state{margin-right:auto;font-size:12.5px;color:var(--text-muted)}
+			.xw-tm-foot.dirty{border-color:var(--yellow-300,#fcd34d);background:var(--bg-yellow,#fffbeb)}
+			.xw-tm-foot.dirty .xw-tm-state{color:var(--yellow-800,#92400e);font-weight:600}
+			.xw-log{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+			.xw-log-bar{display:flex;flex-wrap:wrap;gap:6px}
+			.xw-log-f{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-color);background:var(--card-bg);border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;color:var(--text-color)}
+			.xw-log-f.on{border-color:var(--er-brand,#920C24);color:var(--er-brand,#920C24);font-weight:600}
+			.xw-log-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+			.xw-log-day{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);padding-top:6px}
+			.xw-log-item{border:1px solid var(--border-color);border-radius:10px;overflow:hidden}
+			.xw-log-head{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--subtle-fg);font-size:13px}
+			.xw-log-head .xw-log-text{flex:1;min-width:0}
+			.xw-log-head time{font-size:12px;color:var(--text-muted);white-space:nowrap}
+			.xw-log-created .xw-log-head{background:none}
+			.xw-log-lines{list-style:none;margin:0;padding:0}
+			.xw-log-lines li{display:grid;grid-template-columns:76px minmax(140px,1fr) minmax(0,1.6fr);gap:4px 12px;align-items:start;padding:8px 12px;border-top:1px solid var(--border-color);font-size:12.5px}
+			.xw-log-tag{justify-self:start;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px}
+			.xw-log-tag.k-added{background:var(--bg-green,#e8f5e9);color:var(--green-700,#15803d)}
+			.xw-log-tag.k-changed{background:var(--bg-blue,#eff6ff);color:var(--blue-700,#1d4ed8)}
+			.xw-log-tag.k-removed{background:var(--bg-red,#fde8e8);color:var(--red-700,#b91c1c)}
+			.xw-log-who{display:flex;flex-direction:column;min-width:0}
+			.xw-log-who small{color:var(--text-muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+			.xw-log-what{color:var(--text-color)}
+			.xw-log-what s{color:var(--text-muted)}
+			.xw-log-more{align-self:center}
+			@media (max-width:767px){.xw-log-lines li{grid-template-columns:auto minmax(0,1fr)}.xw-log-lines .xw-log-what{grid-column:1/-1}}
+			@media (max-width:767px){.xw-tm-table thead{display:none}.xw-tm-table tr{display:grid;grid-template-columns:36px minmax(0,1fr) 40px;grid-template-areas:'tick who x' '. acc acc' '. prog prog'}.xw-tm-table td{border-bottom:0;padding:6px 8px}.xw-tm-table tr+tr{border-top:1px solid var(--border-color)}.xw-tm-table td.tick{grid-area:tick}.xw-tm-table td.who{grid-area:who}.xw-tm-table td.x{grid-area:x}.xw-tm-table td.acc{grid-area:acc;width:auto}.xw-tm-table td.prog{grid-area:prog;width:auto}}
+			.xw-ov{margin-top:18px}
+			.xw-table td.num,.xw-table td:nth-child(5),.xw-table td:nth-child(7){white-space:nowrap}
+			.xw-empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:28px 12px;color:var(--text-muted)}
+			.xw-empty b{color:var(--text-color)}
+			@media (max-width:991px){
+				.xw{grid-template-columns:minmax(0,1fr)}
+				.xw-rail{position:static}
+				.xw-nav{flex-direction:row;overflow-x:auto}
+				.xw-nav-btn{width:auto;white-space:nowrap}
+				.xw-nav-btn span:not(.xw-ct){overflow:visible}
+				.xw-ov{grid-template-columns:minmax(0,1fr)}
+				.xw-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+				.xw-stat:nth-child(3){border-left:0}
+				.xw-stat:nth-child(n+3){border-top:1px solid var(--border-color)}
+			}
 			.xp-card{border:1px solid var(--border-color);border-radius:10px;background:var(--card-bg);padding:16px;display:flex;flex-direction:column;gap:12px}
 			.xp-card+.xp-card{margin-top:4px}
 			.xp-card-head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:flex-start}

@@ -323,14 +323,16 @@ def _user_counts(roles):
 
 
 def _menus():
-	"""{doctype: [sidebar names]} from the Uniquad workspace sidebars. Desk
-	shows a sidebar link only to users who can read its DocType."""
+	"""{doctype: [sidebar names]} from the Uniquad sidebars. Desk shows a
+	sidebar link only to users who can read its DocType. (Frappe v16.61 keeps
+	sidebars in `Sidebar`; the area sidebars live in their own modules, so
+	match the app as well as the modules.)"""
 	rows = frappe.db.sql(
-		"""select i.link_to, s.name from `tabWorkspace Sidebar Item` i
-		join `tabWorkspace Sidebar` s on s.name = i.parent
-		where i.parenttype = 'Workspace Sidebar' and i.link_type = 'DocType'
-			and s.module in %(m)s and ifnull(i.link_to, '') != ''""",
-		{"m": MODULES},
+		"""select i.link_to, s.name from `tabSidebar Item` i
+		join `tabSidebar` s on s.name = i.parent
+		where i.parenttype = 'Sidebar' and i.link_type = 'DocType'
+			and (s.app = %(app)s or s.module in %(m)s) and ifnull(i.link_to, '') != ''""",
+		{"app": UNIQUAD_APP, "m": MODULES},
 	)
 	out = {}
 	for doctype, sidebar in rows:

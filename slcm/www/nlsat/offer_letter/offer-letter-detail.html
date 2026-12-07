@@ -984,6 +984,12 @@ _pc.mission_text) or '' %}
         let s_conf_paid = ['Confirmation Fee Paid', 'Full Fee Paid', 'Payment Completed', 'Enrolled'].includes(offer.status);
         let s_full_paid = ['Full Fee Paid', 'Payment Completed', 'Enrolled'].includes(offer.status);
 
+        const ps = cur_offer_data.payment_summary || {};
+        const ps_total = Number(ps.total_amount ?? offer.total_fee_amount ?? offer.payable_amount ?? 0);
+        const ps_paid = Number(ps.paid_amount ?? offer.paid_amount ?? 0);
+        const ps_outstanding = Number(ps.outstanding_amount ?? offer.outstanding_amount ?? offer.payable_amount ?? 0);
+        const is_partial_balance = Boolean(ps.is_partial || (ps_paid > 0 && ps_outstanding > 0));
+
         const is_expired_or_rejected = (offer.status === 'Expired' || offer.status === 'Rejected');
 
         // ── Status Stepper: outer wrapper + card header ──────────────────────────
@@ -1097,17 +1103,31 @@ _pc.mission_text) or '' %}
                 </div>
         `;
 
-        // ── Payment Receipts card (only when fees are paid) ──────────────────
-        if (is_conf_paid || is_full_paid) {
-            html += `
-                <div style="flex: 0 0 320px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 32px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-                    <h4 style="margin: 0 0 24px 0; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 12px;">
-                        <div style="background: #f1f5f9; border-radius: 8px; padding: 8px; display: flex; align-items: center; justify-content: center;">
-                            <span class="material-symbols-outlined" style="color: #475569;">receipt_long</span>
-                        </div>
-                        {{ _("Payment Receipts") }}
-                    </h4>
-                    <div style="display: flex; flex-direction: column; gap: 16px;">
+        // ── Payment Receipts card (dynamic across all confirmation & differential receipts) ──
+        const offer_receipts = cur_offer_data.receipts || [];
+
+        if (is_conf_paid || is_full_paid || offer_receipts.length > 0) {
+            const receiptCardsHtml = offer_receipts.length > 0
+                ? offer_receipts.map((rcpt, idx) => {
+                    const rcptDate = rcpt.payment_date ? format_date_dd_mm_yyyy(rcpt.payment_date) : '';
+                    const rcptAmt = format_currency(rcpt.net_amount || rcpt.total_amount || 0, currency);
+                    const safeType = frappe.utils.escape_html(rcpt.fee_type || 'Fee');
+                    const safeName = frappe.utils.escape_html(rcpt.name || '');
+                    return `
+                        <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                                <div style="color: #334155; font-size: 0.92rem; font-weight: 700;">${idx + 1}. ${safeType} Receipt</div>
+                                <span style="font-size: 0.85rem; font-weight: 700; color: #16a34a;">${rcptAmt}</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2px;">
+                                <div style="color: #64748b; font-size: 0.82rem;">${rcptDate}${rcpt.payment_mode ? ' &middot; ' + frappe.utils.escape_html(rcpt.payment_mode) : ''}</div>
+                                <a href="#" onclick="handle_download_receipt('${safeType}', '${safeName}'); return false;" style="display: inline-flex; align-items: center; gap: 4px; color: var(--primary); text-decoration: none; font-size: 0.82rem; font-weight: 600; padding: 4px 10px; background: #eff6ff; border-radius: 6px;">
+                                    <span class="material-symbols-outlined" style="font-size: 16px;">download</span> {{ _("Download") }}
+                                </a>
+                            </div>
+                        </div>`;
+                }).join('')
+                : `
                         <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px;">
                             <div style="display: flex; justify-content: space-between; align-items: center;">
                                 <div style="color: #334155; font-size: 0.95rem; font-weight: 700;">1. Confirmation Fee Receipt</div>
@@ -1119,25 +1139,18 @@ _pc.mission_text) or '' %}
                                     <span class="material-symbols-outlined" style="font-size: 16px;">download</span> {{ _("Download") }}
                                 </a>
                             </div>
-                        </div>
-            `;
-            if (is_full_paid) {
-                html += `
-                        <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center;">
-                                <div style="color: #334155; font-size: 0.95rem; font-weight: 700;">2. Full Fee Receipt</div>
-                                <span class="material-symbols-outlined" style="color: #16a34a; font-size: 18px;">check_circle</span>
-                            </div>
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
-                                <div style="color: #64748b; font-size: 0.85rem;">${offer.full_fee_paid_on ? format_date_dd_mm_yyyy(offer.full_fee_paid_on) : ''}</div>
-                                <a href="#" onclick="handle_download_receipt('Admission Fee'); return false;" style="display: flex; align-items: center; gap: 4px; color: var(--primary); text-decoration: none; font-size: 0.85rem; font-weight: 600; padding: 4px 8px; background: #eff6ff; border-radius: 4px;">
-                                    <span class="material-symbols-outlined" style="font-size: 16px;">download</span> {{ _("Download") }}
-                                </a>
-                            </div>
-                        </div>
-                `;
-            }
+                        </div>`;
+
             html += `
+                <div style="flex: 0 0 340px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                    <h4 style="margin: 0 0 20px 0; font-weight: 700; color: #1e293b; display: flex; align-items: center; gap: 12px;">
+                        <div style="background: #f1f5f9; border-radius: 8px; padding: 8px; display: flex; align-items: center; justify-content: center;">
+                            <span class="material-symbols-outlined" style="color: #475569;">receipt_long</span>
+                        </div>
+                        {{ _("Payment Receipts") }}
+                    </h4>
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        ${receiptCardsHtml}
                     </div>
                 </div>
             `;
@@ -1264,7 +1277,18 @@ _pc.mission_text) or '' %}
                                     </div>`;
                                     }
                                      
-                                     if (is_conf_paid && has_conf_fee_deduction) {
+                                     if (is_partial_balance) {
+                                         rows_html += `
+                                        <div style="background: white; padding: 16px 24px; display: flex; justify-content: space-between; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #15803d;">
+                                            <span>{{ _("Already Paid") }} (${frappe.utils.escape_html(ps.active_fee_type || offer.active_fee_type || 'Fee')})</span>
+                                            <span>- ${format_currency(ps_paid, currency)}</span>
+                                        </div>
+                                        <div style="background: #fff7ed; padding: 16px 24px; display: flex; justify-content: space-between; font-weight: 700; color: #9a3412;">
+                                            <span>{{ _("Differential Balance Due") }}</span>
+                                            <span style="font-size: 1.1rem;">${format_currency(ps_outstanding, currency)}</span>
+                                        </div>
+                                        `;
+                                     } else if (is_conf_paid && has_conf_fee_deduction) {
                                          rows_html += `
                                         <div style="background: white; padding: 16px 24px; display: flex; justify-content: space-between; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b;">
                                             <span>{{ _("Confirmation Fee Paid") }}</span>
@@ -1375,10 +1399,14 @@ _pc.mission_text) or '' %}
                     `;
                 }
                 if (online_payment_enabled) {
+                    const activePayAmt = is_partial_balance ? ps_outstanding : (offer.payable_amount || ps_outstanding || 0);
+                    const payCtaLabel = is_partial_balance
+                        ? `{{ _("Pay Balance") }} (${format_currency(activePayAmt, currency)})`
+                        : `{{ _("Pay Confirmation Fee") }}`;
                     html += `
                                 <button class="btn btn-pay" style="width: 100%; background: var(--primary); color: #fff; font-weight: 700; border: none; padding: 12px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 30%, transparent);" onclick="handle_primary_action()">
                                     <span class="material-symbols-outlined" style="font-size: 18px;">account_balance_wallet</span>
-                                    {{ _("Pay Confirmation Fee") }}
+                                    ${payCtaLabel}
                                 </button>
                     `;
                 }
@@ -1665,19 +1693,31 @@ wrapper.html(html);
 
 	    function handle_pay_fee() {
 	        const { offer, fee_breakdown, currency } = cur_offer_data;
+	        const ps = cur_offer_data.payment_summary || {};
+	        const ps_total = Number(ps.total_amount ?? offer.total_fee_amount ?? offer.payable_amount ?? 0);
+	        const ps_paid = Number(ps.paid_amount ?? offer.paid_amount ?? 0);
+	        const ps_outstanding = Number(ps.outstanding_amount ?? offer.outstanding_amount ?? offer.payable_amount ?? 0);
+	        const is_partial_balance = Boolean(ps.is_partial || (ps_paid > 0 && ps_outstanding > 0));
 
             let fee_html = '';
             
-            if (offer.status === 'Accepted') {
-                // Paying Confirmation Fee - Show only Confirmation Fee amount
+            if (offer.status === 'Accepted' || (ps.active_fee_type === 'Confirmation Fee' && is_partial_balance)) {
+                const payableNow = is_partial_balance ? ps_outstanding : (offer.payable_amount || 0);
+                // Paying Confirmation Fee (or Confirmation Fee balance after category revision)
                 fee_html = `
                     <div class="text-center mb-4">
-                        <div style="font-size: 2rem; font-weight: 800; color: #1e293b;">${format_currency(offer.payable_amount, currency)}</div>
-                        <div class="text-muted small font-weight-bold mt-1" style="letter-spacing: 0.05em;">{{ _("Confirmation Fee") }}</div>
+                        <div style="font-size: 2rem; font-weight: 800; color: #1e293b;">${format_currency(payableNow, currency)}</div>
+                        <div class="text-muted small font-weight-bold mt-1" style="letter-spacing: 0.05em;">${is_partial_balance ? '{{ _("Confirmation Fee Balance Due") }}' : '{{ _("Confirmation Fee") }}'}</div>
                     </div>
+                    ${is_partial_balance ? `
+                    <div class="p-3 rounded mb-3" style="background:#fff7ed;border:1px solid #fed7aa;font-size:0.9rem;color:#9a3412;">
+                        <div class="d-flex justify-content-between"><span>{{ _("Revised Confirmation Fee") }}</span><strong>${format_currency(ps_total, currency)}</strong></div>
+                        <div class="d-flex justify-content-between mt-1" style="color:#15803d;"><span>{{ _("Already Paid") }}</span><strong>- ${format_currency(ps_paid, currency)}</strong></div>
+                        <div class="d-flex justify-content-between mt-2 pt-2" style="border-top:1px dashed #fdba74;font-weight:700;"><span>{{ _("Balance Due Now") }}</span><span>${format_currency(ps_outstanding, currency)}</span></div>
+                    </div>` : ''}
                 `;
             } else {
-                // Paying Full Fee - Show Breakdown and Deduction
+                // Paying Full / Remaining Admission Fee - Show Breakdown and Partial Paid Summary
                 let active_fee_breakdown = fee_breakdown;
                 if (offer.needs_accommodation === 'No') {
                     active_fee_breakdown = fee_breakdown.filter(f => !f.is_accommodation_fee);
@@ -1686,6 +1726,7 @@ wrapper.html(html);
                 const base_components = active_fee_breakdown.filter(f => !f.is_discount);
                 const deductions = active_fee_breakdown.filter(f => f.is_discount);
                 const total_full_fee = base_components.reduce((sum, f) => sum + f.amount, 0);
+                const payableNow = is_partial_balance ? ps_outstanding : (offer.payable_amount || 0);
 
                 let breakdown_html = base_components.map(f => `
                     <div class="d-flex justify-content-between py-2 border-bottom-dashed">
@@ -1696,8 +1737,8 @@ wrapper.html(html);
 
                 fee_html = `
                     <div class="text-center mb-4">
-                        <div style="font-size: 2.25rem; font-weight: 800; color: var(--primary);">${format_currency(offer.payable_amount, currency)}</div>
-                        <div class="text-muted small font-weight-bold mt-1" style="letter-spacing: 0.05em;">{{ _("Final Payable Amount") }}</div>
+                        <div style="font-size: 2.25rem; font-weight: 800; color: var(--primary);">${format_currency(payableNow, currency)}</div>
+                        <div class="text-muted small font-weight-bold mt-1" style="letter-spacing: 0.05em;">${is_partial_balance ? '{{ _("Remaining Balance Payable") }}' : '{{ _("Final Payable Amount") }}'}</div>
                     </div>
 
                     <div class="mt-4 pt-2">
@@ -1714,6 +1755,16 @@ wrapper.html(html);
                                     <span class="font-weight-bold">-${format_currency(Math.abs(f.amount), currency)}</span>
                                 </div>
                             `).join('')}
+                            ${is_partial_balance ? `
+                                <div class="d-flex justify-content-between py-2 border-bottom-dashed" style="color: #15803d;">
+                                    <span>{{ _("Already Paid") }}</span>
+                                    <span class="font-weight-bold">-${format_currency(ps_paid, currency)}</span>
+                                </div>
+                                <div class="d-flex justify-content-between py-2 mt-1" style="color: #9a3412; font-weight: 700;">
+                                    <span>{{ _("Balance Payable Now") }}</span>
+                                    <span>${format_currency(ps_outstanding, currency)}</span>
+                                </div>
+                            ` : ''}
                         </div>
                     </div>
                 `;
@@ -1847,9 +1898,14 @@ wrapper.html(html);
 	        window.open(url, '_blank');
 	    }
 
-	    async function handle_download_receipt(fee_type) {
+	    async function handle_download_receipt(fee_type, receipt_name) {
 	        const offer = cur_offer_data.offer;
 	        try {
+	            if (receipt_name) {
+	                const url = `/api/method/slcm.admission.utils.web.download_receipt?receipt_name=${encodeURIComponent(receipt_name)}`;
+	                window.open(url, '_blank');
+	                return;
+	            }
 	            let filters = { offer_letter: offer.name, docstatus: ['<', 2] };
 	            if (fee_type) {
 	                filters.fee_type = fee_type;

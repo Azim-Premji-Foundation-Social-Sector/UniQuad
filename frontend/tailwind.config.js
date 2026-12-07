@@ -18,4 +18,65 @@ export default {
 	important: ".slcm-fui",
 	// Desk (Bootstrap) has its own `.container`.
 	corePlugins: { container: false },
+	theme: {
+		extend: {
+			// Parent Portal colours: CSS variables set from Parent Portal Settings at runtime
+			// (src/parent_portal/utils/theme.js + index.css), so they follow the admin's theme
+			// and dark mode. Unused by the other apps.
+			// Faculty Portal colours (fp-*) work the same way from Faculty Portal Settings.
+			colors: {
+				// Faculty Portal: the same idea, from Faculty Portal Settings (src/faculty_portal/utils/theme.js)
+				fp: {
+					accent: "var(--fp-accent)",
+					"accent-strong": "var(--fp-accent-strong)",
+					"accent-soft": "var(--fp-accent-soft)",
+					"accent-mid": "var(--fp-accent-mid)",
+					"on-accent": "var(--fp-on-accent)",
+					secondary: "var(--fp-secondary)",
+					bg: "var(--fp-bg)",
+					card: "var(--fp-card)",
+					border: "var(--fp-border)",
+					"nav-bg": "var(--fp-nav-bg)",
+					"nav-text": "var(--fp-nav-text)",
+					"nav-hover": "var(--fp-nav-hover)",
+					"sidebar-bg": "var(--fp-sidebar-bg)",
+					"menu-text": "var(--fp-menu-text)",
+					"menu-hover-bg": "var(--fp-menu-hover-bg)",
+					"menu-hover-text": "var(--fp-menu-hover-text)",
+					"menu-active-bg": "var(--fp-menu-active-bg)",
+					"menu-active-text": "var(--fp-menu-active-text)",
+					success: "var(--fp-success)",
+					"success-soft": "var(--fp-success-soft)",
+					warning: "var(--fp-warning)",
+					"warning-soft": "var(--fp-warning-soft)",
+					danger: "var(--fp-danger)",
+					"danger-soft": "var(--fp-danger-soft)",
+					info: "var(--fp-info)",
+					"info-soft": "var(--fp-info-soft)",
+				},
+				pp: {
+					accent: "var(--pp-accent)",
+					"accent-strong": "var(--pp-accent-strong)",
+					"accent-soft": "var(--pp-accent-soft)",
+					"accent-mid": "var(--pp-accent-mid)",
+					"on-accent": "var(--pp-on-accent)",
+					secondary: "var(--pp-secondary)",
+					bg: "var(--pp-bg)",
+					card: "var(--pp-card)",
+					border: "var(--pp-border)",
+					"nav-text": "var(--pp-nav-text)",
+					"sidebar-bg": "var(--pp-sidebar-bg)",
+					"sidebar-text": "var(--pp-sidebar-text)",
+					success: "var(--pp-success)",
+					"success-soft": "var(--pp-success-soft)",
+					warning: "var(--pp-warning)",
+					"warning-soft": "var(--pp-warning-soft)",
+					danger: "var(--pp-danger)",
+					"danger-soft": "var(--pp-danger-soft)",
+					info: "var(--pp-info)",
+					"info-soft": "var(--pp-info-soft)",
+				},
+			},
+		},
+	},
 };

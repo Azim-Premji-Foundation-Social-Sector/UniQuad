@@ -11,7 +11,13 @@ app_email = "tech4socialsector@azimpremjifoundation.org"
 app_license = "mit"
 
 # The erpnext_bridge entries are no-ops on sites without ERPNext.
-after_install = ["slcm.install.after_install", "slcm.erpnext_bridge.install.after_migrate", "slcm.utils.fonts.install_print_fonts"]
+after_install = [
+    "slcm.install.after_install",
+    "slcm.erpnext_bridge.install.after_migrate",
+    "slcm.utils.fonts.install_print_fonts",
+    # Portal notifications: a fresh site needs its fields, categories and VAPID keys too
+    "slcm.notifications.setup.after_migrate",
+]
 after_migrate = [
     "slcm.install.after_migrate",
     # receipt fonts as system fonts, so wkhtmltopdf PDFs carry copyable text
@@ -19,6 +25,8 @@ after_migrate = [
     "slcm.erpnext_bridge.install.after_migrate",
     "slcm.slcm.doctype.site_domain_settings.site_domain_settings.sync_after_migrate",
     "slcm.setup.nlsiu_admin_role.sync",
+    # Portal notifications: Notification Log fields and indexes, categories, VAPID keys
+    "slcm.notifications.setup.after_migrate",
 ]
 after_app_install = "slcm.erpnext_bridge.install.after_app_install"
 before_app_uninstall = "slcm.erpnext_bridge.install.before_app_uninstall"
@@ -37,6 +45,23 @@ add_to_apps_screen = [
 	}
 ]
 
+# Desk navigation (Frappe v16.61 dock). Each area is a module holding its workspaces and its
+# sidebar, because the desk opens a workspace in its module's sidebar. The DocTypes, pages and
+# reports stay in SLCM, which ships no navigation of its own: they open in whichever area sidebar
+# lists them, else the first area. The dock itself is slcm/dock/slcm/slcm.json.
+# (underscore: not read as a hook)
+_SLCM_AREA_MODULES = [
+	"Programme Management",
+	"Attendance",
+	"Examinations",
+	"Faculty Management",
+	"Student Services",
+	"Fees Management",
+	"Campus Support",
+	"Master",
+]
+code_only_modules = {"SLCM": _SLCM_AREA_MODULES}
+
 # Includes in <head>
 web_include_js = ["/assets/slcm/js/fle_theme.js"]
 # ------------------
@@ -47,8 +72,8 @@ web_include_js = ["/assets/slcm/js/fle_theme.js"]
 app_include_js = [
     "/assets/slcm/js/student_workspace_redirect.js",
     "/assets/slcm/js/bulk_email_dialog.js",
-    "/assets/slcm/js/sidebar_toggle.js?v=7",
-    "/assets/slcm/js/sidebar_fallback.js?v=1",
+    "/assets/slcm/js/sidebar_toggle.js?v=8",
+    "/assets/slcm/js/sidebar_fallback.js?v=3",
     # Company > View > Cost Centers / Chart of Accounts: open the tree of that company, not the cached one
     "/assets/slcm/js/tree_route_filters.js?v=1"
 ]
@@ -155,6 +180,8 @@ fixtures = [
                 "Applicant", "Interview Staff Member", "Merit Admin", "Scholarship Admin",
                 # --- Parent Portal ---
                 "slcm_parent",
+                # --- Portal notifications (Portal Push Message, categories, devices) ---
+                "slcm_Notification Manager",
                 # --- Academic Affairs (Academics desktop) ---
                 "AAD", "AAD Staff",
                 # Additional roles
@@ -344,17 +371,19 @@ fixtures = [
     # --- Workspaces ---
     {
         "doctype": "Workspace",
-        # Workspaces listed here ship only as module JSON (slcm/slcm/workspace/<name>/).
+        # Workspaces listed here ship only as module JSON (slcm/<module>/workspace/<name>/).
         # A fixture copy would be force-imported after it on every migrate and win.
         "filters": [
-            ["module", "in", ["SLCM", "Admission", "PACE"]],
-            ["name", "not in", ["Student Portal", "Master", "FLE"]],
+            ["module", "in", ["SLCM", "Admission", "PACE", *_SLCM_AREA_MODULES]],
+            # "Test": an empty stub whose route clashes with the "test" DocType, so
+            # install-app on a new site stops (validate_route_conflict)
+            ["name", "not in", ["Student Portal", "Master", "FLE", "Test"]],
         ]
     },
     # --- Workspace home blocks ---
     {
         "doctype": "Custom HTML Block",
-        "filters": [["name", "in", ["Examination Home", "Attendance Home", "Fees Home"]]]
+        "filters": [["name", "in", ["Examination Home", "Attendance Home", "Fees Home", "IT Team Home"]]]
     },
     # --- Workspace Sidebars ---
     {
@@ -431,11 +460,17 @@ doc_events = {
     "Access Log": {"after_insert": "slcm.utils.activity_log.on_access_log"},
     # ERPNext accounting bridge: only queues a background posting after commit, never raises,
     # and does nothing unless ERPNext is installed and posting is enabled.
+    # Portal notifications (slcm/notifications/events.py): never block the save they follow
+    "Student Attendance": {"on_update": "slcm.notifications.events.on_student_attendance"},
+    "Student Attendance Condonation": {"on_submit": "slcm.notifications.events.on_condonation_submit"},
+    "Student Announcement": {"on_update": "slcm.notifications.events.on_student_announcement"},
+    "Faculty Announcement": {"on_update": "slcm.notifications.events.on_faculty_announcement"},
     "Fee Payment": {
         "on_submit": [
             "slcm.erpnext_bridge.sync.enqueue_sync",
             # SLCM Payment Request for online (gateway) payments
             "slcm.slcm.fee.payment_ledger.on_fee_payment",
+            "slcm.notifications.events.on_fee_payment_submit",
         ],
         "on_cancel": [
             "slcm.erpnext_bridge.sync.enqueue_sync",
@@ -665,6 +700,8 @@ before_request = [
     # Domain home pages, set in Site Domain Settings (e.g. nlsatadmissions.nls.ac.in → /nlsatadmissions)
     "slcm.utils.domain_routing.redirect_domain_home",
     "slcm.security.api_guard.guard",
+    # Exam page APIs: the exam plan's team, read/write and programme rules (Exam Planner Access)
+    "slcm.slcm.utils.exam_plan_access.gate",
     "slcm.utils.auth_routing.intercept_login",
     # Roles allowed into the student/faculty/parent portals (Roles & Permissions > Portals)
     "slcm.utils.portal_access.guard",
@@ -732,7 +769,15 @@ after_request = ["slcm.utils.activity_log.after_request"]
 
 default_log_clearing_doctypes = {
     "User Activity Log": 365,  # days to retain; change in Log Settings
+    "Portal Push Delivery Log": 30,
 }
+
+# Portal notification categories never send Frappe's own "new notification" email: email
+# reminders already exist where they're needed, and portal users have no Notification Settings
+# (Frappe treats that as "email everything").
+from slcm.notifications.constants import CATEGORY_NAMES as _PORTAL_CATEGORIES
+
+notification_skip_email_types = list(_PORTAL_CATEGORIES)
 
 # Translation
 # ------------
@@ -763,7 +808,11 @@ scheduler_events = {
         "*/5 * * * *": [
             "slcm.api.helpdesk_escalation.run_sla_escalation",
             # Time Table sessions whose end time has passed -> Completed
-            "slcm.slcm.doctype.time_table.time_table.mark_completed_sessions"
+            "slcm.slcm.doctype.time_table.time_table.mark_completed_sessions",
+            # Portal notifications: retries, scheduled Portal Push Messages, delivery counts
+            "slcm.notifications.tasks.retry_push_deliveries",
+            "slcm.notifications.tasks.send_scheduled_messages",
+            "slcm.slcm.doctype.portal_push_message.portal_push_message.finalize_stale",
         ],
         "*/15 * * * *": [
             "slcm.admission.utils.scheduler.auto_manage_announcements",
@@ -791,7 +840,9 @@ scheduler_events = {
 		    "slcm.admission.applicant_reminder_emails.send_draft_applicant_reminders",
 		    "slcm.admission.applicant_reminder_emails.send_unpaid_fee_reminders",
 		    "slcm.admission.applicant_reminder_emails.send_admission_fee_reminders",
-		    "slcm.admission.applicant_reminder_emails.send_confirmation_fee_reminders"
+		    "slcm.admission.applicant_reminder_emails.send_confirmation_fee_reminders",
+		    # CLAT counselling admissions: fee reminders / fee default / Class XII marksheet reminders
+		    "slcm.admission.clat.scheduler.daily"
 		],
 		"daily": [
 		]
@@ -811,6 +862,9 @@ scheduler_events = {
         "slcm.slcm.utils.parent_rfid_alert.check_and_send_absence_alerts",
 	],
 	"daily": [
+		# Portal notifications: announcements published today; forget old removed devices
+		"slcm.notifications.events.publish_due_announcements",
+		"slcm.notifications.tasks.cleanup_subscriptions",
 		"slcm.security.discrepancy_check.daily",
 		# Site Domain Settings: re-check each Redirect To page, flag the broken ones
 		"slcm.slcm.doctype.site_domain_settings.site_domain_settings.check_redirect_pages",
@@ -841,6 +895,15 @@ scheduler_events = {
 # frappe.get_roles()'s special-case, so without this it would be sent to
 # whichever portal role_home_page entry is checked first instead of /app.
 get_website_user_home_page = "slcm.utils.auth_routing.get_website_user_home_page"
+
+# Parent / Faculty Portal apps (PWA): /parent-portal.webmanifest + /parent-portal-sw.js and
+# /faculty-portal.webmanifest + /faculty-portal-sw.js, served from the site root so each service
+# worker can control its sign-in page and portal (/parent + /parent-portal, /faculty + /faculty-portal).
+page_renderer = [
+    "slcm.parent_portal.pwa.ParentPortalPWAPage",
+    "slcm.faculty_portal.pwa.FacultyPortalPWAPage",
+    "slcm.portal_pwa.student.StudentPortalPWAPage",
+]
 
 # Role-based home page — portal users must not land on /desk (no desk_access)
 role_home_page = {
@@ -878,25 +941,16 @@ website_route_rules = [
     {"from_route": "/student-portal/support", "to_route": "student-portal/support"},
     {"from_route": "/student-portal/results", "to_route": "student-portal/results"},
     {"from_route": "/student-portal/venue-booking", "to_route": "student-portal/venue-booking"},
-    # Parent Portal
-    {"from_route": "/parent-portal", "to_route": "parent-portal/index"},
-    {"from_route": "/parent-portal/attendance", "to_route": "parent-portal/attendance"},
-    {"from_route": "/parent-portal/fees", "to_route": "parent-portal/fees"},
-    {"from_route": "/parent-portal/results", "to_route": "parent-portal/results"},
+    # Parent Portal: one Vue app (www/parent-portal.html + parent_portal.py) for every page under it
+    {"from_route": "/parent-portal/<path:app_path>", "to_route": "parent-portal"},
     # PACE (www/paceadmissions; application-card/ and progress-tracker/ are folder routes)
     {"from_route": "/paceadmissions/admission", "to_route": "paceadmissions/index"},
     {"from_route": "/paceadmissions/admission/<name>", "to_route": "paceadmissions/pace_programme_details"},
     # {"from_route": "/paceadmissions/application-form", "to_route": "pace-application-form"},
     {"from_route": "/paceadmissions/login", "to_route": "paceadmissions/login"},
     {"from_route": "/paceadmissions/forgot_password", "to_route": "paceadmissions/forgot_password"},
-    # Faculty Portal
-    {"from_route": "/faculty-portal", "to_route": "faculty-portal/index"},
-    {"from_route": "/faculty-portal/my-classes", "to_route": "faculty-portal/my-classes"},
-    {"from_route": "/faculty-portal/attendance", "to_route": "faculty-portal/attendance"},
-    {"from_route": "/faculty-portal/marks", "to_route": "faculty-portal/marks"},
-    {"from_route": "/faculty-portal/communication", "to_route": "faculty-portal/communication"},
-    {"from_route": "/faculty-portal/profile", "to_route": "faculty-portal/profile"},
-    {"from_route": "/faculty-portal/venue-booking", "to_route": "faculty-portal/venue-booking"},
+    # Faculty Portal: one Vue app (www/faculty-portal.html + faculty_portal.py) for every page under it
+    {"from_route": "/faculty-portal/<path:app_path>", "to_route": "faculty-portal"},
 ]
 
 # Old admission URLs (already sent in emails / bookmarked) → current routes.
@@ -943,6 +997,9 @@ update_website_context = [
 #     "Entrance Test Seat Allocation": "slcm.permissions.seat_allocation_query_conditions",
 # }
 permission_query_conditions = {
+
+    # Student Course Marks - faculty (slcm_Faculty only) see marks of the courses they teach
+    "Student Course Marks": "slcm.faculty_portal.marks_permissions.query_conditions",
 
     # Applicant - see only their own Applicant document
     "Applicant": "slcm.permissions.applicant_query_conditions",
@@ -995,9 +1052,16 @@ permission_query_conditions = {
     "Transcript Request": "slcm.security.student_scope.query_conditions",
     "Student Leave Applications": "slcm.security.student_scope.query_conditions",
     "Office Hours Attendance": "slcm.security.student_scope.query_conditions",
+
+    # Exam Plan - with Examination Settings › Exam Planner Access on, only the plan's team
+    "Exam Plan": "slcm.slcm.utils.exam_plan_access.exam_plan_query_conditions",
 }
 
 has_permission = {
+    # Student Course Marks - faculty (slcm_Faculty only) open / edit marks of the courses they teach
+    "Student Course Marks": "slcm.faculty_portal.marks_permissions.has_permission",
+    # Exam Plan - only the plan's team when Exam Planner Access is on (slcm/slcm/utils/exam_plan_access.py)
+    "Exam Plan": "slcm.slcm.utils.exam_plan_access.exam_plan_has_permission",
     "PACE Document Verification": "slcm.pace.doctype.pace_document_verification.pace_document_verification.has_permission",
     "Student Attendance Condonation": "slcm.slcm.doctype.student_attendance_condonation.student_attendance_condonation.has_permission",
     # Applicants: only records linked to their own application (single-record reads, prints, REST)

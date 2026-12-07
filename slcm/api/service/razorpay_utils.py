@@ -8,7 +8,7 @@ from frappe import _
 from frappe.utils import flt, now_datetime
 
 
-ADMISSION_REF_DOCTYPES = ("PACE Applicant Fee Assignment", "Offer Letter", "Applicant")
+ADMISSION_REF_DOCTYPES = ("PACE Applicant Fee Assignment", "Offer Letter", "Applicant", "CLAT Admission Candidate")
 
 
 def get_razorpay_client():
@@ -23,19 +23,39 @@ def get_razorpay_client():
 
 
 def get_offer_payable_amount(offer):
-	"""Scholarship-adjusted payable amount in rupees (matches order creation)."""
+	"""Scholarship-adjusted remaining payable amount in rupees (matches order creation)."""
 	if isinstance(offer, str):
 		offer = frappe.get_doc("Offer Letter", offer)
 	actual = flt(offer.payable_amount)
 	target_fee_type = "Confirmation Fee" if offer.status == "Accepted" else "Admission Fee"
 	afa = frappe.db.get_value(
 		"Applicant Fee Assignment",
-		{"offer_letter": offer.name, "fee_type": target_fee_type, "status": "Assigned", "docstatus": ["!=", 2]},
-		["final_payable_amount"],
+		{
+			"offer_letter": offer.name,
+			"fee_type": target_fee_type,
+			"status": ["in", ["Assigned", "Partially Paid"]],
+			"docstatus": ["!=", 2],
+		},
+		["final_payable_amount", "paid_amount", "outstanding_amount"],
 		as_dict=True,
 	)
-	if afa and afa.final_payable_amount is not None:
-		actual = flt(afa.final_payable_amount)
+	if not afa:
+		afa = frappe.db.get_value(
+			"Applicant Fee Assignment",
+			{
+				"offer_letter": offer.name,
+				"status": ["in", ["Assigned", "Partially Paid"]],
+				"docstatus": ["!=", 2],
+			},
+			["final_payable_amount", "paid_amount", "outstanding_amount"],
+			order_by="creation asc",
+			as_dict=True,
+		)
+	if afa:
+		if flt(afa.paid_amount) > 0 and afa.outstanding_amount is not None:
+			actual = max(0.0, flt(afa.outstanding_amount))
+		elif afa.final_payable_amount is not None:
+			actual = max(0.0, flt(afa.final_payable_amount) - flt(afa.paid_amount))
 	return actual
 
 
@@ -47,7 +67,22 @@ def get_expected_amount_paise(ref_doctype, ref_name, pr_amount_fallback=None):
 	elif ref_doctype == "Offer Letter":
 		amount = get_offer_payable_amount(ref_name)
 	elif ref_doctype == "Applicant":
-		amount = frappe.db.get_value("Applicant", ref_name, "application_fee_amount")
+		app_row = frappe.db.get_value(
+			"Applicant",
+			ref_name,
+			["application_fee_amount", "application_fee_paid", "application_fee_balance", "application_fee_status"],
+			as_dict=True,
+		) or {}
+		if (app_row.get("application_fee_status") or "").strip() == "Partially Paid" or flt(app_row.get("application_fee_paid")) > 0:
+			amount = max(
+				0.0,
+				flt(app_row.get("application_fee_balance"))
+				or (flt(app_row.get("application_fee_amount")) - flt(app_row.get("application_fee_paid"))),
+			)
+		else:
+			amount = app_row.get("application_fee_amount")
+	elif ref_doctype == "CLAT Admission Candidate":
+		amount = frappe.db.get_value("CLAT Admission Candidate", ref_name, "net_fee_payable")
 	else:
 		amount = pr_amount_fallback
 	return int(flt(amount or pr_amount_fallback or 0) * 100)
@@ -258,14 +293,15 @@ def complete_admission_payment_from_gateway(
 		if payment.get("currency") != "INR":
 			return False
 		from slcm.api.service.fee_service import FeeService
+		paid_rupees = flt(payment.get("amount") or pr_amount or 0) / 100.0 if payment.get("amount") else flt(pr_amount)
 		FeeService.complete_offer_payment(
-			offer, payment_id, order_id, gateway, response_data=response_data
+			offer, payment_id, order_id, gateway, response_data=response_data, paid_amount=paid_rupees
 		)
 	elif ref_doctype == "Applicant":
 		frappe.db.sql("SELECT name FROM `tabApplicant` WHERE name = %s FOR UPDATE", ref_name)
 		applicant = frappe.get_doc("Applicant", ref_name, check_permission=False)
 		applicant.reload()
-		if applicant.application_fee_status == "Paid":
+		if applicant.application_fee_status == "Paid" and flt(applicant.get("application_fee_balance") or 0) <= 0:
 			_finalize_paid_applicant(ref_name)
 			return True
 		currency = (
@@ -276,9 +312,15 @@ def complete_admission_payment_from_gateway(
 		if payment.get("currency") != currency:
 			return False
 		from slcm.api.service.fee_service import FeeService
+		paid_rupees = flt(payment.get("amount") or pr_amount or 0) / 100.0 if payment.get("amount") else flt(pr_amount)
 		FeeService.complete_application_fee_payment(
-			applicant, payment_id, order_id, gateway, response_data=response_data
+			applicant, payment_id, order_id, gateway, response_data=response_data, paid_amount=paid_rupees
 		)
+	elif ref_doctype == "CLAT Admission Candidate":
+		from slcm.admission.clat.payment import complete_from_gateway
+
+		if not complete_from_gateway(ref_name, pr_name, order_id, payment_id, payment):
+			return False
 	else:
 		return False
 

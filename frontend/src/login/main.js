@@ -4,10 +4,14 @@
 
 import { createApp } from "vue";
 import App from "./App.vue";
+import { configurePWA } from "../shared/pwa";
 import "./index.css";
 
 const config = JSON.parse(document.getElementById("slcm-login-config").textContent);
 const el = document.getElementById("slcm-login");
+
+// /parent and /faculty are the installable portals' front doors: register that app's worker.
+if (config.pwa?.key) configurePWA(config.pwa.key);
 
 // Brand colour and font come from Student Portal Settings.
 el.style.setProperty("--login-brand", config.brand.primary);

@@ -180,6 +180,7 @@ def get_portal_shell_data():
     pace_enabled = int(pc.get("enable_pace_admission") or 0) if pc else 0
     portal_active = int(pc.get("portal_active") or 0) if pc else 0
     powerd_by = (pc.get("powerd_by") or "boscosoft") if pc else "boscosoft"
+    nav = _portal_navbar_links(pc)
 
     return {
         "site_title":      ws.get("title") or "SLCM",
@@ -210,6 +211,7 @@ def get_portal_shell_data():
         "full_name":       full_name,
         "user_image":      user_image,
         "is_guest":        user == "Guest",
+        "nav":             nav,
         "institution_logo": frappe.db.get_single_value("Institution Settings", "logo") or "",
         "social_links": [
             {
@@ -218,6 +220,25 @@ def get_portal_shell_data():
                 "is_active": row.get("is_active")
             } for row in (pc.get("social_links") or [])
         ],
+    }
+
+
+def _portal_navbar_links(pc):
+    """Navbar links from the same rules as the portal pages' navbar (www/admission/_navbar.py)."""
+    from slcm.www.admission._navbar import get_nlsat_navbar_context
+
+    try:
+        nav = get_nlsat_navbar_context(pc, "/nlsat/application-form")
+    except Exception:
+        frappe.log_error(title="Applicant form navbar context failed")
+        return {"show_announcements": False}
+
+    return {
+        "portal_type":        nav.portal_type,
+        "show_announcements": nav.show_announcements,
+        "announcements_url":  nav.announcements_url,
+        "helpdesk_url":       nav.helpdesk_url,
+        "profile_url":        nav.profile_url,
     }
 
 
@@ -555,6 +576,8 @@ def save_applicant_draft(data, ignore_mandatory=True):
     PROTECTED_FIELDS = {
         "status", "email", "workflow_state", "rejected_reason",
         "application_fee_status", "application_fee_amount",
+        "application_fee_paid", "application_fee_balance",
+        "application_fee_excess", "application_fee_refunded",
         "fee_waived_by", "fee_waived_on",
     }
     valid_scalar  = {f.fieldname for f in meta.fields if f.fieldtype not in SKIP_TYPES} - PROTECTED_FIELDS
@@ -1537,7 +1560,7 @@ def _latest_application_fee_receipt_for_portal(applicant_name):
 
 @frappe.whitelist(allow_guest=True)
 def portal_application_fee_receipt_ready(applicant_name):
-    """Whether the portal may show “Download fee receipt” for this application."""
+    """Whether the portal may show "Download fee receipt" for this application."""
     applicant_name = (applicant_name or "").strip()
     # Same response for "missing" and "not yours" so application IDs can't be probed
     if (
@@ -1547,25 +1570,46 @@ def portal_application_fee_receipt_ready(applicant_name):
     ):
         return {"ready": False, "receipt_name": ""}
     st = (frappe.db.get_value("Applicant", applicant_name, "application_fee_status") or "").strip()
-    if st != "Paid":
-        return {"ready": False, "receipt_name": ""}
     rname = _latest_application_fee_receipt_for_portal(applicant_name)
-    return {"ready": bool(rname), "receipt_name": rname or ""}
+    if st not in ("Paid", "Partially Paid") and not rname:
+        return {"ready": False, "receipt_name": ""}
+    from slcm.api.service.application_fee_service import get_application_fee_receipts, get_application_fee_refunds
+
+    return {
+        "ready": bool(rname),
+        "receipt_name": rname or "",
+        "receipts": [r.name for r in get_application_fee_receipts(applicant_name)],
+        "refunds": [
+            {"name": r.name, "status": r.status, "refund_amount": r.refund_amount}
+            for r in get_application_fee_refunds(applicant_name)
+        ],
+    }
 
 
 @frappe.whitelist(allow_guest=False)
-def download_portal_application_fee_receipt(applicant_name):
-    """PDF download for the applicant’s application-fee receipt (uses stored Print Format)."""
+def download_portal_application_fee_receipt(applicant_name, receipt_name=None):
+    """PDF download for the applicant's application-fee receipt (uses stored Print Format)."""
     applicant_name = (applicant_name or "").strip()
+    receipt_name = (receipt_name or "").strip() or None
     if not applicant_name or not frappe.db.exists("Applicant", applicant_name):
         frappe.throw(_("Application not found."))
     if not _portal_can_access_applicant(applicant_name):
         frappe.throw(_("Not permitted."), frappe.PermissionError)
     st = (frappe.db.get_value("Applicant", applicant_name, "application_fee_status") or "").strip()
-    if st != "Paid":
-        frappe.throw(_("Application fee is not paid."))
 
-    receipt_name = _latest_application_fee_receipt_for_portal(applicant_name)
+    if receipt_name:
+        valid_owner = frappe.db.get_value(
+            "Applicant Payment Receipt",
+            {"name": receipt_name, "applicant": applicant_name, "docstatus": ["<", 2]},
+            "name",
+        )
+        if not valid_owner:
+            frappe.throw(_("Payment receipt not found."), frappe.PermissionError)
+    else:
+        receipt_name = _latest_application_fee_receipt_for_portal(applicant_name)
+
+    if st not in ("Paid", "Partially Paid") and not receipt_name:
+        frappe.throw(_("Application fee is not paid."))
     if not receipt_name:
         frappe.throw(_("Payment receipt not found. Please contact support."))
 

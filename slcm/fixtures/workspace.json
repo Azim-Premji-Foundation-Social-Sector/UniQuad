@@ -2,37 +2,6 @@
  {
   "app": "slcm",
   "charts": [],
-  "content": "[]",
-  "custom_blocks": [],
-  "docstatus": 0,
-  "doctype": "Workspace",
-  "external_link": null,
-  "for_user": null,
-  "hide_custom": 0,
-  "icon": null,
-  "indicator_color": "green",
-  "is_hidden": 0,
-  "label": "Test",
-  "link_to": null,
-  "link_type": "DocType",
-  "links": [],
-  "modified": "2026-10-29 10:30:00",
-  "module": "Admission",
-  "name": "Test",
-  "number_cards": [],
-  "parent_page": "Admission",
-  "public": 0,
-  "quick_lists": [],
-  "restrict_to_domain": null,
-  "roles": [],
-  "sequence_id": 0.0,
-  "shortcuts": [],
-  "title": "test",
-  "type": "Workspace"
- },
- {
-  "app": "slcm",
-  "charts": [],
   "content": "[{\"id\":\"vb-hdr-overview\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Overview</b></span>\",\"col\":12}},{\"id\":\"vb-nc-total\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Total Venue Bookings\",\"col\":3}},{\"id\":\"vb-nc-pending\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Pending Venue Bookings\",\"col\":3}},{\"id\":\"vb-nc-approved\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Approved Venue Bookings\",\"col\":3}},{\"id\":\"vb-nc-rejected\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Rejected Venue Bookings\",\"col\":3}},{\"id\":\"vb-nc-cancelled\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Cancelled Venue Bookings\",\"col\":3}},{\"id\":\"vb-nc-rooms\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Total Rooms\",\"col\":3}},{\"id\":\"Ly5tDZqymk\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Masters</b></span>\",\"col\":12}},{\"id\":\"if9z3vhfc4\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Venue Type\",\"col\":3}},{\"id\":\"_ziAA_6bgu\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Venue Master\",\"col\":4}},{\"id\":\"vb-hdr-quick\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Quick Actions</b></span>\",\"col\":12}},{\"id\":\"vb-sc-new\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"All Venue Booking\",\"col\":4}},{\"id\":\"vb-sc-pending\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Pending Approvals\",\"col\":4}},{\"id\":\"vb-sc-all\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Approved Bookings\",\"col\":4}},{\"id\":\"pjwSLlcS-p\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Rejected Bookings\",\"col\":3}},{\"id\":\"oDMUTPY-J-\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Cancelled Bookings\",\"col\":3}},{\"id\":\"vb-hdr-manage\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Manage by Status</b></span>\",\"col\":12}},{\"id\":\"vb-sc-approved\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Approved Bookings\",\"col\":4}},{\"id\":\"vb-sc-rejected\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Rejected Bookings\",\"col\":4}},{\"id\":\"vb-sc-cancelled\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Cancelled Bookings\",\"col\":4}},{\"id\":\"vb-hdr-config\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Configuration &amp; Scheduling</span>\",\"col\":12}},{\"id\":\"vb-sc-room\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Room Master\",\"col\":3}},{\"id\":\"vb-sc-class\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Time Table\",\"col\":3}},{\"id\":\"vb-sc-availability\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Room Availability Checker\",\"col\":3}},{\"id\":\"vb-hdr-reports\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Reports</span>\",\"col\":12}},{\"id\":\"vb-sc-weekly\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Weekly Venue Booking Report\",\"col\":5}},{\"id\":\"vb-sc-monthly\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Monthly Venue Booking Report\",\"col\":4}}]",
   "custom_blocks": [],
   "docstatus": 0,
@@ -47,8 +16,8 @@
   "link_to": null,
   "link_type": null,
   "links": [],
-  "modified": "2026-10-29 10:30:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:42.712036",
+  "module": "Campus Support",
   "name": "Venue Bookings",
   "number_cards": [
    {
@@ -1148,8 +1117,8 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-29 10:30:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:40.086317",
+  "module": "Programme Management",
   "name": "Student Registration",
   "number_cards": [
    {
@@ -1395,8 +1364,8 @@
   "link_to": null,
   "link_type": null,
   "links": [],
-  "modified": "2026-10-29 10:30:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:41.669466",
+  "module": "Student Services",
   "name": "Placement",
   "number_cards": [
    {
@@ -1566,8 +1535,8 @@
   "link_to": null,
   "link_type": null,
   "links": [],
-  "modified": "2026-10-29 10:30:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:41.653809",
+  "module": "Student Services",
   "name": "Hostel Management",
   "number_cards": [],
   "parent_page": "",
@@ -1663,8 +1632,8 @@
   "link_to": null,
   "link_type": null,
   "links": [],
-  "modified": "2026-10-29 00:30:37.999936",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:39.948125",
+  "module": "Programme Management",
   "name": "Programme Management",
   "number_cards": [
    {
@@ -1861,8 +1830,13 @@
     "label": "ID Cards Generated Over Time"
    }
   ],
-  "content": "[{\"id\":\"ws-hdr-overview\",\"type\":\"header\",\"data\":{\"text\":\"<b>Overview</b>\",\"col\":12}},{\"id\":\"ws-nc-students\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Active Students\",\"col\":3}},{\"id\":\"ws-nc-total\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Total ID Cards\",\"col\":3}},{\"id\":\"ws-nc-active\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Active ID Cards\",\"col\":3}},{\"id\":\"ws-nc-draft\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Pending (Draft) Cards\",\"col\":3}},{\"id\":\"ws-hdr-rfid\",\"type\":\"header\",\"data\":{\"text\":\"<b>RFID Management</b>\",\"col\":12}},{\"id\":\"ws-sc-rfid-device\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RFID Device\",\"col\":6}},{\"id\":\"ws-sc-device-mapping\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Device Mapping\",\"col\":6}},{\"id\":\"ws-sc-rfid-card-management\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RFID Card Management\",\"col\":6}},{\"id\":\"ws-sc-rfid-attendance-report\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RFID Attendance Report\",\"col\":6}},{\"id\":\"ws-sc-rfid-agent-dashboard\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RFID Agent Dashboard\",\"col\":6}},{\"id\":\"ws-sc-rfid-configuration\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RFID Configuration\",\"col\":6}},{\"id\":\"ws-hdr-idcard\",\"type\":\"header\",\"data\":{\"text\":\"<b>ID Card Management</b>\",\"col\":12}},{\"id\":\"ws-sc-generate-id-cards\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Generate ID Cards\",\"col\":6}},{\"id\":\"ws-sc-id-card-generation\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"ID Card Generation\",\"col\":6}},{\"id\":\"ws-sc-id-card-template\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"ID Card Template\",\"col\":6}},{\"id\":\"ws-hdr-student\",\"type\":\"header\",\"data\":{\"text\":\"<b>Student Management</b>\",\"col\":12}},{\"id\":\"ws-sc-student-master\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Student Master\",\"col\":6}},{\"id\":\"ws-sc-student-rfid-card\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Student RFID Card\",\"col\":6}},{\"id\":\"ws-hdr-charts\",\"type\":\"header\",\"data\":{\"text\":\"<b>Analytics</b>\",\"col\":12}},{\"id\":\"ws-chart-status\",\"type\":\"chart\",\"data\":{\"chart_name\":\"ID Card Status Distribution\",\"col\":6}},{\"id\":\"ws-chart-trend\",\"type\":\"chart\",\"data\":{\"chart_name\":\"ID Cards Generated Over Time\",\"col\":6}},{\"id\":\"ws-hdr-logs\",\"type\":\"header\",\"data\":{\"text\":\"<b>Logs &amp; Audit</b>\",\"col\":12}},{\"id\":\"ws-sc-id-card-generation-log\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"ID Card Generation Log\",\"col\":6}},{\"id\":\"ws-sc-id-card-print-log\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"ID Card Print Log\",\"col\":6}},{\"id\":\"ws-sc-rfid-punch-log\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"RFID Punch Log\",\"col\":6}},{\"id\":\"ws-nc-print-log\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Print Log Entries\",\"col\":6}},{\"id\":\"ws-nc-cancelled\",\"type\":\"number_card\",\"data\":{\"number_card_name\":\"Cancelled Cards\",\"col\":6}}]",
-  "custom_blocks": [],
+  "content": "[{\"id\": \"it-home\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"IT Team Home\", \"col\": 12}}, {\"id\": \"ws-hdr-charts\", \"type\": \"header\", \"data\": {\"text\": \"<b>Analytics</b>\", \"col\": 12}}, {\"id\": \"ws-chart-status\", \"type\": \"chart\", \"data\": {\"chart_name\": \"ID Card Status Distribution\", \"col\": 6}}, {\"id\": \"ws-chart-trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"ID Cards Generated Over Time\", \"col\": 6}}]",
+  "custom_blocks": [
+   {
+    "custom_block_name": "IT Team Home",
+    "label": "IT Team Home"
+   }
+  ],
   "docstatus": 0,
   "doctype": "Workspace",
   "external_link": null,
@@ -1875,239 +1849,17 @@
   "link_to": null,
   "link_type": null,
   "links": [],
-  "modified": "2026-10-29 10:30:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 18:00:00.000000",
+  "module": "Campus Support",
   "name": "IT Team",
-  "number_cards": [
-   {
-    "label": "Active Students",
-    "number_card_name": "Active Students"
-   },
-   {
-    "label": "Total ID Cards",
-    "number_card_name": "Total ID Cards"
-   },
-   {
-    "label": "Active ID Cards",
-    "number_card_name": "Active ID Cards"
-   },
-   {
-    "label": "Pending (Draft) Cards",
-    "number_card_name": "Pending (Draft) Cards"
-   },
-   {
-    "label": "Cancelled Cards",
-    "number_card_name": "Cancelled Cards"
-   },
-   {
-    "label": "Print Log Entries",
-    "number_card_name": "Print Log Entries"
-   }
-  ],
+  "number_cards": [],
   "parent_page": "",
   "public": 1,
   "quick_lists": [],
   "restrict_to_domain": null,
   "roles": [],
   "sequence_id": 6.0,
-  "shortcuts": [
-   {
-    "color": "Cyan",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "RFID Device",
-    "link_to": "RFID Device",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Cyan",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "Device Mapping",
-    "link_to": "RFID Device Room Mapping",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Cyan",
-    "doc_view": "",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "RFID Card Management",
-    "link_to": "rfid-mapping",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": null,
-    "type": "Page",
-    "url": null
-   },
-   {
-    "color": "Cyan",
-    "doc_view": "",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "RFID Attendance Report",
-    "link_to": "RFID Attendance Report",
-    "report_ref_doctype": "Attendance Log",
-    "restrict_to_domain": null,
-    "stats_filter": null,
-    "type": "Report",
-    "url": null
-   },
-   {
-    "color": "Cyan",
-    "doc_view": "",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "RFID Agent Dashboard",
-    "link_to": "rfid-sql-agent-dashboard",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": null,
-    "type": "Page",
-    "url": null
-   },
-   {
-    "color": "Cyan",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "RFID Configuration",
-    "link_to": "RFID SQL Agent Settings",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Blue",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "Generate ID Cards",
-    "link_to": "ID Card Generation Tool",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Blue",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "ID Card Generation",
-    "link_to": "ID Card Generation",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Blue",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "ID Card Template",
-    "link_to": "ID Card Template",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Green",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "Student Master",
-    "link_to": "Student Master",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Green",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "Student RFID Card",
-    "link_to": "Student RFID Card",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Grey",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "ID Card Generation Log",
-    "link_to": "ID Card Generation Tool Log",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Grey",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "ID Card Print Log",
-    "link_to": "ID Card Print Log",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   },
-   {
-    "color": "Grey",
-    "doc_view": "List",
-    "format": null,
-    "icon": null,
-    "kanban_board": null,
-    "label": "RFID Punch Log",
-    "link_to": "RFID SQL Punch Log",
-    "report_ref_doctype": null,
-    "restrict_to_domain": null,
-    "stats_filter": "[]",
-    "type": "DocType",
-    "url": null
-   }
-  ],
+  "shortcuts": [],
   "title": "IT Team",
   "type": "Workspace"
  },
@@ -2219,8 +1971,8 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-29 10:30:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:40.930864",
+  "module": "Examinations",
   "name": "Transcript Management",
   "number_cards": [
    {
@@ -2379,8 +2131,8 @@
   "link_to": null,
   "link_type": "DocType",
   "links": [],
-  "modified": "2026-11-03 13:00:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:40.867629",
+  "module": "Examinations",
   "name": "Examination Management",
   "number_cards": [],
   "parent_page": "",
@@ -2415,8 +2167,8 @@
   "link_to": null,
   "link_type": null,
   "links": [],
-  "modified": "2026-11-03 18:00:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:40.449084",
+  "module": "Attendance",
   "name": "Attendance",
   "number_cards": [],
   "parent_page": "",
@@ -2451,8 +2203,8 @@
   "link_to": null,
   "link_type": null,
   "links": [],
-  "modified": "2026-11-04 15:00:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:42.083828",
+  "module": "Fees Management",
   "name": "Fees Management",
   "number_cards": [],
   "parent_page": "",
@@ -2575,8 +2327,8 @@
     "type": "Link"
    }
   ],
-  "modified": "2026-10-29 10:30:00",
-  "module": "SLCM",
+  "modified": "2026-11-30 10:50:40.062660",
+  "module": "Programme Management",
   "name": "Promotions",
   "number_cards": [
    {

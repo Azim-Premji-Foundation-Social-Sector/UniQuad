@@ -258,8 +258,83 @@ def _scholarship_benefit_for_applicant(applicant_name, admission_cycle):
 	return flt(total_benefit or 0)
 
 
-def _write_afa_application_fee_grid(doc, fee_component_name, fee_amount, sch, applicant):
-	"""Replace fee_components with one Application Fee line; set scholarship; recalc via validate."""
+def get_application_fee_paid_amount(applicant_name):
+	"""Amount the applicant has paid and kept: Application Fee receipts minus processed overpayment refunds."""
+	if not applicant_name:
+		return 0.0
+	return flt(get_application_fee_received_amount(applicant_name) - get_application_fee_refunded_amount(applicant_name), 2)
+
+
+def get_application_fee_refunded_amount(applicant_name):
+	"""Overpayment refunds that have left the account (status Processed)."""
+	if not applicant_name:
+		return 0.0
+	from frappe.query_builder.functions import Sum
+
+	rr = frappe.qb.DocType("Refund Request")
+	row = (
+		frappe.qb.from_(rr)
+		.select(Sum(rr.refund_amount))
+		.where((rr.applicant == applicant_name) & (rr.is_overpayment_refund == 1) & (rr.status == "Processed"))
+	).run()
+	return flt(row[0][0] if row else 0, 2)
+
+
+def get_application_fee_refunds(applicant_name):
+	"""Overpayment Refund Requests the applicant may see (newest first)."""
+	if not applicant_name:
+		return []
+	return frappe.get_all(
+		"Refund Request",
+		filters={
+			"applicant": applicant_name,
+			"is_overpayment_refund": 1,
+			"status": ["not in", ["Rejected", "Draft"]],
+		},
+		fields=["name", "status", "refund_amount", "refund_date", "applicant_payment_receipt"],
+		order_by="creation desc",
+	)
+
+
+def get_application_fee_received_amount(applicant_name):
+	"""Total net amount collected across non-cancelled Application Fee receipts."""
+	if not applicant_name:
+		return 0.0
+	row = frappe.db.sql(
+		"""
+		SELECT COALESCE(SUM(COALESCE(NULLIF(net_amount, 0), total_amount, 0)), 0)
+		FROM `tabApplicant Payment Receipt`
+		WHERE applicant = %s
+		  AND docstatus < 2
+		  AND IFNULL(offer_letter, '') = ''
+		  AND IFNULL(fee_type, 'Application Fee') = 'Application Fee'
+		""",
+		applicant_name,
+	)
+	return flt(row[0][0] if row else 0, 2)
+
+
+def get_application_fee_receipts(applicant_name):
+	"""All active Application Fee receipts for an applicant (oldest first)."""
+	if not applicant_name:
+		return []
+	return frappe.db.sql(
+		"""
+		SELECT name, payment_date, payment_mode, transaction_id, net_amount, total_amount
+		FROM `tabApplicant Payment Receipt`
+		WHERE applicant = %s
+		  AND docstatus < 2
+		  AND IFNULL(offer_letter, '') = ''
+		  AND IFNULL(fee_type, 'Application Fee') = 'Application Fee'
+		ORDER BY creation ASC
+		""",
+		applicant_name,
+		as_dict=True,
+	)
+
+
+def _write_afa_application_fee_grid(doc, fee_component_name, fee_amount, sch, applicant, paid_amount=0.0):
+	"""Replace fee_components with one Application Fee line; set scholarship + paid amount; recalc totals."""
 	doc.fee_components = []
 	doc.append(
 		"fee_components",
@@ -267,20 +342,20 @@ def _write_afa_application_fee_grid(doc, fee_component_name, fee_amount, sch, ap
 	)
 	doc.scholarship_amount = sch
 	doc.scholarship_applied = 1 if sch > 0 else 0
+	doc.paid_amount = flt(paid_amount, 2)
 	doc.program = applicant.program
 	doc.admission_cycle = applicant.admission_cycle
 	doc.academic_year = applicant.academic_year
+	doc.calculate_totals()
 
 
 def sync_application_fee_assignment_for_applicant(applicant_name):
 	"""
 	Create or update Applicant Fee Assignment for Application Fee.
 
-	- Amount is stored in ``fee_components`` (same fields as Applicant Payment Receipt row:
-	  fee_component, component_name, amount, is_taxable, tax_rate, tax_amount, total_amount).
-	- ``application_fee`` is kept in sync with the grid total (see calculate_totals).
-	- Uses ``doc.save()`` so the desk form stays clean (no orphan ``Not Saved`` state from db_set-only).
-	- ``status`` is ``Assigned`` until Applicant application fee is ``Paid``; then ``Paid``.
+	- Amount is stored in ``fee_components``.
+	- Tracks ``paid_amount`` and ``outstanding_amount`` from Application Fee receipts so
+	  category/fee revisions preserve prior payments and surface any balance due.
 	"""
 	applicant_name = (applicant_name or "").strip()
 	if not applicant_name or not frappe.db.exists("Applicant", applicant_name):
@@ -290,7 +365,6 @@ def sync_application_fee_assignment_for_applicant(applicant_name):
 	if not applicant.program or not applicant.admission_cycle:
 		return None
 
-	category = _get_applicant_category(applicant_name)
 	is_foreign = (applicant.foriegn_national or "").strip() == "Yes"
 	fee_amount = flt(
 		get_application_fee_for_category(
@@ -303,14 +377,56 @@ def sync_application_fee_assignment_for_applicant(applicant_name):
 		2,
 	)
 
-	if fee_amount > 0 and flt(applicant.application_fee_amount or 0) != fee_amount:
-		frappe.db.set_value("Applicant", applicant_name, "application_fee_amount", fee_amount)
-
 	fee_status = (applicant.application_fee_status or "").strip()
-	if fee_amount <= 0 and fee_status != "Paid":
+	receipt_paid = get_application_fee_paid_amount(applicant_name)
+	# Preserve legacy Paid applicants that predate receipt records or had manual Paid set.
+	stored_paid = flt(applicant.get("application_fee_paid") or 0, 2)
+	paid_amount = receipt_paid if receipt_paid > 0 else stored_paid
+	if fee_status == "Paid" and paid_amount <= 0 and flt(applicant.application_fee_amount or 0) > 0:
+		paid_amount = flt(applicant.application_fee_amount, 2)
+
+	balance = max(0.0, flt(fee_amount - paid_amount, 2))
+	excess = max(0.0, flt(paid_amount - fee_amount, 2)) if fee_amount > 0 else 0.0
+	if fee_status == "Waived":
+		balance = 0.0
+		excess = 0.0
+
+	updates = {}
+	if fee_amount > 0 and flt(applicant.application_fee_amount or 0) != fee_amount:
+		updates["application_fee_amount"] = fee_amount
+	if flt(applicant.get("application_fee_paid") or 0) != paid_amount:
+		updates["application_fee_paid"] = paid_amount
+	if flt(applicant.get("application_fee_balance") or 0) != balance:
+		updates["application_fee_balance"] = balance
+	if flt(applicant.get("application_fee_excess") or 0) != excess:
+		updates["application_fee_excess"] = excess
+	refunded = get_application_fee_refunded_amount(applicant_name)
+	if flt(applicant.get("application_fee_refunded") or 0) != refunded:
+		updates["application_fee_refunded"] = refunded
+
+	if fee_status != "Waived":
+		if paid_amount > 0 and balance > 0:
+			target_app_status = "Partially Paid"
+		elif paid_amount > 0 and balance <= 0:
+			target_app_status = "Paid"
+		else:
+			target_app_status = fee_status or "Pending"
+		if target_app_status != fee_status:
+			updates["application_fee_status"] = target_app_status
+			fee_status = target_app_status
+
+	if updates:
+		frappe.db.set_value("Applicant", applicant_name, updates)
+
+	if fee_amount <= 0 and fee_status not in ("Paid", "Waived"):
 		return None
 
-	target_status = "Paid" if fee_status == "Paid" else "Assigned"
+	if fee_status in ("Paid", "Waived") and balance <= 0:
+		target_status = "Paid"
+	elif paid_amount > 0 and balance > 0:
+		target_status = "Partially Paid"
+	else:
+		target_status = "Assigned"
 
 	sch = _scholarship_benefit_for_applicant(applicant_name, applicant.admission_cycle)
 
@@ -322,26 +438,32 @@ def sync_application_fee_assignment_for_applicant(applicant_name):
 		"name",
 	)
 
-	def _finalize_status(afa_name):
-		if target_status == "Paid":
-			frappe.db.set_value(
-				"Applicant Fee Assignment", afa_name, "status", "Paid", update_modified=True
-			)
+	def _finalize_status(doc_obj):
+		updates = {
+			"total_amount": doc_obj.total_amount,
+			"final_payable_amount": doc_obj.final_payable_amount,
+			"paid_amount": doc_obj.paid_amount,
+			"outstanding_amount": doc_obj.outstanding_amount,
+		}
+		if target_status in ("Paid", "Partially Paid", "Assigned"):
+			updates["status"] = target_status
+		frappe.db.set_value("Applicant Fee Assignment", doc_obj.name, updates, update_modified=True)
 
 	if existing:
 		doc = frappe.get_doc("Applicant Fee Assignment", existing)
 		if doc.docstatus == 2:
 			return doc.name
 		doc.flags.ignore_permissions = True
-		_write_afa_application_fee_grid(doc, fee_component_name, fee_amount, sch, applicant)
-		# AFA is often submitted; programme/cycle must follow Applicant (e.g. portal switch).
+		doc.flags.skip_auto_receipt = True
+		_write_afa_application_fee_grid(doc, fee_component_name, fee_amount, sch, applicant, paid_amount=paid_amount)
+		# AFA is often submitted; programme/cycle/totals must follow Applicant.
 		if cint(doc.docstatus) == 1:
 			doc.flags.ignore_validate_update_after_submit = True
 		doc.save()
 		if doc.docstatus == 0:
 			doc.reload()
 			doc.submit()
-		_finalize_status(doc.name)
+		_finalize_status(doc)
 		return doc.name
 
 	assignment = frappe.new_doc("Applicant Fee Assignment")
@@ -353,10 +475,11 @@ def sync_application_fee_assignment_for_applicant(applicant_name):
 	assignment.academic_year = applicant.academic_year
 	assignment.assignment_date = frappe.utils.today()
 	assignment.flags.ignore_permissions = True
-	_write_afa_application_fee_grid(assignment, fee_component_name, fee_amount, sch, applicant)
+	assignment.flags.skip_auto_receipt = True
+	_write_afa_application_fee_grid(assignment, fee_component_name, fee_amount, sch, applicant, paid_amount=paid_amount)
 	assignment.insert()
 	assignment.submit()
-	_finalize_status(assignment.name)
+	_finalize_status(assignment)
 	return assignment.name
 
 
@@ -400,20 +523,24 @@ def repair_application_fee_records(applicant_name):
 	if not pr_name:
 		return
 
-	if (frappe.db.get_value("Applicant", applicant_name, "application_fee_status") or "").strip() != "Paid":
-		frappe.db.set_value("Applicant", applicant_name, "application_fee_status", "Paid")
-
 	from slcm.api.service.fee_service import FeeService
 
 	pr = frappe.db.get_value(
-		"SLCM Payment Request", pr_name, ["razorpay_payment_id", "transaction_id"], as_dict=True
+		"SLCM Payment Request", pr_name, ["razorpay_payment_id", "transaction_id", "amount"], as_dict=True
 	)
 	FeeService._generate_application_fee_receipt(
 		frappe.get_doc("Applicant", applicant_name),
 		pr.razorpay_payment_id or pr.transaction_id or pr_name,
 		"Online",
+		amount_override=flt(pr.amount or 0) or None,
 	)
 	sync_application_fee_assignment_for_applicant(applicant_name)
+	applicant_row = frappe.db.get_value(
+		"Applicant", applicant_name, ["application_fee_status", "application_fee_balance"], as_dict=True
+	) or {}
+	if (applicant_row.get("application_fee_status") or "").strip() != "Paid" and flt(applicant_row.get("application_fee_balance")) <= 0:
+		frappe.db.set_value("Applicant", applicant_name, "application_fee_status", "Paid")
+		sync_application_fee_assignment_for_applicant(applicant_name)
 
 
 @frappe.whitelist()
@@ -508,8 +635,8 @@ def _get_applicant_category(applicant_name):
 @frappe.whitelist()
 def get_application_fee_details(applicant_name):
 	"""
-	Returns application fee amount, currency, and status for the given Applicant.
-	Used by the portal UI to show fee and enable/disable pay button.
+	Returns application fee amount, paid/balance breakdown, currency, and status for the given Applicant.
+	Used by the portal UI to show fee (or remaining differential balance) and enable/disable pay button.
 	"""
 	from slcm.security.access import assert_owns_applicant
 	assert_owns_applicant(applicant_name)
@@ -517,19 +644,20 @@ def get_application_fee_details(applicant_name):
 	category = _get_applicant_category(applicant_name)
 	is_foreign = (applicant.foriegn_national or "").strip() == "Yes"
 
-	fee_amount = get_application_fee_for_category(
-		program=applicant.program,
-		admission_cycle=applicant.admission_cycle,
-		category=applicant.whether_scstobc_ncl,
-		is_foreign=is_foreign,
-		applicant=applicant,
+	total_fee = flt(
+		get_application_fee_for_category(
+			program=applicant.program,
+			admission_cycle=applicant.admission_cycle,
+			category=applicant.whether_scstobc_ncl,
+			is_foreign=is_foreign,
+			applicant=applicant,
+		),
+		2,
 	)
 
-	if fee_amount != flt(applicant.application_fee_amount):
-		frappe.db.set_value("Applicant", applicant_name, "application_fee_amount", fee_amount)
+	if total_fee != flt(applicant.application_fee_amount):
+		frappe.db.set_value("Applicant", applicant_name, "application_fee_amount", total_fee)
 		frappe.db.commit()
-
-	status = applicant.application_fee_status or "Pending"
 
 	try:
 		sync_application_fee_assignment_for_applicant(applicant_name)
@@ -540,20 +668,41 @@ def get_application_fee_details(applicant_name):
 			"get_application_fee_details — sync_application_fee_assignment_for_applicant",
 		)
 
+	applicant.reload()
+	status = (applicant.application_fee_status or "Pending").strip()
+	paid_amount = flt(applicant.get("application_fee_paid") or 0, 2)
+	balance_amount = flt(applicant.get("application_fee_balance") or 0, 2)
+	if status == "Waived":
+		balance_amount = 0.0
+	elif paid_amount <= 0 and status != "Paid":
+		balance_amount = total_fee
+
+	is_partial = paid_amount > 0 and balance_amount > 0
+	payable_now = balance_amount if is_partial else total_fee
+
 	app_fee = get_application_fee_doc(applicant.admission_cycle, applicant.program, applicant.campus)
 	payment_gateway = getattr(app_fee, "payment_gateway", None) if app_fee else None
 	currency = getattr(app_fee, "currency", None) or "INR"
+	receipts = get_application_fee_receipts(applicant_name)
 
 	return {
 		"applicant_name": applicant_name,
-		"fee_amount": fee_amount,
+		"fee_amount": payable_now,
+		"total_fee_amount": total_fee,
+		"paid_amount": paid_amount,
+		"balance_amount": balance_amount,
+		"is_partial": is_partial,
 		"currency": currency,
 		"application_fee_status": status,
 		"reservation_category": category,
 		"program": applicant.program,
-		"can_submit": status in ("Paid", "Waived"),
+		"can_submit": (status in ("Paid", "Waived")) and balance_amount <= 0,
 		"online_payment_enabled": True,
 		"payment_gateway": payment_gateway,
+		"receipts": receipts,
+		"excess_amount": flt(applicant.get("application_fee_excess") or 0, 2),
+		"refunded_amount": flt(applicant.get("application_fee_refunded") or 0, 2),
+		"refunds": get_application_fee_refunds(applicant_name),
 		# Shown on the portal fee card so the candidate can check the details before paying
 		"review": {
 			"candidate_name": applicant.get("candidate_name") or "",
@@ -568,4 +717,169 @@ def get_application_fee_details(applicant_name):
 			"nationality": applicant.get("nationality") or "",
 			"status": applicant.get("status") or "",
 		},
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def change_applicant_category_and_recalculate(
+	applicant_name,
+	new_category,
+	reason,
+	caste_certificate=None,
+	reevaluate_eligibility=0,
+):
+	"""Desk-only: update Applicant category, recalculate fee & balance due, and log audit trail."""
+	from slcm.security.access import require_desk_user
+
+	require_desk_user()
+	applicant_name = (applicant_name or "").strip()
+	new_category = (new_category or "").strip()
+	reason = (reason or "").strip()
+
+	if not applicant_name or not frappe.db.exists("Applicant", applicant_name):
+		frappe.throw(_("Applicant {0} not found.").format(applicant_name))
+	if not new_category:
+		frappe.throw(_("New category is required."))
+	if not reason:
+		frappe.throw(_("Reason is required when changing category."))
+
+	doc = frappe.get_doc("Applicant", applicant_name)
+	doc.check_permission("write")
+
+	allowed_categories = [
+		opt.strip()
+		for opt in (doc.meta.get_field("whether_scstobc_ncl").options or "").split("\n")
+		if opt.strip()
+	]
+	if new_category not in allowed_categories:
+		frappe.throw(_("Invalid category: {0}.").format(new_category))
+
+	old_category = (doc.whether_scstobc_ncl or "").strip()
+	old_fee = flt(doc.application_fee_amount or 0, 2)
+	old_fee_status = (doc.application_fee_status or "Pending").strip()
+
+	receipt_paid = get_application_fee_paid_amount(applicant_name)
+	paid_so_far = receipt_paid if receipt_paid > 0 else flt(doc.get("application_fee_paid") or 0, 2)
+	if paid_so_far <= 0 and old_fee_status == "Paid" and old_fee > 0:
+		# Legacy Paid record without receipt: preserve old_fee as paid so only the delta is charged.
+		paid_so_far = old_fee
+
+	doc.whether_scstobc_ncl = new_category
+	if caste_certificate is not None and caste_certificate != "":
+		doc.caste_certificate = caste_certificate
+	elif new_category == "General" and caste_certificate == "__clear__":
+		doc.caste_certificate = None
+
+	is_foreign = (doc.foriegn_national or "").strip() == "Yes"
+	new_fee = flt(
+		get_application_fee_for_category(
+			program=doc.program,
+			admission_cycle=doc.admission_cycle,
+			category=new_category,
+			is_foreign=is_foreign,
+			applicant=doc,
+		),
+		2,
+	)
+
+	if old_fee_status == "Waived":
+		balance_due = 0.0
+		new_fee_status = "Waived"
+	else:
+		balance_due = max(0.0, flt(new_fee - paid_so_far, 2))
+		if balance_due > 0:
+			new_fee_status = "Partially Paid" if paid_so_far > 0 else "Pending"
+		elif paid_so_far > 0 or new_fee == 0:
+			new_fee_status = "Paid"
+		else:
+			new_fee_status = "Pending"
+
+	doc.application_fee_amount = new_fee
+	doc.application_fee_paid = paid_so_far
+	doc.application_fee_balance = balance_due
+	doc.application_fee_status = new_fee_status
+
+	doc.flags.ignore_permissions = True
+	doc.flags.ignore_validate_update_after_submit = True
+	doc.flags.paid_finalize = True
+	if new_category == "General":
+		# Avoid blocking when switching away from a reserved category if old certificate was cleared.
+		doc.flags.ignore_mandatory = True
+	doc.save()
+
+	from slcm.api.service.application_fee_refund_service import (
+		ApplicationFeeOverpayment,
+		cancel_open_application_fee_orders,
+	)
+
+	# A checkout opened for the old fee must not capture the wrong amount.
+	cancel_open_application_fee_orders(applicant_name)
+	sync_application_fee_assignment_for_applicant(applicant_name)
+	refund_requests = ApplicationFeeOverpayment(applicant_name).reconcile(
+		_("Category changed from {0} to {1}: {2}").format(old_category or _("Unset"), new_category, reason)
+	)
+
+	if cint(reevaluate_eligibility) and hasattr(doc, "create_or_update_evaluation"):
+		try:
+			doc.create_or_update_evaluation()
+		except Exception:
+			frappe.log_error(frappe.get_traceback(), f"Eligibility re-evaluation failed for {applicant_name}")
+
+	try:
+		frappe.get_doc({
+			"doctype": "Admission Audit Log",
+			"reference_doctype": "Applicant",
+			"reference_name": applicant_name,
+			"applicant": applicant_name,
+			"program": doc.program,
+			"action": "Category & Fee Updated",
+			"action_type": "Category Correction",
+			"field_changed": "whether_scstobc_ncl",
+			"old_value": old_category or "Unset",
+			"new_value": new_category,
+			"reason": reason,
+			"remarks": (
+				f"Fee: {old_fee} -> {new_fee} | Paid: {paid_so_far} | "
+				f"Balance Due: {balance_due} | Status: {old_fee_status} -> {new_fee_status}"
+			),
+			"performed_by": frappe.session.user,
+			"performed_on": frappe.utils.now(),
+			"user": frappe.session.user,
+			"timestamp": frappe.utils.now(),
+			"legal_relevance": "Fee",
+		}).insert(ignore_permissions=True)
+	except Exception:
+		frappe.log_error(frappe.get_traceback(), f"Category audit log failed for {applicant_name}")
+
+	warnings = []
+	if frappe.db.exists("Merit List Applicant", {"applicant_id": applicant_name}):
+		warnings.append(_("Applicant is already listed in a Merit List; verify category rank/shortlist."))
+	if frappe.db.exists("Seat Selection Applicant", {"applicant_id": applicant_name}):
+		warnings.append(_("Applicant has a Seat Allocation entry; verify reserved seat category."))
+	active_offer = frappe.db.get_value(
+		"Offer Letter",
+		{"applicant": applicant_name, "status": ["not in", ["Rejected", "Withdrawn", "Expired"]]},
+		"name",
+	)
+	if active_offer:
+		warnings.append(
+			_("Active Offer Letter {0} exists; review/recalculate Confirmation or Course Fee if category affects offer fees.").format(
+				active_offer
+			)
+		)
+	overpaid_amount = flt(frappe.db.get_value("Applicant", applicant_name, "application_fee_excess"), 2)
+	frappe.db.commit()
+	return {
+		"status": "success",
+		"applicant_name": applicant_name,
+		"old_category": old_category,
+		"new_category": new_category,
+		"old_fee": old_fee,
+		"new_fee": new_fee,
+		"paid_amount": paid_so_far,
+		"balance_due": balance_due,
+		"overpaid_amount": overpaid_amount,
+		"refund_requests": refund_requests,
+		"application_fee_status": new_fee_status,
+		"warnings": warnings,
 	}
