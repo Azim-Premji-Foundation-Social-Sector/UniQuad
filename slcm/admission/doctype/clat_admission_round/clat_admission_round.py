@@ -355,6 +355,17 @@ STAGE_ACTIONS = {
 }
 BULK_STAGE_ACTIONS = ("send_form", "send_fee_link", "send_reporting_mail", "create_student")
 
+
+@frappe.whitelist(methods=["POST"])
+def import_allotment_list(admission_round: str, file_url: str, update_existing: int = 1):
+	"""Import an allotment list from the candidate list; same checks as the round's own button."""
+	if not admission_round or not isinstance(admission_round, str):
+		frappe.throw(_("Choose the round to import into."))
+	if not frappe.db.exists(ROUND_DOCTYPE, admission_round):
+		frappe.throw(_("CLAT Admission Round {0} not found.").format(admission_round))
+	return frappe.get_doc(ROUND_DOCTYPE, admission_round).import_allotment(file_url, update_existing)
+
+
 ROUND_DATES = [
 	("list_published_on", "Form released (D)"),
 	("form_deadline", "Form and upload deadline"),

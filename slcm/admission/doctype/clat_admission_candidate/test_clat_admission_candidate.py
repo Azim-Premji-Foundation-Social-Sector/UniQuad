@@ -331,6 +331,14 @@ class TestCLATAdmission(IntegrationTestCase):
 		res = self.round.import_allotment(f.file_url)
 		self.assertEqual((res["created"], res["errors"]), (3, []))
 
+		# the candidate list's "Import Allotment List" takes the round by name
+		from slcm.admission.doctype.clat_admission_round.clat_admission_round import import_allotment_list
+
+		res = import_allotment_list(self.round.name, f.file_url)
+		self.assertEqual((res["created"], res["updated"]), (0, 3))
+		with self.assertRaises(frappe.ValidationError):
+			import_allotment_list("No Such Round", f.file_url)
+
 	def test_duplicate_admit_card_in_round_rejected(self):
 		make_candidate(self.round.name, "900000010")
 		with self.assertRaises(frappe.ValidationError):

@@ -7,14 +7,16 @@ const CLAT_LIST_COLORS = {
 	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
 };
-// same keys as MAIL_TYPES in slcm/admission/clat/__init__.py
+// same keys as MAIL_TYPES in slcm/admission/clat/__init__.py, in the order of the CLAT Admission Settings mail templates
 const CLAT_MAIL_TYPES = [
 	["form", __("Admission Form")], ["interview", __("Interview Schedule")], ["deficiency", __("Document Deficiency")],
+	["form_received", __("Application Form Received")], ["corrections_received", __("Corrected Documents Received")],
 	["acceptance", __("Provisional Acceptance")], ["fee", __("University Fee Payment")], ["fee_reminder", __("Fee Reminder")],
 	["fee_received", __("Fee Received")], ["cancellation", __("Admission Cancelled")], ["reporting", __("Reporting Day")],
 	["xii_reminder", __("Class XII Reminder")],
 ];
 const CLAT_BULK_METHOD = "slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate.bulk_action";
+const CLAT_IMPORT_METHOD = "slcm.admission.doctype.clat_admission_round.clat_admission_round.import_allotment_list";
 
 frappe.listview_settings["CLAT Admission Candidate"] = {
 	add_fields: ["status", "university_fee_status"],
@@ -25,21 +27,23 @@ frappe.listview_settings["CLAT Admission Candidate"] = {
 	},
 	onload(listview) {
 		const group = __("CLAT Bulk Actions");
-		// in process order; each needs candidates ticked in the list
+		// same order as the stages in CLAT Admission Settings (Mail Templates tab); all but the import
+		// need candidates ticked in the list
 		const actions = [
+			{ label: __("Import Allotment List…"), run: () => import_allotment_dialog(listview) },
 			{ action: "send_form", label: __("Send Admission Form") },
 			{ action: "schedule_interview", label: __("Schedule Interview (same slot)…"), dialog: schedule_fields },
 			{ action: "send_interview_mail", label: __("Resend Interview Mail") },
 			{ action: "request_documents", label: __("Ask for Documents (deficiency mail)…"), dialog: documents_fields },
 			{ action: "mark_confirmation_fee", label: __("Mark Consortium Confirmation Fee Paid…"), dialog: confirmation_fields },
 			{ action: "send_fee_link", label: __("Send Fee Payment Link") },
+			{ action: "close", label: __("Withdraw / Cancel…"), dialog: close_fields },
 			{ action: "send_reporting_mail", label: __("Send Reporting Day Mail") },
 			{ action: "create_student", label: __("Create Student") },
 			{ action: "resend_mail", label: __("Resend a Mail…"), dialog: mail_fields },
-			{ action: "close", label: __("Withdraw / Cancel…"), dialog: close_fields },
 		];
 		actions.forEach((a) => {
-			listview.page.add_inner_button(a.label, () => start_bulk(listview, a), group);
+			listview.page.add_inner_button(a.label, () => (a.run ? a.run() : start_bulk(listview, a)), group);
 		});
 	},
 };
@@ -88,6 +92,48 @@ function run_bulk(listview, names, action, params, label) {
 			listview.clear_checked_items && listview.clear_checked_items();
 			listview.refresh();
 		});
+}
+
+function current_round(listview) {
+	const f = (listview.filter_area ? listview.filter_area.get() : listview.filters || [])
+		.find((x) => x[1] === "admission_round" && x[2] === "=");
+	return f ? f[3] : undefined;
+}
+
+function import_allotment_dialog(listview) {
+	const d = new frappe.ui.Dialog({
+		title: __("Import Allotment List"),
+		fields: [
+			{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
+				"CSV or Excel with the Consortium columns: Admit Card Number, Application No, Name, Gender, Mobile Number, Alternate Number, Email Id, Counselling Fee Paid, Rank, Category, Alloted Category, Horizontal Category, candidate Status, Confirmation Fee. Candidates are matched on Admit Card Number; re-importing updates them.")}</p>
+				<p><a href="/api/method/slcm.admission.clat.importer.download_allotment_template" target="_blank" rel="noopener">
+					${frappe.utils.icon("download", "sm")} ${__("Download sample sheet")}</a>
+				<span class="text-muted small">${__("(the columns to use, with 3 example rows; delete them before importing)")}</span></p>` },
+			{ fieldname: "admission_round", fieldtype: "Link", options: "CLAT Admission Round", label: __("Round"), reqd: 1,
+				default: current_round(listview) },
+			{ fieldname: "file_url", fieldtype: "Attach", label: __("File"), reqd: 1 },
+			{ fieldname: "update_existing", fieldtype: "Check", label: __("Update candidates already in this round"), default: 1 },
+		],
+		primary_action_label: __("Import"),
+		primary_action(v) {
+			d.hide();
+			frappe.call({ method: CLAT_IMPORT_METHOD, freeze: true, freeze_message: __("Importing..."),
+				args: { admission_round: v.admission_round, file_url: v.file_url, update_existing: v.update_existing ? 1 : 0 } })
+				.then((r) => {
+					const m = r.message || {};
+					if (m.queued) {
+						frappe.msgprint(__("{0} rows are importing in the background. You will get a notification when it is done.", [m.rows]));
+						return;
+					}
+					const errs = (m.errors || []).map((e) => `<li>${__("Row")} ${cint(e.row)}: ${frappe.utils.escape_html(e.error)}</li>`).join("");
+					frappe.msgprint({ title: __("Import finished"), indicator: errs ? "orange" : "green",
+						message: __("Created {0}, updated {1}, skipped {2}.", [m.created || 0, m.updated || 0, m.skipped || 0]) +
+							(errs ? `<br>${__("Errors")}:<ul>${errs}</ul>` : "") });
+					listview.refresh();
+				});
+		},
+	});
+	d.show();
 }
 
 function schedule_fields() {
