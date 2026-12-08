@@ -104,6 +104,69 @@ def get_records(data_import):
 	return {"doctype": doctype, "records": out}
 
 
+def _error_text(log):
+	"""The readable reason a Data Import row failed: its messages, else the last line of the traceback."""
+	import json
+
+	messages = log.messages or "[]"
+	try:
+		# Frappe stores a JSON list, but json.dumps-es a default "[]" again when a row had no messages.
+		while isinstance(messages, str):
+			messages = json.loads(messages)
+	except ValueError:
+		messages = [messages]
+	if not isinstance(messages, list):
+		messages = [messages]
+	texts = []
+	for m in messages:
+		msg = m.get("message") if isinstance(m, dict) else m
+		if msg:
+			texts.append(frappe.utils.strip_html(str(msg)).strip())
+	if not any(texts) and log.exception:
+		texts.append(str(log.exception).strip().splitlines()[-1])
+	return " | ".join(t for t in texts if t) or _("Unknown error")
+
+
+@frappe.whitelist(methods=["POST"])
+def download_failed_rows(data_import: str):
+	"""CSV of the rows an upload could not import, as uploaded, plus an "Import Error" column.
+
+	The extra column does not match any field, so Data Import ignores it: the file can be fixed and imported again.
+	"""
+	_check_access()
+	di = frappe.get_doc("Data Import", data_import)
+	di.check_permission("read")
+	if di.reference_doctype not in BULK_DOCTYPES:
+		frappe.throw(_("{0} is not a fee bulk upload.").format(data_import))
+	if not di.import_file:
+		frappe.throw(_("The uploaded file of {0} is no longer available.").format(data_import))
+
+	errors = {}
+	for log in frappe.get_all(
+		"Data Import Log",
+		filters={"data_import": di.name, "success": 0},
+		fields=["row_indexes", "messages", "exception"],
+		order_by="log_index asc",
+	):
+		text = _error_text(log)
+		for idx in frappe.parse_json(log.row_indexes or "[]") or []:
+			errors.setdefault(cint(idx), text)
+	if not errors:
+		frappe.throw(_("{0} has no failed rows.").format(data_import))
+
+	import_file = di.get_importer().import_file
+	header = [col.header_title for col in import_file.columns]
+	rows = [[*header, _("Import Error")]]
+	for r in import_file.data:
+		if r.row_number in errors:
+			data = list(r.data)[: len(header)]
+			rows.append([*data, *[""] * (len(header) - len(data)), errors[r.row_number]])
+
+	from frappe.utils.csvutils import build_csv_response
+
+	build_csv_response(rows, _("{0} failed rows").format(_(di.reference_doctype)))
+
+
 # ── Delete (reverse) ─────────────────────────────────────────────────────────
 def _reverse(doctype, name, remarks):
 	doc = frappe.get_doc(doctype, name)
