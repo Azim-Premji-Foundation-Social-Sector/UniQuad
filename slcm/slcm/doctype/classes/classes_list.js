@@ -33,24 +33,9 @@ frappe.listview_settings["Classes"] = {
    more time slots per day, an optional venue per slot, and a preview.
 -------------------------------------------------------------------- */
 const BTT_METHOD = "slcm.slcm.doctype.time_table.bulk_schedule";
-const BTT_DAYS = [
-	{ key: "Monday", short: "Mon" },
-	{ key: "Tuesday", short: "Tue" },
-	{ key: "Wednesday", short: "Wed" },
-	{ key: "Thursday", short: "Thu" },
-	{ key: "Friday", short: "Fri" },
-	{ key: "Saturday", short: "Sat" },
-	{ key: "Sunday", short: "Sun" },
-];
-const BTT_OFF_DAYS = ["Sunday"]; // Institutional default weekly off
-const BTT_DEFAULT_SLOT = { from_time: "09:00:00", to_time: "10:00:00", venue: "" };
-
 class BulkTimeTableDialog {
 	constructor(class_names) {
 		this.classes = [];
-		this.days = {};
-		this.common_slots = [{ ...BTT_DEFAULT_SLOT }];
-		this.skip = { skip_holidays: 1, skip_exams: 1, skip_others: 0 };
 		this.view = "config"; // "config" | "review"
 		this.plan = null;
 		this.args = null;
@@ -58,7 +43,6 @@ class BulkTimeTableDialog {
 
 		this.make();
 		this.prefill_class(class_names || []);
-		this.set_default_day();
 	}
 
 	prefill_class(class_names) {
@@ -98,7 +82,7 @@ class BulkTimeTableDialog {
 					default: frappe.datetime.get_today(),
 					description: __("Date of the first session."),
 					onchange: () => {
-						me.set_default_day();
+						me.slots?.set_default_day();
 						me.update_footer_summary();
 					},
 				},
@@ -110,7 +94,7 @@ class BulkTimeTableDialog {
 					options: ["Weekly", "Daily", "Monthly", "Never"].join("\n"),
 					default: "Weekly",
 					onchange: () => {
-						me.render_slots();
+						me.slots?.render();
 						me.update_footer_summary();
 					},
 				},
@@ -128,40 +112,7 @@ class BulkTimeTableDialog {
 				{ fieldtype: "Section Break", fieldname: "sb_slots", label: __("Time Slots & Schedule") },
 				{ fieldname: "slots_html", fieldtype: "HTML" },
 
-				{ fieldtype: "Section Break", fieldname: "sb_skip", label: __("Calendar Exclusions") },
-				{
-					fieldname: "skip_holidays",
-					fieldtype: "Check",
-					label: __("Holidays & Weekly Offs"),
-					default: 1,
-					description: __("Skip institutional holidays and Sundays (untick to schedule make-up sessions)."),
-					onchange: () => {
-						me.skip.skip_holidays = cint(me.dialog.get_value("skip_holidays"));
-						me.render_slots();
-					},
-				},
-				{ fieldtype: "Column Break", fieldname: "cb_skip_exams" },
-				{
-					fieldname: "skip_exams",
-					fieldtype: "Check",
-					label: __("Exam Periods"),
-					default: 1,
-					description: __("Skip scheduled exam periods marked in the Institutional Calendar."),
-					onchange: () => {
-						me.skip.skip_exams = cint(me.dialog.get_value("skip_exams"));
-					},
-				},
-				{ fieldtype: "Column Break", fieldname: "cb_skip_others" },
-				{
-					fieldname: "skip_others",
-					fieldtype: "Check",
-					label: __("Events & Other Days"),
-					default: 0,
-					description: __("Skip orientation, university events, and special non-teaching days."),
-					onchange: () => {
-						me.skip.skip_others = cint(me.dialog.get_value("skip_others"));
-					},
-				},
+				...slcm.timetable.exclusion_fields(() => me.slots?.render()),
 
 				// Step 2: Review & Create
 				{ fieldtype: "Section Break", fieldname: "sb_review", label: __("Schedule Preview") },
@@ -204,13 +155,13 @@ class BulkTimeTableDialog {
 		$w.on("click", ".btt-pick-class", () => this.pick_class());
 		$w.on("click", ".btt-remove-class", () => this.clear_class());
 
-		// Schedule & Slots events
-		$w.on("click", ".btt-day-chip:not(.disabled)", (e) => this.toggle_day($(e.currentTarget).attr("data-day")));
-		$w.on("change", ".btt-slot-time", (e) => this.on_slot_time_change(e.currentTarget));
-		$w.on("click", ".btt-add-slot", (e) => this.add_slot($(e.currentTarget).attr("data-day") || null));
-		$w.on("click", ".btt-remove-slot", (e) =>
-			this.remove_slot($(e.currentTarget).attr("data-day") || null, cint($(e.currentTarget).attr("data-idx"))));
-		$w.on("click", ".btt-copy-slots", (e) => this.copy_slots_to_all($(e.currentTarget).attr("data-day")));
+		this.slots = new slcm.timetable.SlotEditor({
+			$wrapper: this.dialog.fields_dict.slots_html.$wrapper,
+			get_repeat: () => this.get_repeat(),
+			get_start_date: () => this.get_start_date(),
+			skip_weekly_off: () => cint(this.dialog.get_value("skip_holidays")),
+			on_change: () => this.update_footer_summary(),
+		});
 
 		// Review filter events
 		$w.on("click", ".btt-filter-pill", (e) => this.render_session_list($(e.currentTarget).attr("data-filter")));
@@ -218,7 +169,6 @@ class BulkTimeTableDialog {
 		// Initialize UI
 		this.render_top_header();
 		this.render_classes();
-		this.render_slots();
 		this.set_view("config");
 	}
 
@@ -333,23 +283,11 @@ class BulkTimeTableDialog {
 		const start = this.get_start_date();
 		const till = this.get_repeats_till();
 
-		const days = this.selected_days();
-		let total_slots = 0;
-		if (repeat === "Weekly") {
-			days.forEach((d) => (total_slots += (this.days[d]?.slots || []).length));
-		} else {
-			total_slots = this.common_slots.length;
-		}
-
 		const parts = [];
 		parts.push(cls ? `<b>${frappe.utils.escape_html(cls.class_name)}</b>` : __("No class selected"));
-		if (repeat === "Weekly") {
-			parts.push(`<b>${days.length}</b> ${days.length === 1 ? __("day") : __("days")}/wk · ${total_slots} ${total_slots === 1 ? __("slot") : __("slots")}`);
-		} else if (repeat !== "Never") {
-			parts.push(`<b>${__(repeat)}</b> (${total_slots} slots)`);
-		} else {
-			parts.push(__("One-time"));
-		}
+		if (repeat === "Never") parts.push(__("One-time"));
+		else if (repeat !== "Weekly") parts.push(`<b>${__(repeat)}</b>`);
+		if (this.slots) parts.push(this.slots.summary_text());
 
 		if (start) {
 			const start_fmt = frappe.datetime.str_to_user(start);
@@ -490,222 +428,7 @@ class BulkTimeTableDialog {
 		`;
 	}
 
-	/* ---------- Step 2: Time Slots ---------- */
-
-	is_weekly() {
-		return this.get_repeat() === "Weekly";
-	}
-
-	off_days() {
-		return this.skip.skip_holidays ? BTT_OFF_DAYS : [];
-	}
-
-	selected_days() {
-		const off = this.off_days();
-		return BTT_DAYS.filter((d) => !off.includes(d.key) && this.days[d.key]?.selected).map((d) => d.key);
-	}
-
-	slots_for(day) {
-		return day ? this.get_day(day).slots : this.common_slots;
-	}
-
-	set_default_day() {
-		if (!this.dialog) return;
-		const start = this.get_start_date();
-		if (start && !Object.values(this.days).some((d) => d.selected)) {
-			const day = moment(start).format("dddd");
-			if (!this.off_days().includes(day)) {
-				this.get_day(day).selected = true;
-			}
-		}
-		this.render_slots();
-		this.update_footer_summary();
-	}
-
-	get_day(day) {
-		if (!this.days[day]) {
-			const template = this.selected_days().map((d) => this.days[d].slots)[0] || [BTT_DEFAULT_SLOT];
-			this.days[day] = { selected: false, slots: template.map((s) => ({ ...s })) };
-		}
-		return this.days[day];
-	}
-
-	toggle_day(day) {
-		const d = this.get_day(day);
-		d.selected = !d.selected;
-		this.render_slots();
-		this.update_footer_summary();
-	}
-
-	add_slot(day) {
-		const slots = this.slots_for(day);
-		const last = slots[slots.length - 1];
-		let slot = { ...BTT_DEFAULT_SLOT };
-		if (last && last.from_time && last.to_time) {
-			const length = moment(last.to_time, "HH:mm:ss").diff(moment(last.from_time, "HH:mm:ss"), "minutes");
-			const from = moment(last.to_time, "HH:mm:ss");
-			const to = from.clone().add(length, "minutes");
-			if (length > 0 && to.isSame(from, "day")) {
-				slot = { from_time: from.format("HH:mm:ss"), to_time: to.format("HH:mm:ss"), venue: last.venue || "" };
-			}
-		}
-		slots.push(slot);
-		this.render_slots();
-		this.update_footer_summary();
-	}
-
-	remove_slot(day, idx) {
-		const slots = this.slots_for(day);
-		if (slots.length <= 1) return;
-		slots.splice(idx, 1);
-		this.render_slots();
-		this.update_footer_summary();
-	}
-
-	copy_slots_to_all(source) {
-		const slots = this.get_day(source).slots;
-		this.selected_days().forEach((day) => {
-			if (day !== source) this.days[day].slots = slots.map((s) => ({ ...s }));
-		});
-		this.render_slots();
-		this.update_footer_summary();
-		frappe.show_alert({
-			message: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;vertical-align:-2px;"><polyline points="20 6 9 17 4 12"></polyline></svg> ${__("Copied {0}'s slots to all active days", [__(source)])}`,
-			indicator: "green",
-		});
-	}
-
-	on_slot_time_change(input) {
-		const $input = $(input);
-		const slot = this.slots_for($input.attr("data-day") || null)[cint($input.attr("data-idx"))];
-		if (slot) {
-			slot[$input.attr("data-field")] = input.value ? `${input.value}:00` : "";
-			const $row = $input.closest(".btt-slot-item");
-			const from = $row.find('[data-field="from_time"]').val();
-			const to = $row.find('[data-field="to_time"]').val();
-			const dur = btt_calc_duration(from ? `${from}:00` : "", to ? `${to}:00` : "");
-			$row.find(".btt-duration-badge").text(dur || "–");
-			this.update_footer_summary();
-		}
-	}
-
-	slot_list_html(day) {
-		const slots = this.slots_for(day);
-		const key = day || "";
-		return slots
-			.map((s, idx) => {
-				const dur = btt_calc_duration(s.from_time, s.to_time);
-				return `
-					<div class="btt-slot-item">
-						<div class="btt-slot-time-group">
-							<div class="btt-time-input-wrap">
-								<svg class="btt-time-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-								<input type="time" class="btt-time-input btt-slot-time" data-day="${key}" data-idx="${idx}" data-field="from_time"
-									value="${(s.from_time || "").slice(0, 5)}" aria-label="${__("Start Time")}">
-							</div>
-							<span class="btt-slot-arrow">→</span>
-							<div class="btt-time-input-wrap">
-								<svg class="btt-time-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-								<input type="time" class="btt-time-input btt-slot-time" data-day="${key}" data-idx="${idx}" data-field="to_time"
-									value="${(s.to_time || "").slice(0, 5)}" aria-label="${__("End Time")}">
-							</div>
-							<span class="btt-duration-badge">${dur || "–"}</span>
-						</div>
-						<div class="btt-slot-venue-wrap" data-day="${key}" data-idx="${idx}"></div>
-						<button type="button" class="btt-icon-btn btt-remove-slot" data-day="${key}" data-idx="${idx}"
-							title="${__("Remove slot")}" ${slots.length <= 1 ? "disabled" : ""}>
-							<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-						</button>
-					</div>
-				`;
-			})
-			.join("");
-	}
-
-	day_block_html(day, label) {
-		const can_copy = day && this.selected_days().length > 1;
-		return `
-			<div class="btt-day-card">
-				<div class="btt-day-card-head">
-					<div class="btt-day-title-pill">
-						<span class="btt-day-dot"></span>
-						<span class="btt-day-title">${label}</span>
-					</div>
-					<div class="btt-day-card-actions">
-						<button type="button" class="btn btn-xs btt-link-btn btt-add-slot" data-day="${day || ""}">
-							<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-							${__("Add Slot")}
-						</button>
-						${can_copy
-				? `<button type="button" class="btn btn-xs btt-link-btn btt-copy-slots" data-day="${day}">
-									<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-									${__("Copy to all active days")}
-								</button>`
-				: ""
-			}
-					</div>
-				</div>
-				<div class="btt-day-slots-list">${this.slot_list_html(day)}</div>
-			</div>
-		`;
-	}
-
-	render_slots() {
-		if (!this.dialog) return;
-		const $area = this.dialog.fields_dict.slots_html.$wrapper;
-
-		let body = "";
-		if (this.is_weekly()) {
-			const off = this.off_days();
-			const chips = BTT_DAYS.map((d) => {
-				const disabled = off.includes(d.key);
-				const active = !disabled && this.days[d.key]?.selected;
-				return `
-					<button type="button" class="btt-day-chip ${active ? "active" : ""} ${disabled ? "disabled" : ""}"
-						data-day="${d.key}" title="${disabled ? __("Weekly off - untick 'Holidays & Weekly Offs' below to enable") : __(d.key)}">
-						<span class="btt-chip-dot"></span>
-						<span class="btt-chip-text">${__(d.short)}</span>
-					</button>
-				`;
-			}).join("");
-
-			const days = this.selected_days();
-			body = `
-				<div class="btt-day-chips-bar">
-					<div class="btt-day-chips-label">${__("Select weekdays:")}</div>
-					<div class="btt-day-chips-group">${chips}</div>
-				</div>
-				<div class="btt-days-container">
-					${days.map((day) => this.day_block_html(day, __(day))).join("") ||
-				`<div class="btt-empty-day-state">
-							<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-							<span>${__("Select one or more weekdays above to set class times.")}</span>
-						</div>`
-				}
-				</div>
-			`;
-		} else {
-			body = `
-				<div class="btt-days-container">
-					${this.day_block_html(null, __("Recurring Session Time"))}
-				</div>
-			`;
-		}
-
-		$area.html(`
-			<div class="btt-slots-toolbar">
-				<span class="btt-toolbar-help">${__("Add one or more time slots per day. Venue is optional for each slot.")}</span>
-			</div>
-			${body}
-		`);
-
-		$area.find(".btt-slot-venue-wrap").each((_, el) => {
-			const slot = this.slots_for($(el).attr("data-day") || null)[cint($(el).attr("data-idx"))];
-			btt_link_control($(el), "Venue Master", __("Venue (optional)"), slot.venue, (v) => (slot.venue = v), { is_active: 1 });
-		});
-	}
-
-	/* ---------- Step 4: Review & Preview ---------- */
+	/* ---------- Step 2: Review & Preview ---------- */
 
 	get_args() {
 		const classes = this.classes.map((c) => ({
@@ -739,19 +462,9 @@ class BulkTimeTableDialog {
 			repeats_till = null;
 		}
 
-		let slots = [];
-		if (repeat === "Weekly") {
-			this.selected_days().forEach((day) => this.days[day].slots.forEach((s) => slots.push({ day, ...s })));
-			if (!slots.length) {
-				frappe.msgprint(__("Please select at least one weekday."));
-				return null;
-			}
-		} else {
-			slots = this.common_slots.map((s) => ({ ...s, day: null }));
-		}
-
-		if (slots.some((s) => !s.from_time || !s.to_time)) {
-			frappe.msgprint(__("Please provide valid start and end times for all slots."));
+		const { slots, error } = this.slots.values();
+		if (error) {
+			frappe.msgprint(error);
 			return null;
 		}
 		return {
@@ -760,7 +473,7 @@ class BulkTimeTableDialog {
 			repeat,
 			repeats_till,
 			slots,
-			...this.skip,
+			...slcm.timetable.exclusion_values(this.dialog),
 		};
 	}
 
@@ -879,7 +592,7 @@ class BulkTimeTableDialog {
 			</div>
 		`);
 
-		new slcm.classes.BttWeekPreview({
+		new slcm.timetable.WeekPreview({
 			$wrapper: this.dialog.$wrapper.find(".btt-week-preview"),
 			sessions: this.plan.sessions,
 			start_date: summary.start_date,
@@ -1143,19 +856,6 @@ function btt_select_control($parent, fieldname, options, value, on_change) {
 
 function btt_time(t) {
 	return t ? moment(t, "HH:mm:ss").format("hh:mm A") : "-";
-}
-
-function btt_calc_duration(from_t, to_t) {
-	if (!from_t || !to_t) return "";
-	const m_from = moment(from_t, "HH:mm:ss");
-	const m_to = moment(to_t, "HH:mm:ss");
-	const diff = m_to.diff(m_from, "minutes");
-	if (diff <= 0) return "";
-	const h = Math.floor(diff / 60);
-	const m = diff % 60;
-	if (h && m) return `${h}h ${m}m`;
-	if (h) return `${h}h`;
-	return `${m}m`;
 }
 
 /* --------------------------------------------------------------------
@@ -1827,19 +1527,13 @@ function add_bulk_tt_style() {
 			background: var(--btt-brand-tint);
 			color: var(--btt-brand-text);
 		}
-		.btt-col-faculty .form-group,
-		.btt-slot-venue-wrap .form-group {
+		.btt-col-faculty .form-group {
 			margin: 0 !important;
 		}
 		.btt-col-faculty .table-multiselect {
 			min-height: 36px;
 			height: auto !important;
 			padding: 4px 8px;
-			border-radius: 7px !important;
-			font-size: 12.5px !important;
-		}
-		.btt-slot-venue-wrap input {
-			height: 34px !important;
 			border-radius: 7px !important;
 			font-size: 12.5px !important;
 		}
@@ -1917,171 +1611,6 @@ function add_bulk_tt_style() {
 			margin-top: 4px;
 		}
 
-		/* ==========================================================================
-		   SLOTS & DAY SELECTOR
-		   ========================================================================== */
-		.btt-day-chips-bar {
-			display: flex;
-			align-items: center;
-			gap: 14px;
-			margin-bottom: 16px;
-			flex-wrap: wrap;
-		}
-		.btt-day-chips-label {
-			font-size: 12px;
-			font-weight: 600;
-			color: var(--text-muted, #64748b);
-		}
-		.btt-day-chips-group {
-			display: inline-flex;
-			background: var(--control-bg, #f1f5f9);
-			border: 1px solid var(--border-color, #e2e8f0);
-			border-radius: 9px;
-			padding: 3px;
-			gap: 3px;
-			flex-wrap: wrap;
-		}
-		.btt-day-chip {
-			border: none;
-			background: transparent;
-			padding: 6px 14px;
-			border-radius: 6px;
-			font-size: 12px;
-			font-weight: 500;
-			color: var(--text-muted, #475569);
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			cursor: pointer;
-			transition: all 0.15s;
-		}
-		.btt-day-chip:hover:not(.disabled) {
-			color: var(--text-color, #0f172a);
-			background: rgba(255,255,255,0.7);
-		}
-		.btt-day-chip.active {
-			background: var(--btt-brand);
-			color: #ffffff;
-			font-weight: 600;
-			box-shadow: 0 1px 3px var(--btt-brand-shadow);
-		}
-		.btt-day-chip.disabled {
-			opacity: 0.4;
-			cursor: not-allowed;
-			text-decoration: line-through;
-		}
-		.btt-chip-dot {
-			width: 5px;
-			height: 5px;
-			border-radius: 50%;
-			background: currentColor;
-			opacity: 0.6;
-		}
-
-		.btt-days-container {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-			width: 100%;
-		}
-		.btt-day-card {
-			background: var(--card-bg, #ffffff);
-			border: 1px solid var(--border-color, #e2e8f0);
-			border-radius: 10px;
-			padding: 13px 16px;
-			width: 100%;
-		}
-		.btt-day-card-head {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			margin-bottom: 11px;
-		}
-		.btt-day-title-pill {
-			display: inline-flex;
-			align-items: center;
-			gap: 7px;
-			font-size: 13px;
-			font-weight: 600;
-			color: var(--text-color, #0f172a);
-		}
-		.btt-day-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 50%;
-			background: var(--btt-brand);
-		}
-		.btt-day-card-actions {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-		}
-		.btt-day-slots-list {
-			display: flex;
-			flex-direction: column;
-			gap: 8px;
-			width: 100%;
-		}
-		.btt-slot-item {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-			flex-wrap: wrap;
-		}
-		.btt-slot-time-group {
-			display: inline-flex;
-			align-items: center;
-			gap: 8px;
-		}
-		.btt-time-input-wrap {
-			position: relative;
-			display: inline-flex;
-			align-items: center;
-		}
-		.btt-time-icon {
-			position: absolute;
-			left: 9px;
-			color: var(--text-muted, #94a3b8);
-			pointer-events: none;
-		}
-		.btt-time-input {
-			height: 33px;
-			width: 140px; /* fits "09:00 AM" next to both clock icons */
-			padding: 4px 8px 4px 28px;
-			border: 1px solid var(--border-color, #cbd5e1);
-			border-radius: 7px;
-			font-size: 12.5px;
-			background: var(--control-bg, #ffffff);
-			color: var(--text-color, #0f172a);
-			transition: border-color 0.15s, box-shadow 0.15s;
-		}
-		.btt-time-input:focus {
-			outline: none;
-			border-color: var(--btt-brand);
-			box-shadow: 0 0 0 2px var(--btt-brand-tint-border);
-		}
-		.btt-slot-arrow {
-			color: var(--text-muted, #94a3b8);
-			font-size: 13px;
-			font-weight: 600;
-		}
-		.btt-duration-badge {
-			display: inline-block;
-			padding: 3px 8px;
-			border-radius: 6px;
-			font-size: 11px;
-			font-weight: 600;
-			background: var(--control-bg, #f1f5f9);
-			color: var(--text-muted, #475569);
-			border: 1px solid var(--border-color, #e2e8f0);
-			min-width: 48px;
-			text-align: center;
-		}
-		.btt-slot-venue-wrap {
-			flex: 1 1 220px;
-			min-width: 190px;
-			max-width: 280px;
-		}
 		.btt-empty-day-state {
 			display: flex;
 			align-items: center;
@@ -2676,7 +2205,6 @@ function add_bulk_tt_style() {
 			.btt-table-head { display: none; }
 			.btt-table-row { grid-template-columns: 1fr 36px; }
 			.btt-table-row .btt-col-faculty { grid-column: 1 / 2; }
-			.btt-slot-venue-wrap { width: 100%; max-width: 100%; flex-basis: 100%; }
 			.btt-stats-grid { grid-template-columns: 1fr 1fr; }
 			.btt-ov-stats { gap: 20px; }
 			.btt-ov-stat { text-align: left; }

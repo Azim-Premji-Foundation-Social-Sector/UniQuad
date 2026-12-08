@@ -135,17 +135,14 @@ def _overlaps(start1, end1, start2, end2):
 	return to_timedelta(start1) < to_timedelta(end2) and to_timedelta(end1) > to_timedelta(start2)
 
 
-@frappe.whitelist()
-def preview_class_time_table(data):
-	"""Every date the series would have, and what happens to it: created, or
-	skipped for a holiday / weekly off, a venue booking or the faculty's other
-	class (the same rules Time Table applies when it creates the series). A
-	problem on the first date blocks the whole series, so it is an error."""
-	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
+@frappe.whitelist(methods=["POST"])
+def preview_class_time_table(data: str | dict):
+	"""Every session the slot pattern would create and what happens to each:
+	created, flagged (faculty teaching elsewhere) or skipped (holiday,
+	exclusion, class or venue already booked). See SlotSchedule."""
 	frappe.has_permission("Time Table", "read", throw=True)
-	if not (data.schedule_date and data.from_time and data.to_time):
-		return {"dates": [], "errors": []}
-	return _check_dates(_series_dates(data.schedule_date, data.repeat_frequency, data.repeats_till), data)
+	planner, _data = _class_planner(data)
+	return planner.plan()
 
 
 def _check_dates(dates, data, exclude=()):
@@ -221,72 +218,83 @@ def _check_dates(dates, data, exclude=()):
 	return {"dates": rows, "errors": errors}
 
 
-@frappe.whitelist()
-def create_class_time_table(data):
-	"""Create the class's Time Table series and, when asked, its Class
-	Participation groups (one Student Group per week) in one go - if anything
-	fails nothing is kept.
+@frappe.whitelist(methods=["POST"])
+def create_class_time_table(data: str | dict):
+	"""Create the class's Time Table - one series per time slot - and, when
+	asked, its Class Participation groups (one Student Group per week) in one
+	go; if anything fails nothing is kept.
 
-	data: class_name, schedule_date, from_time, to_time, venue (optional),
-	faculty ([Faculty], the first is the lead), repeat_frequency, repeats_till,
-	title, color, and
+	data: class_name, title, color, faculty ([Faculty], the first is the lead),
+	start_date, repeat, repeats_till, slots ([{day, from_time, to_time, venue}]),
+	skip_holidays / skip_exams / skip_others, and
 	cp_weeks: [{start_date, end_date, students: [Student Master]}]."""
-	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
 	frappe.has_permission("Time Table", "create", throw=True)
+	planner, data = _class_planner(data)
+	cls = planner.cls
+	groups = _create_cp_groups(cls, data.cp_weeks)
+	base = {"based_on": "Class", "class_name": cls.name, "title": data.title, "color": data.color}
+	res = planner.create(planner.plan(), base, on_root=lambda root, _info: _attach_cp_weeks(root, groups))
+	return {"name": res["name"], "sessions": res["sessions"], "series": res["series"], "groups": [g.name for g in groups]}
+
+
+def _class_planner(data):
+	from slcm.slcm.doctype.time_table.slot_schedule import SlotSchedule, parse_schedule
+
+	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
 	cls = _get_class(data.class_name)
+	display = {"class_name": cls.name, "course": cls.course_name or cls.course, "group": cls.section or cls.group_name or ""}
+	planner = SlotSchedule(parse_schedule(data), [cls.name], data.faculty, display)
+	planner.cls = cls
+	return planner, data
 
-	doc = frappe.get_doc({
-		"doctype": "Time Table",
-		"based_on": "Class",
-		"class_name": cls.name,
-		"faculty": [{"faculty": f} for f in faculty_ids(data.faculty)],
-		"schedule_date": data.schedule_date,
-		"from_time": data.from_time,
-		"to_time": data.to_time,
-		"venue": data.venue or None,
-		"repeat_frequency": data.repeat_frequency or "Never",
-		"repeats_till": data.repeats_till if data.repeat_frequency not in (None, "", "Never") else None,
-		"title": data.title,
-		"color": data.color,
-	})
 
+def _create_cp_groups(cls, cp_weeks):
+	"""One Class-Participation Student Group per week: [{name, start_date, end_date}]."""
+	weeks = [frappe._dict(w) for w in (cp_weeks or []) if w.get("students")]
+	if not weeks:
+		return []
+	roster = {s.student: s.student_id for s in _class_roster(cls.name)}
+	label = " ".join(part for part in (cls.course_name, cls.section or cls.group_name) if part)
 	groups = []
-	weeks = [w for w in (data.cp_weeks or []) if w.get("students")]
-	if weeks:
-		roster = {s.student: s.student_id for s in _class_roster(cls.name)}
-		label = " ".join(filter(None, [cls.course_name, cls.section or cls.group_name]))
-		publish_bulk_progress(CP_PROGRESS_LABEL, 0, len(weeks))
-		for i, week in enumerate(weeks, start=1):
-			week = frappe._dict(week)
-			outside = [s for s in week.students if s not in roster]
-			if outside:
-				frappe.throw(_("Week {0}: {1} is not a student of class {2}.").format(i, outside[0], cls.name))
-			group = frappe.get_doc({
-				"doctype": "Student Group",
-				"group_based_on": "Class-Participation",
-				"academic_year": cls.academic_year,
-				"academic_term": cls.academic_term,
-				"programme": cls.programme,
-				"class_name": cls.name,
-				"week_name": f"{label} - Week {i}",
-				"students": [{"student": s, "student_id": roster[s] or s} for s in week.students],
-			})
-			# Time Table create permission was checked above; Student Group itself
-			# is System Manager only.
-			group.insert(ignore_permissions=True)
-			groups.append(group.name)
-			doc.append("class_participation_week_group", {
-				"week": group.name,
-				"start_date": week.start_date,
-				"end_date": week.end_date,
-			})
-			publish_bulk_progress(CP_PROGRESS_LABEL, i, len(weeks))
+	publish_bulk_progress(CP_PROGRESS_LABEL, 0, len(weeks))
+	for i, week in enumerate(weeks, start=1):
+		outside = [s for s in week.students if s not in roster]
+		if outside:
+			frappe.throw(_("Week {0}: {1} is not a student of class {2}.").format(i, outside[0], cls.name))
+		group = frappe.get_doc({
+			"doctype": "Student Group",
+			"group_based_on": "Class-Participation",
+			"academic_year": cls.academic_year,
+			"academic_term": cls.academic_term,
+			"programme": cls.programme,
+			"class_name": cls.name,
+			"week_name": f"{label} - Week {i}",
+			"students": [{"student": s, "student_id": roster[s] or s} for s in week.students],
+		})
+		# Time Table create permission was checked by the caller; Student Group
+		# itself is System Manager only.
+		group.insert(ignore_permissions=True)
+		groups.append(frappe._dict(name=group.name, start_date=getdate(week.start_date), end_date=getdate(week.end_date)))
+		publish_bulk_progress(CP_PROGRESS_LABEL, i, len(weeks))
+	return groups
 
-	# after_insert creates the rest of the series and every Attendance Session,
-	# publishing "Scheduling" progress as it goes
-	doc.insert(ignore_permissions=True)
-	occurrences = frappe.db.count("Time Table", {"parent_schedule": doc.name})
-	return {"name": doc.name, "sessions": occurrences + 1, "groups": groups}
+
+def _attach_cp_weeks(root, groups):
+	"""Map the weeks onto one complete series. Each series (e.g. its Tuesday
+	and Thursday slots) gets the weeks clipped to its own dates, as Time Table
+	requires; class_participation counts a week's classes across all of them."""
+	if not groups:
+		return
+	doc = frappe.get_doc("Time Table", root)
+	start, end = doc.get_schedule_range()
+	for g in groups:
+		week_start, week_end = max(g.start_date, start), min(g.end_date, end)
+		if week_start <= week_end:
+			doc.append("class_participation_week_group", {"week": g.name, "start_date": week_start, "end_date": week_end})
+	doc.validate_class_participation_weeks()
+	# Rows only: saving the root would re-run its series hooks
+	for row in doc.get("class_participation_week_group"):
+		row.db_insert()
 
 
 @frappe.whitelist()
@@ -783,9 +791,15 @@ def _plan_update(tt, data, scope):
 					plan.drop_weeks = [w["week"] for w in plan.cp_outside]
 			return plan
 
-	# Same dates (one entry, or this and the following): every one must be free
+	# Same dates (one entry, or this and the following): every one must be free.
+	# An entry staying on a non-teaching day it already has (a make-up session
+	# scheduled with Holidays unticked) is not blocked, as in
+	# Time Table.check_holiday_conflict.
+	same_date = scope != "this" or getdate(plan.updates["schedule_date"]) == getdate(tt.schedule_date)
 	for row in plan.rows:
-		if row["status"] in ("holiday", "venue"):
+		if row["status"] == "holiday" and same_date:
+			row["status"], row["note"] = "ok", _("Kept on a non-teaching day: {0}").format(row["note"])
+		elif row["status"] in ("holiday", "venue"):
 			plan.errors.append(f"{row['date_fmt']}: {row['note']}")
 	return plan
 
@@ -909,13 +923,16 @@ def _rebuild_series(tt, plan):
 		_fit_cp_weeks(doc, start, last)
 	root.save(ignore_permissions=True)
 
-	for d in dates:
+	# The Edit dialog's progress bar follows "Updating" (as for same-date edits)
+	publish_bulk_progress("Updating", 0, len(dates))
+	for done, d in enumerate(dates, start=1):
 		new = frappe.copy_doc(template)
 		new.schedule_date = d
 		new.parent_schedule = root.name
 		new.repeat_frequency = "Never"
 		new.repeats_till = None
 		new.insert(ignore_permissions=True)
+		publish_bulk_progress("Updating", done, len(dates))
 
 	if drop:
 		series = [root.name] + frappe.get_all("Time Table", filters={"parent_schedule": root.name}, pluck="name")

@@ -88,7 +88,12 @@ doctype_js = {
     # ERPNext Company form: "SLCM Fees" buttons (only loads where ERPNext provides Company)
     "Company": "erpnext_bridge/company.js",
     # Time Table → Create / View / Edit dialogs; Add / Remove Students
-    "Classes": ["public/js/class_time_table.js", "public/js/class_student_picker.js"],
+    "Classes": [
+        "public/js/class_time_table.js",
+        "public/js/class_student_picker.js",
+        "public/js/slot_schedule_editor.js",
+        "public/js/timetable_week_preview.js",
+    ],
     # Edit Session / Cancel Session on a class's Time Table entry: the same dialogs
     "Time Table": "public/js/class_time_table.js",
 }
@@ -104,8 +109,12 @@ doctype_list_js = {
     "Student Master": "public/js/enrollment_wizard.js",
     # Create Class → Courses table (with faculty) and Add / Remove Students
     "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
-    # Combine Class dialog and the Bulk Time Table week preview on Classes list
-    "Classes": ["public/js/combine_class_dialog.js", "public/js/bulk_tt_week_preview.js"],
+    # Combine Class dialog, and the slot editor / week preview it shares with Bulk Time Table
+    "Classes": [
+        "public/js/combine_class_dialog.js",
+        "public/js/slot_schedule_editor.js",
+        "public/js/timetable_week_preview.js",
+    ],
 }
 
 doctype_calendar_js = {

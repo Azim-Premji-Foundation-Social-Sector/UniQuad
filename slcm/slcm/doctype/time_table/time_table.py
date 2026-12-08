@@ -285,8 +285,13 @@ class TimeTable(Document):
         edits that leave the date alone are not blocked either."""
         if not self.schedule_date or self.flags.allow_non_teaching_day:
             return
-        if not self.is_new() and not self.has_value_changed("schedule_date"):
-            return
+        if not self.is_new():
+            # Bulk edits call validate() without save(), so there is no doc
+            # before save to compare with: read the saved date instead
+            before = self.get_doc_before_save()
+            saved = before.schedule_date if before else frappe.db.get_value("Time Table", self.name, "schedule_date")
+            if saved and getdate(saved) == getdate(self.schedule_date):
+                return
 
         from slcm.slcm.doctype.institutional_calendar.institutional_calendar import (
             get_non_teaching_reason,

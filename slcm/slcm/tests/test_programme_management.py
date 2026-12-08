@@ -1278,8 +1278,8 @@ class TestCombinedClass(ProgrammeManagementTestCase):
 			"repeat_frequency": "Weekly",
 			"repeats_till": str(MONDAY + timedelta(weeks=2)),
 		})
-		self.assertEqual(preview["errors"], [])
-		self.assertEqual(len(preview["dates"]), 3)
+		self.assertEqual(preview["summary"]["create"], 3)
+		self.assertEqual(preview["summary"]["skipped"], 0)
 
 		created = create_combine_class({
 			"combined_classes": [self.c1.name, self.c2.name],
@@ -1543,3 +1543,280 @@ class TestCombinedClass(ProgrammeManagementTestCase):
 		args["classes"].append({"class_name": self.c2.name})
 		with self.assertRaises(frappe.ValidationError):
 			create_bulk_schedule(args)
+
+	def test_class_time_table_slots_with_class_participation(self):
+		"""Create Time Table: one series per slot; CP weeks are clipped to each
+		series and the week's classes are numbered across both series."""
+		from slcm.slcm.doctype.classes.class_time_table import create_class_time_table
+		from slcm.slcm.utils.class_participation import get_participation_context
+
+		wednesday = MONDAY + timedelta(days=2)
+		res = create_class_time_table({
+			"class_name": self.c1.name,
+			"title": f"{self.p} Slot Lecture",
+			"faculty": [self.faculty],
+			"start_date": str(MONDAY),
+			"repeat": "Weekly",
+			"repeats_till": str(MONDAY + timedelta(days=13)),
+			"slots": [
+				{"day": "Monday", "from_time": "06:00:00", "to_time": "07:00:00"},
+				{"day": "Wednesday", "from_time": "06:00:00", "to_time": "07:00:00"},
+			],
+			"cp_weeks": [{"start_date": str(MONDAY), "end_date": str(MONDAY + timedelta(days=6)), "students": [self.e1.student]}],
+		})
+		self.assertEqual((res["sessions"], res["series"], len(res["groups"])), (4, 2, 1))
+
+		wed_root = frappe.db.get_value("Time Table", {"class_name": self.c1.name, "schedule_date": wednesday,
+			"from_time": "06:00:00", "parent_schedule": ["is", "not set"]}, "name")
+		week = frappe.get_all("Class Participation Week", filters={"parent": wed_root}, fields=["start_date", "end_date"])
+		self.assertEqual([(getdate(w.start_date), getdate(w.end_date)) for w in week],
+			[(wednesday, MONDAY + timedelta(days=6))])
+
+		slots = []
+		for day in (MONDAY, wednesday):
+			tt = frappe.db.get_value("Time Table", {"class_name": self.c1.name, "schedule_date": day, "from_time": "06:00:00"})
+			session = frappe.get_doc("Attendance Session", {"class_schedule": tt})
+			slots.append(get_participation_context(session).slot)
+		self.assertEqual(slots, [1, 2])
+
+	def test_combine_class_slots_start_on_next_free_date(self):
+		"""Combine Class with two weekly slots: a slot whose first date is a
+		holiday starts its series on the next free date."""
+		from slcm.slcm.doctype.time_table.combined_class import create_combine_class, preview_combine_class
+
+		wednesday = MONDAY + timedelta(days=2)
+		frappe.get_doc({
+			"doctype": "Institutional Calendar", "name1": f"{self.p} Combined Slot Holiday", "academic_year": self.ay1,
+			"entry_type": "Holiday", "start_date": wednesday, "end_date": wednesday, "status": "Active",
+		}).insert()
+		data = {
+			"combined_classes": [self.c1.name, self.c2.name],
+			"faculty": [self.faculty],
+			"title": f"{self.p} Combined Slots",
+			"start_date": str(MONDAY),
+			"repeat": "Weekly",
+			"repeats_till": str(MONDAY + timedelta(days=9)),
+			"slots": [
+				{"day": "Monday", "from_time": "19:00:00", "to_time": "20:00:00"},
+				{"day": "Wednesday", "from_time": "19:00:00", "to_time": "20:00:00", "venue": self.venue2},
+			],
+		}
+		plan = preview_combine_class(data)
+		self.assertEqual((plan["summary"]["create"], plan["summary"]["skipped"]), (3, 1))
+
+		res = create_combine_class(data)
+		self.assertEqual((res["sessions"], res["series"]), (3, 2))
+		roots = frappe.get_all("Time Table", filters={"name": ["in", res["roots"]]},
+			fields=["schedule_date", "repeat_frequency", "based_on", "venue"], order_by="schedule_date")
+		self.assertEqual([getdate(r.schedule_date) for r in roots], [MONDAY, wednesday + timedelta(weeks=1)])
+		self.assertEqual(roots[0].repeat_frequency, "Weekly")
+		self.assertEqual({r.based_on for r in roots}, {"Combined Class"})
+		self.assertEqual([r.venue for r in roots], [None, self.venue2])
+
+
+	# ── Edit / cancel / swap / delete on slot-planned series ─────────────────
+
+	def _slot_series(self, title, **extra):
+		"""Create Time Table (class form): Mon + Wed 05:00 slots for three weeks,
+		one Class Participation week over the whole range."""
+		from slcm.slcm.doctype.classes.class_time_table import create_class_time_table
+
+		data = {
+			"class_name": self.c1.name,
+			"title": title,
+			"faculty": [self.faculty],
+			"start_date": str(MONDAY),
+			"repeat": "Weekly",
+			"repeats_till": str(MONDAY + timedelta(days=16)),
+			"slots": [
+				{"day": "Monday", "from_time": "05:00:00", "to_time": "06:00:00"},
+				{"day": "Wednesday", "from_time": "05:00:00", "to_time": "06:00:00"},
+			],
+			"cp_weeks": [{"start_date": str(MONDAY), "end_date": str(MONDAY + timedelta(days=16)), "students": [self.e1.student]}],
+		}
+		data.update(extra)
+		return create_class_time_table(data)
+
+	@staticmethod
+	def _entries(title, weekday=None):
+		rows = frappe.get_all(
+			"Time Table",
+			filters={"title": title, "docstatus": ["<", 2]},
+			fields=["name", "schedule_date", "from_time", "venue", "parent_schedule", "is_cancelled"],
+			order_by="schedule_date asc, from_time asc",
+		)
+		return [r for r in rows if weekday is None or getdate(r.schedule_date).weekday() == weekday]
+
+	def _assert_series_valid(self, title):
+		"""Every remaining root still passes its own checks (range, CP weeks)."""
+		for r in self._entries(title):
+			if not r.parent_schedule:
+				frappe.get_doc("Time Table", r.name).validate_class_participation_weeks()
+
+	def test_slot_series_edit_cancel_delete(self):
+		from slcm.slcm.doctype.classes.class_time_table import (
+			cancel_class_session,
+			check_class_time_table_delete,
+			check_class_time_table_update,
+			delete_class_time_table,
+			get_session_for_edit,
+			update_class_time_table,
+		)
+
+		title = f"{self.p} Lifecycle"
+		self.assertEqual(self._slot_series(title)["sessions"], 6)
+		mon, wed = self._entries(title, 0), self._entries(title, 2)
+		self.assertEqual((len(mon), len(wed)), (3, 3))
+
+		# Edit dialog is filled from the slot's own series
+		info = get_session_for_edit(wed[1].name)
+		self.assertEqual((info["repeat_frequency"], info["following"]), ("Weekly", 2))
+		self.assertEqual(getdate(info["series_end"]), wed[2].schedule_date)
+
+		# This occurrence: new time and venue
+		data = {**info, "from_time": "06:00:00", "to_time": "07:00:00", "venue": self.venue}
+		check_class_time_table_update(wed[1].name, data, "this")
+		update_class_time_table(wed[1].name, data, "this")
+		self.assertEqual(
+			frappe.db.get_value("Time Table", wed[1].name, ["from_time", "venue"]),
+			(timedelta(hours=6), self.venue),
+		)
+
+		# This and following, same dates: only the Monday series changes
+		info = get_session_for_edit(mon[1].name)
+		update_class_time_table(mon[1].name, {**info, "venue": self.venue2}, "future")
+		self.assertEqual([r.venue for r in self._entries(title, 0)], [None, self.venue2, self.venue2])
+		self.assertEqual(frappe.db.get_value("Time Table", wed[2].name, "venue"), None)
+
+		# This and following with a shorter Repeats Till: the series is rebuilt
+		info = get_session_for_edit(mon[0].name)
+		data = {**info, "repeats_till": str(MONDAY + timedelta(days=7))}
+		check_class_time_table_update(mon[0].name, data, "future")
+		update_class_time_table(mon[0].name, data, "future")
+		self.assertEqual([getdate(r.schedule_date) for r in self._entries(title, 0)],
+			[MONDAY, MONDAY + timedelta(days=7)])
+		self.assertEqual(len(self._entries(title, 2)), 3)
+		self._assert_series_valid(title)
+
+		# Cancel one session; it stays, cancelled
+		cancel_class_session(wed[0].name, "Faculty on leave")
+		self.assertEqual(frappe.db.get_value("Time Table", wed[0].name, "is_cancelled"), 1)
+
+		# Delete this one, then this and following
+		check_class_time_table_delete(wed[2].name, "this")
+		delete_class_time_table(wed[2].name, "this")
+		self.assertFalse(frappe.db.exists("Time Table", wed[2].name))
+		mon = self._entries(title, 0)
+		check_class_time_table_delete(mon[1].name, "future")
+		delete_class_time_table(mon[1].name, "future")
+		self.assertEqual([r.name for r in self._entries(title, 0)], [mon[0].name])
+		self._assert_series_valid(title)
+
+		# Delete a whole series from its root
+		delete_class_time_table(mon[0].name, "future")
+		self.assertEqual(self._entries(title, 0), [])
+		self.assertEqual(len(self._entries(title, 2)), 2)
+		self._assert_series_valid(title)
+
+	def test_slot_series_form_save_and_make_up_session(self):
+		"""An entry saved from the Time Table form validates; a make-up session
+		on a holiday (Holidays unticked) can still be edited."""
+		from slcm.slcm.doctype.classes.class_time_table import get_session_for_edit, update_class_time_table
+
+		wednesday = MONDAY + timedelta(days=2)
+		frappe.get_doc({
+			"doctype": "Institutional Calendar", "name1": f"{self.p} Make-up Holiday", "academic_year": self.ay1,
+			"entry_type": "Holiday", "start_date": wednesday, "end_date": wednesday, "status": "Active",
+		}).insert()
+		title = f"{self.p} Make-up"
+		res = self._slot_series(title, skip_holidays=0, cp_weeks=[])
+		self.assertEqual(res["sessions"], 6)
+		holiday = next(r for r in self._entries(title) if getdate(r.schedule_date) == wednesday)
+
+		# Same date: the make-up session stays editable, alone or with the following
+		info = get_session_for_edit(holiday.name)
+		update_class_time_table(holiday.name, {**info, "venue": self.venue2}, "this")
+		self.assertEqual(frappe.db.get_value("Time Table", holiday.name, "venue"), self.venue2)
+		info = get_session_for_edit(holiday.name)
+		update_class_time_table(holiday.name, {**info, "from_time": "06:00:00", "to_time": "07:00:00"}, "future")
+		self.assertEqual({r.from_time for r in self._entries(title, 2)}, {timedelta(hours=6)})
+
+		# Moving another session onto the holiday is still blocked
+		monday = self._entries(title, 0)[0]
+		info = get_session_for_edit(monday.name)
+		with self.assertRaises(frappe.ValidationError):
+			update_class_time_table(monday.name, {**info, "schedule_date": str(wednesday), "from_time": "08:00:00", "to_time": "09:00:00"}, "this")
+
+		# Saved from the Time Table form, including the make-up session
+		# (monday is its series' root: saving it must not generate occurrences again)
+		for name in (monday.name, holiday.name):
+			doc = frappe.get_doc("Time Table", name)
+			doc.color = "#123456"
+			doc.save()
+		self.assertEqual(len(self._entries(title)), 6)
+
+	def test_combine_and_bulk_series_edit_and_delete(self):
+		from slcm.slcm.doctype.classes.class_time_table import (
+			delete_class_time_table,
+			get_session_for_edit,
+			update_class_time_table,
+		)
+		from slcm.slcm.doctype.time_table.bulk_schedule import create_bulk_schedule
+		from slcm.slcm.doctype.time_table.combined_class import create_combine_class
+
+		combined = f"{self.p} Combined Lifecycle"
+		create_combine_class({
+			"combined_classes": [self.c1.name, self.c2.name],
+			"faculty": [self.faculty],
+			"title": combined,
+			"start_date": str(MONDAY),
+			"repeat": "Weekly",
+			"repeats_till": str(MONDAY + timedelta(days=16)),
+			"slots": [
+				{"day": "Monday", "from_time": "04:00:00", "to_time": "05:00:00"},
+				{"day": "Wednesday", "from_time": "04:00:00", "to_time": "05:00:00"},
+			],
+		})
+		wed = self._entries(combined, 2)
+		info = get_session_for_edit(wed[1].name)
+		update_class_time_table(wed[1].name, {**info, "from_time": "03:00:00", "to_time": "04:00:00"}, "future")
+		self.assertEqual([r.from_time for r in self._entries(combined, 2)],
+			[timedelta(hours=4), timedelta(hours=3), timedelta(hours=3)])
+		delete_class_time_table(wed[0].name, "future")
+		self.assertEqual(self._entries(combined, 2), [])
+		self.assertEqual(len(self._entries(combined, 0)), 3)
+
+		res = create_bulk_schedule({
+			"classes": [{"class_name": self.c2.name, "faculty": [self.faculty2]}],
+			"start_date": str(MONDAY),
+			"repeat": "Weekly",
+			"repeats_till": str(MONDAY + timedelta(days=16)),
+			"slots": [{"day": "Tuesday", "from_time": "05:00:00", "to_time": "06:00:00"}],
+		})
+		bulk = frappe.get_all("Time Table", filters={"name": ["in", res["roots"]]}, pluck="name")
+		self.assertEqual(len(bulk), 1)
+		info = get_session_for_edit(bulk[0])
+		self.assertEqual((info["repeat_frequency"], info["following"]), ("Weekly", 3))
+		update_class_time_table(bulk[0], {**info, "venue": self.venue}, "future")
+		delete_class_time_table(bulk[0], "future")
+		self.assertFalse(frappe.db.exists("Time Table", {"parent_schedule": bulk[0]}))
+
+	def test_slot_series_swap(self):
+		from slcm.slcm.doctype.classes.class_time_table import check_swap, get_swap_candidates, swap_class_sessions
+		from slcm.slcm.doctype.time_table.bulk_schedule import create_bulk_schedule
+
+		c3 = self.make_class(enrollments=[self.e1.name], section=self.section_a, course=self.course2)
+		title = f"{self.p} Swap"
+		self._slot_series(title, cp_weeks=[])
+		create_bulk_schedule({
+			"classes": [{"class_name": c3.name, "faculty": [self.faculty]}],
+			"start_date": str(MONDAY),
+			"repeat": "Never",
+			"slots": [{"day": None, "from_time": "08:00:00", "to_time": "09:00:00"}],
+		})
+		mine = self._entries(title, 0)[0]
+		other = next(c for c in get_swap_candidates(mine.name) if c["class_name"] == c3.name)
+		check_swap(mine.name, other["name"])
+		swap_class_sessions(mine.name, other["name"])
+		self.assertEqual(frappe.db.get_value("Time Table", mine.name, "from_time"), timedelta(hours=8))
+		self.assertEqual(frappe.db.get_value("Time Table", other["name"], "from_time"), timedelta(hours=5))

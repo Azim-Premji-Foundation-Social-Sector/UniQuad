@@ -36,7 +36,7 @@ def execute(filters=None):
 	msg = ""
 	if warnings:
 		warn_text = "<br>".join(
-			f"Ref: {w['reference_number']} | Student: {w['student']} | Reason: {w['reason']}"
+			f"Settlement Ref: {w['reference_number']} | Student: {w['student']} | Reason: {w['reason']}"
 			for w in warnings[:20]
 		)
 		msg = f"<div style='color: orange'><b>{len(warnings)} Warnings (Showing first 20)</b><br>{warn_text}</div>"
@@ -48,7 +48,7 @@ def get_columns():
 	return [
 		{"fieldname": "journal_date", "label": _("Journal Date (DD-MM-YYYY)"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "settlement_date", "label": _("Settlement Date (DD-MM-YYYY)"), "fieldtype": "Data", "width": 120},
-		{"fieldname": "reference_number", "label": _("Reference Number"), "fieldtype": "Data", "width": 150},
+		{"fieldname": "reference_number", "label": _("Settlement Reference Number"), "fieldtype": "Data", "width": 170},
 		{"fieldname": "journal_number_prefix", "label": _("Journal Number Prefix"), "fieldtype": "Data", "width": 150},
 		{"fieldname": "journal_number_suffix", "label": _("Journal Number Suffix"), "fieldtype": "Data", "width": 150},
 		{"fieldname": "notes", "label": _("Notes"), "fieldtype": "Data", "width": 200},
@@ -62,6 +62,7 @@ def get_columns():
 		{"fieldname": "credit", "label": _("Credit"), "fieldtype": "Float", "precision": 2, "width": 100},
 		{"fieldname": "department", "label": _("Department"), "fieldtype": "Data", "width": 180},
 		{"fieldname": "course", "label": _("Course"), "fieldtype": "Data", "width": 120},
+		{"fieldname": "payment_reference_number", "label": _("Payment Reference Number"), "fieldtype": "Data", "width": 170},
 		{"fieldname": "student_id", "label": _("Student ID"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "student_name", "label": _("Student Name"), "fieldtype": "Data", "width": 150},
 		{"fieldname": "student_email", "label": _("Student Email"), "fieldtype": "Data", "width": 200},
@@ -69,7 +70,7 @@ def get_columns():
 	]
 
 
-STUDENT_ONLY_FIELDS = ("student_id", "student_name", "student_email", "student_phone")
+STUDENT_ONLY_FIELDS = ("payment_reference_number", "student_id", "student_name", "student_email", "student_phone")
 CONTACT_NAME = "Frappe"
 
 

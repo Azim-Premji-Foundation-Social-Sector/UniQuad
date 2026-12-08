@@ -19,7 +19,6 @@ from frappe.utils import cint, formatdate, getdate
 
 from slcm.slcm.doctype.classes.class_faculty import class_faculty, faculty_display_names
 from slcm.slcm.doctype.classes.classes import get_class_students
-from slcm.slcm.doctype.time_table.session_faculty import faculty_ids
 
 CHILD = "Time Table Combined Class"
 FIELD = "combined_classes"
@@ -445,96 +444,41 @@ def get_combine_classes_info(class_names=None):
 	}
 
 
-@frappe.whitelist()
-def preview_combine_class(data):
-	"""Date-by-date preview for a Combined Class schedule: holidays, venue
-	conflicts, faculty overlaps, and duplicate class schedules."""
-	from slcm.slcm.doctype.classes.class_time_table import _check_dates, _overlaps, _series_dates
-
-	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
+@frappe.whitelist(methods=["POST"])
+def preview_combine_class(data: str | dict):
+	"""Session-by-session preview of a Combined Class schedule: holidays,
+	exclusions, class and venue clashes, faculty overlaps (see SlotSchedule)."""
 	frappe.has_permission("Time Table", "read", throw=True)
-	classes = _parse_class_names(data.get("combined_classes"))
-	if len(classes) < 2:
-		return {"dates": [], "errors": [_("Select at least 2 classes to combine.")]}
-	if not (data.schedule_date and data.from_time and data.to_time):
-		return {"dates": [], "errors": []}
-
-	dates = _series_dates(data.schedule_date, data.repeat_frequency, data.repeats_till)
-	result = _check_dates(dates, data)
-
-	# Also flag if any combined class already has a session at this venue/time on these dates
-	date_objs = sorted(getdate(d) for d in dates)
-	if date_objs:
-		direct_tts = frappe.get_all(
-			"Time Table",
-			filters={
-				"class_name": ["in", classes],
-				"schedule_date": ["between", [date_objs[0], date_objs[-1]]],
-				"docstatus": ["<", 2],
-				"is_cancelled": 0,
-			},
-			fields=["name", "class_name", "schedule_date", "from_time", "to_time", "venue", "title"],
-		)
-		comb_names = combined_time_table_names(classes)
-		comb_tts = frappe.get_all(
-			"Time Table",
-			filters={
-				"name": ["in", comb_names],
-				"schedule_date": ["between", [date_objs[0], date_objs[-1]]],
-				"docstatus": ["<", 2],
-				"is_cancelled": 0,
-			},
-			fields=["name", "class_name", "schedule_date", "from_time", "to_time", "venue", "title"],
-		) if comb_names else []
-		seen = set()
-		by_date = {}
-		for row in direct_tts + comb_tts:
-			if row.name in seen:
-				continue
-			seen.add(row.name)
-			if _overlaps(data.from_time, data.to_time, row.from_time, row.to_time) and (row.venue or "") == (data.venue or ""):
-				by_date.setdefault(str(getdate(row.schedule_date)), []).append(row)
-
-		for i, r in enumerate(result["dates"]):
-			if r["status"] == "ok" and r["date"] in by_date:
-				clash = by_date[r["date"]][0]
-				r["status"] = "venue"
-				r["note"] = _("One of the selected classes already has a session ({0}) at this time").format(
-					clash.title or clash.name
-				)
-				if i == 0:
-					result["errors"].append(r["note"])
-
-	return result
+	planner, _data = _combine_planner(data)
+	return planner.plan()
 
 
-@frappe.whitelist()
-def create_combine_class(data):
-	"""Create a Combined Class Time Table series (and its Attendance Sessions)."""
-	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
+@frappe.whitelist(methods=["POST"])
+def create_combine_class(data: str | dict):
+	"""Create one Combined Class series per time slot (and their Attendance Sessions)."""
 	frappe.has_permission("Time Table", "create", throw=True)
+	planner, data = _combine_planner(data)
+	if not planner.faculty:
+		frappe.throw(_("Select at least one Faculty for the combined session."), title=_("Faculty Required"))
+	base = {
+		"based_on": "Combined Class",
+		"combined_classes": [{"class_name": c} for c in planner.class_names],
+		"title": data.title,
+		"color": data.color,
+	}
+	return planner.create(planner.plan(), base)
+
+
+def _combine_planner(data):
+	from slcm.slcm.doctype.time_table.slot_schedule import SlotSchedule, parse_schedule
+
+	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
 	classes = _parse_class_names(data.get("combined_classes"))
 	if len(classes) < 2:
 		frappe.throw(_("Select at least 2 classes to combine."), title=_("Combined Classes Required"))
-
-	facs = faculty_ids(data.get("faculty"))
-	if not facs:
-		frappe.throw(_("Select at least one Faculty for the combined session."), title=_("Faculty Required"))
-
-	doc = frappe.get_doc({
-		"doctype": "Time Table",
-		"based_on": "Combined Class",
-		"combined_classes": [{"class_name": c} for c in classes],
-		"faculty": [{"faculty": f} for f in facs],
-		"schedule_date": data.schedule_date,
-		"from_time": data.from_time,
-		"to_time": data.to_time,
-		"venue": data.venue or None,
-		"repeat_frequency": data.repeat_frequency or "Never",
-		"repeats_till": data.repeats_till if data.repeat_frequency not in (None, "", "Never") else None,
-		"title": data.title,
-		"color": data.color,
-	})
-	doc.insert(ignore_permissions=True)
-	occurrences = frappe.db.count("Time Table", {"parent_schedule": doc.name})
-	return {"name": doc.name, "sessions": occurrences + 1}
+	readable = set(frappe.get_list("Classes", filters={"name": ["in", classes]}, pluck="name"))
+	missing = [c for c in classes if c not in readable]
+	if missing:
+		frappe.throw(_("Class {0} does not exist.").format(missing[0]))
+	display = {"class_name": " + ".join(classes), "course": data.title or ""}
+	return SlotSchedule(parse_schedule(data), classes, data.get("faculty"), display), data

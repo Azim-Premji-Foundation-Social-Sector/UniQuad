@@ -2,17 +2,18 @@
 // For license information, please see license.txt
 
 /* --------------------------------------------------------------------
-   Week calendar for the Bulk Time Table preview. Read-only: it lays the
+   Week calendar for the scheduling previews (Bulk Time Table, Create Time
+   Table, Combine Class). Read-only: it lays the
    planned sessions on a Mon–Sat (Sun when used) grid, one week at a time,
    with prev / next through the date range.
 -------------------------------------------------------------------- */
-frappe.provide("slcm.classes");
+frappe.provide("slcm.timetable");
 
 const BWP_HOUR_PX = 52;
 const BWP_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const BWP_STATUS_LABEL = { ok: __("To create"), warning: __("Warning"), skipped: __("Skipped") };
 
-slcm.classes.BttWeekPreview = class BttWeekPreview {
+slcm.timetable.WeekPreview = class WeekPreview {
 	constructor({ $wrapper, sessions, start_date, end_date }) {
 		this.$wrapper = $wrapper;
 		this.sessions = sessions || [];

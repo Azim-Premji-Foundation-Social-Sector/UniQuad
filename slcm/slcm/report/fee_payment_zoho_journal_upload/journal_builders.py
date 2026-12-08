@@ -50,7 +50,7 @@ def append_student_fee_rows(rows, warnings, fp_list, is_online, filters, s_date_
 		batch_id = f"online_{utr or fp.name}_{date_str}" if is_online else f"offline_{utr or fp.name}"
 
 		base = _base_row(date_str, utr, notes, desc, "ACADEMICS - TEACHING", course, fp.student_name, fp.student, batch_id, is_online, s_date)
-		base.update(contacts.get(fp.student, {}))
+		base.update(contacts.get(fp.student, {}), payment_reference_number=fp.reference_number or "")
 		for c_name, c_amt in comp_amounts.items():
 			if abs(c_amt) < 0.01:
 				continue
@@ -124,9 +124,8 @@ def append_request_rows(rows, warnings, req_rows, filters, is_online, s_date_ove
 
 		s_date = s_date_override or (getdate(ar.paid_on) if ar.paid_on else None)
 		date_str = formatdate(s_date, "dd-MM-yyyy") if s_date else ""
-		ref = ref_override if ref_override else (ar.razorpay_payment_id or ar.gateway_payment_id or ar.transaction_id or "")
-		if ref == "N/A":
-			ref = ""
+		payment_ref = _request_payment_id(ar)
+		ref = ref_override or payment_ref
 
 		course = ar.programme_course or pm_course.get(ar.programme) or pm_course.get(ar.get("programme_title"))
 		if not course:
@@ -148,13 +147,23 @@ def append_request_rows(rows, warnings, req_rows, filters, is_online, s_date_ove
 		batch_id = f"online_{ref or ar.name}_{date_str}_{batch_scope}" if is_online else f"offline_{ref}_{ar.name}"
 
 		base = _base_row(date_str, ref, notes, desc, cfg.department, course, ar.applicant_name, ar.applicant, batch_id, is_online, s_date)
-		base.update(student_email=ar.get("email") or "", student_phone=ar.get("phone") or "")
+		base.update(
+			student_email=ar.get("email") or "",
+			student_phone=ar.get("phone") or "",
+			payment_reference_number=payment_ref,
+		)
 		for account, c_amt in _resolve_request_credits(ar, amount, cfg, pace_comps, offer_comps, comp_ledger):
 			if abs(c_amt) < 0.01:
 				continue
 			rows.append({**base, "account": account, "debit": 0.0, "credit": c_amt, "is_credit": True})
 
 		rows.append({**base, "account": bank, "debit": amount, "credit": 0.0, "is_credit": False})
+
+
+def _request_payment_id(ar):
+	"""Gateway payment id of a Payment Request, or the manual transaction id."""
+	payment_id = ar.razorpay_payment_id or ar.gateway_payment_id or ar.transaction_id or ""
+	return "" if payment_id == "N/A" else payment_id
 
 
 def _request_sql(kind, conds):
@@ -457,6 +466,7 @@ def _base_row(date_str, ref, notes, desc, dept, course, student_name, student_id
 		"journal_date": date_str,
 		"settlement_date": date_str,
 		"reference_number": ref,
+		"payment_reference_number": "",
 		"journal_number_prefix": "JN-Frappe-",
 		"journal_number_suffix": "",
 		"notes": notes,

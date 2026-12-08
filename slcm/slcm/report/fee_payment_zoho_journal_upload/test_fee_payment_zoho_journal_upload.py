@@ -330,10 +330,13 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		student = self._make_student(self.reg_prog)
 		frappe.db.set_value("Student Master", student.name, "phone", "9876543210", update_modified=False)
 		d1 = self._make_fee_demand(student.name, "Zoho Tuition Component", 7000)
-		self._make_online_fee_payment(student, "pay_zoho_csv_stu_1", [(d1, 7000)])
+		# Unique ids: payment hooks commit, so a rerun would otherwise match the last run's records.
+		run_id = frappe.generate_hash(length=6)
+		stu_pay_id, app_pay_id, app_utr = f"pay_csv_stu_{run_id}", f"pay_csv_app_{run_id}", f"utr_csv_{run_id}"
+		self._make_online_fee_payment(student, stu_pay_id, [(d1, 7000)])
 		applicant = self._make_applicant(self.reg_prog)
 		frappe.db.set_value("Applicant", applicant.name, "mobile_number", "+91-9123456780", update_modified=False)
-		self._make_settled_pr("Applicant", applicant.name, 3500, "pay_zoho_csv_app_1", "utr_csv_01")
+		self._make_settled_pr("Applicant", applicant.name, 3500, app_pay_id, app_utr)
 
 		def export(mode):
 			with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=([], [])):
@@ -355,9 +358,18 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		self.assertEqual({r["Student Email"] for r in app}, {applicant.email})
 		self.assertEqual({r["Student Phone"] for r in app}, {"+91-9123456780"})
 		self.assertIn("7000.00", {r["Debit"] for r in stu})
+		self.assertNotIn("Reference Number", student_rows[0])
+		header = list(student_rows[0])
+		self.assertEqual(header.index("Payment Reference Number") + 1, header.index("Student ID"))
+		self.assertEqual({r["Settlement Reference Number"] for r in stu}, {f"utr_{stu_pay_id}"})
+		self.assertEqual({r["Payment Reference Number"] for r in stu}, {stu_pay_id})
+		self.assertEqual({r["Settlement Reference Number"] for r in app}, {app_utr})
+		self.assertEqual({r["Payment Reference Number"] for r in app}, {app_pay_id})
 
 		grouped_rows = export("Grouped")
 		self.assertNotIn("Student Email", grouped_rows[0])
+		self.assertNotIn("Payment Reference Number", grouped_rows[0])
+		self.assertIn("Settlement Reference Number", grouped_rows[0])
 		for row in student_rows + grouped_rows:
 			self.assertEqual(row["Contact Name"], "Frappe")
 			for amount in (row["Debit"], row["Credit"]):

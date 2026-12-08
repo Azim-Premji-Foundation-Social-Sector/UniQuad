@@ -3,9 +3,10 @@
 
 /* --------------------------------------------------------------------
    Combine Class Dialog: select multiple Classes, review their faculty and
-   combined student roster, edit session faculty, and schedule one shared
-   Time Table + Attendance Session series (reflected in Student & Faculty
-   portals).
+   combined student roster, edit session faculty, and schedule shared
+   Time Table + Attendance Session series - one per time slot, laid out with
+   the slot editor shared with Bulk Time Table (reflected in Student &
+   Faculty portals).
    Server side: slcm.slcm.doctype.time_table.combined_class
 -------------------------------------------------------------------- */
 
@@ -55,7 +56,7 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 		this.title_edited = false;
 		this.faculty_edited = false;
 		this.last_suggested_title = "";
-		this.venue_capacity = null;
+		this.capacity_request = 0;
 
 		this.make();
 		if (this.class_names.length) {
@@ -104,8 +105,8 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 				{ fieldtype: "Column Break", fieldname: "cb_roster" },
 				{ fieldname: "students_html", fieldtype: "HTML" },
 
-				// Section 3: Two-column Frappe layout matching Create Time Table
-				{ fieldtype: "Section Break", fieldname: "sb_schedule", label: __("Session Details & Schedule") },
+				// Section 3: Session details
+				{ fieldtype: "Section Break", fieldname: "sb_schedule", label: __("Session Details") },
 				{
 					fieldname: "title",
 					fieldtype: "Data",
@@ -118,47 +119,38 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 						}
 					},
 				},
-				{
-					fieldname: "venue",
-					fieldtype: "Link",
-					label: __("Venue"),
-					options: "Venue Master",
-					description: __("Optional. Leave empty if the room is not fixed yet."),
-					onchange: () => me.on_venue_change(),
-				},
-				{ fieldname: "venue_hint_html", fieldtype: "HTML" },
+				{ fieldtype: "Column Break", fieldname: "cb_schedule_color" },
 				{
 					fieldname: "color",
 					fieldtype: "Color",
 					label: __("Time Table Color"),
 					description: __("Colour of these classes on the calendars."),
 				},
-				{ fieldtype: "Column Break", fieldname: "cb_schedule_time" },
+
+				// Section 4: Date & Recurrence, Time Slots, Exclusions (as in Bulk Time Table)
+				{ fieldtype: "Section Break", fieldname: "sb_dates", label: __("Date & Recurrence") },
 				{
 					fieldname: "schedule_date",
 					fieldtype: "Date",
-					label: __("Schedule Date"),
+					label: __("Start Date"),
 					reqd: 1,
 					default: frappe.datetime.get_today(),
-					description: __("Date of the first combined session."),
-					onchange: () => me.update_footer_summary(),
+					description: __("Date of the first combined session. If that day is not free, the schedule starts on the next free date."),
+					onchange: () => {
+						me.slots?.set_default_day();
+						me.update_footer_summary();
+					},
 				},
-				{ fieldname: "from_time", fieldtype: "Data", hidden: 1 },
-				{ fieldname: "from_time_html", fieldtype: "HTML" },
-				{ fieldtype: "Data", fieldname: "to_time", hidden: 1 },
-				{ fieldname: "to_time_html", fieldtype: "HTML" },
-
-				// Section 4: Two-column Frappe Repeat options
-				{ fieldtype: "Section Break", fieldname: "sb_repeat", label: __("Repeat") },
+				{ fieldtype: "Column Break", fieldname: "cb_repeat" },
 				{
 					fieldname: "repeat_frequency",
 					fieldtype: "Select",
-					label: __("Repeat"),
-					options: ["Never", "Daily", "Weekly", "Monthly"].join("\n"),
+					label: __("Repeat Frequency"),
+					options: ["Weekly", "Daily", "Monthly", "Never"].join("\n"),
 					default: "Weekly",
 					onchange: () => me.on_repeat_change(),
 				},
-				{ fieldtype: "Column Break", fieldname: "cb_repeat" },
+				{ fieldtype: "Column Break", fieldname: "cb_till" },
 				{
 					fieldname: "repeats_till",
 					fieldtype: "Date",
@@ -167,6 +159,9 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 					mandatory_depends_on: "eval:doc.repeat_frequency != 'Never'",
 					onchange: () => me.update_footer_summary(),
 				},
+				{ fieldtype: "Section Break", fieldname: "sb_slots", label: __("Time Slots & Schedule") },
+				{ fieldname: "slots_html", fieldtype: "HTML" },
+				...slcm.timetable.exclusion_fields(() => me.slots?.render()),
 
 				// Section 5: Two-column Term window & Institutional Calendar Holidays
 				{ fieldtype: "Section Break", fieldname: "sb_term", label: __("Academic Term & Holidays") },
@@ -230,9 +225,14 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 			this.render_preview_table();
 		});
 
-		// Time pickers (matching Create Time Table)
-		this.render_time_picker("from_time", __("From Time"));
-		this.render_time_picker("to_time", __("To Time"));
+		this.slots = new slcm.timetable.SlotEditor({
+			$wrapper: this.dialog.fields_dict.slots_html.$wrapper,
+			get_repeat: () => this.dialog.get_value("repeat_frequency"),
+			get_start_date: () => this.dialog.get_value("schedule_date"),
+			skip_weekly_off: () => cint(this.dialog.get_value("skip_holidays")),
+			on_change: () => this.update_footer_summary(),
+			on_venue_change: () => this.check_capacity(),
+		});
 
 		this.render_steps();
 		this.set_view("setup");
@@ -249,7 +249,7 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 		this.view = view;
 		const is_setup = view === "setup";
 
-		["sb_classes", "sb_faculty_roster", "sb_schedule", "sb_repeat", "sb_term"].forEach((s) => {
+		["sb_classes", "sb_faculty_roster", "sb_schedule", "sb_dates", "sb_slots", "sb_skip", "sb_term"].forEach((s) => {
 			$(this.dialog.fields_dict[s].wrapper).toggle(is_setup);
 		});
 		$(this.dialog.fields_dict.sb_preview.wrapper).toggle(!is_setup);
@@ -265,13 +265,12 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 				() => this.dialog.hide()
 			);
 		} else {
-			const rows = (this.plan && this.plan.dates) || [];
-			const create_count = rows.filter((r) => r.status === "ok" || r.status === "faculty_warn").length;
-			const has_errors = Boolean(this.plan && this.plan.errors && this.plan.errors.length);
-			const can_create = create_count > 0 && !has_errors;
+			const summary = (this.plan && this.plan.summary) || {};
+			const create_count = summary.create || 0;
+			const can_create = create_count > 0 && create_count <= summary.max_sessions;
 			const primary_label = can_create
 				? __("Schedule {0} {1}", [create_count, create_count === 1 ? __("Session") : __("Sessions")])
-				: __("Fix Errors to Schedule");
+				: __("Nothing to Schedule");
 
 			this.set_actions(
 				primary_label,
@@ -359,7 +358,7 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 			this.render_faculty_reset();
 			this.render_students();
 			this.render_term();
-			this.render_venue_hint();
+			this.check_capacity();
 			this.update_footer_summary();
 			return;
 		}
@@ -393,7 +392,7 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 				this.render_students();
 				this.limit_dates_to_term();
 				this.render_term();
-				this.render_venue_hint();
+				this.check_capacity();
 				this.update_footer_summary();
 			},
 			error: () => {
@@ -682,72 +681,34 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 
 	/* ---------- Schedule Controls ---------- */
 
-	render_time_picker(fieldname, label) {
-		const opts = (values, placeholder) =>
-			(placeholder ? `<option value="">${placeholder}</option>` : "") +
-			values.map((v) => `<option value="${v}">${v}</option>`).join("");
-		const hours = Array.from({ length: 12 }, (_, i) => String(i + 1));
-		const minutes = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
-		const $w = this.dialog.fields_dict[`${fieldname}_html`].$wrapper;
-		$w.html(`<div class="form-group">
-			<label class="control-label reqd">${label}</label>
-			<div class="ccd-time-pick">
-				<select class="form-control ccd-tp-hour" aria-label="${label} ${__("Hour")}">${opts(hours, __("Hour"))}</select>
-				<span class="ccd-tp-sep">:</span>
-				<select class="form-control ccd-tp-minute" aria-label="${label} ${__("Minute")}">${opts(minutes, __("Min"))}</select>
-				<select class="form-control ccd-tp-ampm" aria-label="${label} ${__("AM/PM")}">${opts(["AM", "PM"])}</select>
-			</div>
-		</div>`);
-		$w.on("change", "select", () => {
-			const h = $w.find(".ccd-tp-hour").val();
-			const m = $w.find(".ccd-tp-minute").val();
-			const ap = $w.find(".ccd-tp-ampm").val();
-			let value = "";
-			if (h && m && ap) {
-				const hh = (cint(h) % 12) + (ap === "PM" ? 12 : 0);
-				value = `${String(hh).padStart(2, "0")}:${m}:00`;
-			}
-			this.dialog.set_value(fieldname, value);
-			this.update_footer_summary();
-		});
-	}
-
 	on_repeat_change() {
 		const freq = this.dialog.get_value("repeat_frequency");
 		if (freq && freq !== "Never" && !this.dialog.get_value("repeats_till") && this.info && this.info.term_end_date) {
 			this.dialog.set_value("repeats_till", this.info.term_end_date);
 		}
+		this.slots?.render();
 		this.update_footer_summary();
 	}
 
-	on_venue_change() {
-		const venue = this.dialog.get_value("venue");
-		if (!venue) {
-			this.venue_capacity = null;
-			this.render_venue_hint();
-			this.update_footer_summary();
-			return;
-		}
-		frappe.db.get_value("Venue Master", venue, "capacity", (r) => {
-			if (this.dialog.get_value("venue") !== venue) return;
-			this.venue_capacity = r && r.capacity ? cint(r.capacity) : null;
-			this.render_venue_hint();
-			this.update_footer_summary();
-		});
-	}
-
-	render_venue_hint() {
-		const $w = this.dialog.fields_dict.venue_hint_html.$wrapper;
+	/** Warn under the slots about any chosen venue with fewer seats than the
+	 * combined roster. */
+	check_capacity() {
+		const venues = this.slots ? this.slots.venues() : [];
 		const total = (this.info && this.info.students && this.info.students.length) || 0;
-		if (!this.venue_capacity || !total) {
-			$w.empty();
+		const req = ++this.capacity_request;
+		if (!venues.length || !total) {
+			this.slots?.set_note("");
 			return;
 		}
-		if (this.venue_capacity < total) {
-			$w.html(`<div class="ccd-banner warn mb-2" role="status">${__("Venue capacity ({0}) is smaller than the combined roster ({1} students).", [this.venue_capacity, total])}</div>`);
-		} else {
-			$w.html(`<div class="ccd-banner ok mb-2" role="status">${__("Venue capacity: {0} seats ({1} students in combined roster).", [this.venue_capacity, total])}</div>`);
-		}
+		frappe.db.get_list("Venue Master", { filters: { name: ["in", venues] }, fields: ["name", "capacity"], limit: venues.length })
+			.then((rows) => {
+				if (req !== this.capacity_request) return;
+				const small = rows.filter((r) => cint(r.capacity) && cint(r.capacity) < total);
+				this.slots.set_note(small.length
+					? `<div class="tts-warn" role="status">${__("Fewer seats than the combined roster ({0} students): {1}", [
+						total, small.map((r) => `${CC_ESC(r.name)} (${cint(r.capacity)})`).join(", ")])}</div>`
+					: "");
+			});
 	}
 
 	limit_dates_to_term() {
@@ -781,7 +742,7 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 				<div class="ccd-sub-label">${__("Academic Term")}</div>
 				<div class="ccd-term-name">${CC_ESC(term_name || "—")}</div>
 				${range ? `<div class="ccd-term-range">${CC_ESC(range)}</div>` : ""}
-				<p class="help-box small text-muted mb-0 mt-2">${__("Combined sessions must fall within the overlapping term dates. Holidays and weekly offs are automatically skipped.")}</p>
+				<p class="help-box small text-muted mb-0 mt-2">${__("Combined sessions must fall within the overlapping term dates. Holidays and weekly offs are skipped unless unticked under Calendar Exclusions.")}</p>
 			</div>
 		`);
 
@@ -829,34 +790,31 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 		}
 		const v = this.dialog.get_values();
 		if (!v) return null;
-		if (!v.from_time || !v.to_time) {
-			frappe.msgprint(__("Please select both From Time and To Time."));
-			return null;
-		}
-		if (v.to_time <= v.from_time) {
-			frappe.msgprint(__("To Time must be after From Time."));
-			return null;
-		}
 		const faculty = (v.faculty || []).map((r) => r.faculty).filter(Boolean);
 		if (!faculty.length) {
 			frappe.msgprint(__("Please select at least one Session Faculty."));
 			return null;
 		}
-		if (v.repeat_frequency !== "Never" && v.repeats_till && v.repeats_till < v.schedule_date) {
-			frappe.msgprint(__("Repeats Till cannot be before Schedule Date."));
+		const repeat = v.repeat_frequency || "Never";
+		if (repeat !== "Never" && v.repeats_till && v.repeats_till < v.schedule_date) {
+			frappe.msgprint(__("Repeats Till cannot be before the Start Date."));
+			return null;
+		}
+		const { slots, error } = this.slots.values();
+		if (error) {
+			frappe.msgprint(error);
 			return null;
 		}
 		return {
 			combined_classes: this.class_names,
 			faculty,
 			title: (v.title || "").trim(),
-			venue: v.venue || "",
 			color: v.color || "",
-			schedule_date: v.schedule_date,
-			from_time: v.from_time,
-			to_time: v.to_time,
-			repeat_frequency: v.repeat_frequency || "Never",
-			repeats_till: v.repeat_frequency !== "Never" ? v.repeats_till : null,
+			start_date: v.schedule_date,
+			repeat,
+			repeats_till: repeat !== "Never" ? v.repeats_till : null,
+			slots,
+			...slcm.timetable.exclusion_values(this.dialog),
 		};
 	}
 
@@ -869,7 +827,7 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 		slcm.dialog
 			.run_busy(
 				this.dialog,
-				__("Checking holidays, venue, and faculty availability..."),
+				__("Checking holidays, venues, and faculty availability..."),
 				() => frappe.call({ method: CC_METHOD + "preview_combine_class", args: { data: payload } }),
 				{ note: false }
 			)
@@ -878,110 +836,119 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 				if (!res) return;
 				this.payload = payload;
 				this.plan = res;
-				this.preview_filter = "all";
+				this.preview_filter = res.summary.skipped || res.summary.warnings ? "issues" : "all";
 				this.render_preview();
 				this.set_view("preview");
 			});
 	}
 
 	render_preview() {
-		const { dates = [], errors = [] } = this.plan || {};
-		const p = this.payload || {};
+		const { summary, sessions } = this.plan;
+		const p = this.payload;
 		const students_total = (this.info && this.info.students && this.info.students.length) || 0;
-		const faculty_labels = (p.faculty || [])
-			.map((f) => frappe.utils.get_link_title?.("Faculty", f) || (this.info?.faculty_names?.[f]) || f)
+		const faculty_labels = p.faculty
+			.map((f) => frappe.utils.get_link_title?.("Faculty", f) || this.info?.faculty_names?.[f] || f)
 			.join(", ");
-
-		const create_count = dates.filter((d) => d.status === "ok" || d.status === "faculty_warn").length;
-		const warn_count = dates.filter((d) => d.status === "faculty_warn").length;
-		const skip_count = dates.filter((d) => d.status === "holiday" || d.status === "venue").length;
+		const range = p.repeat === "Never"
+			? cc_date(p.start_date)
+			: `${cc_date(summary.start_date)} → ${cc_date(summary.end_date)}`;
+		const stat = (num, label, tone) => `<div class="ccd-ov-stat ${tone || ""}"><div class="ccd-ov-num">${num}</div><div class="ccd-ov-label">${label}</div></div>`;
 
 		this.dialog.fields_dict.preview_html.$wrapper.html(`
-			<div class="ccd-sum-grid">
-				<div class="ccd-sum-item ccd-sum-primary">
-					<div class="ccd-sum-label">${__("Sessions to Create")}</div>
-					<div class="ccd-sum-value">${create_count}</div>
+			<div class="ccd-overview">
+				<div class="ccd-ov-info">
+					<div class="ccd-preview-meta-title">${CC_ESC(p.title)}</div>
+					<div class="ccd-muted mt-1">
+						${CC_ESC(p.repeat === "Never" ? __("One-time") : __(p.repeat))} · ${range} · ${CC_ESC(faculty_labels || "—")}
+					</div>
 				</div>
-				<div class="ccd-sum-item">
-					<div class="ccd-sum-label">${__("Combined Classes")}</div>
-					<div class="ccd-sum-value">${p.combined_classes.length}</div>
-				</div>
-				<div class="ccd-sum-item">
-					<div class="ccd-sum-label">${__("Combined Roster")}</div>
-					<div class="ccd-sum-value">${students_total}</div>
-				</div>
-				<div class="ccd-sum-item">
-					<div class="ccd-sum-label">${__("Skipped Dates")}</div>
-					<div class="ccd-sum-value">${skip_count}</div>
+				<div class="ccd-ov-stats">
+					${stat(summary.create, __("To schedule"), "primary")}
+					${stat(summary.warnings, __("Warnings"), summary.warnings ? "warning" : "")}
+					${stat(summary.skipped, __("Skipped"))}
+					${stat(students_total, __("Students"))}
 				</div>
 			</div>
 
-			<div class="ccd-term-card mb-3">
-				<div class="ccd-preview-meta-title">${CC_ESC(p.title)}</div>
-				<div class="ccd-muted mt-1">
-					${cc_time(p.from_time)} – ${cc_time(p.to_time)}
-					· ${CC_ESC(p.venue || __("No venue fixed"))}
-					· ${CC_ESC(faculty_labels || "—")}
-					· ${CC_ESC(p.repeat_frequency === "Never" ? __("One-time") : __(p.repeat_frequency))}
-					(${cc_date(p.schedule_date)}${p.repeats_till ? ` → ${cc_date(p.repeats_till)}` : ""})
+			${this.preview_banner_html(summary, students_total)}
+
+			<div class="ccd-week-card">
+				<div class="ccd-week-head">
+					<div class="ccd-preview-meta-title">${__("Week Preview")}</div>
+					<div class="ccd-muted">${__("How the combined sessions fall in a week. Nothing is saved until you schedule.")}</div>
 				</div>
+				<div class="ccd-week-preview"></div>
 			</div>
 
-			${errors.length ? `<div class="ccd-banner bad" role="alert">${errors.map(CC_ESC).join("<br>")}</div>` : ""}
-			${!errors.length && warn_count ? `<div class="ccd-banner warn" role="status">${__("{0} date(s) have faculty overlap warnings. Sessions will still be created.", [warn_count])}</div>` : ""}
-			${!errors.length && !warn_count && create_count > 0 ? `<div class="ccd-banner ok" role="status">${__("Ready to schedule {0} combined session(s) for {1} students.", [create_count, students_total])}</div>` : ""}
-
-			<div class="ccd-roster-top mb-2">
-				<label class="control-label mb-0">${__("Date-by-Date Schedule")}</label>
+			<div class="ccd-roster-top mb-2 mt-3">
+				<label class="control-label mb-0">${__("Session-by-Session Schedule")}</label>
 				<div class="ccd-roster-filters inline">
-					<button type="button" class="ccd-filter-pill ccd-preview-filter ${this.preview_filter === "all" ? "active" : ""}" data-filter="all">${__("All")} <span>${dates.length}</span></button>
-					<button type="button" class="ccd-filter-pill ccd-preview-filter ${this.preview_filter === "create" ? "active" : ""}" data-filter="create">${__("Will Schedule")} <span>${create_count}</span></button>
-					<button type="button" class="ccd-filter-pill ccd-preview-filter ${this.preview_filter === "issues" ? "active" : ""}" data-filter="issues">${__("Skipped / Warnings")} <span>${skip_count + warn_count}</span></button>
+					<button type="button" class="ccd-filter-pill ccd-preview-filter" data-filter="all">${__("All")} <span>${sessions.length}</span></button>
+					<button type="button" class="ccd-filter-pill ccd-preview-filter" data-filter="create">${__("Will Schedule")} <span>${summary.create}</span></button>
+					<button type="button" class="ccd-filter-pill ccd-preview-filter" data-filter="issues">${__("Skipped / Warnings")} <span>${summary.skipped + summary.warnings}</span></button>
 				</div>
 			</div>
 			<div class="ccd-preview-table-wrap"></div>
 		`);
+		new slcm.timetable.WeekPreview({
+			$wrapper: this.dialog.$wrapper.find(".ccd-week-preview"),
+			sessions,
+			start_date: summary.start_date,
+			end_date: summary.end_date,
+		});
 		this.render_preview_table();
 	}
 
+	preview_banner_html(summary, students_total) {
+		if (!summary.create) {
+			return `<div class="ccd-banner bad" role="alert">${__("Every date was skipped. Go back to setup and change the dates, slots or exclusions.")}</div>`;
+		}
+		if (summary.create > summary.max_sessions) {
+			return `<div class="ccd-banner bad" role="alert">${__("This would schedule {0} sessions; the limit is {1}. Please shorten the date range.", [summary.create, summary.max_sessions])}</div>`;
+		}
+		if (summary.warnings) {
+			return `<div class="ccd-banner warn" role="status">${__("{0} session(s) have faculty overlap warnings. They will still be scheduled.", [summary.warnings])}</div>`;
+		}
+		return `<div class="ccd-banner ok" role="status">${__("Ready to schedule {0} combined session(s) for {1} students.", [summary.create, students_total])}</div>`;
+	}
+
 	render_preview_table() {
-		const $wrap = this.dialog.fields_dict.preview_html.$wrapper.find(".ccd-preview-table-wrap");
-		const dates = (this.plan && this.plan.dates) || [];
-		const filtered = dates.filter((r) => {
-			if (this.preview_filter === "create") return r.status === "ok" || r.status === "faculty_warn";
-			if (this.preview_filter === "issues") return r.status !== "ok";
+		const $wrap = this.dialog.fields_dict.preview_html.$wrapper;
+		$wrap.find(".ccd-preview-filter").each((_, el) => $(el).toggleClass("active", $(el).attr("data-filter") === this.preview_filter));
+		const sessions = (this.plan && this.plan.sessions) || [];
+		const filtered = sessions.filter((s) => {
+			if (this.preview_filter === "create") return s.status !== "skipped";
+			if (this.preview_filter === "issues") return s.status !== "ok";
 			return true;
 		});
-
-		const badges = {
-			ok: `<span class="ccd-badge ok">${__("Will Schedule")}</span>`,
-			faculty_warn: `<span class="ccd-badge warn">${__("Faculty Overlap")}</span>`,
-			holiday: `<span class="ccd-badge">${__("Skipped (Holiday)")}</span>`,
-			venue: `<span class="ccd-badge bad">${__("Skipped (Conflict)")}</span>`,
-		};
-
 		if (!filtered.length) {
-			$wrap.html(`<div class="ccd-roster-empty">${__("No dates match the selected filter.")}</div>`);
+			$wrap.find(".ccd-preview-table-wrap").html(`<div class="ccd-roster-empty">${__("No sessions match the selected filter.")}</div>`);
 			return;
 		}
 
+		const badges = {
+			ok: `<span class="ccd-badge ok">${__("Will Schedule")}</span>`,
+			warning: `<span class="ccd-badge warn">${__("Faculty Overlap")}</span>`,
+			skipped: `<span class="ccd-badge">${__("Skipped")}</span>`,
+		};
 		const rows = filtered
-			.map(
-				(r) => `<tr class="${r.status === "venue" ? "ccd-row-bad" : ""}">
-					<td class="text-nowrap" style="font-weight:600;">${CC_ESC(r.date_fmt)}</td>
-					<td>${badges[r.status] || CC_ESC(r.status)}</td>
-					<td class="ccd-muted">${CC_ESC(r.note || "—")}</td>
-				</tr>`
-			)
+			.map((s) => `<tr>
+				<td class="text-nowrap"><b>${cc_date(s.date)}</b><div class="ccd-muted">${__(s.weekday)}</div></td>
+				<td class="text-nowrap">${cc_time(s.from_time)} – ${cc_time(s.to_time)}</td>
+				<td>${CC_ESC(s.venue || "—")}</td>
+				<td>${badges[s.status] || CC_ESC(s.status)}</td>
+				<td class="ccd-muted">${CC_ESC(s.reason || "—")}</td>
+			</tr>`)
 			.join("");
-
-		$wrap.html(`
+		$wrap.find(".ccd-preview-table-wrap").html(`
 			<div class="ccd-table-scroll">
 				<table class="ccd-table">
 					<thead>
 						<tr>
-							<th style="width:150px;">${__("Date")}</th>
-							<th style="width:180px;">${__("Status")}</th>
+							<th style="width:130px;">${__("Date")}</th>
+							<th style="width:170px;">${__("Time")}</th>
+							<th style="width:150px;">${__("Venue")}</th>
+							<th style="width:140px;">${__("Status")}</th>
 							<th>${__("Note")}</th>
 						</tr>
 					</thead>
@@ -1019,12 +986,17 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 						res.sessions,
 						this.payload.combined_classes.length,
 					]),
-					indicator: "green",
+					indicator: res.warnings ? "orange" : "green",
 					primary_action: {
 						label: __("Open in Time Table"),
 						action: () => {
 							frappe.hide_msgprint();
-							frappe.set_route("Form", "Time Table", res.name);
+							if (res.roots.length > 1) {
+								frappe.route_options = { name: ["in", res.roots] };
+								frappe.set_route("List", "Time Table");
+							} else {
+								frappe.set_route("Form", "Time Table", res.name);
+							}
 						},
 					},
 				});
@@ -1038,11 +1010,9 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 		const stu = (this.info && this.info.students && this.info.students.length) || 0;
 		parts.push(`<b>${n}</b> ${n === 1 ? __("Class") : __("Classes")}`);
 		if (stu) parts.push(`<b>${stu}</b> ${__("Students")}`);
-		const from_t = this.dialog.get_value("from_time");
-		const to_t = this.dialog.get_value("to_time");
-		if (from_t && to_t) parts.push(`${cc_time(from_t)} – ${cc_time(to_t)}`);
 		const repeat = this.dialog.get_value("repeat_frequency");
 		if (repeat) parts.push(repeat === "Never" ? __("One-time") : __(repeat));
+		if (this.slots) parts.push(this.slots.summary_text());
 		this.$footer_summary.html(parts.join(" · "));
 	}
 };
@@ -1416,33 +1386,24 @@ function cc_inject_css() {
 		}
 		.ccd-dialog .ccd-term-name { font-weight: 600; font-size: 13.5px; color: var(--text-color); }
 		.ccd-dialog .ccd-term-range { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
-		.ccd-dialog .ccd-time-pick { display: flex; align-items: center; gap: 8px; }
-		.ccd-dialog .ccd-time-pick select { flex: 1 1 0; min-width: 0; }
-		.ccd-dialog .ccd-tp-sep { font-weight: 600; color: var(--text-muted); }
-
-		/* Preview KPI grid & status badges */
-		.ccd-dialog .ccd-sum-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-			gap: 10px;
-			margin-bottom: 12px;
+		/* Preview overview: flat header + inline stats, then the week calendar */
+		.ccd-dialog .ccd-overview {
+			display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+			padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border-color);
 		}
-		.ccd-dialog .ccd-sum-item {
-			border: 1px solid var(--border-color);
-			border-radius: var(--border-radius, 8px);
-			padding: 10px 14px;
-			background: var(--card-bg, #fff);
+		.ccd-dialog .ccd-ov-info { min-width: 0; }
+		.ccd-dialog .ccd-ov-stats { display: flex; gap: 24px; }
+		.ccd-dialog .ccd-ov-stat { text-align: right; }
+		.ccd-dialog .ccd-ov-num { font-size: 22px; font-weight: 700; line-height: 1.1; color: var(--text-color); font-variant-numeric: tabular-nums; }
+		.ccd-dialog .ccd-ov-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+		.ccd-dialog .ccd-ov-stat.primary .ccd-ov-num { color: #7a1030; }
+		.ccd-dialog .ccd-ov-stat.warning .ccd-ov-num { color: #d97706; }
+		[data-theme="dark"] .ccd-dialog .ccd-ov-stat.primary .ccd-ov-num { color: #f2a7bc; }
+		.ccd-dialog .ccd-week-card { border: 1px solid var(--border-color); border-radius: 10px; margin-top: 12px; overflow: hidden; }
+		.ccd-dialog .ccd-week-head { padding: 12px 16px 0; }
+		@media (max-width: 640px) {
+			.ccd-dialog .ccd-ov-stat { text-align: left; }
 		}
-		.ccd-dialog .ccd-sum-item.ccd-sum-primary {
-			background: var(--subtle-fg, var(--control-bg));
-		}
-		.ccd-dialog .ccd-sum-label {
-			font-size: 11px;
-			font-weight: 600;
-			text-transform: uppercase;
-			color: var(--text-muted);
-		}
-		.ccd-dialog .ccd-sum-value { font-size: 18px; font-weight: 700; margin-top: 2px; color: var(--text-color); }
 		.ccd-dialog .ccd-preview-meta-title { font-size: 14px; font-weight: 600; color: var(--text-color); }
 		.ccd-dialog .ccd-badge {
 			display: inline-block;

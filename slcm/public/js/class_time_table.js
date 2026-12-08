@@ -9,7 +9,8 @@ frappe.provide("slcm.class_time_table");
 const CTT_METHOD = "slcm.slcm.doctype.classes.class_time_table.";
 
 const CTT_STEPS = [
-	{ label: __("Schedule"), sections: ["s1", "s1_repeat", "s1_term"] },
+	// s1_slots / sb_skip exist only when creating (edit keeps one time + venue)
+	{ label: __("Schedule"), sections: ["s1", "s1_repeat", "s1_slots", "sb_skip", "s1_term"] },
 	{ label: __("Class Participation"), sections: ["s2", "s2_weeks", "s2_upload", "s2_preview"] },
 	{ label: __("Summary"), sections: ["s3"] },
 ];
@@ -266,7 +267,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		this.cls = info.class;
 		this.edit = edit || null;  // get_session_for_edit + on_saved, in edit mode
 		this.step = 0;
-		this.dates = [];        // series preview rows from the server
+		this.plan = null;       // {summary, sessions} from preview_class_time_table
 		this.schedule_key = null;
 		this.weeks = [];        // [{start_date, end_date, students: [row]}]
 		this.upload = null;     // {assign: {student: week no}, problems, file_url} from an uploaded split
@@ -287,35 +288,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 				{ fieldtype: "HTML", fieldname: "steps_html" },
 
 				// 1. Schedule
-				{ fieldtype: "Section Break", fieldname: "s1" },
-				{ fieldtype: "Select", fieldname: "apply_to", label: __("Apply Changes To"), hidden: !this.edit,
-					options: ["This occurrence", "This and following occurrences"].join("\n"), default: "This occurrence",
-					onchange: () => me.on_apply_to_change() },
-				{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1 },
-				{ fieldtype: "Table MultiSelect", fieldname: "faculty", label: __("Faculty"), options: "Class Faculty", reqd: 1,
-					description: __("Filled with the class's faculty. Remove anyone who does not take these sessions; the first is the lead faculty.") },
-				{ fieldtype: "Link", fieldname: "venue", label: __("Venue"), options: "Venue Master",
-					description: __("Optional. Leave empty if the room is not fixed yet.") },
-				{ fieldtype: "Column Break" },
-				{ fieldtype: "Date", fieldname: "schedule_date", label: __("Schedule Date"), reqd: 1,
-					description: __("Date of the first class."), onchange: () => me.on_schedule_change() },
-				// 12-hour pickers (Hour / Minute / AM-PM) that keep the hidden
-				// fields in the "HH:MM:SS" Time format the server stores
-				{ fieldtype: "Data", fieldname: "from_time", hidden: 1 },
-				{ fieldtype: "HTML", fieldname: "from_time_html" },
-				{ fieldtype: "Data", fieldname: "to_time", hidden: 1 },
-				{ fieldtype: "HTML", fieldname: "to_time_html" },				
-				{ fieldtype: "Color", fieldname: "color", label: __("Time Table Color"),
-					description: __("Colour of these classes on the calendars.") },
-				{ fieldtype: "Section Break", fieldname: "s1_repeat", label: __("Repeat") },
-				{ fieldtype: "Select", fieldname: "repeat_frequency", label: __("Repeat"),
-					options: ["Never", "Daily", "Weekly", "Monthly"].join("\n"), default: "Weekly",
-					onchange: () => me.on_repeat_change() },
-				{ fieldtype: "Column Break" },
-				{ fieldtype: "Date", fieldname: "repeats_till", label: __("Repeats Till"),
-					depends_on: "eval:doc.repeat_frequency != 'Never'",
-					mandatory_depends_on: "eval:doc.repeat_frequency != 'Never'",
-					onchange: () => me.on_repeat_change() },
+				...(this.edit ? this.edit_schedule_fields() : this.create_schedule_fields()),
 				{ fieldtype: "Section Break", fieldname: "s1_term" },
 				{ fieldtype: "HTML", fieldname: "term_html" },
 
@@ -380,6 +353,79 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		});
 	}
 
+	/** Create: Date & Recurrence, then weekday time slots with an optional
+	 * venue each and the Calendar Exclusions, as in Bulk Time Table. */
+	create_schedule_fields() {
+		const me = this;
+		return [
+			{ fieldtype: "Section Break", fieldname: "s1" },
+			{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1 },
+			{ fieldtype: "Table MultiSelect", fieldname: "faculty", label: __("Faculty"), options: "Class Faculty", reqd: 1,
+				description: __("Filled with the class's faculty. Remove anyone who does not take these sessions; the first is the lead faculty.") },
+			{ fieldtype: "Column Break" },
+			{ fieldtype: "Color", fieldname: "color", label: __("Time Table Color"),
+				description: __("Colour of these classes on the calendars.") },
+			{ fieldtype: "Section Break", fieldname: "s1_repeat", label: __("Date & Recurrence") },
+			{ fieldtype: "Date", fieldname: "schedule_date", label: __("Start Date"), reqd: 1,
+				description: __("Date of the first class. If that day is not free, the schedule starts on the next free date."),
+				onchange: () => {
+					me.slots?.set_default_day();
+					me.on_schedule_change();
+				} },
+			{ fieldtype: "Column Break" },
+			{ fieldtype: "Select", fieldname: "repeat_frequency", label: __("Repeat"),
+				options: ["Weekly", "Daily", "Monthly", "Never"].join("\n"), default: "Weekly",
+				onchange: () => me.on_repeat_change() },
+			{ fieldtype: "Column Break" },
+			{ fieldtype: "Date", fieldname: "repeats_till", label: __("Repeats Till"),
+				depends_on: "eval:doc.repeat_frequency != 'Never'",
+				mandatory_depends_on: "eval:doc.repeat_frequency != 'Never'",
+				onchange: () => me.on_repeat_change() },
+			{ fieldtype: "Section Break", fieldname: "s1_slots", label: __("Time Slots & Schedule") },
+			{ fieldtype: "HTML", fieldname: "slots_html" },
+			...slcm.timetable.exclusion_fields(() => {
+				me.slots?.render();
+				me.on_schedule_change();
+			}),
+		];
+	}
+
+	/** Edit: one session's (or the series') date, time and venue, unchanged. */
+	edit_schedule_fields() {
+		const me = this;
+		return [
+			{ fieldtype: "Section Break", fieldname: "s1" },
+			{ fieldtype: "Select", fieldname: "apply_to", label: __("Apply Changes To"),
+				options: ["This Session", "This Session and following Sessions"].join("\n"), default: "This Session",
+				onchange: () => me.on_apply_to_change() },
+			{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1 },
+			{ fieldtype: "Table MultiSelect", fieldname: "faculty", label: __("Faculty"), options: "Class Faculty", reqd: 1,
+				description: __("Filled with the class's faculty. Remove anyone who does not take these sessions; the first is the lead faculty.") },
+			{ fieldtype: "Link", fieldname: "venue", label: __("Venue"), options: "Venue Master",
+				description: __("Optional. Leave empty if the room is not fixed yet.") },
+			{ fieldtype: "Column Break" },
+			{ fieldtype: "Date", fieldname: "schedule_date", label: __("Schedule Date"), reqd: 1,
+				description: __("Date of the first class."), onchange: () => me.on_schedule_change() },
+			// 12-hour pickers (Hour / Minute / AM-PM) that keep the hidden
+			// fields in the "HH:MM:SS" Time format the server stores
+			{ fieldtype: "Data", fieldname: "from_time", hidden: 1 },
+			{ fieldtype: "HTML", fieldname: "from_time_html" },
+			{ fieldtype: "Data", fieldname: "to_time", hidden: 1 },
+			{ fieldtype: "HTML", fieldname: "to_time_html" },
+			{ fieldtype: "Color", fieldname: "color", label: __("Time Table Color"),
+				description: __("Colour of these classes on the calendars.") },
+			{ fieldtype: "Section Break", fieldname: "s1_repeat", label: __("Repeat") },
+			{ fieldtype: "Select", fieldname: "repeat_frequency", label: __("Repeat"),
+				options: ["Never", "Daily", "Weekly", "Monthly"].join("\n"), default: "Weekly",
+				onchange: () => me.on_repeat_change() },
+			{ fieldtype: "Column Break" },
+			{ fieldtype: "Date", fieldname: "repeats_till", label: __("Repeats Till"),
+				depends_on: "eval:doc.repeat_frequency != 'Never'",
+				mandatory_depends_on: "eval:doc.repeat_frequency != 'Never'",
+				onchange: () => me.on_repeat_change() },
+		];
+	}
+
 	/** Edit mode footer, left of Save: Cancel Session (this occurrence only,
 	 * while attendance is not marked) and Delete (this session or this and the
 	 * following, by "Apply Changes To"; its label follows that choice). */
@@ -421,8 +467,12 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		const e = this.edit;
 		// A new schedule starts with every faculty of the class, in its order
 		const faculty = e ? e.faculty || [] : this.cls.faculty_list || [];
-		this.render_time_picker("from_time", __("From Time"));
-		this.render_time_picker("to_time", __("To Time"));
+		if (e) {
+			this.render_time_picker("from_time", __("From Time"));
+			this.render_time_picker("to_time", __("To Time"));
+		} else {
+			this.make_slot_editor();
+		}
 		// Filled at once: waiting for anything first let a late fill overwrite
 		// what the user had already picked (the time, on a slow site)
 		this.d.set_values(e
@@ -441,7 +491,9 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 				schedule_date: first,
 				repeat_frequency: "Weekly",
 				repeats_till: end || "",
-			}).then(() => ["from_time", "to_time"].forEach((f) => this.sync_time_picker(f)));
+			}).then(() => (e
+				? ["from_time", "to_time"].forEach((f) => this.sync_time_picker(f))
+				: this.slots.set_default_day()));
 		// Pills show the faculty's name only once its link title is cached; set
 		// then, unless faculty were already picked by hand meanwhile
 		Promise.all(faculty.map((f) => frappe.utils.fetch_link_title("Faculty", f))).catch(() => null).then(() => {
@@ -458,6 +510,17 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 			<b>2.</b> ${__("Set the Week No (1 to the number of weeks) for each student and save the file.")}<br>
 			<b>3.</b> ${__("Upload it here. The split is shown below to check before you continue.")}
 		</div>`);
+	}
+
+	/** Create mode: weekday chips and time slots (slot_schedule_editor.js). */
+	make_slot_editor() {
+		this.slots = new slcm.timetable.SlotEditor({
+			$wrapper: this.d.fields_dict.slots_html.$wrapper,
+			get_repeat: () => this.d.get_value("repeat_frequency"),
+			get_start_date: () => this.d.get_value("schedule_date"),
+			skip_weekly_off: () => cint(this.d.get_value("skip_holidays")),
+			on_change: () => this.on_schedule_change(),
+		});
 	}
 
 	/** Hour (1–12), Minute (5-minute steps) and AM/PM selects for a hidden
@@ -531,7 +594,9 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 			<div class="ctt-help">
 				${__("Term")}: <b>${ctt_esc(this.info.term_name)}</b><br>
 				${start && end ? `${ctt_date(start)} – ${ctt_date(end)}<br>` : ""}
-				${__("All classes must fall within the term. Holidays and weekly offs are skipped.")}
+				${this.edit
+					? __("All classes must fall within the term. Holidays and weekly offs are skipped.")
+					: __("All classes must fall within the term. Holidays and weekly offs are skipped unless unticked under Calendar Exclusions.")}
 			</div>
 			<div class="ctt-sub-title">${__("Holidays in this Term ({0})", [holidays.length])}</div>
 			${holidays.length ? `<div class="ctt-table-wrap ctt-holidays-wrap"><table class="ctt-table">
@@ -608,17 +673,23 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 	schedule_values() {
 		const v = this.d.get_values(true) || {};
 		const repeat = v.repeat_frequency || "Never";
-		return {
+		const s = {
 			class_name: this.cls.name,
 			title: v.title,
 			faculty: ctt_faculty_ids(v.faculty),
-			venue: v.venue || null,
 			color: v.color,
 			schedule_date: v.schedule_date,
-			from_time: v.from_time,
-			to_time: v.to_time,
 			repeat_frequency: repeat,
 			repeats_till: repeat === "Never" ? null : v.repeats_till,
+		};
+		if (this.edit) return { ...s, venue: v.venue || null, from_time: v.from_time, to_time: v.to_time };
+		// Create: the slot pattern, in the shape slot_schedule.parse_schedule reads
+		return {
+			...s,
+			start_date: v.schedule_date,
+			repeat,
+			slots: this.slots.values().slots || [],
+			...slcm.timetable.exclusion_values(this.d),
 		};
 	}
 
@@ -629,54 +700,59 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 	async validate_schedule() {
 		const s = this.schedule_values();
 		const missing = [
-			[s.title, __("Title")], [s.faculty.length, __("Faculty")], [s.schedule_date, __("Schedule Date")],
-			[s.from_time, __("From Time")], [s.to_time, __("To Time")],
+			[s.title, __("Title")], [s.faculty.length, __("Faculty")], [s.schedule_date, __("Start Date")],
 			[s.repeat_frequency === "Never" || s.repeats_till, __("Repeats Till")],
 		].filter(([v]) => !v).map(([, label]) => label);
 		if (missing.length) {
 			frappe.msgprint(__("Please fill: {0}", [missing.join(", ")]));
 			return false;
 		}
-		if (s.from_time >= s.to_time) {
-			frappe.msgprint(__("To Time must be after From Time."));
+		const slots = this.slots.values();
+		if (slots.error) {
+			frappe.msgprint(slots.error);
 			return false;
 		}
 		const last = this.last_date(s);
 		if (last < s.schedule_date) {
-			frappe.msgprint(__("Repeats Till cannot be before the Schedule Date."));
+			frappe.msgprint(__("Repeats Till cannot be before the Start Date."));
 			return false;
 		}
 		const { term_start_date: ts, term_end_date: te } = this.info;
 		if (ts && te && (s.schedule_date < ts || last > te)) {
 			frappe.msgprint({
 				title: __("Outside the Academic Term"),
-				message: __("{0} runs from {1} to {2}. Schedule Date and Repeats Till must be within those dates.",
+				message: __("{0} runs from {1} to {2}. Start Date and Repeats Till must be within those dates.",
 					[this.info.term_name, ctt_date(ts), ctt_date(te)]),
 				indicator: "red",
 			});
 			return false;
 		}
 
-		const res = await this.run_busy(__("Checking venue availability and holidays for each session date..."), [], () =>
+		const res = await this.run_busy(__("Checking holidays, venues and faculty for each session..."), [], () =>
 			frappe.call({ method: CTT_METHOD + "preview_class_time_table", args: { data: s } })
 		);
 		if (!res) return false;
-		if ((res.errors || []).length) {
-			frappe.msgprint({ title: __("Time Slot Unavailable"), message: res.errors.join("<br><br>"), indicator: "orange" });
-			return false;
-		}
-		this.dates = res.dates || [];
-		if (!this.scheduled_dates().length) {
+		const { summary } = res;
+		if (!summary.create) {
 			frappe.msgprint({
 				title: __("Time Slot Unavailable"),
-				message: __("None of the sessions in this schedule can be arranged: each date is either a non-teaching day or the venue or faculty is already engaged at this time. Kindly choose another time slot, venue or date range."),
+				message: __("None of the sessions in this schedule can be arranged: each date is a non-teaching day or excluded, or the class or venue is already booked at that time. Kindly choose other days, time slots, venues or dates."),
 				indicator: "orange",
 			});
 			return false;
 		}
+		if (summary.create > summary.max_sessions) {
+			frappe.msgprint({
+				title: __("Too Many Sessions"),
+				message: __("This would create {0} sessions; the limit is {1}. Please shorten the date range or use fewer slots.", [summary.create, summary.max_sessions]),
+				indicator: "orange",
+			});
+			return false;
+		}
+		this.plan = res;
 
 		// A changed schedule resets the participation weeks to its range
-		const key = JSON.stringify([s.schedule_date, last, s.repeat_frequency]);
+		const key = JSON.stringify([s.schedule_date, last, this.scheduled_dates()]);
 		if (key !== this.schedule_key) {
 			this.schedule_key = key;
 			const n = this.teaching_weeks(s.schedule_date, last).length;
@@ -687,12 +763,13 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 
 	on_schedule_change() {
 		// Re-checked when leaving the step
-		this.dates = [];
+		this.plan = null;
 	}
 
 	/** Repeat belongs to the series: editing a session, a new Repeat or
 	 * Repeats Till applies to this and the following occurrences. */
 	on_repeat_change() {
+		this.slots?.render(); // weekday chips only for Weekly
 		this.on_schedule_change();
 		const e = this.edit;
 		if (!e || this.edit_future()) return;
@@ -924,9 +1001,10 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		</div>`;
 	}
 
-	/** Dates a class is actually created on. */
+	/** Date of each class actually created (a date repeats for each of its slots). */
 	scheduled_dates() {
-		return this.dates.filter((d) => d.status === "ok" || d.status === "faculty_warn").map((d) => d.date);
+		const sessions = (this.plan && this.plan.sessions) || [];
+		return sessions.filter((x) => x.status !== "skipped").map((x) => x.date);
 	}
 
 	/* ---------------- step 2: class participation ---------------- */
@@ -1200,39 +1278,65 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 
 	render_summary() {
 		const s = this.schedule_values();
-		const item = (label, value) => `<div class="ctt-sum-item">
-			<div class="ctt-sum-label">${label}</div><div class="ctt-sum-value">${value || "–"}</div></div>`;
-		const created = this.scheduled_dates();
-		const skipped = this.dates.filter((d) => !(d.status === "ok" || d.status === "faculty_warn"));
-		const warned = this.dates.filter((d) => d.status === "faculty_warn");
-
-		const skipped_html = skipped.length
-			? `<div class="ctt-sub-title">${__("Sessions not scheduled")}</div>
-				<div class="ctt-table-wrap" style="max-height:200px"><table class="ctt-table">
-				<tbody>${skipped.map((d) => `<tr><td class="ctt-nowrap">${ctt_esc(d.date_fmt)}</td><td>${ctt_esc(d.note)}</td></tr>`).join("")}</tbody>
-				</table></div>`
-			: "";
-		const warn_html = warned.length
-			? `<div class="ctt-banner warn">${__("Please note: on {0} session date(s) a faculty of this session has another session at this time ({1}). These sessions will still be scheduled; kindly confirm their availability.", [warned.length, ctt_esc(warned[0].note)])}</div>`
-			: "";
-
+		const { summary, sessions } = this.plan;
+		const groups = this.cp_on() ? this.weeks.filter((w) => w.students.length).length : 0;
+		const stat = (num, label, tone) => `<div class="ctt-ov-stat ${tone || ""}">
+			<div class="ctt-ov-num">${num}</div><div class="ctt-ov-label">${label}</div></div>`;
+		const range = summary.start_date === summary.end_date
+			? ctt_date(summary.start_date)
+			: `${ctt_date(summary.start_date)} – ${ctt_date(summary.end_date)}`;
+		const faculty = s.faculty.map((f) => this.faculty_label(f)).join(", ");
 		const cp_html = this.cp_on()
 			? `<div class="ctt-sub-title">${__("Class Participation")}</div>${ctt_weeks_table(this.weeks)}`
-			: `<div class="ctt-muted">${__("No Class Participation groups will be created.")}</div>`;
+			: `<div class="ctt-muted ctt-sum-gap">${__("No Class Participation groups will be created.")}</div>`;
 
 		this.d.fields_dict.summary_html.$wrapper.html(`
-			<div class="ctt-banner ok">${__("{0} class(es) will be created, each with its Attendance Session.", [`<b>${created.length}</b>`])}</div>
-			${warn_html}
-			<div class="ctt-sum-grid">
-				${item(__("Title"), ctt_esc(s.title))}
-				${item(__("Faculty"), ctt_esc(s.faculty.map((f) => this.faculty_label(f)).join(", ")))}
-				${item(__("Venue"), s.venue ? ctt_esc(s.venue) : `<span class="ctt-muted">${__("Not set")}</span>`)}
-				${item(__("Time"), `${ctt_time(s.from_time)} – ${ctt_time(s.to_time)}`)}
-				${item(__("Repeat"), s.repeat_frequency === "Never" ? __("Once") : __(s.repeat_frequency))}
-				${item(__("Dates"), `${ctt_date(s.schedule_date)} – ${ctt_date(this.last_date(s))}`)}
+			<div class="ctt-overview">
+				<div class="ctt-ov-info">
+					<div class="ctt-ov-title">${ctt_esc(s.title)}</div>
+					<div class="ctt-muted">${s.repeat === "Never" ? __("One-time") : __(s.repeat)} · ${range} · ${ctt_esc(faculty || "–")}</div>
+				</div>
+				<div class="ctt-ov-stats">
+					${stat(summary.create, __("To create"), "primary")}
+					${stat(summary.warnings, __("Warnings"), summary.warnings ? "warning" : "")}
+					${stat(summary.skipped, __("Skipped"))}
+					${stat(groups, __("CP groups"))}
+				</div>
 			</div>
-			${skipped_html}
+			<div class="ctt-banner ok" role="status">${__("{0} class(es) will be created, each with its Attendance Session.", [`<b>${summary.create}</b>`])}</div>
+			${summary.warnings ? `<div class="ctt-banner warn" role="status">${__("On {0} session(s) a faculty of this class has another session at the same time. They will still be created; kindly confirm their availability.", [summary.warnings])}</div>` : ""}
+			<div class="ctt-week-card">
+				<div class="ctt-week-head">
+					<div class="ctt-ov-title">${__("Week Preview")}</div>
+					<div class="ctt-muted">${__("How the classes fall in a week. Nothing is saved until you create.")}</div>
+				</div>
+				<div class="ctt-week-preview"></div>
+			</div>
+			${this.issues_html(sessions)}
 			${cp_html}`);
+		new slcm.timetable.WeekPreview({
+			$wrapper: this.d.fields_dict.summary_html.$wrapper.find(".ctt-week-preview"),
+			sessions,
+			start_date: summary.start_date,
+			end_date: summary.end_date,
+		});
+	}
+
+	/** Sessions skipped or created with a warning, and why. */
+	issues_html(sessions) {
+		const issues = sessions.filter((x) => x.status !== "ok");
+		if (!issues.length) return "";
+		const rows = issues.map((x) => `<tr>
+			<td class="ctt-nowrap">${ctt_date(x.date)}</td>
+			<td class="ctt-nowrap">${ctt_time(x.from_time)} – ${ctt_time(x.to_time)}</td>
+			<td><span class="ctt-tag ${x.status}">${x.status === "skipped" ? __("Skipped") : __("Warning")}</span></td>
+			<td>${ctt_esc(x.reason)}</td>
+		</tr>`).join("");
+		return `<div class="ctt-sub-title">${__("Skipped / Warnings ({0})", [issues.length])}</div>
+			<div class="ctt-table-wrap" style="max-height:220px"><table class="ctt-table">
+				<thead><tr><th>${__("Date")}</th><th>${__("Time")}</th><th>${__("Status")}</th><th>${__("Reason")}</th></tr></thead>
+				<tbody>${rows}</tbody>
+			</table></div>`;
 	}
 
 	faculty_label(instructor) {
@@ -1717,10 +1821,24 @@ function ctt_inject_css() {
 			padding: 28px 16px; text-align: center; color: var(--text-muted);
 			border: 1px dashed var(--border-color); border-radius: 8px;
 		}
-		.ctt-dialog .ctt-sum-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
-		.ctt-dialog .ctt-sum-item { border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px; }
-		.ctt-dialog .ctt-sum-label { font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
-		.ctt-dialog .ctt-sum-value { font-size: 14px; margin-top: 2px; }
+		/* Summary: flat overview with inline stats, then the week calendar */
+		.ctt-dialog .ctt-overview { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border-color); }
+		.ctt-dialog .ctt-ov-info { min-width: 0; }
+		.ctt-dialog .ctt-ov-title { font-size: 14px; font-weight: 600; color: var(--text-color); }
+		.ctt-dialog .ctt-ov-stats { display: flex; gap: 24px; }
+		.ctt-dialog .ctt-ov-stat { text-align: right; }
+		.ctt-dialog .ctt-ov-num { font-size: 22px; font-weight: 700; line-height: 1.1; color: var(--text-color); font-variant-numeric: tabular-nums; }
+		.ctt-dialog .ctt-ov-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+		.ctt-dialog .ctt-ov-stat.primary .ctt-ov-num { color: #7a1030; }
+		.ctt-dialog .ctt-ov-stat.warning .ctt-ov-num { color: #d97706; }
+		[data-theme="dark"] .ctt-dialog .ctt-ov-stat.primary .ctt-ov-num { color: #f2a7bc; }
+		.ctt-dialog .ctt-week-card { border: 1px solid var(--border-color); border-radius: 10px; margin: 12px 0 4px; overflow: hidden; }
+		.ctt-dialog .ctt-week-head { padding: 12px 16px 0; }
+		.ctt-dialog .ctt-sum-gap { margin-top: 14px; }
+		.ctt-dialog .ctt-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+		.ctt-dialog .ctt-tag.skipped { background: var(--gray-100, #f3f4f6); color: var(--gray-700, #374151); }
+		.ctt-dialog .ctt-tag.warning { background: var(--yellow-highlight-color, #fef3c7); color: var(--yellow-800, #92400e); }
+		@media (max-width: 640px) { .ctt-dialog .ctt-ov-stat { text-align: left; } }
 		.ctt-dialog .ctt-sum-table { max-width: 560px; margin-bottom: 12px; border: 1px solid var(--border-color); }
 		.ctt-dialog .ctt-sub-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin: 14px 0 6px; }
 		.ctt-dialog .ctt-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 10px; font-size: 12px; }
