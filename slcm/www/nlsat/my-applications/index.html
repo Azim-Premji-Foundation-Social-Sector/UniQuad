@@ -252,65 +252,6 @@
     font-size: 16px;
   }
 
-  /* Overpayment refund line under the Application Fee status */
-  .qs-fee-refund {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px 8px;
-    width: 100%;
-    padding-top: 6px;
-    font-size: 13px;
-    line-height: 18px;
-    color: var(--text-2);
-  }
-
-  .qs-fee-refund__state {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 99px;
-    font-weight: 600;
-  }
-
-  .qs-fee-refund__state--pending {
-    background: #eff6ff;
-    color: #1d4ed8;
-  }
-
-  .qs-fee-refund__state--done {
-    background: #ecfdf3;
-    color: #067647;
-  }
-
-  .qs-fee-refund__note {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 30px;
-    padding: 2px 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    color: var(--text-2);
-    text-decoration: none;
-  }
-
-  .qs-fee-refund__note:hover {
-    border-color: var(--text-3, #98a2b3);
-  }
-
-  .qs-fee-refund__note:focus-visible {
-    outline: 2px solid var(--primary, #8b1a1a);
-    outline-offset: 2px;
-  }
-
-  .qs-fee-refund__note .material-symbols-outlined {
-    font-size: 15px;
-    margin: 0;
-  }
-
   /* Same blink timing as .ma-progress-next-row; color stays .qs-value.success */
   .qs-fee-status--blink {
     /* Animation removed as per user request */
@@ -3052,8 +2993,7 @@
       padding: 12px 18px;
     }
 
-    .qs-fee-value-row,
-    .qs-fee-refund {
+    .qs-fee-value-row {
       justify-content: flex-start;
     }
 
@@ -3422,32 +3362,6 @@ or _app.current_stage)) or _status %}
               <span class="material-symbols-outlined" style="margin:0;">download</span>
             </a>
             {% endif %}
-
-            {% for rf in app_fee_refunds or [] %}
-            <div class="qs-fee-refund" role="status">
-              {% if rf.status == 'Processed' %}
-              <span class="qs-fee-refund__state qs-fee-refund__state--done">
-                Refunded ₹{{ "{:,.2f}".format(rf.refund_amount or 0) }}
-              </span>
-              {% if rf.refund_date_display %}<span>on {{ rf.refund_date_display }}</span>{% endif %}
-              <a href="/api/method/slcm.admission.utils.web.download_refund_receipt?refund_request={{ rf.name | urlencode }}"
-                target="_blank" rel="noopener noreferrer" class="qs-fee-refund__note"
-                aria-label="Download refund note for ₹{{ "{:,.2f}".format(rf.refund_amount or 0) }}">
-                <span class="material-symbols-outlined" aria-hidden="true">download</span>
-                <span>Refund note</span>
-              </a>
-              {% elif rf.status == 'Failed' %}
-              <span class="qs-fee-refund__state qs-fee-refund__state--pending">
-                Refund of ₹{{ "{:,.2f}".format(rf.refund_amount or 0) }} is being retried
-              </span>
-              {% else %}
-              <span class="qs-fee-refund__state qs-fee-refund__state--pending">
-                Refund of ₹{{ "{:,.2f}".format(rf.refund_amount or 0) }} in process
-              </span>
-              <span>Excess fee after category change</span>
-              {% endif %}
-            </div>
-            {% endfor %}
           </div>
         </div>
         {% if offer_name %}
