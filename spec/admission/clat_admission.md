@@ -198,6 +198,11 @@ link-only portal before). The mails link to this login page; the link alone open
    of re-saving Settings, because on older sites the document checklist still holds condition
    names ("Category SC/ST/OBC", "EWS", …) that only the next patch, `clat_seat_based_documents`,
    renames. (Re-saving Settings failed UAT migrate on 2026-12-08.)
+   `clat_returned_for_correction` must run before `clat_class_xii_and_accommodation`: that patch
+   re-saves every unpaid candidate, and a candidate still on "Documents Deficient" / "Deficient"
+   fails the Select check. `test_clat_patches` runs both in `patches.txt` order on such a
+   candidate; the *CLAT admission* workflow runs it on every pull request that touches
+   `patches.txt` or the CLAT code.
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
    new scheduler job is picked up.
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),
