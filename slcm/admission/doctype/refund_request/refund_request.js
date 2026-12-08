@@ -1,3 +1,111 @@
+// Application Fee overpayment refunds (raised by a category change): only Accounts can act.
+const slcm_overpayment_refund = {
+	FINANCE_ROLES: ['Accounts Manager', 'slcm_FINO Officer', 'System Manager'],
+	API: 'slcm.api.service.application_fee_refund_service',
+
+	setup(frm) {
+		frm.disable_save();
+		this.show_headline(frm);
+		if (frm.doc.status === 'Processed') {
+			frm.add_custom_button(__('Download Refund Note'), () => this.download_note(frm));
+		}
+		if (!this.is_finance()) return;
+
+		if (['Under Review', 'Failed'].includes(frm.doc.status)) {
+			frm.add_custom_button(__('Approve & Refund'), () => this.approve(frm));
+			frm.change_custom_button_type(__('Approve & Refund'), null, 'primary');
+			frm.add_custom_button(__('Reject'), () => this.reject(frm), __('Actions'));
+		}
+		if (['Approved', 'Failed'].includes(frm.doc.status)) {
+			frm.add_custom_button(__('Record Manual Refund'), () => this.record_manual(frm), __('Actions'));
+		}
+		if (frm.doc.razorpay_payment_id && ['Approved', 'Processing', 'Failed'].includes(frm.doc.status)) {
+			frm.add_custom_button(__('Reconcile with Razorpay'), () => this.reconcile(frm), __('Actions'));
+		}
+	},
+
+	show_headline(frm) {
+		const amount = format_currency(frm.doc.refund_amount);
+		const messages = {
+			'Under Review': [__('Excess Application Fee of {0} after a category change. Waiting for Accounts approval.', [amount]), 'blue'],
+			'Approved': [__('Approved. Refund {0} by bank transfer and record the reference.', [amount]), 'orange'],
+			'Processing': [__('Refund of {0} is being processed at Razorpay.', [amount]), 'orange'],
+			'Processed': [__('{0} refunded to the candidate.', [amount]), 'green'],
+			'Failed': [__('Refund failed: {0}', [frappe.utils.escape_html(frm.doc.failure_message || '')]), 'red'],
+			'Rejected': [__('Rejected. {0}', [frappe.utils.escape_html(frm.doc.failure_message || '')]), 'gray'],
+		};
+		const [text, color] = messages[frm.doc.status] || [];
+		if (text) frm.dashboard.set_headline_alert(text, color);
+	},
+
+	approve(frm) {
+		frappe.confirm(
+			__('Approve refund of {0} to {1}? Online payments are refunded through Razorpay immediately.', [
+				format_currency(frm.doc.refund_amount),
+				frappe.utils.escape_html(frm.doc.applicant),
+			]),
+			() => this.call(frm, 'approve_overpayment_refund', { refund_request: frm.doc.name }, __('Processing refund...'))
+		);
+	},
+
+	record_manual(frm) {
+		frappe.prompt(
+			[{ label: __('Bank / UTR Reference'), fieldname: 'reference', fieldtype: 'Data', reqd: 1 }],
+			(values) => this.call(
+				frm,
+				'mark_overpayment_refund_processed',
+				{ refund_request: frm.doc.name, reference: values.reference },
+				__('Recording refund...')
+			),
+			__('Record Manual Refund of {0}', [format_currency(frm.doc.refund_amount)]),
+			__('Mark as Refunded')
+		);
+	},
+
+	reject(frm) {
+		frappe.prompt(
+			[{ label: __('Reason for Rejection'), fieldname: 'reason', fieldtype: 'Small Text', reqd: 1 }],
+			(values) => {
+				frappe.db.set_value('Refund Request', frm.doc.name, {
+					status: 'Rejected',
+					failure_message: values.reason,
+				}).then(() => frm.reload_doc());
+			},
+			__('Reject Refund Request'),
+			__('Confirm Rejection')
+		);
+	},
+
+	reconcile(frm) {
+		frappe.call({
+			method: 'slcm.admission_cancel_api.reconcile_refund_status',
+			args: { name: frm.doc.name },
+		}).then((r) => {
+			const res = r.message || {};
+			frappe.show_alert({ message: res.message, indicator: res.status === 'Success' ? 'green' : 'blue' });
+			frm.reload_doc();
+		});
+	},
+
+	call(frm, method, args, freeze_message) {
+		frappe.call({ method: `${this.API}.${method}`, args, freeze: true, freeze_message }).then((r) => {
+			const res = r.message || {};
+			const ok = ['Success', 'Approved'].includes(res.status);
+			frappe.show_alert({ message: res.message || __('Done'), indicator: ok ? 'green' : 'red' }, 6);
+			frm.reload_doc();
+		});
+	},
+
+	download_note(frm) {
+		const url = '/api/method/slcm.admission.utils.web.download_refund_receipt?refund_request=' + encodeURIComponent(frm.doc.name);
+		window.open(url);
+	},
+
+	is_finance() {
+		return this.FINANCE_ROLES.some((role) => frappe.user_roles.includes(role));
+	},
+};
+
 frappe.ui.form.on('Refund Request', {
 	refresh: function(frm) {
 		// Wrap frappe.show_alert to ensure container positioning when alerts are created/shown
@@ -45,8 +153,13 @@ frappe.ui.form.on('Refund Request', {
 		});
 
 		if (frm.is_new()) return;
-		
+
 		frm.clear_custom_buttons();
+
+		if (frm.doc.is_overpayment_refund) {
+			slcm_overpayment_refund.setup(frm);
+			return;
+		}
 
 		// Workflow Actions
 		if (frm.doc.status === 'Draft') {

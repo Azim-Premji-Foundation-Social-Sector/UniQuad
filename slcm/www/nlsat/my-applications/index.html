@@ -221,6 +221,96 @@
     flex-shrink: 0;
   }
 
+  /* Balance payment: the one primary action in the fee cell */
+  .qs-fee-pay-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--primary, #8b1a1a);
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: opacity .15s;
+  }
+
+  .qs-fee-pay-btn:hover {
+    color: #fff;
+    opacity: .9;
+  }
+
+  .qs-fee-pay-btn:focus-visible {
+    outline: 2px solid var(--primary, #8b1a1a);
+    outline-offset: 2px;
+  }
+
+  .qs-fee-pay-btn .material-symbols-outlined {
+    font-size: 16px;
+  }
+
+  /* Overpayment refund line under the Application Fee status */
+  .qs-fee-refund {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    width: 100%;
+    padding-top: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--text-2);
+  }
+
+  .qs-fee-refund__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-weight: 600;
+  }
+
+  .qs-fee-refund__state--pending {
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+
+  .qs-fee-refund__state--done {
+    background: #ecfdf3;
+    color: #067647;
+  }
+
+  .qs-fee-refund__note {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    padding: 2px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-2);
+    text-decoration: none;
+  }
+
+  .qs-fee-refund__note:hover {
+    border-color: var(--text-3, #98a2b3);
+  }
+
+  .qs-fee-refund__note:focus-visible {
+    outline: 2px solid var(--primary, #8b1a1a);
+    outline-offset: 2px;
+  }
+
+  .qs-fee-refund__note .material-symbols-outlined {
+    font-size: 15px;
+    margin: 0;
+  }
+
   /* Same blink timing as .ma-progress-next-row; color stays .qs-value.success */
   .qs-fee-status--blink {
     /* Animation removed as per user request */
@@ -795,9 +885,10 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
+    /* Top-aligned so every cell's label shares one line when a cell grows (receipts, refund). */
+    justify-content: flex-start;
     text-align: center;
-    gap: 6px;
+    gap: 8px;
   }
 
   .qs-item:last-child {
@@ -2961,6 +3052,11 @@
       padding: 12px 18px;
     }
 
+    .qs-fee-value-row,
+    .qs-fee-refund {
+      justify-content: flex-start;
+    }
+
     .qs-item:last-child {
       border-bottom: none;
     }
@@ -3126,9 +3222,9 @@ or _app.current_stage)) or _status %}
 
 
 
-              {% if selected_app.status == 'Submitted' and selected_app.application_fee_status != 'Paid' and selected_app.application_fee_status != 'Waived' %}
-              <a href="{{ applicant_portal_open_url or '#' }}" class="btn-edit-application"
-                title="Pay Application Fee" style="background: var(--primary);">
+              {# A balance due is paid from the Application Fee cell below, so the header keeps View/Edit. #}
+              {% if selected_app.status == 'Submitted' and selected_app.application_fee_status not in ['Paid', 'Waived', 'Partially Paid'] %}
+              <a href="{{ applicant_portal_open_url or '#' }}" class="btn-edit-application" title="Pay Application Fee">
                 <span class="material-symbols-outlined">payments</span>
                 Pay Application Fee
               </a>
@@ -3286,13 +3382,39 @@ or _app.current_stage)) or _status %}
         
         <div class="qs-item">
           <span class="qs-label">
-            <span class="material-symbols-outlined"></span>
+            <span class="material-symbols-outlined" aria-hidden="true">payments</span>
             Application Fee
           </span>
           <div class="qs-fee-value-row">
             {% if fee_payment_status in ['Paid','Success','Completed','Confirmation Fee Paid','Full Fee Paid'] %}
             <span class="qs-value success">{{ fee_payment_status }}</span>
-            {% if fee_receipt_ready and app_name_param %}
+            {% elif fee_payment_status == 'Partially Paid' %}
+            <span class="qs-value pending" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:2px 8px;border-radius:99px;">
+              Partially Paid (Due: {{ "{:,.2f}".format(application_fee_balance or 0) }})
+            </span>
+            <a href="{{ applicant_portal_open_url or '#' }}" class="qs-fee-pay-btn"
+              aria-label="Pay balance application fee of {{ "{:,.2f}".format(application_fee_balance or 0) }}">
+              <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+              Pay Balance
+            </a>
+            {% elif fee_payment_status %}
+            <span class="qs-value pending">{{ fee_payment_status }}</span>
+            {% else %}
+            <span class="qs-value muted">Pending</span>
+            {% endif %}
+
+            {% if app_fee_receipts and app_name_param %}
+              {% for r in app_fee_receipts %}
+              <a href="/api/method/slcm.admission.web_form.applicant_form.applicant_form.download_portal_application_fee_receipt?applicant_name={{ app_name_param | urlencode }}&receipt_name={{ r.name | urlencode }}"
+                target="_blank" rel="noopener noreferrer" class="btn-download"
+                title="Download Receipt {{ r.name }} ({{ r.net_amount or r.total_amount }})"
+              aria-label="Download payment receipt {{ loop.index }} of {{ app_fee_receipts | length }}"
+                style="padding:2px 8px;height:30px;display:inline-flex;align-items:center;gap:4px;min-width:unset;font-size:12px;width:auto;">
+                <span class="material-symbols-outlined" style="margin:0;font-size:15px;">download</span>
+                <span>#{{ loop.index }}</span>
+              </a>
+              {% endfor %}
+            {% elif fee_receipt_ready and app_name_param %}
             <a href="/api/method/slcm.admission.web_form.applicant_form.applicant_form.download_portal_application_fee_receipt?applicant_name={{ app_name_param | urlencode }}"
               target="_blank" rel="noopener noreferrer" class="btn-download"
               title="Download Fee Receipt."
@@ -3300,11 +3422,32 @@ or _app.current_stage)) or _status %}
               <span class="material-symbols-outlined" style="margin:0;">download</span>
             </a>
             {% endif %}
-            {% elif fee_payment_status %}
-            <span class="qs-value pending">{{ fee_payment_status }}</span>
-            {% else %}
-            <span class="qs-value muted">Pending</span>
-            {% endif %}
+
+            {% for rf in app_fee_refunds or [] %}
+            <div class="qs-fee-refund" role="status">
+              {% if rf.status == 'Processed' %}
+              <span class="qs-fee-refund__state qs-fee-refund__state--done">
+                Refunded ₹{{ "{:,.2f}".format(rf.refund_amount or 0) }}
+              </span>
+              {% if rf.refund_date_display %}<span>on {{ rf.refund_date_display }}</span>{% endif %}
+              <a href="/api/method/slcm.admission.utils.web.download_refund_receipt?refund_request={{ rf.name | urlencode }}"
+                target="_blank" rel="noopener noreferrer" class="qs-fee-refund__note"
+                aria-label="Download refund note for ₹{{ "{:,.2f}".format(rf.refund_amount or 0) }}">
+                <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                <span>Refund note</span>
+              </a>
+              {% elif rf.status == 'Failed' %}
+              <span class="qs-fee-refund__state qs-fee-refund__state--pending">
+                Refund of ₹{{ "{:,.2f}".format(rf.refund_amount or 0) }} is being retried
+              </span>
+              {% else %}
+              <span class="qs-fee-refund__state qs-fee-refund__state--pending">
+                Refund of ₹{{ "{:,.2f}".format(rf.refund_amount or 0) }} in process
+              </span>
+              <span>Excess fee after category change</span>
+              {% endif %}
+            </div>
+            {% endfor %}
           </div>
         </div>
         {% if offer_name %}
@@ -3334,9 +3477,9 @@ or _app.current_stage)) or _status %}
                  style="background: {{ _obg }}; color: {{ _oclr }}; border-color: {{ _oclr }}40; --qs-pulse-rgb: {{ _orgb }};">
                 {{ _display_status }}
               </a>
-              {% if status == 'Accepted' %}
+              {% if status in ['Accepted', 'Confirmation Fee Paid'] or offer_has_balance %}
               <a class="btn-pay-now" href="/nlsat/offer_letter/offer-letter-detail?offer={{ offer_name }}">
-                Pay now
+                {{ 'Pay Balance' if offer_has_balance and status != 'Accepted' else 'Pay now' }}
               </a>
               {% endif %}
               

@@ -1283,7 +1283,9 @@ def download_refund_receipt(refund_request):
 	applicant_email = frappe.db.get_value("Applicant", rr.applicant, "email")
 
 	if rr.owner != user and applicant_email != user:
-		if "Admission Admin" not in frappe.get_roles() and "System Manager" not in frappe.get_roles():
+		from slcm.api.service.application_fee_refund_service import is_finance_user
+
+		if "Admission Admin" not in frappe.get_roles() and not is_finance_user():
 			frappe.throw("Not permitted", frappe.PermissionError)
 
 	import os

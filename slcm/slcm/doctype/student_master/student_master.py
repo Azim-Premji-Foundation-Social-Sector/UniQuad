@@ -2196,3 +2196,150 @@ def get_payment_analytics(student_name):
         "last_attempt":      last_attempt,
         "success_rate":      success_rate,
     }
+
+
+@frappe.whitelist(methods=["POST"])
+def change_student_category_and_sync_demands(
+    student_name, new_category, reason="", new_fee_structure=None, academic_year=None
+):
+    """Admin API: update an enrolled student's quota/category and recalculate active Fee Demands.
+
+    Preserves all recorded payments (paid_amount, credit_adjusted) on each Fee Demand and
+    transitions Paid demands to Partially Paid whenever the updated category increases the fee.
+    """
+    user_roles = frappe.get_roles()
+    allowed_roles = ["System Manager", "slcm_FINO Officer", "Admissions Manager", "Administrator"]
+    if not any(r in user_roles for r in allowed_roles) and frappe.session.user != "Administrator":
+        frappe.throw(_("You do not have permission to change the student category."), frappe.PermissionError)
+
+    if not frappe.db.exists("Student Master", student_name):
+        frappe.throw(_("Student Master not found: {0}").format(student_name))
+
+    new_category = (new_category or "").strip()
+    if not new_category:
+        frappe.throw(_("New category is required."))
+
+    reason = (reason or "").strip()
+    if not reason:
+        frappe.throw(_("Reason is mandatory when changing category and syncing demands."))
+
+    from slcm.slcm.fee.fee_demand_utils import (
+        _enrolled_programs,
+        find_fee_structure,
+        get_component_amount,
+        is_foreign_national,
+        parse_year_no,
+    )
+
+    sm = frappe.get_doc("Student Master", student_name, ignore_permissions=True)
+    quota_field = sm.meta.get_field("quota")
+    valid_quotas = [o.strip() for o in (quota_field.options or "").split("\n") if o.strip()] if quota_field else []
+    if valid_quotas and new_category not in valid_quotas:
+        frappe.throw(_("Invalid category '{0}'. Allowed: {1}").format(new_category, ", ".join(valid_quotas)))
+
+    old_category = sm.quota or ""
+    sm.quota = new_category
+
+    program = _enrolled_programs([sm.name]).get(sm.name) or sm.programme_of_study
+    target_ay = academic_year or sm.academic_year or frappe.db.get_value(
+        "Academic Year", {"is_current_year": 1}, "name"
+    )
+    year_no = parse_year_no(sm.current_year)
+    is_foreign = is_foreign_national(sm.nationality)
+
+    resolved_fs = new_fee_structure
+    if not resolved_fs and program:
+        fs_match = find_fee_structure(program, target_ay, year_no or None, new_category)
+        if fs_match:
+            resolved_fs = fs_match.name
+    resolved_fs = resolved_fs or sm.fee_structure
+
+    if resolved_fs and frappe.db.exists("Fee Structure", resolved_fs) and resolved_fs != sm.fee_structure:
+        fs = frappe.get_doc("Fee Structure", resolved_fs)
+        total_fee = _fs_total_for(fs, sm)
+        discount = _calculate_discount(
+            total_fee,
+            sm.applying_scholarship,
+            sm.scholarship_percentage,
+            sm.scholarship_amount,
+        )
+        net_fee = total_fee - discount
+        sm.fee_structure = resolved_fs
+        sm.total_program_fee = total_fee
+        sm.discount_amount = discount
+        sm.net_program_fee = net_fee
+        sm.outstanding_balance = max(net_fee - flt(sm.total_paid_amount or 0), 0)
+        fs_label = fs.fee_structure_name or resolved_fs
+        sm.append("fee_structure_history", {
+            "fee_structure":       resolved_fs,
+            "fee_structure_label": fs_label,
+            "total_program_fee":   total_fee,
+            "valid_from":          fs.valid_from,
+            "valid_until":         fs.valid_until,
+            "applied_on":          now_datetime(),
+            "applied_by":          frappe.session.user,
+            "reason":              f"Category changed ({old_category or 'Unset'} -> {new_category}): {reason}",
+        })
+
+    sm.save(ignore_permissions=True)
+
+    # Resync active Fee Demands for the target academic year (or all live demands if none specified)
+    demand_filters = {
+        "student": sm.name,
+        "status": ["not in", ["Cancelled", "Moved to Excess", "Waived"]],
+    }
+    if target_ay:
+        demand_filters["academic_year"] = target_ay
+
+    demands = frappe.get_all(
+        "Fee Demand",
+        filters=demand_filters,
+        fields=["name", "fee_component", "original_amount", "paid_amount", "credit_adjusted", "status"],
+        order_by="creation asc",
+    )
+
+    updated_demands = []
+    total_outstanding = 0.0
+    if resolved_fs and frappe.db.exists("Fee Structure", resolved_fs):
+        for d in demands:
+            new_amt = get_component_amount(resolved_fs, d.fee_component, is_foreign=is_foreign, category=new_category)
+            demand_doc = frappe.get_doc("Fee Demand", d.name)
+            if new_amt is not None and abs(flt(new_amt) - flt(demand_doc.original_amount)) > 0.005:
+                old_amt = flt(demand_doc.original_amount)
+                demand_doc.original_amount = flt(new_amt)
+                demand_doc.flags.ignore_permissions = True
+                demand_doc.save(ignore_permissions=True)
+                updated_demands.append({
+                    "name": demand_doc.name,
+                    "fee_component": demand_doc.fee_component,
+                    "old_amount": old_amt,
+                    "new_amount": flt(demand_doc.original_amount),
+                    "paid_amount": flt(demand_doc.paid_amount),
+                    "outstanding_amount": flt(demand_doc.outstanding_amount),
+                    "status": demand_doc.status,
+                })
+            total_outstanding += flt(demand_doc.outstanding_amount)
+    else:
+        for d in demands:
+            demand_doc = frappe.get_doc("Fee Demand", d.name)
+            total_outstanding += flt(demand_doc.outstanding_amount)
+
+    _append_payment_log(
+        student_name,
+        "Fee Structure Changed",
+        amount=total_outstanding,
+        from_status=old_category or "Unset",
+        to_status=new_category,
+        remarks=f"Category changed {old_category or 'Unset'} -> {new_category}. Reason: {reason}. Updated {len(updated_demands)} demand(s).",
+    )
+    frappe.db.commit()
+
+    return {
+        "status": "success",
+        "student": sm.name,
+        "old_category": old_category,
+        "new_category": new_category,
+        "fee_structure": resolved_fs,
+        "updated_demands": updated_demands,
+        "total_outstanding": flt(total_outstanding, 2),
+    }

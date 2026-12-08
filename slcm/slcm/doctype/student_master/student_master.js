@@ -236,6 +236,13 @@ frappe.ui.form.on("Student Master", {
 					},
 					FEES
 				);
+				frm.add_custom_button(
+					__("Change Category & Sync Dues"),
+					function () {
+						_show_change_category_dialog(frm);
+					},
+					FEES
+				);
 			}
 
 			// ── Send Parent Login Invite ───────────────────────────────
@@ -2142,3 +2149,88 @@ frappe.ui.form.on("Student Master", {
 	savings_passbook: slcm_toggle_savings_reqd,
 	bank_details_submitted: slcm_toggle_savings_reqd,
 });
+
+function _show_change_category_dialog(frm) {
+	const rawOpts = (frm.fields_dict.quota && frm.fields_dict.quota.df && frm.fields_dict.quota.df.options) || "General\nOBC-NCL\nOBC\nSC\nST\nEWS";
+	const catOpts = rawOpts.split("\n").map(o => o.trim()).filter(Boolean);
+	const d = new frappe.ui.Dialog({
+		title: __("Change Student Category & Sync Fee Demands"),
+		fields: [
+			{
+				fieldtype: "HTML",
+				fieldname: "cat_banner",
+				options: `<div style="padding:10px 12px;border-radius:8px;background:var(--subtle-fg);border:1px solid var(--border-color);margin-bottom:8px;font-size:13px;">
+					<strong>${__("Current Category")}:</strong> ${frappe.utils.escape_html(frm.doc.quota || __("Unset"))} &nbsp;|&nbsp;
+					<strong>${__("Fee Structure")}:</strong> ${frappe.utils.escape_html(frm.doc.fee_structure || __("Unset"))}
+				</div>`,
+			},
+			{
+				label: __("New Category / Quota"),
+				fieldname: "new_category",
+				fieldtype: "Select",
+				options: catOpts.join("\n"),
+				default: frm.doc.quota || "",
+				reqd: 1,
+			},
+			{
+				label: __("Fee Structure (Optional Override)"),
+				fieldname: "new_fee_structure",
+				fieldtype: "Link",
+				options: "Fee Structure",
+				default: frm.doc.fee_structure || "",
+				get_query: () => ({
+					filters: {
+						program: frm.doc.programme_of_study,
+						applicable: "Student",
+						status: "Active",
+					},
+				}),
+			},
+			{
+				label: __("Reason for Category Change"),
+				fieldname: "reason",
+				fieldtype: "Small Text",
+				reqd: 1,
+			},
+		],
+		primary_action_label: __("Update Category & Sync Demands"),
+		primary_action(values) {
+			frappe.call({
+				method: "slcm.slcm.doctype.student_master.student_master.change_student_category_and_sync_demands",
+				args: {
+					student_name: frm.doc.name,
+					new_category: values.new_category,
+					reason: values.reason,
+					new_fee_structure: values.new_fee_structure || null,
+				},
+				freeze: true,
+				freeze_message: __("Updating category & recalculating demands..."),
+				callback(r) {
+					if (!r.exc && r.message) {
+						d.hide();
+						const res = r.message;
+						const rows = res.updated_demands || [];
+						let summary = __("Category changed: <b>{0}</b> &rarr; <b>{1}</b>.<br>Updated Fee Demands: <b>{2}</b> | Total Outstanding Balance: <b>{3}</b>", [
+							frappe.utils.escape_html(res.old_category || "Unset"),
+							frappe.utils.escape_html(res.new_category),
+							rows.length,
+							format_currency(res.total_outstanding || 0),
+						]);
+						if (rows.length) {
+							summary += `<ul style="margin-top:8px;">${rows.map(x =>
+								`<li>${frappe.utils.escape_html(x.name)} (${frappe.utils.escape_html(x.fee_component)}): ${format_currency(x.old_amount)} &rarr; ${format_currency(x.new_amount)} | ${__("Outstanding")}: <b>${format_currency(x.outstanding_amount)}</b> (${frappe.utils.escape_html(x.status)})</li>`
+							).join("")}</ul>`;
+						}
+						frappe.msgprint({
+							title: __("Category & Fee Demands Updated"),
+							message: summary,
+							indicator: flt(res.total_outstanding) > 0 ? "orange" : "green",
+						});
+						frm.reload_doc();
+					}
+				},
+			});
+		},
+	});
+	d.show();
+}

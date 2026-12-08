@@ -1,6 +1,6 @@
 {% set logo = "/files/nlsiu-logo.jpg" %}
 {% set applicant_name = frappe.db.get_value("Applicant", doc.applicant, "candidate_name") if doc.applicant else "" %}
-{% set program = frappe.db.get_value("Admission Cancellation", doc.admission_cancellation, "program") if doc.admission_cancellation else "" %}
+{% set program = frappe.db.get_value("Admission Cancellation", doc.admission_cancellation, "program") if doc.admission_cancellation else (frappe.db.get_value("Applicant", doc.applicant, "program") if doc.applicant else "") %}
 {% set amount_paid = frappe.utils.flt(doc.amount_paid or 0) %}
 {% set refund_amount = frappe.utils.flt(doc.refund_amount or 0) %}
 
@@ -56,12 +56,26 @@
       </tr>
     </thead>
     <tbody>
+      {% if doc.is_overpayment_refund %}
+      <tr>
+        <td>1</td>
+        <td>Application Fee Paid (Receipt {{ doc.applicant_payment_receipt or "—" }})</td>
+        <td>INR {{ "{:,.2f}".format(amount_paid) }}</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>Excess Application Fee refunded after category change</td>
+        <td>INR {{ "{:,.2f}".format(refund_amount) }}</td>
+      </tr>
+      {% else %}
       <tr>
         <td>1</td>
         <td>Total Admission Fee Paid (Original)</td>
         <td>INR {{ "{:,.2f}".format(amount_paid) }}</td>
       </tr>
-      {% if refund_amount != amount_paid %}
+      {% endif %}
+      {% if doc.is_overpayment_refund %}
+      {% elif refund_amount != amount_paid %}
       <tr>
         <td>2</td>
         <td>Deduction{% if doc.refund_policy %} ({{ doc.refund_policy }}){% endif %}</td>
@@ -92,7 +106,7 @@
   <table class="nls-meta">
     <tr>
       <td class="lbl">Refund Reference:</td>
-      <td class="val">{{ doc.razorpay_refund_id or "N/A" }}</td>
+      <td class="val">{{ doc.razorpay_refund_id or doc.refund_reference or "N/A" }}</td>
       <td class="lbl">Original Payment Id:</td>
       <td class="val">{{ doc.razorpay_payment_id or "N/A" }}</td>
     </tr>

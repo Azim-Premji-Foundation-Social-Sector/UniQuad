@@ -22,7 +22,8 @@ APPLICANT_LINK = {
 
 # Fields only the server sets; applicants cannot change them through direct-write channels.
 APPLICANT_PROTECTED_FIELDS = (
-	"status", "application_fee_status", "application_fee_amount", "fee_waived_by", "fee_waived_on",
+	"status", "application_fee_status", "application_fee_amount", "application_fee_paid",
+	"application_fee_balance", "application_fee_excess", "application_fee_refunded", "fee_waived_by", "fee_waived_on",
 	"current_stage", "merit_score", "evaluation_status", "eligibility_status", "user_id", "email",
 	"exempts_entrance_test", "exempts_interview", "application_number", "intereview",
 )
