@@ -98,7 +98,7 @@ class TestStudentPortalAcademics(IntegrationTestCase):
 	def test_writes_are_post_only(self):
 		from frappe import allowed_http_methods_for_whitelisted_func as allowed
 
-		self.assertEqual(allowed[api.submit_leave_request], ["POST"])
+		self.assertEqual(list(allowed[api.submit_leave_request]), ["POST"])
 		for fn in (
 			api.get_courses,
 			api.get_attendance,
@@ -106,7 +106,7 @@ class TestStudentPortalAcademics(IntegrationTestCase):
 			api.get_enrollment,
 			api.get_leave_requests,
 		):
-			self.assertEqual(allowed[fn], ["GET"])
+			self.assertEqual(list(allowed[fn]), ["GET"])
 
 	# ── builders ────────────────────────────────────────────────────────────
 	def test_courses_shape(self):

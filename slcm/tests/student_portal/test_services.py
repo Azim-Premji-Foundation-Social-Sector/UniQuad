@@ -107,9 +107,9 @@ class TestServicesAccess(IntegrationTestCase):
 		for fn in (api.submit_hostel_complaint, api.submit_hostel_leave_request, api.apply_for_opportunity,
 				   sp_api.submit_venue_booking, sp_api.cancel_venue_booking, sp_api.update_venue_booking_attachment,
 				   sp_api.request_venue_swap, sp_api.cancel_venue_swap_request, sp_api.create_support_ticket):
-			self.assertEqual(allowed[fn], ["POST"], fn.__name__)
+			self.assertEqual(list(allowed[fn]), ["POST"], fn.__name__)
 		for fn in (api.get_hostel, api.get_venue_bookings, api.get_placement):
-			self.assertEqual(allowed[fn], ["GET"], fn.__name__)
+			self.assertEqual(list(allowed[fn]), ["GET"], fn.__name__)
 
 
 class TestHostel(IntegrationTestCase):

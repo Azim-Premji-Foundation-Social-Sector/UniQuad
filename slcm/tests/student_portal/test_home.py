@@ -84,7 +84,7 @@ class TestStudentPortalHome(IntegrationTestCase):
 
 	def test_http_methods(self):
 		allowed = frappe.allowed_http_methods_for_whitelisted_func
-		self.assertEqual(allowed[api.add_guardian], ["POST"])
+		self.assertEqual(list(allowed[api.add_guardian]), ["POST"])
 		for fn in (
 			api.get_dashboard,
 			api.get_announcements,
@@ -92,7 +92,7 @@ class TestStudentPortalHome(IntegrationTestCase):
 			api.get_profile,
 			api.get_documents,
 		):
-			self.assertEqual(allowed[fn], ["GET"])
+			self.assertEqual(list(allowed[fn]), ["GET"])
 
 	# ── dashboard ─────────────────────────────────────────────────────────
 	def test_dashboard_shape(self):
@@ -141,10 +141,11 @@ class TestStudentPortalHome(IntegrationTestCase):
 	def test_upcoming_sessions_only_own_classes(self):
 		"""Regression: sessions were read site-wide (limit 10) with fields Attendance Session doesn't
 		have, so the list was always empty; they must be the student's own classes only."""
-		classes = frappe.get_all("Classes", pluck="name", limit=2)
-		if len(classes) < 2:
-			self.skipTest("needs two Classes")
-		mine, theirs = classes
+		# Seeded here so the test also runs on a fresh site (CI) with no Classes
+		mine, theirs = "SP-HOME-CLS-MINE", "SP-HOME-CLS-THEIRS"
+		for name in (mine, theirs):
+			if not frappe.db.exists("Classes", name):
+				_raw("Classes", name, course_name=name)
 		_raw("Attendance Summary", "SP-HOME-ASU-1", student=self.student, class_name=mine)
 		tomorrow = add_days(today(), 1)
 		_raw(

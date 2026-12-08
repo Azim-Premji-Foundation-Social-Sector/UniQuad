@@ -104,7 +104,7 @@ class TestStudentPortalFees(IntegrationTestCase):
 
 	def test_reads_are_get_only(self):
 		for fn in (api.get_fees, api.get_fee_certificate, api.get_transcript_requests):
-			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[fn], ["GET"])
+			self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[fn]), ["GET"])
 
 	# ── Fees page ──────────────────────────────────────────────────────────
 	def test_fees_shape_and_figures(self):
@@ -193,7 +193,7 @@ class TestStudentPortalFees(IntegrationTestCase):
 			transcript_request.cancel_payment_attempt, transcript_request.record_payment_failure,
 			transcript_request.cancel_request, fee_certificate.generate_certificate,
 		):
-			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[fn], ["POST"], fn.__name__)
+			self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[fn]), ["POST"], fn.__name__)
 
 	# ── Fee Certificate ────────────────────────────────────────────────────
 	def test_fee_certificate_shape(self):
