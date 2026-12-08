@@ -16,15 +16,15 @@ class WaitlistRule(Document):
 					"admission_cycle": self.admission_cycle,
 					"program_level": self.program_level,
 					"status": "Active",
-					"name": ["!=", self.name]
+					"name": ["!=", self.name],
 				},
-				"name"
+				"name",
 			)
 
 			if existing_active_rule:
 				frappe.throw(
-					frappe._("Another active Waitlist Rule ({0}) already exists for Campus '{1}', Program Level '{2}' and Admission Cycle '{3}'. Please deactivate it before activating this rule.").format(
-						existing_active_rule, self.campus, self.program_level, self.admission_cycle
-					),
-					title=frappe._("Duplicate Active Rule")
+					frappe._(
+						"Another active Waitlist Rule ({0}) already exists for Campus '{1}', Program Level '{2}' and Admission Cycle '{3}'. Please deactivate it before activating this rule."
+					).format(existing_active_rule, self.campus, self.program_level, self.admission_cycle),
+					title=frappe._("Duplicate Active Rule"),
 				)

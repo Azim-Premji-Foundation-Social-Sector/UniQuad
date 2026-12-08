@@ -17,6 +17,8 @@ STATUS_REJECTED = "Rejected"
 STATUS_CANCELLED = "Cancelled"
 
 BLOCKING_STATUSES = (STATUS_PENDING, STATUS_ALLOTTED)
+# What a non-admin requester may not change once the booking is no longer Pending Allotment
+DECIDED_LOCKED_FIELDS = ("venue", "venue_type", "start_datetime", "end_datetime", "expected_attendees")
 
 
 class VenueBooking(Document):
@@ -44,12 +46,30 @@ class VenueBooking(Document):
 			return  # Admins may change status freely
 
 		# For non-admins, revert any status change back to the saved value
-		saved_status = frappe.db.get_value("Venue Booking", self.name, "status")
+		saved = frappe.db.get_value(
+			"Venue Booking", self.name, ["status", *DECIDED_LOCKED_FIELDS], as_dict=True
+		) or frappe._dict()
+		saved_status = saved.status
 		if saved_status and self.status != saved_status:
 			frappe.throw(
 				_("You are not allowed to change the booking status. Only Admin can approve, reject, or cancel bookings."),
 				frappe.PermissionError
 			)
+
+		# Once the office has decided (Allotted / Rejected / Cancelled), the requester can't move the
+		# venue or the time: an Allotted booking edited through /api/resource stayed Allotted.
+		if saved_status and saved_status != STATUS_PENDING:
+			for field in DECIDED_LOCKED_FIELDS:
+				old, new = saved.get(field), self.get(field)
+				if field in ("start_datetime", "end_datetime"):
+					old, new = (get_datetime(old) if old else None), (get_datetime(new) if new else None)
+				elif field == "expected_attendees":
+					old, new = int(old or 0), int(new or 0)
+				if (old or None) != (new or None):
+					frappe.throw(
+						_("This booking is {0}: its venue, time and attendees can't be changed. Please make a new request.").format(_(saved_status)),
+						frappe.PermissionError,
+					)
 
 	def after_insert(self):
 		_notify_admin_new_booking(self)
@@ -262,7 +282,8 @@ def get_venue_query_old(doctype, txt, searchfield, start, page_len, filters):
 
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
-def get_venue_query(doctype, txt, searchfield, start, page_len, filters):
+def get_venue_query(doctype, txt="", searchfield="name", start=0, page_len=20, filters=None):
+	# txt defaults to "": the portals drop empty query parameters, so an empty search arrives without it
 	filters_dict = {}
 	if hasattr(filters, 'get'):
 		filters_dict = filters

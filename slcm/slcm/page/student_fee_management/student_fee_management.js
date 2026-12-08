@@ -515,6 +515,8 @@ class StudentFeeManagement {
 		const load = async () => {
 			$(dialog.body).html(`<div class="sfm-empty-state"><div class="sfm-empty-title">${__("Loading…")}</div></div>`);
 			const rows = (await frappe.call({ method: SFM_BULK_API + "get_history" })).message || [];
+			// The failed-rows download needs read access on the Data Import, so only offer it to users who have it.
+			const can_download = frappe.model.can_read("Data Import");
 			const state = (r) =>
 				!r.created
 					? sfm_badge(r.status || __("Pending"))
@@ -549,6 +551,13 @@ class StudentFeeManagement {
 										aria-label="${sfm_esc(__("View records of {0}", [r.name]))}">${sfm_icon("eye", 14)}</button>
 									<a class="sfm-icon-btn sfm-icon-btn-sm" href="${frappe.utils.get_form_link("Data Import", r.name)}" title="${__("Open import log")}"
 										aria-label="${sfm_esc(__("Open import log {0}", [r.name]))}">${sfm_icon("file-text", 14)}</a>
+									${
+										can_download
+											? `<button type="button" class="sfm-icon-btn sfm-icon-btn-sm sfm-icon-btn-danger" data-hist="failed-rows" ${r.failed ? "" : "disabled"}
+										title="${r.failed ? __("Download failed rows with their errors (fix and import again)") : __("No failed rows")}"
+										aria-label="${sfm_esc(__("Download failed rows of {0}", [r.name]))}">${sfm_icon("download", 14)}</button>`
+											: ""
+									}
 									<button type="button" class="sfm-icon-btn sfm-icon-btn-sm sfm-icon-btn-danger" data-hist="delete" ${r.active ? "" : "disabled"}
 										title="${r.active ? __("Delete upload") : __("Nothing left to delete")}"
 										aria-label="${sfm_esc(__("Delete upload {0}", [r.name]))}">${sfm_icon("trash", 14)}</button>
@@ -567,12 +576,44 @@ class StudentFeeManagement {
 					const $btn = $(e.currentTarget);
 					const r = rows.find((x) => x.name === $btn.closest("tr").data("import"));
 					if (!r) return;
-					if ($btn.data("hist") === "view") this.bulk_records_dialog(r);
-					else this.bulk_delete_dialog(r, load);
+					const act = $btn.data("hist");
+					if (act === "view") this.bulk_records_dialog(r);
+					else if (act === "failed-rows") this.bulk_download_failed_rows(r, $btn);
+					else if (act === "delete") this.bulk_delete_dialog(r, load);
 				});
 		};
 		dialog.show();
 		load();
+	}
+
+	// Fetch, not a form post, so a server error shows here instead of replacing the page.
+	async bulk_download_failed_rows(imp, $btn) {
+		$btn.prop("disabled", true);
+		try {
+			const res = await fetch("/api/method/" + SFM_BULK_API + "download_failed_rows", {
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Frappe-CSRF-Token": frappe.csrf_token },
+				body: new URLSearchParams({ data_import: imp.name }),
+			});
+			if (!res.ok) {
+				let msg = "";
+				try {
+					msg = sfm_server_message(await res.json());
+				} catch (e) {
+					// not JSON: fall through to the generic message
+				}
+				return frappe.msgprint({ title: __("Download failed"), indicator: "red", message: sfm_esc(msg || __("Could not download the failed rows.")) });
+			}
+			const name = (/filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "") || [])[1] || "failed rows.csv";
+			const url = URL.createObjectURL(await res.blob());
+			const a = Object.assign(document.createElement("a"), { href: url, download: decodeURIComponent(name) });
+			document.body.appendChild(a);
+			a.click();
+			a.remove();
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+		} finally {
+			$btn.prop("disabled", false);
+		}
 	}
 
 	async bulk_records_dialog(imp) {

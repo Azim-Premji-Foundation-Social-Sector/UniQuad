@@ -6,7 +6,7 @@ from frappe.model.document import Document
 
 
 class ApplicantPortalConfig(Document):
-    def validate(self):
-        from slcm.admission.utils.auth_emails import validate_portal_templates
+	def validate(self):
+		from slcm.admission.utils.auth_emails import validate_portal_templates
 
-        validate_portal_templates(self)
+		validate_portal_templates(self)

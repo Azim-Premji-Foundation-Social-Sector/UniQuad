@@ -17,7 +17,14 @@ class ScholarshipScheme(Document):
 		self.validate_max_amount()
 
 	def validate_numeric_fields(self):
-		numeric_fields = ["min_income", "max_income", "coverage_value", "max_amount", "total_budget", "min_merit_score"]
+		numeric_fields = [
+			"min_income",
+			"max_income",
+			"coverage_value",
+			"max_amount",
+			"total_budget",
+			"min_merit_score",
+		]
 		for field in numeric_fields:
 			val = self.get(field)
 			if val is not None and val != "":
@@ -41,7 +48,7 @@ class ScholarshipScheme(Document):
 				frappe.throw(frappe._("Minimum Income is mandatory for Need scheme"))
 			if self.max_income is None:
 				frappe.throw(frappe._("Maximum Income is mandatory for Need scheme"))
-		
+
 		min_income = self.get("min_income")
 		max_income = self.get("max_income")
 		if min_income is not None and max_income is not None:
@@ -51,18 +58,18 @@ class ScholarshipScheme(Document):
 	def validate_merit_score(self):
 		if self.scheme_type == "Merit" and not self.min_merit_score:
 			frappe.throw(frappe._("Minimum Merit Score is mandatory for Merit scheme"))
-		
+
 		if self.min_merit_score and (flt(self.min_merit_score) < 0 or flt(self.min_merit_score) > 100):
 			frappe.throw(frappe._("Merit score must be between 0 and 100"))
 
 	def validate_coverage(self):
 		coverage_type = self.get("coverage_type")
-		
+
 		if coverage_type in ["Percentage", "Fixed"]:
 			coverage_value = self.get("coverage_value")
 			if coverage_value is None or coverage_value == "":
 				frappe.throw(frappe._("Coverage Value is mandatory for {0}").format(coverage_type))
-			
+
 			val = flt(coverage_value)
 			if val < 0:
 				frappe.throw(frappe._("Coverage Value cannot be negative"))
@@ -72,7 +79,7 @@ class ScholarshipScheme(Document):
 		elif coverage_type == "Component-wise":
 			if not self.get("coverage_rules"):
 				frappe.throw(frappe._("Coverage Rules table is mandatory for Component-wise coverage"))
-			
+
 			for row in self.get("coverage_rules"):
 				if row.coverage_type == "Percentage" and flt(row.coverage_value) > 100:
 					frappe.throw(frappe._("Row #{0}: Percentage cannot exceed 100%").format(row.idx))
@@ -101,40 +108,50 @@ class ScholarshipScheme(Document):
 		Recalculates utilized_budget and current_beneficiaries based on approved applications.
 		Useful for correcting discrepancies.
 		"""
-		result = frappe.db.sql("""
+		result = frappe.db.sql(
+			"""
 			SELECT count(name), sum(calculated_benefit)
 			FROM `tabScholarship Application`
 			WHERE scholarship_scheme = %s AND status = 'Approved'
-		""", (self.name,))
-		
+		""",
+			(self.name,),
+		)
+
 		count, total = result[0] if result else (0, 0)
 
 		self.current_beneficiaries = count or 0
 		self.utilized_budget = flt(total or 0)
-		
+
 		status = self.status
 		# Re-verify status based on limits
-		if (self.max_beneficiaries and self.current_beneficiaries >= self.max_beneficiaries) or \
-		   (self.total_budget and self.utilized_budget >= self.total_budget):
+		if (self.max_beneficiaries and self.current_beneficiaries >= self.max_beneficiaries) or (
+			self.total_budget and self.utilized_budget >= self.total_budget
+		):
 			if self.status == "Active":
 				status = "Archived"
 		elif self.status == "Archived":
 			status = "Active"
 
-		self.db_set({
-			"current_beneficiaries": self.current_beneficiaries,
+		self.db_set(
+			{
+				"current_beneficiaries": self.current_beneficiaries,
+				"utilized_budget": self.utilized_budget,
+				"status": status,
+			}
+		)
+
+		return {
+			"status": "Success",
 			"utilized_budget": self.utilized_budget,
-			"status": status
-		})
-		
-		return {"status": "Success", "utilized_budget": self.utilized_budget, "current_beneficiaries": self.current_beneficiaries}
+			"current_beneficiaries": self.current_beneficiaries,
+		}
 
 	def autoname(self):
 		if not self.admission_cycle:
 			frappe.throw(frappe._("Admission Cycle is mandatory for naming"))
-		
+
 		# Naming Series: SS-{CYCLE}-{SCHEME_CODE}
 		if not self.scheme_code:
 			frappe.throw(frappe._("Scheme Code is mandatory for naming"))
-			
+
 		self.name = f"SS-{self.admission_cycle}-{self.scheme_code}"

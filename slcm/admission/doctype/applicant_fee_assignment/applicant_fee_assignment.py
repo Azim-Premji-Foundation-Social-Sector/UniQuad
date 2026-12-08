@@ -21,21 +21,29 @@ class ApplicantFeeAssignment(Document):
 		if self.offer_letter:
 			if not self.fee_type or self.fee_type not in ["Admission Fee", "Confirmation Fee", "Course Fee"]:
 				self.fee_type = "Course Fee"
-				
-			existing = frappe.db.get_value("Applicant Fee Assignment", {
-				"offer_letter": self.offer_letter,
-				"fee_type": self.fee_type,
-				"name": ["!=", self.name],
-				"status": ["!=", "Cancelled"],
-				"docstatus": ["<", 2]
-			})
+
+			existing = frappe.db.get_value(
+				"Applicant Fee Assignment",
+				{
+					"offer_letter": self.offer_letter,
+					"fee_type": self.fee_type,
+					"name": ["!=", self.name],
+					"status": ["!=", "Cancelled"],
+					"docstatus": ["<", 2],
+				},
+			)
 			if existing:
-				frappe.throw(frappe._("An active Applicant Fee Assignment ({0}) already exists for the Offer Letter {1}.").format(existing, self.offer_letter))
+				frappe.throw(
+					frappe._(
+						"An active Applicant Fee Assignment ({0}) already exists for the Offer Letter {1}."
+					).format(existing, self.offer_letter)
+				)
 		else:
 			self.fee_type = "Application Fee"
 			if self.applicant:
-				meta = frappe.db.get_value("Applicant", self.applicant,
-					["program", "admission_cycle", "academic_year"], as_dict=True)
+				meta = frappe.db.get_value(
+					"Applicant", self.applicant, ["program", "admission_cycle", "academic_year"], as_dict=True
+				)
 				if meta:
 					self.program = meta.program
 					self.admission_cycle = meta.admission_cycle
@@ -45,8 +53,9 @@ class ApplicantFeeAssignment(Document):
 	def set_metadata(self):
 		if self.applicant:
 			if not self.admission_cycle or not self.academic_year:
-				metadata = frappe.db.get_value("Applicant", self.applicant,
-					["admission_cycle", "academic_year"], as_dict=True)
+				metadata = frappe.db.get_value(
+					"Applicant", self.applicant, ["admission_cycle", "academic_year"], as_dict=True
+				)
 				if metadata:
 					if not self.admission_cycle:
 						self.admission_cycle = metadata.admission_cycle
@@ -68,17 +77,22 @@ class ApplicantFeeAssignment(Document):
 		No Fee Component link row is added — scholarship is tracked as a separate field.
 		Admission Fee assignments DO apply scholarship; scholarship applies only to Admission Fee.
 		"""
-		if self.fee_type not in ["Admission Fee", "Course Fee"] or not self.applicant or not self.admission_cycle:
+		if (
+			self.fee_type not in ["Admission Fee", "Course Fee"]
+			or not self.applicant
+			or not self.admission_cycle
+		):
 			return
 
-		scholarship_data = frappe.db.get_all("Scholarship Application",
+		scholarship_data = frappe.db.get_all(
+			"Scholarship Application",
 			filters={
 				"applicant_id": self.applicant,
 				"admission_cycle": self.admission_cycle,
-				"status": "Approved"
+				"status": "Approved",
 			},
 			fields=["name", "calculated_benefit"],
-			order_by="creation desc"
+			order_by="creation desc",
 		)
 
 		total_benefit = sum(flt(d.calculated_benefit) for d in scholarship_data)
@@ -115,13 +129,19 @@ class ApplicantFeeAssignment(Document):
 		if self.fee_type == "Application Fee":
 			self.application_fee = base_total
 
-		self.final_payable_amount = max(0, base_total - flt(self.scholarship_amount) - flt(self.confirmation_fee))
+		self.final_payable_amount = max(
+			0, base_total - flt(self.scholarship_amount) - flt(self.confirmation_fee)
+		)
 		self.outstanding_amount = max(0, flt(self.final_payable_amount) - flt(self.paid_amount))
 
 	def validate_status_change(self):
 		if self.status == "Converted":
 			if not frappe.flags.in_test and not frappe.flags.in_import:
-				frappe.throw(frappe._("Status cannot be set to 'Converted' manually. Please use the 'Convert to Student' action."))
+				frappe.throw(
+					frappe._(
+						"Status cannot be set to 'Converted' manually. Please use the 'Convert to Student' action."
+					)
+				)
 
 	def before_submit(self):
 		if not self.fee_components and self.fee_type != "Confirmation Fee":
@@ -151,7 +171,11 @@ class ApplicantFeeAssignment(Document):
 		self.status = "Cancelled"
 
 	def on_update(self):
-		if self.status == "Paid" and self.offer_letter and not getattr(self.flags, "skip_auto_receipt", False):
+		if (
+			self.status == "Paid"
+			and self.offer_letter
+			and not getattr(self.flags, "skip_auto_receipt", False)
+		):
 			today = frappe.utils.today()
 			if self.fee_type == "Confirmation Fee":
 				if not frappe.db.get_value("Offer Letter", self.offer_letter, "confirmation_fee_paid_on"):
@@ -159,20 +183,25 @@ class ApplicantFeeAssignment(Document):
 			elif self.fee_type in ["Admission Fee", "Course Fee"]:
 				if not frappe.db.get_value("Offer Letter", self.offer_letter, "full_fee_paid_on"):
 					frappe.db.set_value("Offer Letter", self.offer_letter, "full_fee_paid_on", today)
-			
+
 			self.generate_payment_receipt()
 
 	def generate_payment_receipt(self):
-		if frappe.db.exists("Applicant Payment Receipt", {"assignment": self.name, "fee_type": self.fee_type, "docstatus": ["!=", 2]}):
+		if frappe.db.exists(
+			"Applicant Payment Receipt",
+			{"assignment": self.name, "fee_type": self.fee_type, "docstatus": ["!=", 2]},
+		):
 			return
-		
+
 		# Get print format from Offer Letter's Fee Structure
 		receipt_print_format = None
 		if self.offer_letter:
 			fee_structure = frappe.db.get_value("Offer Letter", self.offer_letter, "fee_structure")
 			if fee_structure:
-				receipt_print_format = frappe.db.get_value("Fee Structure", fee_structure, "receipt_print_format")
-		
+				receipt_print_format = frappe.db.get_value(
+					"Fee Structure", fee_structure, "receipt_print_format"
+				)
+
 		receipt = frappe.new_doc("Applicant Payment Receipt")
 		receipt.applicant = self.applicant
 		receipt.applicant_name = self.applicant_name
@@ -192,12 +221,15 @@ class ApplicantFeeAssignment(Document):
 			receipt.payment_receipt_template = receipt_print_format
 
 		for row in self.fee_components:
-			receipt.append("fee_components", {
-				"fee_component": row.fee_component,
-				"component_name": row.component_name,
-				"amount": row.amount
-			})
-			
+			receipt.append(
+				"fee_components",
+				{
+					"fee_component": row.fee_component,
+					"component_name": row.component_name,
+					"amount": row.amount,
+				},
+			)
+
 		receipt.insert(ignore_permissions=True)
 		receipt.submit()
 
@@ -221,6 +253,7 @@ def _map_applicant_to_student(student, applicant, program, admission_cycle, offe
 	Kept for backward-compat with any direct callers within this module.
 	"""
 	from slcm.api.service.applicant_to_student import _map_applicant_to_student as _real_map
+
 	return _real_map(student, applicant, program, admission_cycle, offer_letter_name)
 
 
@@ -236,10 +269,12 @@ def create_invoice(docname):
 		frappe.throw(frappe._("This assignment has already been converted to a student."))
 
 	if doc.status not in ("Paid", "Partially Paid"):
-		frappe.throw(frappe._(
-			"Conversion is only allowed when status is 'Paid' or 'Partially Paid'. "
-			"Current status is '{0}'."
-		).format(doc.status or "unknown"))
+		frappe.throw(
+			frappe._(
+				"Conversion is only allowed when status is 'Paid' or 'Partially Paid'. "
+				"Current status is '{0}'."
+			).format(doc.status or "unknown")
+		)
 
 	applicant = frappe.get_doc("Applicant", doc.applicant)
 
@@ -271,13 +306,21 @@ def create_invoice(docname):
 	scholarship_approval_date = None
 
 	if doc.get("scholarship_application"):
-		sa_data = frappe.db.get_value("Scholarship Application", doc.scholarship_application,
-			["scholarship_scheme", "approval_date"], as_dict=True)
+		sa_data = frappe.db.get_value(
+			"Scholarship Application",
+			doc.scholarship_application,
+			["scholarship_scheme", "approval_date"],
+			as_dict=True,
+		)
 		if sa_data:
 			scholarship_approval_date = sa_data.approval_date
 			if sa_data.scholarship_scheme:
-				scheme_data = frappe.db.get_value("Scholarship Scheme", sa_data.scholarship_scheme,
-					["scheme_type", "coverage_type", "coverage_value"], as_dict=True)
+				scheme_data = frappe.db.get_value(
+					"Scholarship Scheme",
+					sa_data.scholarship_scheme,
+					["scheme_type", "coverage_type", "coverage_value"],
+					as_dict=True,
+				)
 				if scheme_data:
 					scholarship_type = scheme_data.scheme_type
 					if scheme_data.coverage_type == "Percentage":
@@ -303,8 +346,7 @@ def create_invoice(docname):
 		)
 	except Exception as sync_err:
 		frappe.log_error(
-			message=frappe.get_traceback(),
-			title=f"Student Finance Sync Failed | Student: {student_name}"
+			message=frappe.get_traceback(), title=f"Student Finance Sync Failed | Student: {student_name}"
 		)
 
 	# ── 3. Update Fee Assignment ──────────────────────────────────────────────
@@ -314,17 +356,13 @@ def create_invoice(docname):
 	try:
 		_enrolled_status = "Enrolled"
 		if frappe.db.exists("Applicant Status", _enrolled_status):
-			frappe.db.set_value(
-				"Applicant", doc.applicant,
-				"status", _enrolled_status,
-				update_modified=True
-			)
+			frappe.db.set_value("Applicant", doc.applicant, "status", _enrolled_status, update_modified=True)
 			frappe.db.commit()
 	except Exception as status_err:
 		# Non-fatal: student is already created; just log
 		frappe.log_error(
 			message=frappe.get_traceback(),
-			title=f"Applicant Status Update Failed | Applicant: {doc.applicant} | AFA: {docname}"
+			title=f"Applicant Status Update Failed | Applicant: {doc.applicant} | AFA: {docname}",
 		)
 
 	# NOTE: User role swap (Applicant → Student) is handled inside
@@ -334,71 +372,80 @@ def create_invoice(docname):
 	if doc.fee_type == "Confirmation Fee":
 		try:
 			from slcm.api.service.fee_service import FeeService
+
 			fs_doc = frappe.get_doc("Fee Structure", offer_fee_structure)
 			is_foreign = frappe.db.get_value("Applicant", doc.applicant, "foriegn_national") == "Yes"
 			fee_data = FeeService._calculate_and_freeze_fees(offer_fee_structure, is_foreign=is_foreign)
-			
+
 			fi = frappe.new_doc("Fee Invoice")
 			fi.student = student_name
 			fi.program = doc.program
 			fi.academic_year = doc.academic_year
 			from slcm.slcm.doctype.academic_term.academic_term import get_current_term
+
 			fi.academic_term = get_current_term()
 			fi.applicant_fee_assignment = doc.name
 			fi.invoice_date = frappe.utils.today()
 			fi.due_date = frappe.utils.add_days(frappe.utils.today(), 15)
 			fi.needs_accommodation = frappe.db.get_value("Applicant", doc.applicant, "needs_accommodation")
-			
+
 			deducted_amount = 0
 			if fs_doc.is_confirmation_fee_applicable and fs_doc.deduct_confirmation_fee:
 				deducted_amount = fs_doc.confirmation_fee_amount
-				
+
 			total_from_components = 0
 			for row in fee_data.get("components", []):
 				if (row.get("fee_component") or "").lower() == "scholarship":
 					continue
-				fi.append("fee_components", {
-					"fee_component": row.get("fee_component"),
-					"component_name": row.get("component_name"),
-					"amount": row.get("amount"),
-					"is_taxable": row.get("is_taxable"),
-					"tax_rate": row.get("tax_rate"),
-					"tax_amount": row.get("tax_amount"),
-					"total_amount": row.get("total_amount")
-				})
+				fi.append(
+					"fee_components",
+					{
+						"fee_component": row.get("fee_component"),
+						"component_name": row.get("component_name"),
+						"amount": row.get("amount"),
+						"is_taxable": row.get("is_taxable"),
+						"tax_rate": row.get("tax_rate"),
+						"tax_amount": row.get("tax_amount"),
+						"total_amount": row.get("total_amount"),
+					},
+				)
 				total_from_components += flt(row.get("total_amount") or row.get("amount"))
-			
+
 			if deducted_amount > 0:
 				if not frappe.db.exists("Fee Component", "Confirmation Fee Deduction"):
-					frappe.get_doc({
-						"doctype": "Fee Component",
+					frappe.get_doc(
+						{
+							"doctype": "Fee Component",
+							"fee_component": "Confirmation Fee Deduction",
+							"component_name": "Confirmation Fee Deduction",
+						}
+					).insert(ignore_permissions=True)
+
+				fi.append(
+					"fee_components",
+					{
 						"fee_component": "Confirmation Fee Deduction",
-						"component_name": "Confirmation Fee Deduction"
-					}).insert(ignore_permissions=True)
-				
-				fi.append("fee_components", {
-					"fee_component": "Confirmation Fee Deduction",
-					"component_name": "Confirmation Fee Deduction",
-					"amount": -deducted_amount,
-					"is_taxable": 0,
-					"tax_amount": 0,
-					"total_amount": -deducted_amount
-				})
-			
+						"component_name": "Confirmation Fee Deduction",
+						"amount": -deducted_amount,
+						"is_taxable": 0,
+						"tax_amount": 0,
+						"total_amount": -deducted_amount,
+					},
+				)
+
 			fi.scholarship_amount = flt(doc.scholarship_amount)
 			fi.insert(ignore_permissions=True)
-			
+
 		except Exception as invoice_err:
 			frappe.log_error(
-				message=frappe.get_traceback(),
-				title=f"Fee Invoice Creation Failed | Student: {student_name}"
+				message=frappe.get_traceback(), title=f"Fee Invoice Creation Failed | Student: {student_name}"
 			)
 
 	return student_name
 
 
-
 # ── Bulk Convert to Student ───────────────────────────────────────────────────
+
 
 @frappe.whitelist()
 def bulk_convert_to_student(assignments):
@@ -438,9 +485,9 @@ def bulk_convert_to_student(assignments):
 			skipped.append(
 				{
 					"assignment": name,
-					"reason": frappe._(
-						"Status must be 'Paid' or 'Partially Paid' (current: {0})."
-					).format(afa.status or "—"),
+					"reason": frappe._("Status must be 'Paid' or 'Partially Paid' (current: {0}).").format(
+						afa.status or "—"
+					),
 				}
 			)
 			continue
@@ -545,7 +592,9 @@ def background_bulk_convert_worker(assignments, user):
 	enqueue_create_notification(
 		[user],
 		{
-			"subject": frappe._("Bulk Convert to Student — {0} ok, {1} errors").format(success_count, error_count),
+			"subject": frappe._("Bulk Convert to Student — {0} ok, {1} errors").format(
+				success_count, error_count
+			),
 			"email_content": (
 				f"<h4>{summary_msg}</h4>"
 				f"<p>{frappe.utils.escape_html(frappe._('Check Applicant Fee Assignment and Fee Invoice for details.'))}</p>"

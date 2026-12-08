@@ -151,7 +151,13 @@ STATUS_CARDS = OrderedDict(
 			"rejected",
 			(
 				"Rejected Applications",
-				("Rejected", "Seat Rejected", "Interview Rejected", "Entrance Test Rejected", "Merit Rejected"),
+				(
+					"Rejected",
+					"Seat Rejected",
+					"Interview Rejected",
+					"Entrance Test Rejected",
+					"Merit Rejected",
+				),
 			),
 		),
 		("offer_issued", ("Offer Issued Applications", ("Offer Issued",))),
@@ -166,7 +172,9 @@ STATUS_CARDS = OrderedDict(
 )
 CARD_OF_STATUS = {status: key for key, (_label, statuses) in STATUS_CARDS.items() for status in statuses}
 
-CARDS = OrderedDict([("total", "Total Applications")] + [(k, label) for k, (label, _s) in STATUS_CARDS.items()])
+CARDS = OrderedDict(
+	[("total", "Total Applications")] + [(k, label) for k, (label, _s) in STATUS_CARDS.items()]
+)
 
 CHARTS = OrderedDict(
 	[
@@ -481,7 +489,9 @@ def _cycle_fees(cycle, applicant_type, window):
 
 	return {
 		"fee_stats": stats,
-		"fee_daily": _fill_days(fee_daily, window, ("collected", "collected_count", "settled", "settled_count")),
+		"fee_daily": _fill_days(
+			fee_daily, window, ("collected", "collected_count", "settled", "settled_count")
+		),
 	}
 
 
@@ -509,7 +519,9 @@ def _cycle_registrations(cycle, applicant_type, window):
 	}
 	daily = {}
 	for user in get_registered_users(filters, sort=False):
-		day = daily.setdefault(getdate(user.creation).isoformat(), {"total": 0, "applied": 0, "not_applied": 0})
+		day = daily.setdefault(
+			getdate(user.creation).isoformat(), {"total": 0, "applied": 0, "not_applied": 0}
+		)
 		day["total"] += 1
 		day["not_applied" if user.application_status == NOT_APPLIED else "applied"] += 1
 
@@ -652,7 +664,9 @@ def _programme_overview(cycle, programs, applicant_type, window):
 	return {
 		"cards": _overview_cards(rows),
 		"sparkline": _last_days(rows, 30, window),
-		"funnel": [{"stage": stage, "count": sum(1 for r in rows if r.stage >= i)} for i, stage in enumerate(STAGES)],
+		"funnel": [
+			{"stage": stage, "count": sum(1 for r in rows if r.stage >= i)} for i, stage in enumerate(STAGES)
+		],
 		"trend": _trend(rows, window, cycle),
 		"status": _counts(rows, "status", blank=_("Not Set")),
 		"fee": _fee_split(rows),
@@ -821,7 +835,9 @@ def _merge_items(saved_items, available):
 	items, seen = [], set()
 	for item in valid:
 		if item["key"] not in seen:
-			items.append({"key": item["key"], "label": available[item["key"]], "enabled": cint(item.get("enabled"))})
+			items.append(
+				{"key": item["key"], "label": available[item["key"]], "enabled": cint(item.get("enabled"))}
+			)
 			seen.add(item["key"])
 	for key, label in available.items():
 		if key not in seen:

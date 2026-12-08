@@ -1,5 +1,6 @@
-// Installable app (PWA) helpers, shared by the Parent Portal (/parent-portal) and the Faculty
-// Portal (/faculty-portal) and their sign-in pages (/parent, /faculty: the login app). Same
+// Installable app (PWA) helpers, shared by the Parent Portal (/parent-portal), the Faculty Portal
+// (/faculty-portal) and the Student Portal (/student-portal) and their sign-in pages (/parent,
+// /faculty, /student/login: the login app). Same
 // behaviour as the Pathways app (apps/pathways frontend/src/utils/pwa.js): the page's HTML links
 // the manifest and stashes Chrome's install event in window.__pwaInstallEvent in case it fires
 // before this module loads; the manifest and the service worker are served from the site root
@@ -15,11 +16,12 @@ let started = false;
 const APPS = {
 	parent: { swUrl: "/parent-portal-sw.js", scope: "/parent" },
 	faculty: { swUrl: "/faculty-portal-sw.js", scope: "/faculty" },
+	student: { swUrl: "/student-portal-sw.js", scope: "/student" },
 };
 
 const config = { key: "parent", ...APPS.parent };
 
-/** Pick the app this page belongs to: "parent" or "faculty". */
+/** Pick the app this page belongs to: "parent", "faculty" or "student". */
 export function configurePWA(key) {
 	if (!APPS[key] || started) return;
 	Object.assign(config, { key }, APPS[key]);

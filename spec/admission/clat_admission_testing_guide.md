@@ -87,12 +87,12 @@ Do this for 3–4 candidates. Leave 270000004 (Float) unsubmitted.
 
 ## 5b. Ask for documents before or after submission
 
-1. Use a candidate at **Form Sent**. In the **Documents** tab, set one row to **Deficient** and write the problem in **Remarks**.
-   - [ ] A yellow banner says "Marked Deficient: … Send the deficiency mail".
-2. **Actions → Ask for Documents (deficiency mail)** saves the form and opens the dialog.
+1. Use a candidate at **Form Sent**. In the **Documents** tab, set one row to **Returned for Correction** and write the problem in **Remarks**.
+   - [ ] A yellow banner says "Marked Returned for Correction: … Send the correction mail".
+2. **Actions → Ask for Documents (correction mail)** saves the form and opens the dialog.
    - [ ] The text is pre-filled with the remark and the mandatory documents not uploaded yet.
 3. **Send**.
-   - [ ] Status **Documents Deficient**, the deficiency mail is queued, and the banner turns blue ("Waiting for the candidate…").
+   - [ ] Status **Returned for Correction**, the correction mail is queued, and the banner turns blue ("Waiting for the candidate…").
    - [ ] On the portal the document shows a red "To fix: …" note and uploads are open even after the form deadline.
    - [ ] After a re-upload the note disappears and the document is Pending again. **Submit corrections** clears "Open for corrections".
 4. An **Allotted** candidate (form not sent) does not offer the action.
@@ -106,9 +106,9 @@ Do this for 3–4 candidates. Leave 270000004 (Float) unsubmitted.
 2. Log in as the **AAD Staff** user and open a candidate in Interview Scheduled.
    - [ ] The Verification tab shows the checklist. Document rows show the guidance.
 3. **Actions → Record Verification**:
-   - **No: send a deficiency mail**, with text such as "EWS certificate is older than one year".
-     - [ ] Status **Documents Deficient**, *Open for corrections* ticked, deficiency mail received.
-     - [ ] The portal shows the deficiency box. Re-upload, then **Submit corrections** → *Open for corrections* is cleared.
+   - **No: send a correction mail**, with text such as "EWS certificate is older than one year".
+     - [ ] Status **Returned for Correction**, *Open for corrections* ticked, correction mail received.
+     - [ ] The portal shows the "Returned for correction" box. Re-upload, then **Submit corrections** → *Open for corrections* is cleared.
    - **Yes: provisionally accept** (keep "mark uploaded documents as Verified" ticked).
      - [ ] Status **Provisionally Accepted**. Mandatory documents are Verified. The acceptance mail shows the Consortium Confirmation Fee and University Fee deadlines.
    - Untick "mark … as Verified" with one mandatory document still Pending → refused, and the document is named.
@@ -178,7 +178,7 @@ Use `bench --site <site> execute slcm.admission.clat.scheduler.daily` instead of
 | Any action with nothing ticked | "Select candidates" message |
 | Send Admission Form | Form mails queued |
 | Schedule Interview (same slot)… | All ticked get that date/slot/Teams link and the interview mail |
-| Ask for Documents (deficiency mail)… | Text empty: each candidate gets their own list of deficient/missing documents |
+| Ask for Documents (correction mail)… | Text empty: each candidate gets their own list of returned/missing documents |
 | Mark Consortium Confirmation Fee Paid… | Ticked with the date |
 | Send Fee Payment Link on candidates not yet accepted | "Done for 0. Not done: … reason"; the rest still go through |
 | Resend a Mail… | The chosen mail is queued for each |
@@ -197,7 +197,7 @@ bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_can
 
 18 tests cover: import header mapping and re-import, duplicates, fee groups and net amount, bad tokens,
 portal edit limits, fake PDFs, reserved-category uploads, the deadline lock, the Karnataka 7-year rule,
-slot assignment by rank and capacity, the deficiency → corrections → acceptance loop, online payment
+slot assignment by rank and capacity, the return-for-correction → corrections → acceptance loop, online payment
 (short amount refused, idempotent), the payment window, offline payment → reporting → Student Master,
 fee default (overdue and auto-cancel), asking for documents before submission, parameterised bulk
 actions, stage guards, and permission checks on single and bulk actions.

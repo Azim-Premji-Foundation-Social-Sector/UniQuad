@@ -19,39 +19,45 @@ class TestRefundRequest(FrappeTestCase):
 
 		# Create a test refund policy
 		if not frappe.db.exists("Refund Policy", "Test Policy Partial"):
-			frappe.get_doc({
-				"doctype": "Refund Policy",
-				"policy_name": "Test Policy Partial",
-				"days_from_payment": 5,
-				"refund_percentage": 50.0
-			}).insert(ignore_permissions=True)
+			frappe.get_doc(
+				{
+					"doctype": "Refund Policy",
+					"policy_name": "Test Policy Partial",
+					"days_from_payment": 5,
+					"refund_percentage": 50.0,
+				}
+			).insert(ignore_permissions=True)
 
 		# Create a test applicant
-		self.applicant = frappe.get_doc({
-			"doctype": "Applicant",
-			"name": "TEST-APP-001",
-			"candidate_name": "Test Applicant",
-			"email": "test@example.com",
-			"mobile_number": "1234567890",
-			"program": "Computer Science",
-			"campus": "SHC",
-			"admission_cycle": "June To December",
-			"academic_year": "2026",
-			"status": "Confirmation Fee Paid"
-		})
+		self.applicant = frappe.get_doc(
+			{
+				"doctype": "Applicant",
+				"name": "TEST-APP-001",
+				"candidate_name": "Test Applicant",
+				"email": "test@example.com",
+				"mobile_number": "1234567890",
+				"program": "Computer Science",
+				"campus": "SHC",
+				"admission_cycle": "June To December",
+				"academic_year": "2026",
+				"status": "Confirmation Fee Paid",
+			}
+		)
 		self.applicant.db_insert()
 
 		# Create an Applicant Payment Receipt
-		self.receipt = frappe.get_doc({
-			"doctype": "Applicant Payment Receipt",
-			"name": "TEST-APR-001",
-			"applicant": self.applicant.name,
-			"transaction_id": "TXN-12345",
-			"total_amount": 50000.0,
-			"net_amount": 50000.0,
-			"payment_date": today(),
-			"docstatus": 1
-		})
+		self.receipt = frappe.get_doc(
+			{
+				"doctype": "Applicant Payment Receipt",
+				"name": "TEST-APR-001",
+				"applicant": self.applicant.name,
+				"transaction_id": "TXN-12345",
+				"total_amount": 50000.0,
+				"net_amount": 50000.0,
+				"payment_date": today(),
+				"docstatus": 1,
+			}
+		)
 		self.receipt.db_insert()
 
 	def tearDown(self):
@@ -59,13 +65,15 @@ class TestRefundRequest(FrappeTestCase):
 
 	def test_full_refund_workflow(self):
 		# 1. Create Admission Cancellation
-		cancellation = frappe.get_doc({
-			"doctype": "Admission Cancellation",
-			"applicant": self.applicant.name,
-			"cancellation_reason": "Personal reasons",
-			"applicant_payment_receipt": self.receipt.name,
-			"status": "Initiated"
-		}).insert(ignore_permissions=True)
+		cancellation = frappe.get_doc(
+			{
+				"doctype": "Admission Cancellation",
+				"applicant": self.applicant.name,
+				"cancellation_reason": "Personal reasons",
+				"applicant_payment_receipt": self.receipt.name,
+				"status": "Initiated",
+			}
+		).insert(ignore_permissions=True)
 
 		# Verify Refund Request was auto-created and linked
 		self.assertTrue(cancellation.refund_request)
@@ -105,16 +113,18 @@ class TestRefundRequest(FrappeTestCase):
 
 	def test_partial_refund_workflow(self):
 		# Create Admission Cancellation
-		cancellation = frappe.get_doc({
-			"doctype": "Admission Cancellation",
-			"applicant": self.applicant.name,
-			"cancellation_reason": "Change of mind",
-			"applicant_payment_receipt": self.receipt.name,
-			"status": "Initiated"
-		}).insert(ignore_permissions=True)
+		cancellation = frappe.get_doc(
+			{
+				"doctype": "Admission Cancellation",
+				"applicant": self.applicant.name,
+				"cancellation_reason": "Change of mind",
+				"applicant_payment_receipt": self.receipt.name,
+				"status": "Initiated",
+			}
+		).insert(ignore_permissions=True)
 
 		refund = frappe.get_doc("Refund Request", cancellation.refund_request)
-		
+
 		# Set to Partial Refund and select the manually created policy
 		refund.refund_type = "Partial"
 		refund.refund_policy = "Test Policy Partial"
@@ -134,16 +144,18 @@ class TestRefundRequest(FrappeTestCase):
 
 	def test_no_refund_workflow(self):
 		# Create Admission Cancellation
-		cancellation = frappe.get_doc({
-			"doctype": "Admission Cancellation",
-			"applicant": self.applicant.name,
-			"cancellation_reason": "No show",
-			"applicant_payment_receipt": self.receipt.name,
-			"status": "Initiated"
-		}).insert(ignore_permissions=True)
+		cancellation = frappe.get_doc(
+			{
+				"doctype": "Admission Cancellation",
+				"applicant": self.applicant.name,
+				"cancellation_reason": "No show",
+				"applicant_payment_receipt": self.receipt.name,
+				"status": "Initiated",
+			}
+		).insert(ignore_permissions=True)
 
 		refund = frappe.get_doc("Refund Request", cancellation.refund_request)
-		
+
 		# Set to No Refund
 		refund.refund_type = "No Refund"
 		refund.save(ignore_permissions=True)
@@ -159,7 +171,7 @@ class TestRefundRequest(FrappeTestCase):
 		self.applicant.reload()
 		self.assertEqual(self.applicant.status, "Withdrawn")
 
-	@patch('slcm.api.service.razorpay_utils.get_razorpay_client')
+	@patch("slcm.api.service.razorpay_utils.get_razorpay_client")
 	def test_automated_razorpay_refund(self, mock_get_client):
 		# Mock client and refund creation response
 		mock_client = MagicMock()
@@ -168,7 +180,7 @@ class TestRefundRequest(FrappeTestCase):
 			"id": "rfnd_12345",
 			"payment_id": "pay_12345",
 			"amount": 3500000,
-			"status": "processed"
+			"status": "processed",
 		}
 
 		# Setup receipt with a razorpay payment ID (starts with pay_)
@@ -176,13 +188,15 @@ class TestRefundRequest(FrappeTestCase):
 		self.receipt.reload()
 
 		# Create Cancellation
-		cancellation = frappe.get_doc({
-			"doctype": "Admission Cancellation",
-			"applicant": self.applicant.name,
-			"cancellation_reason": "Personal reasons",
-			"applicant_payment_receipt": self.receipt.name,
-			"status": "Initiated"
-		}).insert(ignore_permissions=True)
+		cancellation = frappe.get_doc(
+			{
+				"doctype": "Admission Cancellation",
+				"applicant": self.applicant.name,
+				"cancellation_reason": "Personal reasons",
+				"applicant_payment_receipt": self.receipt.name,
+				"status": "Initiated",
+			}
+		).insert(ignore_permissions=True)
 
 		refund = frappe.get_doc("Refund Request", cancellation.refund_request)
 		self.assertEqual(refund.razorpay_payment_id, "pay_12345")
@@ -192,37 +206,37 @@ class TestRefundRequest(FrappeTestCase):
 		refund.save(ignore_permissions=True)
 
 		# Verify API was called with the correct parameters (amount in paise) and idempotency key
-		mock_client.refund.create.assert_called_once_with({
-			"payment_id": "pay_12345",
-			"amount": 3500000,  # 70% of 50000 is 35000, which is 3500000 paise
-			"notes": {
-				"refund_request": refund.name
-			}
-		}, {
-			"X-Refund-Idempotency": refund.name
-		})
+		mock_client.refund.create.assert_called_once_with(
+			{
+				"payment_id": "pay_12345",
+				"amount": 3500000,  # 70% of 50000 is 35000, which is 3500000 paise
+				"notes": {"refund_request": refund.name},
+			},
+			{"X-Refund-Idempotency": refund.name},
+		)
 
 		# Verify refund request got updated with the refund ID
 		refund.reload()
 		self.assertEqual(refund.razorpay_refund_id, "rfnd_12345")
 
 		# Verify Refund Transaction was auto-created with Processed status
-		txn_exists = frappe.db.exists("Refund Transaction", {
-			"refund_request": refund.name,
-			"status": "Processed",
-			"razorpay_refund_id": "rfnd_12345"
-		})
+		txn_exists = frappe.db.exists(
+			"Refund Transaction",
+			{"refund_request": refund.name, "status": "Processed", "razorpay_refund_id": "rfnd_12345"},
+		)
 		self.assertTrue(txn_exists)
 
 	def test_excessive_refund_prevention(self):
 		# Create first partial refund (30000.0)
-		cancellation1 = frappe.get_doc({
-			"doctype": "Admission Cancellation",
-			"applicant": self.applicant.name,
-			"cancellation_reason": "Reason 1",
-			"applicant_payment_receipt": self.receipt.name,
-			"status": "Initiated"
-		}).insert(ignore_permissions=True)
+		cancellation1 = frappe.get_doc(
+			{
+				"doctype": "Admission Cancellation",
+				"applicant": self.applicant.name,
+				"cancellation_reason": "Reason 1",
+				"applicant_payment_receipt": self.receipt.name,
+				"status": "Initiated",
+			}
+		).insert(ignore_permissions=True)
 
 		refund1 = frappe.get_doc("Refund Request", cancellation1.refund_request)
 		# Force a manual amount of 30,000 (valid since it's <= 50,000 amount paid)
@@ -231,21 +245,23 @@ class TestRefundRequest(FrappeTestCase):
 		refund1.save(ignore_permissions=True)
 
 		# Create a second cancellation/refund request
-		refund2 = frappe.get_doc({
-			"doctype": "Refund Request",
-			"applicant": self.applicant.name,
-			"applicant_payment_receipt": self.receipt.name,
-			"status": "Draft",
-			"refund_type": "Partial",
-			"amount_paid": 50000.0,
-			"refund_amount": 30000.0,
-			"refund_reason": "Reason 2"
-		})
+		refund2 = frappe.get_doc(
+			{
+				"doctype": "Refund Request",
+				"applicant": self.applicant.name,
+				"applicant_payment_receipt": self.receipt.name,
+				"status": "Draft",
+				"refund_type": "Partial",
+				"amount_paid": 50000.0,
+				"refund_amount": 30000.0,
+				"refund_reason": "Reason 2",
+			}
+		)
 
 		# Saving should fail because 30,000 + 30,000 > 50,000
 		self.assertRaises(frappe.ValidationError, refund2.insert)
 
-	@patch('slcm.api.service.razorpay_utils.get_razorpay_client')
+	@patch("slcm.api.service.razorpay_utils.get_razorpay_client")
 	def test_reconcile_refund_status(self, mock_get_client):
 		# Mock client and refund list response
 		mock_client = MagicMock()
@@ -259,29 +275,30 @@ class TestRefundRequest(FrappeTestCase):
 					"payment_id": "pay_reconcile_123",
 					"amount": 3500000,
 					"status": "processed",
-					"notes": {
-						"refund_request": "TEST-REFUND-REQ-XYZ"
-					},
-					"created_at": 1782966800
+					"notes": {"refund_request": "TEST-REFUND-REQ-XYZ"},
+					"created_at": 1782966800,
 				}
-			]
+			],
 		}
 
 		# Setup a mock Refund Request without refund ID
-		refund = frappe.get_doc({
-			"doctype": "Refund Request",
-			"name": "TEST-REFUND-REQ-XYZ",
-			"applicant": self.applicant.name,
-			"status": "Approved",
-			"refund_type": "Partial",
-			"amount_paid": 50000.0,
-			"refund_amount": 35000.0,
-			"razorpay_payment_id": "pay_reconcile_123",
-			"refund_reason": "Test Reconcile"
-		})
+		refund = frappe.get_doc(
+			{
+				"doctype": "Refund Request",
+				"name": "TEST-REFUND-REQ-XYZ",
+				"applicant": self.applicant.name,
+				"status": "Approved",
+				"refund_type": "Partial",
+				"amount_paid": 50000.0,
+				"refund_amount": 35000.0,
+				"razorpay_payment_id": "pay_reconcile_123",
+				"refund_reason": "Test Reconcile",
+			}
+		)
 		refund.db_insert()
 
 		from slcm.admission_cancel_api import reconcile_refund_status
+
 		res = reconcile_refund_status("TEST-REFUND-REQ-XYZ")
 
 		# Verify reconciliation output and database updates
@@ -293,11 +310,16 @@ class TestRefundRequest(FrappeTestCase):
 		self.assertEqual(refund.status, "Processed")
 
 		# Verify Refund Transaction was created
-		self.assertTrue(frappe.db.exists("Refund Transaction", {
-			"refund_request": "TEST-REFUND-REQ-XYZ",
-			"status": "Processed",
-			"razorpay_refund_id": "rfnd_reconciled_999"
-		}))
+		self.assertTrue(
+			frappe.db.exists(
+				"Refund Transaction",
+				{
+					"refund_request": "TEST-REFUND-REQ-XYZ",
+					"status": "Processed",
+					"razorpay_refund_id": "rfnd_reconciled_999",
+				},
+			)
+		)
 
 		# Clean up
 		frappe.db.delete("Refund Request", {"name": "TEST-REFUND-REQ-XYZ"})
@@ -306,7 +328,6 @@ class TestRefundRequest(FrappeTestCase):
 
 def run_tests():
 	import unittest
+
 	suite = unittest.TestLoader().loadTestsFromTestCase(TestRefundRequest)
 	unittest.TextTestRunner(verbosity=2).run(suite)
-
-

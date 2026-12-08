@@ -69,6 +69,10 @@ class CLATAdmissionRound(Document):
 					frappe.throw(
 						_("Interview slot row {0}: a slot must be at least 5 minutes long.").format(row.idx)
 					)
+			if row.verifier:
+				from slcm.admission.clat import check_verifier
+
+				check_verifier(self.programme_level, row.verifier)
 			if (row.capacity or 0) < 1:
 				row.capacity = 1
 
@@ -100,7 +104,7 @@ class CLATAdmissionRound(Document):
 	):
 		"""Fill the usable slots in rank order with candidates who need an interview.
 
-		A slot is usable when it has not started yet and has a Teams link (the link, meeting ID and
+		A slot is usable when it has not started yet and has a meeting link (pasted from Zoom) (the link, meeting ID and
 		passcode on the slot are what the candidate receives). Skipped slots are reported back."""
 		self.check_permission("write")
 		frappe.has_permission(CANDIDATE, "write", throw=True)
@@ -114,18 +118,20 @@ class CLATAdmissionRound(Document):
 			if get_datetime(f"{slot.slot_date} {slot.from_time}") <= now:
 				skipped.append(_("{0}: already started or over").format(when))
 			elif not (slot.meeting_link or "").strip():
-				skipped.append(_("{0}: no Teams meeting link").format(when))
+				skipped.append(_("{0}: no meeting link").format(when))
 			else:
 				usable.append(slot)
 		if not usable:
 			frappe.throw(
-				_("No usable interview slot. Add future slots with a Teams link on the Interview Slots tab.")
+				_(
+					"No usable interview slot. Add future slots with a meeting link on the Interview Slots tab."
+				)
 				+ "<br>"
 				+ "<br>".join(skipped),
 				title=_("No usable slots"),
 			)
 
-		statuses = ["Form Submitted", "Documents Deficient"]
+		statuses = ["Form Submitted", "Returned for Correction"]
 		if int(include_not_submitted):
 			statuses.append("Form Sent")
 		pending = frappe.get_all(
@@ -179,6 +185,8 @@ class CLATAdmissionRound(Document):
 						slot.passcode,
 						slot.verifier,
 						send_mail=bool(int(send_mail)),
+						interview_start_time=slot.from_time,
+						interview_end_time=slot.to_time,
 					)
 					assigned += 1
 					free -= 1
@@ -220,13 +228,69 @@ class CLATAdmissionRound(Document):
 			filters={
 				"admission_round": self.name,
 				"interview_date": ["is", "not set"],
-				"status": ["in", ["Form Submitted", "Documents Deficient"]],
+				"status": ["in", ["Form Submitted", "Returned for Correction"]],
 			},
 			fields=fields,
 			order_by="clat_rank asc, creation asc",
 			limit_page_length=0,
 		)
+		# every interview verifier (the candidate rows were read through get_list above)
+		names = [c.name for c in scheduled]
+		team = {}
+		for r in frappe.get_all(
+			"CLAT Verifier",
+			filters={
+				"parenttype": CANDIDATE,
+				"parentfield": "interview_verifiers",
+				"parent": ["in", names or [""]],
+			},
+			fields=["parent", "user"],
+			order_by="idx asc",
+		):
+			team.setdefault(r.parent, []).append(r.user)
+		for c in scheduled:
+			c.verifiers = team.get(c.name) or ([c.verifier] if c.verifier else [])
 		return {"scheduled": scheduled, "waiting": waiting}
+
+	@frappe.whitelist()
+	def get_reporting_day(self):
+		"""Reporting Day desk: everyone who paid (expected), who has reported and who is still to come."""
+		self.check_permission("read")
+		rows = frappe.get_list(
+			CANDIDATE,
+			filters={
+				"admission_round": self.name,
+				"status": ["in", ["Fee Paid", "Admission Confirmed", "Enrolled"]],
+			},
+			fields=[
+				"name",
+				"candidate_name",
+				"admit_card_number",
+				"clat_rank",
+				"seat_reservation",
+				"status",
+				"reported_on",
+				"reporting_parent_name",
+				"reporting_parent_relation",
+				"hostel_required",
+				"accommodation_eligible",
+				"class_xii_compliance",
+				"student",
+				"reporting_mail_sent_on",
+			],
+			order_by="clat_rank asc, creation asc",
+			limit_page_length=0,
+		)
+		reported = [r for r in rows if r.status != "Fee Paid"]
+		return {
+			"reporting_date": self.reporting_date,
+			"reporting_venue": self.reporting_venue,
+			"expected": len(rows),
+			"reported": len(reported),
+			"pending": len(rows) - len(reported),
+			"students": sum(1 for r in rows if r.student),
+			"rows": rows,
+		}
 
 	def _refresh_slot_counts(self):
 		rows = frappe.db.sql(
@@ -306,7 +370,7 @@ STAGE_ACTIONS = {
 		"title": "Assign interview slots",
 		"hint": "Submitted, no interview yet",
 		"filters": {
-			"status": ["in", ["Form Submitted", "Documents Deficient"]],
+			"status": ["in", ["Form Submitted", "Returned for Correction"]],
 			"interview_date": ["is", "not set"],
 		},
 		"button": "Assign Interview Slots",
@@ -318,8 +382,8 @@ STAGE_ACTIONS = {
 	},
 	"deficient": {
 		"title": "Waiting for corrections",
-		"hint": "Deficiency mail sent",
-		"filters": {"status": "Documents Deficient"},
+		"hint": "Correction mail sent",
+		"filters": {"status": "Returned for Correction"},
 	},
 	"send_fee_link": {
 		"title": "Send fee payment links",
@@ -354,6 +418,17 @@ STAGE_ACTIONS = {
 	},
 }
 BULK_STAGE_ACTIONS = ("send_form", "send_fee_link", "send_reporting_mail", "create_student")
+
+
+@frappe.whitelist(methods=["POST"])
+def import_allotment_list(admission_round: str, file_url: str, update_existing: int = 1):
+	"""Import an allotment list from the candidate list; same checks as the round's own button."""
+	if not admission_round or not isinstance(admission_round, str):
+		frappe.throw(_("Choose the round to import into."))
+	if not frappe.db.exists(ROUND_DOCTYPE, admission_round):
+		frappe.throw(_("CLAT Admission Round {0} not found.").format(admission_round))
+	return frappe.get_doc(ROUND_DOCTYPE, admission_round).import_allotment(file_url, update_existing)
+
 
 ROUND_DATES = [
 	("list_published_on", "Form released (D)"),

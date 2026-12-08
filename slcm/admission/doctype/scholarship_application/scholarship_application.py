@@ -22,7 +22,9 @@ class ScholarshipApplication(Document):
 			self.status = "Submitted"
 
 		if self.admission_cycle:
-			enable_scholarship = frappe.db.get_value("Admission Cycle", self.admission_cycle, "enable_scholarship")
+			enable_scholarship = frappe.db.get_value(
+				"Admission Cycle", self.admission_cycle, "enable_scholarship"
+			)
 			if not enable_scholarship:
 				frappe.throw(frappe._("Scholarships are not enabled for this admission cycle."))
 
@@ -64,7 +66,9 @@ class ScholarshipApplication(Document):
 					self.academic_year = admission_year
 				else:
 					# Fallback to Admission Settings
-					self.academic_year = frappe.db.get_single_value("Admission Settings", "current_academic_year")
+					self.academic_year = frappe.db.get_single_value(
+						"Admission Settings", "current_academic_year"
+					)
 
 	def set_original_fee(self):
 		if not self.applicant_id or not self.program:
@@ -108,8 +112,8 @@ class ScholarshipApplication(Document):
 				"applicant_id": self.applicant_id,
 				"scholarship_scheme": self.scholarship_scheme,
 				"status": ["not in", ["Rejected", "Revoked"]],
-				"name": ["!=", self.name]
-			}
+				"name": ["!=", self.name],
+			},
 		)
 
 		if existing:
@@ -123,6 +127,7 @@ class ScholarshipApplication(Document):
 			frappe.throw(frappe._("Scholarship is not applicable for selected admission cycle or campus."))
 
 		from slcm.admission.doctype.seat_allocation.seat_allocation import get_applicant_categories
+
 		applicant_categories = get_applicant_categories(self.applicant_id)
 
 		# Check program match
@@ -139,7 +144,9 @@ class ScholarshipApplication(Document):
 		applicant_type = "International" if foriegn_national == "Yes" else "Domestic"
 		target_for = scheme.get("scholarship_for") or "Domestic"
 		if target_for != applicant_type:
-			frappe.throw(frappe._("This scholarship scheme is only available for {0} applicants.").format(target_for))
+			frappe.throw(
+				frappe._("This scholarship scheme is only available for {0} applicants.").format(target_for)
+			)
 
 	def validate_requirements(self):
 		# Always mandatory as per user request
@@ -153,22 +160,25 @@ class ScholarshipApplication(Document):
 		# 1. Income Validation
 		if scheme.scheme_type == "Need" and scheme.income_certificate_required:
 			if scheme.max_income and flt(self.family_income) > flt(scheme.max_income):
-				frappe.throw(frappe._("Family Income {0} exceeds the maximum allowed {1} for this scholarship")
-					.format(self.family_income, scheme.max_income))
+				frappe.throw(
+					frappe._("Family Income {0} exceeds the maximum allowed {1} for this scholarship").format(
+						self.family_income, scheme.max_income
+					)
+				)
 			if scheme.min_income and flt(self.family_income) < flt(scheme.min_income):
-				frappe.throw(frappe._("Family Income {0} is below the minimum required {1} for this scholarship")
-					.format(self.family_income, scheme.min_income))
+				frappe.throw(
+					frappe._(
+						"Family Income {0} is below the minimum required {1} for this scholarship"
+					).format(self.family_income, scheme.min_income)
+				)
 
 		# 2. Merit Validation
 		if scheme.scheme_type == "Merit" and scheme.min_merit_score:
 			# Try to fetch total score from Merit List Applicant
 			merit_score = frappe.db.get_value(
 				"Merit List Applicant",
-				{
-					"applicant_id": self.applicant_id,
-					"parentfield": "merit_applicants"
-				},
-				"total_score"
+				{"applicant_id": self.applicant_id, "parentfield": "merit_applicants"},
+				"total_score",
 			)
 
 			if merit_score is None:
@@ -176,18 +186,23 @@ class ScholarshipApplication(Document):
 				merit_score = frappe.db.get_value(
 					"Entrance Test Seat Allocation",
 					{"applicant": self.applicant_id, "admission_cycle": self.admission_cycle},
-					"total_marks_secured_in_part_a_b"
+					"total_marks_secured_in_part_a_b",
 				)
 
 			if merit_score is not None:
 				if flt(merit_score) < flt(scheme.min_merit_score):
-					frappe.throw(frappe._("Your merit score ({0}) is below the required minimum ({1}) for this scholarship")
-						.format(merit_score, scheme.min_merit_score))
+					frappe.throw(
+						frappe._(
+							"Your merit score ({0}) is below the required minimum ({1}) for this scholarship"
+						).format(merit_score, scheme.min_merit_score)
+					)
 			else:
 				# No merit score found at all
 				frappe.msgprint(
-					frappe._("Warning: No merit score found for this applicant. Manual verification required for Merit Scholarship."),
-					indicator="orange"
+					frappe._(
+						"Warning: No merit score found for this applicant. Manual verification required for Merit Scholarship."
+					),
+					indicator="orange",
 				)
 
 	def validate_stage(self):
@@ -206,11 +221,7 @@ class ScholarshipApplication(Document):
 		# Get applicant status
 		applicant_status = frappe.db.get_value("Applicant", self.applicant_id, "status")
 
-		check_scholarship_availability(
-			self.scholarship_scheme,
-			applicant_status,
-			self.applicant_id
-		)
+		check_scholarship_availability(self.scholarship_scheme, applicant_status, self.applicant_id)
 
 	def calculate_benefit(self):
 		from slcm.admission.utils.scholarship_coverage_engine import calculate_scholarship_amount
@@ -226,15 +237,22 @@ class ScholarshipApplication(Document):
 		# Check Max Schemes Per Applicant limit from Admission Cycle
 		limit = frappe.db.get_value("Admission Cycle", self.admission_cycle, "max_schemes_per_applicant")
 		if limit and limit > 0:
-			approved_count = frappe.db.count("Scholarship Application", {
-				"applicant_id": self.applicant_id,
-				"status": "Approved",
-				"name": ["!=", self.name],
-				"admission_cycle": self.admission_cycle # Limit per cycle
-			})
+			approved_count = frappe.db.count(
+				"Scholarship Application",
+				{
+					"applicant_id": self.applicant_id,
+					"status": "Approved",
+					"name": ["!=", self.name],
+					"admission_cycle": self.admission_cycle,  # Limit per cycle
+				},
+			)
 
 			if approved_count >= limit:
-				frappe.throw(frappe._("Limit Reached: This admission cycle allows a maximum of {0} approved scholarships per applicant. Applicant already has {1}.").format(limit, approved_count))
+				frappe.throw(
+					frappe._(
+						"Limit Reached: This admission cycle allows a maximum of {0} approved scholarships per applicant. Applicant already has {1}."
+					).format(limit, approved_count)
+				)
 
 	def validate_payment_status(self):
 		"""
@@ -246,19 +264,24 @@ class ScholarshipApplication(Document):
 
 		# Check for Paid or Converted Admission Fee Assignments
 		# Application Fee payment should not block scholarship applications.
-		paid_afa = frappe.db.exists("Applicant Fee Assignment", {
-			"applicant": self.applicant_id,
-			"admission_cycle": self.admission_cycle,
-			"fee_type": "Admission Fee",
-			"status": ["in", ["Paid", "Converted"]],
-			"docstatus": ["!=", 2]
-		})
+		paid_afa = frappe.db.exists(
+			"Applicant Fee Assignment",
+			{
+				"applicant": self.applicant_id,
+				"admission_cycle": self.admission_cycle,
+				"fee_type": "Admission Fee",
+				"status": ["in", ["Paid", "Converted"]],
+				"docstatus": ["!=", 2],
+			},
+		)
 
 		if paid_afa:
 			frappe.throw(
-				frappe._("Scholarship applications are not permitted once the admission fee has been paid. "
-						 "Scholarships must be granted before the final fee payment is processed."),
-				title=frappe._("Payment Already Completed")
+				frappe._(
+					"Scholarship applications are not permitted once the admission fee has been paid. "
+					"Scholarships must be granted before the final fee payment is processed."
+				),
+				title=frappe._("Payment Already Completed"),
 			)
 
 	def create_audit_log(self):
@@ -278,7 +301,7 @@ class ScholarshipApplication(Document):
 			"Approved": "Approve",
 			"Rejected": "Reject",
 			"Revoked": "Revoke",
-			"Cancelled": "Revoke"
+			"Cancelled": "Revoke",
 		}
 
 		# If new, use Apply action
@@ -297,33 +320,38 @@ class ScholarshipApplication(Document):
 			triggered_by = "System"
 
 		# Create hash for tamper detection
-		record_string = json.dumps({
-			"application": self.name,
-			"old_status": old_doc.status if old_doc else None,
-			"new_status": self.status,
-			"user": frappe.session.user,
-			"time": str(now_datetime())
-		}, sort_keys=True)
+		record_string = json.dumps(
+			{
+				"application": self.name,
+				"old_status": old_doc.status if old_doc else None,
+				"new_status": self.status,
+				"user": frappe.session.user,
+				"time": str(now_datetime()),
+			},
+			sort_keys=True,
+		)
 		record_hash = hashlib.sha256(record_string.encode()).hexdigest()
 
 		try:
-			frappe.get_doc({
-				"doctype": "Scholarship Audit Log",
-				"scholarship_application": self.name,
-				"scholarship_scheme": self.scholarship_scheme,
-				"admission_cycle": self.admission_cycle,
-				"campus": self.campus,
-				"program": self.program,
-				"action_type": action_type,
-				"previous_state": json.dumps(previous_state, indent=4, default=str),
-				"new_state": json.dumps(self.as_dict(), indent=4, default=str),
-				"performed_by": frappe.session.user,
-				"triggered_by": triggered_by,
-				"action_timestamp": now_datetime(),
-				"reason": self.rejection_reason or f"Status changed to {self.status}",
-				"ip_address": frappe.local.request_ip if hasattr(frappe.local, "request_ip") else None,
-				"record_hash": record_hash
-			}).insert(ignore_permissions=True)
+			frappe.get_doc(
+				{
+					"doctype": "Scholarship Audit Log",
+					"scholarship_application": self.name,
+					"scholarship_scheme": self.scholarship_scheme,
+					"admission_cycle": self.admission_cycle,
+					"campus": self.campus,
+					"program": self.program,
+					"action_type": action_type,
+					"previous_state": json.dumps(previous_state, indent=4, default=str),
+					"new_state": json.dumps(self.as_dict(), indent=4, default=str),
+					"performed_by": frappe.session.user,
+					"triggered_by": triggered_by,
+					"action_timestamp": now_datetime(),
+					"reason": self.rejection_reason or f"Status changed to {self.status}",
+					"ip_address": frappe.local.request_ip if hasattr(frappe.local, "request_ip") else None,
+					"record_hash": record_hash,
+				}
+			).insert(ignore_permissions=True)
 		except Exception as e:
 			# Log to Error Log but don't stop the main Scholarship save
 			frappe.log_error(title="Scholarship Audit Log Error", message=frappe.get_traceback())
@@ -339,10 +367,12 @@ class ScholarshipApplication(Document):
 			self.apply_financial_effects()
 			self.sync_fee_assignment()
 			from slcm.admission.notification_service import notify_scholarship_status
+
 			notify_scholarship_status(self.name)
 
 		elif old_status != "Rejected" and self.status == "Rejected":
 			from slcm.admission.notification_service import notify_scholarship_status
+
 			notify_scholarship_status(self.name)
 
 		elif old_status == "Approved" and self.status != "Approved":
@@ -353,7 +383,10 @@ class ScholarshipApplication(Document):
 			benefit_diff = flt(self.calculated_benefit) - flt(old_doc.calculated_benefit)
 			if benefit_diff != 0:
 				from slcm.admission.utils.scholarship_availability import update_scheme_usage
-				update_scheme_usage(self.scholarship_scheme, benefit_diff, mapping_name=None, update_count=False)
+
+				update_scheme_usage(
+					self.scholarship_scheme, benefit_diff, mapping_name=None, update_count=False
+				)
 			self.sync_fee_assignment()
 
 	def on_submit(self):
@@ -363,9 +396,11 @@ class ScholarshipApplication(Document):
 			self.apply_financial_effects()
 			self.sync_fee_assignment()
 			from slcm.admission.notification_service import notify_scholarship_status
+
 			notify_scholarship_status(self.name)
 		elif self.status == "Rejected":
 			from slcm.admission.notification_service import notify_scholarship_status
+
 			notify_scholarship_status(self.name)
 
 	def on_cancel(self):
@@ -390,11 +425,13 @@ class ScholarshipApplication(Document):
 			self.apply_financial_effects()
 			self.sync_fee_assignment()
 			from slcm.admission.notification_service import notify_scholarship_status
+
 			notify_scholarship_status(self.name)
 
 		# Case 1b: Status changed TO Rejected
 		elif old_status != "Rejected" and self.status == "Rejected":
 			from slcm.admission.notification_service import notify_scholarship_status
+
 			notify_scholarship_status(self.name)
 
 		# Case 2: Status changed FROM Approved
@@ -408,9 +445,11 @@ class ScholarshipApplication(Document):
 				benefit_diff = flt(self.calculated_benefit) - flt(old_doc.calculated_benefit)
 				if benefit_diff != 0:
 					from slcm.admission.utils.scholarship_availability import update_scheme_usage
-					update_scheme_usage(self.scholarship_scheme, benefit_diff, mapping_name=None, update_count=False)
-			self.sync_fee_assignment()
 
+					update_scheme_usage(
+						self.scholarship_scheme, benefit_diff, mapping_name=None, update_count=False
+					)
+			self.sync_fee_assignment()
 
 	def on_trash(self):
 		"""Reverse financial effects if an Approved application is deleted."""
@@ -428,12 +467,17 @@ class ScholarshipApplication(Document):
 			return
 
 		# Query matching AFA specifically for Admission Fee
-		afa_data = frappe.db.get_value("Applicant Fee Assignment", {
-			"applicant": self.applicant_id,
-			"admission_cycle": self.admission_cycle,
-			"fee_type": "Admission Fee",
-			"docstatus": ["!=", 2]
-		}, ["name", "total_amount"], as_dict=True)
+		afa_data = frappe.db.get_value(
+			"Applicant Fee Assignment",
+			{
+				"applicant": self.applicant_id,
+				"admission_cycle": self.admission_cycle,
+				"fee_type": "Admission Fee",
+				"docstatus": ["!=", 2],
+			},
+			["name", "total_amount"],
+			as_dict=True,
+		)
 
 		if not afa_data:
 			# If no Admission Fee assignment exists yet, we don't sync
@@ -444,14 +488,20 @@ class ScholarshipApplication(Document):
 
 		# Calculate cumulative scholarship amount from ALL OTHER approved applications
 		# for this specific applicant in this cycle.
-		other_scholarships = frappe.db.sql("""
+		other_scholarships = (
+			frappe.db.sql(
+				"""
 			SELECT SUM(calculated_benefit)
 			FROM `tabScholarship Application`
 			WHERE applicant_id = %s
 			AND admission_cycle = %s
 			AND status = 'Approved'
 			AND name != %s
-		""", (self.applicant_id, self.admission_cycle, self.name))[0][0] or 0
+		""",
+				(self.applicant_id, self.admission_cycle, self.name),
+			)[0][0]
+			or 0
+		)
 
 		# Add current application benefit if it is currently Approved
 		current_benefit = 0
@@ -467,34 +517,49 @@ class ScholarshipApplication(Document):
 		final_payable_amount = max(0, total_amount - flt(total_scholarship))
 
 		# Apply changes directly to DB to ensure persistence
-		frappe.db.set_value("Applicant Fee Assignment", afa_name, {
-			"scholarship_amount": total_scholarship,
-			"scholarship_applied": scholarship_applied,
-			"final_payable_amount": final_payable_amount
-		}, update_modified=True)
+		frappe.db.set_value(
+			"Applicant Fee Assignment",
+			afa_name,
+			{
+				"scholarship_amount": total_scholarship,
+				"scholarship_applied": scholarship_applied,
+				"final_payable_amount": final_payable_amount,
+			},
+			update_modified=True,
+		)
 
 		frappe.db.commit()
 
 		# Also update any existing Payment Request amount to match the new final payable amount
-		pr_list = frappe.get_all("SLCM Payment Request", filters={
-			"reference_doctype": "Offer Letter",
-			"reference_name": self.get("offer_letter") or frappe.db.get_value("Applicant Fee Assignment", afa_name, "offer_letter"),
-			"status": ["not in", ["Paid", "Cancelled"]]
-		}, fields=["name"])
+		pr_list = frappe.get_all(
+			"SLCM Payment Request",
+			filters={
+				"reference_doctype": "Offer Letter",
+				"reference_name": self.get("offer_letter")
+				or frappe.db.get_value("Applicant Fee Assignment", afa_name, "offer_letter"),
+				"status": ["not in", ["Paid", "Cancelled"]],
+			},
+			fields=["name"],
+		)
 
 		for pr in pr_list:
-			frappe.db.set_value("SLCM Payment Request", pr.name, "amount", final_payable_amount, update_modified=True)
+			frappe.db.set_value(
+				"SLCM Payment Request", pr.name, "amount", final_payable_amount, update_modified=True
+			)
 
-		msg = frappe._("Fee Assignment {0} synced. Total Scholarship: {1}, Final Payable: {2}")\
-			.format(afa_name, total_scholarship, final_payable_amount)
+		msg = frappe._("Fee Assignment {0} synced. Total Scholarship: {1}, Final Payable: {2}").format(
+			afa_name, total_scholarship, final_payable_amount
+		)
 		frappe.msgprint(msg, indicator="green")
 
 	def apply_financial_effects(self):
 		from slcm.admission.utils.scholarship_availability import update_scheme_usage
+
 		update_scheme_usage(self.scholarship_scheme, self.calculated_benefit)
 
 	def reverse_financial_effects(self):
 		from slcm.admission.utils.scholarship_availability import update_scheme_usage
+
 		benefit = self.calculated_benefit
 		try:
 			old_doc = self.get_doc_before_save()
@@ -506,7 +571,14 @@ class ScholarshipApplication(Document):
 
 
 @frappe.whitelist()
-def create_scholarship_application(scheme, family_income, income_certificate_data=None, income_certificate_name=None, supporting_documents_data=None, supporting_documents_name=None):
+def create_scholarship_application(
+	scheme,
+	family_income,
+	income_certificate_data=None,
+	income_certificate_name=None,
+	supporting_documents_data=None,
+	supporting_documents_name=None,
+):
 	"""
 	Creates a new Scholarship Application from the portal dashboard with support for base64 files.
 	"""
@@ -517,20 +589,32 @@ def create_scholarship_application(scheme, family_income, income_certificate_dat
 		frappe.throw(frappe._("You must be logged in to apply for a scholarship."))
 
 	# Get applicant record
-	applicant = frappe.db.get_value("Applicant", {"email": user},
-		["name", "candidate_name", "program", "campus", "admission_cycle"], as_dict=1)
+	applicant = frappe.db.get_value(
+		"Applicant",
+		{"email": user},
+		["name", "candidate_name", "program", "campus", "admission_cycle"],
+		as_dict=1,
+	)
 
 	if not applicant:
 		# Fallback 1: check Entrance Test Seat Allocation if Applicant email doesn't match
 		applicant_id = frappe.db.get_value("Entrance Test Seat Allocation", {"email": user}, "applicant")
 		if applicant_id:
-			applicant = frappe.db.get_value("Applicant", applicant_id,
-				["name", "candidate_name", "program", "campus", "admission_cycle"], as_dict=1)
+			applicant = frappe.db.get_value(
+				"Applicant",
+				applicant_id,
+				["name", "candidate_name", "program", "campus", "admission_cycle"],
+				as_dict=1,
+			)
 
 	if not applicant:
 		# Fallback 2: search by owner (User ID)
-		applicant = frappe.db.get_value("Applicant", {"owner": user},
-			["name", "candidate_name", "program", "campus", "admission_cycle"], as_dict=1)
+		applicant = frappe.db.get_value(
+			"Applicant",
+			{"owner": user},
+			["name", "candidate_name", "program", "campus", "admission_cycle"],
+			as_dict=1,
+		)
 
 	if not applicant:
 		frappe.log_error(f"No applicant found for user {user}", "Scholarship Application Debug")
@@ -539,13 +623,15 @@ def create_scholarship_application(scheme, family_income, income_certificate_dat
 	frappe.log_error(f"Found applicant {applicant.name}", "Scholarship Application Debug")
 
 	# Server side validation
-	enable_scholarship = frappe.db.get_value("Admission Cycle", applicant.admission_cycle, "enable_scholarship")
+	enable_scholarship = frappe.db.get_value(
+		"Admission Cycle", applicant.admission_cycle, "enable_scholarship"
+	)
 	if not enable_scholarship:
 		frappe.throw(frappe._("Scholarship applications are not currently enabled for this admission cycle."))
 
 	if not family_income:
 		frappe.throw(frappe._("Annual Family Income is mandatory."))
-	
+
 	if not income_certificate_data or not income_certificate_name:
 		frappe.throw(frappe._("Income Certificate is mandatory."))
 
@@ -557,7 +643,7 @@ def create_scholarship_application(scheme, family_income, income_certificate_dat
 			import os
 
 			# Validate extension
-			allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+			allowed_extensions = [".pdf", ".jpg", ".jpeg", ".png"]
 			ext = os.path.splitext(income_certificate_name.lower())[1]
 			if ext not in allowed_extensions:
 				frappe.throw(frappe._("Income Certificate must be a PDF, JPG, or PNG file."))
@@ -571,12 +657,14 @@ def create_scholarship_application(scheme, family_income, income_certificate_dat
 			if len(file_content) > 5 * 1024 * 1024:
 				frappe.throw(frappe._("Income Certificate file size must not exceed 5MB."))
 
-			_file = frappe.get_doc({
-				"doctype": "File",
-				"file_name": income_certificate_name,
-				"content": file_content,
-				"is_private": 1
-			})
+			_file = frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": income_certificate_name,
+					"content": file_content,
+					"is_private": 1,
+				}
+			)
 			_file.insert(ignore_permissions=True)
 			income_cert_url = _file.file_url
 		except Exception as e:
@@ -590,7 +678,7 @@ def create_scholarship_application(scheme, family_income, income_certificate_dat
 			import os
 
 			# Validate extension
-			allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+			allowed_extensions = [".pdf", ".jpg", ".jpeg", ".png"]
 			ext = os.path.splitext(supporting_documents_name.lower())[1]
 			if ext not in allowed_extensions:
 				frappe.throw(frappe._("Supporting Documents must be a PDF, JPG, or PNG file."))
@@ -604,12 +692,14 @@ def create_scholarship_application(scheme, family_income, income_certificate_dat
 			if len(file_content) > 5 * 1024 * 1024:
 				frappe.throw(frappe._("Supporting Documents file size must not exceed 5MB."))
 
-			_file = frappe.get_doc({
-				"doctype": "File",
-				"file_name": supporting_documents_name,
-				"content": file_content,
-				"is_private": 1
-			})
+			_file = frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": supporting_documents_name,
+					"content": file_content,
+					"is_private": 1,
+				}
+			)
 			_file.insert(ignore_permissions=True)
 			supporting_docs_url = _file.file_url
 		except Exception as e:
@@ -618,41 +708,48 @@ def create_scholarship_application(scheme, family_income, income_certificate_dat
 
 	# Create the application
 	try:
-		app = frappe.get_doc({
-			"doctype": "Scholarship Application",
-			"applicant_id": applicant.name,
-			"applicant_name": applicant.candidate_name,
-			"admission_cycle": applicant.admission_cycle,
-			"campus": applicant.campus,
-			"program": applicant.program,
-			"scholarship_scheme": scheme,
-			"family_income": flt(family_income),
-			"income_certificate": income_cert_url,
-			"supporting_documents": supporting_docs_url,
-			"status": "Submitted",
-			"workflow_state": "Submitted"
-		})
+		app = frappe.get_doc(
+			{
+				"doctype": "Scholarship Application",
+				"applicant_id": applicant.name,
+				"applicant_name": applicant.candidate_name,
+				"admission_cycle": applicant.admission_cycle,
+				"campus": applicant.campus,
+				"program": applicant.program,
+				"scholarship_scheme": scheme,
+				"family_income": flt(family_income),
+				"income_certificate": income_cert_url,
+				"supporting_documents": supporting_docs_url,
+				"status": "Submitted",
+				"workflow_state": "Submitted",
+			}
+		)
 
 		# Insert with ignore permissions to allow creation from portal
 		app.insert(ignore_permissions=True)
 
 		# Update file references
 		if income_cert_url:
-			frappe.db.set_value("File", {"file_url": income_cert_url}, {
-				"attached_to_doctype": "Scholarship Application",
-				"attached_to_name": app.name
-			}, update_modified=False)
+			frappe.db.set_value(
+				"File",
+				{"file_url": income_cert_url},
+				{"attached_to_doctype": "Scholarship Application", "attached_to_name": app.name},
+				update_modified=False,
+			)
 		if supporting_docs_url:
-			frappe.db.set_value("File", {"file_url": supporting_docs_url}, {
-				"attached_to_doctype": "Scholarship Application",
-				"attached_to_name": app.name
-			}, update_modified=False)
+			frappe.db.set_value(
+				"File",
+				{"file_url": supporting_docs_url},
+				{"attached_to_doctype": "Scholarship Application", "attached_to_name": app.name},
+				update_modified=False,
+			)
 
 		frappe.db.commit()
 		return app.name
 	except Exception as e:
 		frappe.log_error(f"Insert error: {e}", "Scholarship Application Debug")
 		frappe.throw(str(e))
+
 
 @frappe.whitelist()
 def get_calculated_benefit(doc):
@@ -664,10 +761,8 @@ def get_calculated_benefit(doc):
 	benefit = calculate_scholarship_amount(doc)
 	final_fee = flt(doc.original_fee_amount or 0) - flt(benefit or 0)
 
-	return {
-		"benefit": benefit,
-		"final_fee": final_fee
-	}
+	return {"benefit": benefit, "final_fee": final_fee}
+
 
 @frappe.whitelist()
 def sync_fee_assignment_manually(docname):
@@ -680,6 +775,7 @@ def sync_fee_assignment_manually(docname):
 		doc.sync_fee_assignment()
 	else:
 		frappe.throw(frappe._("Fee assignment can only be synced for Approved applications."))
+
 
 @frappe.whitelist()
 def get_original_fee_amount(applicant_id, program, campus=None, cycle=None):
@@ -736,8 +832,12 @@ def get_applicant_details():
 	if user == "Guest" or not user:
 		return None
 
-	applicant = frappe.db.get_value("Applicant", {"email": user},
-		["name", "candidate_name", "program", "campus", "admission_cycle"], as_dict=1)
+	applicant = frappe.db.get_value(
+		"Applicant",
+		{"email": user},
+		["name", "candidate_name", "program", "campus", "admission_cycle"],
+		as_dict=1,
+	)
 	return applicant
 
 
@@ -751,15 +851,13 @@ def get_eligible_scholarship_schemes(applicant_id, program, campus, admission_cy
 
 	schemes = frappe.get_all(
 		"Scholarship Scheme",
-		filters={
-			"admission_cycle": admission_cycle,
-			"campus": campus,
-			"status": "Active"
-		},
-		fields=["name", "program", "category", "scholarship_for"]
+		filters={"admission_cycle": admission_cycle, "campus": campus, "status": "Active"},
+		fields=["name", "program", "category", "scholarship_for"],
 	)
 
-	applicant_categories = frappe.get_all("Applicant Category", filters={"parent": applicant_id}, fields=["category"])
+	applicant_categories = frappe.get_all(
+		"Applicant Category", filters={"parent": applicant_id}, fields=["category"]
+	)
 	applicant_category_names = [c.category for c in applicant_categories]
 
 	foriegn_national = frappe.db.get_value("Applicant", applicant_id, "foriegn_national")
@@ -806,4 +904,3 @@ def _validate_applicant_ownership_or_staff(applicant_id):
 
 	if user not in (applicant_data.email, applicant_data.owner):
 		frappe.throw(frappe._("Not authorized to access data for this applicant."), frappe.PermissionError)
-

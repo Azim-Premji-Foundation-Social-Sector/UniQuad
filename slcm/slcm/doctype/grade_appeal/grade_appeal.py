@@ -2,11 +2,24 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, now, today
+from frappe.utils import add_days, cint, flt, getdate, now, today
 
 ACTIVE_STATUSES = ("Submitted", "Under Review")
 CLOSED_STATUSES = ("Resolved", "Rejected")
+APPEAL_TYPES = ("Re-evaluation", "Marks Correction", "Grade Change")
+MIN_REASON_CHARS = 20
+MAX_REASON_CHARS = 2000
+MAX_REMARKS_CHARS = 1000
+
+
+def within_appeal_window(published_on) -> bool:
+	"""Examination Settings.appeal_window_days after the result was published (0 = no limit)."""
+	days = cint(frappe.db.get_single_value("Examination Settings", "appeal_window_days"))
+	if not days or not published_on:
+		return True
+	return getdate(today()) <= add_days(getdate(published_on), days)
 
 
 class GradeAppeal(Document):
@@ -18,6 +31,8 @@ class GradeAppeal(Document):
 
 		self._set_course()
 		self._validate_marks_exist()
+		if self.is_new() and not frappe.has_permission("Grade Appeal", "write"):
+			self._apply_student_rules()
 		self._set_current_result()
 		self._check_duplicate()
 		self._validate_resolution()
@@ -44,6 +59,48 @@ class GradeAppeal(Document):
 				f"No marks found for {self.student} in {self.course} for exam plan {self.exam_plan}. "
 				"An appeal can only be raised against an existing result."
 			)
+
+	def _apply_student_rules(self):
+		"""A student's own appeal (the portal, or a direct REST insert): only a published, graded,
+		not-absent result inside the appeal window; a reason of 20+ characters; always starts as
+		Submitted with the grade/marks snapshot taken here. Before this, a REST insert could copy an
+		unpublished grade into the appeal, skip the window, or be created already Resolved."""
+		if self.appeal_type not in APPEAL_TYPES:
+			frappe.throw(_("Please choose a valid appeal type."))
+		self.reason = (self.reason or "").strip()
+		self.supporting_remarks = (self.supporting_remarks or "").strip()
+		if len(self.reason) < MIN_REASON_CHARS:
+			frappe.throw(_("Please describe your reason in at least {0} characters.").format(MIN_REASON_CHARS))
+		if len(self.reason) > MAX_REASON_CHARS:
+			frappe.throw(_("The reason can be at most {0} characters.").format(MAX_REASON_CHARS))
+		if len(self.supporting_remarks) > MAX_REMARKS_CHARS:
+			frappe.throw(_("Supporting remarks can be at most {0} characters.").format(MAX_REMARKS_CHARS))
+
+		publish = frappe.db.get_value(
+			"Student Result Publish",
+			{"student": self.student, "exam_plan": self.exam_plan, "is_published": 1},
+			["name", "published_on"],
+			as_dict=True,
+		)
+		if not publish:
+			frappe.throw(_("You can only appeal results that have been published."))
+		if not within_appeal_window(publish.published_on):
+			frappe.throw(_("The appeal window for this result has closed."))
+
+		marks = frappe.db.get_value(
+			"Student Course Marks",
+			{"student": self.student, "exam_plan": self.exam_plan, "course": self.course},
+			["grade", "moderated_grade", "updated_grade", "attendance_status"],
+			as_dict=True,
+		) or frappe._dict()
+		if not (marks.updated_grade or marks.moderated_grade or marks.grade) or marks.attendance_status == "Absent":
+			frappe.throw(_("There is no published grade to appeal for this course."))
+
+		self.status = "Submitted"
+		self.submitted_on = today()
+		for field in ("resolution", "resolved_by", "resolved_on", "revised_grade", "revised_marks",
+					  "current_grade", "current_marks", "fee_demand"):
+			self.set(field, None)
 
 	def _set_current_result(self):
 		"""Snapshot the grade/marks being appealed if they weren't provided."""
