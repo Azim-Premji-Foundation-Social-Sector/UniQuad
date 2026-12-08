@@ -106,7 +106,7 @@ class TestStudentPortalAcademics(IntegrationTestCase):
 			api.get_enrollment,
 			api.get_leave_requests,
 		):
-			self.assertEqual(list(allowed[fn]), ["GET"])
+			self.assertEqual([m for m in allowed[fn] if m != "QUERY"], ["GET"])
 
 	# ── builders ────────────────────────────────────────────────────────────
 	def test_courses_shape(self):

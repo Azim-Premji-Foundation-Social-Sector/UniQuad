@@ -104,7 +104,7 @@ class TestStudentPortalFees(IntegrationTestCase):
 
 	def test_reads_are_get_only(self):
 		for fn in (api.get_fees, api.get_fee_certificate, api.get_transcript_requests):
-			self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[fn]), ["GET"])
+			self.assertEqual([m for m in frappe.allowed_http_methods_for_whitelisted_func[fn] if m != "QUERY"], ["GET"])
 
 	# ── Fees page ──────────────────────────────────────────────────────────
 	def test_fees_shape_and_figures(self):

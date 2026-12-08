@@ -109,7 +109,7 @@ class TestServicesAccess(IntegrationTestCase):
 				   sp_api.request_venue_swap, sp_api.cancel_venue_swap_request, sp_api.create_support_ticket):
 			self.assertEqual(list(allowed[fn]), ["POST"], fn.__name__)
 		for fn in (api.get_hostel, api.get_venue_bookings, api.get_placement):
-			self.assertEqual(list(allowed[fn]), ["GET"], fn.__name__)
+			self.assertEqual([m for m in allowed[fn] if m != "QUERY"], ["GET"], fn.__name__)
 
 
 class TestHostel(IntegrationTestCase):

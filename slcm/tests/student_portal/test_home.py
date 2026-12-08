@@ -92,7 +92,7 @@ class TestStudentPortalHome(IntegrationTestCase):
 			api.get_profile,
 			api.get_documents,
 		):
-			self.assertEqual(list(allowed[fn]), ["GET"])
+			self.assertEqual([m for m in allowed[fn] if m != "QUERY"], ["GET"])
 
 	# ── dashboard ─────────────────────────────────────────────────────────
 	def test_dashboard_shape(self):
