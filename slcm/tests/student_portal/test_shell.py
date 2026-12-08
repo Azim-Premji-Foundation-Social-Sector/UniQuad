@@ -30,10 +30,12 @@ def _student(user):
 	if name:
 		return name
 	any_student = frappe.db.get_value("Student Master", {}, "name")
-	if not any_student:
-		return None
-	# Borrow an existing record's mandatory values: copy it with this user
-	doc = frappe.copy_doc(frappe.get_doc("Student Master", any_student))
+	# Borrow an existing record's mandatory values: copy it with this user. A fresh site (CI) has
+	# none, so start from a bare record; the flags below skip the mandatory fields and links.
+	if any_student:
+		doc = frappe.copy_doc(frappe.get_doc("Student Master", any_student))
+	else:
+		doc = frappe.new_doc("Student Master")
 	doc.user = user
 	doc.email = user
 	doc.official_email_id = None
