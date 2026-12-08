@@ -7,7 +7,7 @@ from frappe.utils import flt, fmt_money, getdate, now_datetime, today
 from slcm.slcm.doctype.fee_certificate_settings.fee_certificate_settings import get_purpose_options
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_certificate(purpose, academic_year):
 	"""Create (or reuse) the student's Fee Certificate Request for this purpose
 	and academic year, and return its name for download_certificate."""

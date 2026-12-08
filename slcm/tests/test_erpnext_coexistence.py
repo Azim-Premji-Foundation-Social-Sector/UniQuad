@@ -471,22 +471,23 @@ class TestERPNextSide(RollbackTestCase):
 
 
 class TestPortalPages(RollbackTestCase):
-	"""Renders student portal pages that read the renamed DocTypes, as a real student."""
+	"""Loads the Student Portal pages' data (the Vue app's APIs) that read the renamed DocTypes, as a
+	real student. The pages themselves are one Vue shell since 2026-12-07 (spec/portal/student_portal.md)."""
 
-	PAGES = (
-		"student-portal",
-		"student-portal/profile",
-		"student-portal/courses",
-		"student-portal/fees",
-		"student-portal/placement",
-		"student-portal/attendance",
-		"student-portal/timetable",
-		"student-portal/results",
-		"student-portal/documents",
+	APIS = (
+		"slcm.api.student_portal_home.get_dashboard",
+		"slcm.api.student_portal_home.get_profile",
+		"slcm.api.student_portal_home.get_timetable",
+		"slcm.api.student_portal_home.get_documents",
+		"slcm.api.student_portal_academics.get_courses",
+		"slcm.api.student_portal_academics.get_attendance",
+		"slcm.api.student_portal_fees.get_fees",
+		"slcm.api.student_portal_services.get_placement",
+		"slcm.api.student_portal_exams.get_results",
 	)
 
 	def test_student_pages_render(self):
-		from frappe.website.page_renderers.template_page import TemplatePage
+		from slcm.utils.portal_access import has_portal_access
 
 		student = frappe.db.get_value(
 			"Student Master", {"batch": ["is", "set"], "user": ["is", "set"]}, ["user", "first_name"], as_dict=True
@@ -494,12 +495,14 @@ class TestPortalPages(RollbackTestCase):
 		if not student:
 			self.skipTest("needs a Student Master with a batch and a user")
 		frappe.set_user(student.user)
-		for path in self.PAGES:
-			with self.subTest(path=path):
-				frappe.local.form_dict = frappe._dict()
-				response = TemplatePage(path, 200).render()
-				self.assertEqual(response.status_code, 200)
-				self.assertNotIn("Traceback", response.get_data(as_text=True))
+		try:
+			if not has_portal_access("student"):
+				self.skipTest("the student's user lacks the Student Portal role")
+			for path in self.APIS:
+				with self.subTest(api=path):
+					self.assertIsInstance(frappe.get_attr(path)(), dict)
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_data_map_counts(self):
 		from slcm.slcm.page.slcm_data_map.slcm_data_map import get_doctype_counts

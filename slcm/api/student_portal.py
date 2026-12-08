@@ -9,8 +9,15 @@ from slcm.slcm.utils.exam_schedule import get_student_programme
 
 
 def _get_student():
-    """Return the Student Master name for the currently logged-in user."""
+    """Return the Student Master name for the currently logged-in user, or None.
+
+    None also when the account lacks the Student Portal role (Roles & Permissions > Portals): before,
+    removing the role closed the pages but every student API here kept answering (audit S1)."""
+    from slcm.utils.portal_access import has_portal_access
+
     user = frappe.session.user
+    if not user or user == "Guest" or not has_portal_access("student"):
+        return None
     name = frappe.db.get_value("Student Master", {"user": user}, "name")
     if not name:
         name = frappe.db.get_value("Student Master", {"email": user}, "name")
@@ -130,7 +137,7 @@ def submit_fa_mfa_application(
 #  Condonation Application
 # ─────────────────────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def submit_condonation_application(
     class_name,
     number_of_sessions,
@@ -163,6 +170,10 @@ def submit_condonation_application(
     ]:
         if not val:
             frappe.throw(f"{label} is required.")
+
+    # Only for one of the student's own classes (any class was accepted before)
+    if class_name not in _student_class_names(student):
+        frappe.throw(_("You can apply for condonation only for your own classes."), frappe.PermissionError)
 
     # Check global setting
     settings = frappe.get_single("Attendance Settings")
@@ -223,7 +234,7 @@ def submit_condonation_application(
 #  Support Ticket
 # ─────────────────────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_support_ticket(category, subject, description, attachment=None):
     """
     Create a support ticket (Communication record) on behalf of the logged-in student.
@@ -348,14 +359,19 @@ def get_my_support_tickets():
 #  Office Hours Registration
 # ─────────────────────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def register_office_hours_attendance(session_name):
     """
     Register the logged-in student's attendance for a scheduled Office Hours Session.
     Creates a Student Attendance record with based_on = Office Hours.
+
+    Switched off: OH attendance is recorded by faculty through the OH Student Groups, no page
+    calls this any more, and it let any student mark themselves Present for any session (it
+    never checked the student belongs to the session's group or class).
     """
     if frappe.session.user == "Guest":
         frappe.throw("Please log in.", frappe.PermissionError)
+    frappe.throw(_("OH attendance is recorded by your faculty."), frappe.PermissionError)
 
     student = _get_student()
     if not student:
@@ -1068,7 +1084,7 @@ def download_student_record_pdf(doctype, name):
     allowed = {
         "Student Transcript":  {"student_field": "student", "filename": "Transcript"},
         "ID Card Generation":  {"student_field": "student", "filename": "ID_Card"},
-        "Student Enrollment":  {"student_field": "student", "filename": "Enrollment"},
+        "Student Enrollment":  {"student_field": "student", "filename": "Enrolment"},
     }
     config = allowed.get(doctype)
     if not config:
@@ -1820,20 +1836,13 @@ def _generate_pdf(doctype, name, print_format):
         sess.data = original_data
  
 
-@frappe.whitelist()
-def initiate_re_exam_registration(exam_plan, course):
+@frappe.whitelist(methods=["POST"])
+def initiate_re_exam_registration(exam_plan: str, course: str):
     """Create or retrieve a Re Exam Registration record for the logged-in student."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not allowed.", frappe.AuthenticationError)
+    from slcm.student_portal.access import require_student
 
-    user = frappe.session.user
-    student_name = (
-        frappe.db.get_value("Student Master", {"user": user}, "name")
-        or frappe.db.get_value("Student Master", {"email": user}, "name")
-        or frappe.db.get_value("Student Master", {"official_email_id": user}, "name")
-    )
-    if not student_name:
-        frappe.throw("No student record found for this account.")
+    # Student Portal role + linked Student Master (the email match alone accepted any user)
+    student_name = require_student()
 
     setting = frappe.db.get_value(
         "Re Exam Course Setting",
@@ -1855,6 +1864,12 @@ def initiate_re_exam_registration(exam_plan, course):
     )
     if existing:
         return {"name": existing, "message": "You are already registered for this re-examination."}
+
+    # Took and failed the course, window open, not blocked; a fee-bearing registration here is a
+    # counter registration (the online path is create_re_exam_payment_order)
+    from slcm.student_portal.exam_registration import RE_EXAM, assert_can_register
+
+    assert_can_register(student_name, exam_plan, course, RE_EXAM, counter=flt(setting.get("re_exam_fee")) > 0)
 
     if not frappe.db.exists("Course Schema Assignment", {"exam_plan": exam_plan, "course": course}):
         frappe.throw("No course schema found for this course/exam plan. Contact administration.")
@@ -1900,20 +1915,13 @@ def check_improvement_cgpa_eligibility(student_name, exam_plan):
         )
 
 
-@frappe.whitelist()
-def initiate_improvement_exam_registration(exam_plan, course):
+@frappe.whitelist(methods=["POST"])
+def initiate_improvement_exam_registration(exam_plan: str, course: str):
     """Create or retrieve an Improvement Exam Registration for free/counter-payment flow."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Not allowed.", frappe.AuthenticationError)
+    from slcm.student_portal.access import require_student
 
-    user = frappe.session.user
-    student_name = (
-        frappe.db.get_value("Student Master", {"user": user}, "name")
-        or frappe.db.get_value("Student Master", {"email": user}, "name")
-        or frappe.db.get_value("Student Master", {"official_email_id": user}, "name")
-    )
-    if not student_name:
-        frappe.throw("No student record found for this account.")
+    # Student Portal role + linked Student Master (the email match alone accepted any user)
+    student_name = require_student()
 
     check_improvement_cgpa_eligibility(student_name, exam_plan)
 
@@ -1937,6 +1945,12 @@ def initiate_improvement_exam_registration(exam_plan, course):
     )
     if existing:
         return {"name": existing, "message": "You are already registered for this improvement examination."}
+
+    # Took the course in this plan, window open; a fee-bearing registration here is a counter
+    # registration (the online path is create_improvement_exam_payment_order)
+    from slcm.student_portal.exam_registration import IMPROVEMENT, assert_can_register
+
+    assert_can_register(student_name, exam_plan, course, IMPROVEMENT, counter=flt(setting.get("improvement_fee")) > 0)
 
     if setting.get("registration_limit"):
         count_row = frappe.db.sql(
@@ -1969,19 +1983,48 @@ def initiate_improvement_exam_registration(exam_plan, course):
 #  Venue Booking (Student Portal)
 # ─────────────────────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
-def check_room_availability(room, start_datetime, end_datetime):
-    """Return conflicting Pending/Approved bookings for the venue in the given time window."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Please log in.", frappe.PermissionError)
+def _venue_student():
+    """The signed-in student for the venue endpoints: Student Portal role + Venue Booking page on."""
+    from slcm.student_portal.access import require_student
+
+    return require_student(section="venue_booking")
+
+
+def _own_upload(file_url):
+    """`file_url` when it is a File the signed-in user uploaded (the venue form's attachment), else
+    raise. The attachment used to accept any string (another student's file, a javascript: URL)."""
+    file_url = (file_url or "").strip()
+    if not file_url or file_url == "null":
+        return None
+    name = frappe.db.get_value("File", {"file_url": file_url, "owner": frappe.session.user}, "name")
+    if not name:
+        frappe.throw(_("Please upload the attachment again."))
+    return name
+
+
+def _attach_upload(file_name, booking_name):
+    """Link an uploaded File to its booking, so it isn't an orphan and follows the booking's access."""
+    if file_name:
+        frappe.db.set_value("File", file_name, {
+            "attached_to_doctype": "Venue Booking",
+            "attached_to_name": booking_name,
+            "attached_to_field": "attachment",
+        }, update_modified=False)
+
+
+@frappe.whitelist(methods=["GET"])
+def check_room_availability(room: str, start_datetime: str, end_datetime: str):
+    """Return bookings that block the venue (Pending Allotment / Allotted) in the given time window.
+    Only times and status: other people's event names are not shown to students."""
+    _venue_student()
     if not room or not start_datetime or not end_datetime:
         return {"conflicts": []}
     conflicts = frappe.db.sql("""
-        SELECT name, event_name, start_datetime, end_datetime, status
+        SELECT start_datetime, end_datetime, status
         FROM `tabVenue Booking`
         WHERE venue = %(venue)s
           AND docstatus IN (0, 1)
-          AND status IN ('Pending', 'Approved')
+          AND status IN ('Pending Allotment', 'Allotted')
           AND start_datetime < %(end)s
           AND end_datetime   > %(start)s
         ORDER BY start_datetime ASC
@@ -2007,21 +2050,39 @@ def get_rooms_for_type(venue_type):
     return venues
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def submit_venue_booking(
-    event_name=None, venue_type=None, room=None, start_datetime=None, end_datetime=None,
-    reason=None, expected_attendees=None, attachment=None
+    event_name: str | None = None, venue_type: str | None = None, room: str | None = None,
+    start_datetime: str | None = None, end_datetime: str | None = None, reason: str | None = None,
+    expected_attendees: str | int | None = None, attachment: str | None = None,
 ):
     """Create a Venue Booking on behalf of the logged-in student."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Please log in.", frappe.PermissionError)
+    student_name = _venue_student()
 
-    student_name = _get_student()
-    if not student_name:
-        frappe.throw("No student record found for your account.")
-
+    event_name = (event_name or "").strip()
     if not event_name or not venue_type or not room or not start_datetime or not end_datetime:
-        frappe.throw("Please fill all required fields.")
+        frappe.throw(_("Please fill all required fields."))
+    if len(event_name) > 140:
+        frappe.throw(_("Event / purpose can be at most 140 characters."))
+    attendees = cint(expected_attendees)
+    if attendees < 1:
+        frappe.throw(_("Expected Attendees must be at least 1."))
+    reason = (reason or "").strip()
+    if len(reason) > 500:
+        frappe.throw(_("Description can be at most 500 characters."))
+    file_name = _own_upload(attachment)
+
+    # The room picker's rules (venue type, capacity, the venue's allowed roles, free at that time),
+    # so a direct call can't book a venue the page would not offer (as the Faculty Portal does)
+    from slcm.slcm.doctype.venue_booking.venue_booking import get_venue_query
+
+    offered = get_venue_query(
+        doctype="Venue Master", txt=room, searchfield="name", start=0, page_len=50,
+        filters={"venue_type": venue_type, "expected_attendees": attendees, "include_booked": 0,
+                 "start_datetime": start_datetime, "end_datetime": end_datetime},
+    )
+    if room not in {v.get("value") for v in offered or []}:
+        frappe.throw(_("This venue can't be booked: it isn't of the chosen type, is too small, isn't open to students, or is taken at that time."))
 
     user = frappe.session.user
     full_name = frappe.db.get_value("User", user, "full_name") or user
@@ -2033,21 +2094,22 @@ def submit_venue_booking(
         "venue":              room,
         "start_datetime":     start_datetime,
         "end_datetime":       end_datetime,
-        "reason":             reason or "",
+        "reason":             reason,
         "status":             "Pending Allotment",
         "student":            student_name,
         "requester_type":     "Student",
         "requester_name":     full_name,
-        "expected_attendees": cint(expected_attendees) if expected_attendees else None,
-        "attachment":         attachment or None,
+        "expected_attendees": attendees,
+        "attachment":         attachment.strip() if file_name else None,
     })
+    # System action for the student: every field is checked above, status is forced by the controller
     doc.insert(ignore_permissions=True)
-    frappe.db.commit()
+    _attach_upload(file_name, doc.name)
     return {"name": doc.name}
 
 
-@frappe.whitelist()
-def request_venue_swap(booking_name, requested_room, reason=None):
+@frappe.whitelist(methods=["POST"])
+def request_venue_swap(booking_name: str, requested_room: str, reason: str | None = None):
     """Student/Faculty raises a swap request to move their booking to a different venue."""
     if frappe.session.user == "Guest":
         frappe.throw("Please log in.", frappe.PermissionError)
@@ -2101,8 +2163,8 @@ def request_venue_swap(booking_name, requested_room, reason=None):
     return {"status": "requested"}
 
 
-@frappe.whitelist()
-def cancel_venue_swap_request(booking_name):
+@frappe.whitelist(methods=["POST"])
+def cancel_venue_swap_request(booking_name: str):
     """Student withdraws their pending swap request."""
     if frappe.session.user == "Guest":
         frappe.throw("Please log in.", frappe.PermissionError)
@@ -2145,10 +2207,20 @@ def cancel_venue_swap_request(booking_name):
 
 
 @frappe.whitelist()
-def get_swap_log(booking_name):
+def get_swap_log(booking_name: str):
     """Return swap request history for a given booking."""
     if frappe.session.user == "Guest":
         frappe.throw("Please log in.", frappe.PermissionError)
+    # Only the booking's own student / creator, or someone who may read the booking
+    booking = frappe.db.get_value("Venue Booking", booking_name, ["student", "owner"], as_dict=True)
+    if not booking:
+        frappe.throw(_("Booking not found."), frappe.DoesNotExistError)
+    if not (
+        booking.owner == frappe.session.user
+        or (booking.student and booking.student == _get_student())
+        or frappe.has_permission("Venue Booking", "read", booking_name)
+    ):
+        frappe.throw(_("You can only see your own bookings."), frappe.PermissionError)
     rows = frappe.db.sql("""
         SELECT from_room, to_room, swap_status, requested_on, requested_by,
                decided_on, decided_by, swap_reason, admin_remarks
@@ -2323,49 +2395,39 @@ def _notify_admin_swap_request(booking_name, requested_room, reason):
         frappe.log_error(frappe.get_traceback(), "Venue Swap Request — Admin Notification Error")
 
 
-@frappe.whitelist()
-def update_venue_booking_attachment(booking_name, attachment):
+@frappe.whitelist(methods=["POST"])
+def update_venue_booking_attachment(booking_name: str, attachment: str):
     """Update the attachment on a student's own Pending venue booking."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Please log in.", frappe.PermissionError)
+    student_name = _venue_student()
 
-    student_name = _get_student()
-    if not student_name:
-        frappe.throw("No student record found for your account.")
-
-    booking = frappe.get_doc("Venue Booking", booking_name, ignore_permissions=True)
-
-    if booking.student != student_name and booking.owner != frappe.session.user:
-        frappe.throw("You can only update your own bookings.", frappe.PermissionError)
+    booking = frappe.db.get_value("Venue Booking", booking_name, ["student", "owner", "status"], as_dict=True)
+    if not booking or (booking.student != student_name and booking.owner != frappe.session.user):
+        frappe.throw(_("You can only update your own bookings."), frappe.PermissionError)
 
     if booking.status != "Pending Allotment":
-        frappe.throw("Attachments can only be updated on bookings Pending Allotment.")
+        frappe.throw(_("Attachments can only be updated on bookings Pending Allotment."))
 
-    frappe.db.set_value("Venue Booking", booking_name, "attachment", attachment, update_modified=False)
-    frappe.db.commit()
+    file_name = _own_upload(attachment)
+    if not file_name:
+        frappe.throw(_("Please choose a file to attach."))
+    frappe.db.set_value("Venue Booking", booking_name, "attachment", attachment.strip(), update_modified=False)
+    _attach_upload(file_name, booking_name)
     return {"status": "updated"}
 
 
-@frappe.whitelist()
-def cancel_venue_booking(booking_name):
+@frappe.whitelist(methods=["POST"])
+def cancel_venue_booking(booking_name: str):
     """Cancel the student's own Pending venue booking."""
-    if frappe.session.user == "Guest":
-        frappe.throw("Please log in.", frappe.PermissionError)
+    student_name = _venue_student()
 
-    student_name = _get_student()
-    if not student_name:
-        frappe.throw("No student record found for your account.")
-
-    booking = frappe.get_doc("Venue Booking", booking_name, ignore_permissions=True)
-
-    if booking.student != student_name:
-        frappe.throw("You can only cancel your own bookings.", frappe.PermissionError)
+    booking = frappe.db.get_value("Venue Booking", booking_name, ["student", "status"], as_dict=True)
+    if not booking or booking.student != student_name:
+        frappe.throw(_("You can only cancel your own bookings."), frappe.PermissionError)
 
     if booking.status != "Pending Allotment":
-        frappe.throw("Only bookings Pending Allotment can be cancelled.")
+        frappe.throw(_("Only bookings Pending Allotment can be cancelled."))
 
     frappe.db.set_value("Venue Booking", booking_name, "status", "Cancelled")
-    frappe.db.commit()
     return {"status": "Cancelled"}
 
 
@@ -2401,25 +2463,24 @@ def bulk_update_venue_booking_status(booking_names, status, admin_remarks=""):
     frappe.db.commit()
     return {"updated": updated, "status": status}
 
-@frappe.whitelist()
-def add_guardian(first_name, last_name, relation, phone, email, occupation):
-    student_name = _get_student()
-    if not student_name:
-        frappe.throw("Student not found")
+@frappe.whitelist(methods=["POST"])
+def add_guardian(
+    first_name: str,
+    relation: str,
+    last_name: str | None = None,
+    phone: str | None = None,
+    email: str | None = None,
+    occupation: str | None = None,
+):
+    """Kept for old callers: the same checks as the Student Portal's add_guardian (relation, e-mail
+    and phone format, no duplicates, at most 6 guardians). Before, it accepted GET, had no
+    validation and re-saved the whole Student Master."""
+    from slcm.api.student_portal_home import add_guardian as portal_add_guardian
 
-    student = frappe.get_doc("Student Master", student_name)
-    student.append("parents", {
-        "first_name": first_name,
-        "last_name": last_name,
-        "relation": relation,
-        "phone": phone,
-        "email": email,
-        "occupation": occupation
-    })
-    
-    student.flags.ignore_permissions = True
-    student.save()
-    return {"status": "success"}
+    return portal_add_guardian(
+        first_name=first_name, relation=relation, last_name=last_name,
+        phone=phone, email=email, occupation=occupation,
+    )
 
 
 BANK_DETAIL_FIELDS = (

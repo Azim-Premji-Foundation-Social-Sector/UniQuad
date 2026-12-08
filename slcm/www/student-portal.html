@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+	<meta name="robots" content="noindex">
+	<title>{{ title }}</title>
+	{#- Installable app (PWA): slcm/portal_pwa/student.py serves the manifest and the worker -#}
+	<link rel="manifest" href="{{ pwa.manifest }}">
+	{#- Status bar = the navbar colour (mobile-native); the app keeps it in step with dark mode -#}
+	<meta name="theme-color" content="{{ boot.settings.nav_bg_color or pwa.theme_color }}">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="default">
+	<meta name="apple-mobile-web-app-title" content="{{ pwa.app_name }}">
+	<link rel="apple-touch-icon" href="{{ pwa.icon_dir }}/apple-touch-icon.png">
+	<link rel="icon" href="{{ favicon or (pwa.icon_dir ~ '/favicon-32.png') }}">
+	<script>
+		// Chrome can fire its install event before the app script loads; keep it.
+		window.addEventListener("beforeinstallprompt", function (e) {
+			e.preventDefault();
+			window.__pwaInstallEvent = e;
+		});
+		// Dark mode before first paint: this device's choice ("sp-dark", as the old portal)
+		try {
+			if (localStorage.getItem("sp-dark") === "1") document.documentElement.setAttribute("data-theme", "dark");
+		} catch (e) {}
+	</script>
+	{% if font_url %}
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="{{ font_url }}">
+	{% endif %}
+	{% if assets %}{% for href in assets.css %}<link rel="stylesheet" href="{{ href }}">{% endfor %}{% endif %}
+	<style>
+		html, body { margin: 0; min-height: 100%; }
+		/* Page colour from Student Portal Settings before the app paints (no white flash) */
+		body { background: {{ boot.settings.background_color or "#f0f2f5" }}; }
+		html[data-theme="dark"] body { background: #0a0f1e; }
+	</style>
+</head>
+{#- slcm-fui on <body>: frappe-ui's styles are scoped to it (frontend/postcss-scope.js), and
+    its dialogs, menus and toasts mount under <body> too -#}
+<body class="slcm-fui">
+	<script id="sp-boot" type="application/json">{{ boot | tojson }}</script>
+	<script>window.csrf_token = {{ csrf_token | tojson }};</script>
+	{#- Gateway-aware checkout (Razorpay popup / Easebuzz hosted page): fees, re-exam, improvement,
+	    transcripts. window.SlcmGateway; shared with the parent portal -#}
+	<script src="/assets/slcm/js/portal_payment_gateway.js?v=4"></script>
+
+	{% if assets %}
+	<div id="student-portal"></div>
+	<script type="module" src="{{ assets.js }}"></script>
+	{% else %}
+	{#- The frontend build is missing (bench build not run on this server) -#}
+	<div style="max-width:420px;margin:15vh auto;padding:32px;background:#fff;border-radius:12px;font-family:system-ui,sans-serif;text-align:center;box-shadow:0 4px 24px rgba(0,0,0,.08)">
+		<h2 style="margin:0 0 8px">{{ title }}</h2>
+		<p style="margin:0;color:#4b5563;font-size:14px;line-height:1.6">The portal is being updated. Please try again in a few minutes.</p>
+		<p style="margin:16px 0 0;color:#9ca3af;font-size:12px">For administrators: run <code>bench build --app slcm</code>.</p>
+	</div>
+	{% endif %}
+</body>
+</html>

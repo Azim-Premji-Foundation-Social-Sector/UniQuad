@@ -59,7 +59,7 @@ jobs:
         run: |
           pip install semgrep
           git clone --depth 1 https://github.com/frappe/semgrep-rules.git /tmp/frappe-semgrep-rules
-          semgrep scan --error --config /tmp/frappe-semgrep-rules/rules $NEW_PY frontend/src/shared/notifications frontend/src/student_notifications
+          semgrep scan --error --config /tmp/frappe-semgrep-rules/rules $NEW_PY frontend/src/shared/notifications
 
   frontend:
     name: Frontend build
@@ -76,8 +76,8 @@ jobs:
         run: |
           yarn install --frozen-lockfile
           yarn build
-      - name: Check the build has the notification entry
-        run: grep -q '"src/student_notifications/main.js"' slcm/public/frontend/manifest.json
+      - name: Check the build has the notification centre (Student Portal app)
+        run: grep -q '"src/student_portal/main.js"' slcm/public/frontend/manifest.json
 
   server:
     name: Server tests

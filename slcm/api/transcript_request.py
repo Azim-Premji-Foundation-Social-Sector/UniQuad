@@ -247,7 +247,7 @@ def get_fee_preview(transcript_type, num_copies=1, urgency="Normal"):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_request(transcript_type, num_copies=1, purpose="",
                    delivery_mode="Soft Copy (PDF)", urgency="Normal", reuse_unpaid=0):
     """Create a new Transcript Request for the logged-in student.
@@ -407,7 +407,7 @@ def _create_request(transcript_type, num_copies=1, purpose="",
 _TRANSCRIPT_RETURN_PATHS = ("/student-portal/transcript-request", "/student-portal/support?new=1")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def initiate_payment(request_name, gateway_aware=0, return_path=None):
     """
     Called when the student clicks the Pay button.
@@ -515,7 +515,7 @@ def initiate_payment(request_name, gateway_aware=0, return_path=None):
         frappe.throw(_("Could not create payment order. Please try again or contact support."))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_payment_attempt(request_name):
     """
     Called when the student dismisses the Razorpay checkout modal without paying.
@@ -534,7 +534,7 @@ def cancel_payment_attempt(request_name):
     return {"success": True, "payment_status": "Payment Cancelled"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_payment(request_name, razorpay_payment_id,
                     razorpay_order_id, razorpay_signature):
     """
@@ -692,7 +692,7 @@ def mark_request_paid(request_name, student_name, payment_id, order_id, gateway=
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def record_payment_failure(request_name, error_description="", error_code="",
                             error_reason="", error_source="", error_step="", payment_id=""):
     """
@@ -836,7 +836,7 @@ def get_gateway_return_request(payment_ref):
     return row
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_request(request_name):
     """Allow student to cancel a Draft or Payment Pending request."""
     student_name = _require_student()

@@ -103,9 +103,12 @@ def intercept_login():
 
         # Exact portal paths only: /student-portal.webmanifest and /student-portal-sw.js (the
         # installable app and its push worker, slcm/portal_pwa/student.py) must stay public.
+        # /student/login is its sign-in page (Faculty & Student tab) inside the installed app's
+        # scope "/student", so an installed app never opens a browser tab to sign in.
         if path == "/student-portal" or path.startswith("/student-portal/"):
-            encoded_url = urllib.parse.quote(path, safe='')
-            raise AuthRedirect(f"/login?tab=faculty-student&redirect-to={encoded_url}")
+            # With the query: a payment return (?payment_ref=) or deep link survives sign-in
+            encoded_url = urllib.parse.quote(full_path, safe='')
+            raise AuthRedirect(f"/student/login?redirect-to={encoded_url}")
 
         # Same for the Faculty Portal app: exact portal paths only, so /faculty-portal.webmanifest
         # and /faculty-portal-sw.js stay public; /faculty is its sign-in page (Faculty & Student

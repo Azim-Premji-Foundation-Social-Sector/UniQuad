@@ -4,7 +4,7 @@ and Faculty portals (slcm/parent_portal/pwa.py).
 	/student-portal.webmanifest  the web app manifest, named and coloured from Student Portal Settings
 	/student-portal-sw.js        the shared portal service worker (slcm/portal_pwa/service-worker.js)
 
-Scope "/student" covers the student sign-in page (/student) and the portal (/student-portal/...).
+Scope "/student" covers the student sign-in page (/student/login) and the portal (/student-portal/...).
 iPhone and iPad only deliver push to an installed (Home Screen) web app, which needs this manifest.
 """
 
@@ -80,7 +80,7 @@ def build_manifest():
 
 
 def head_tags():
-	"""<head> values for the student portal pages (www/student-portal/_base.html)."""
+	"""<head> values for the Student Portal app (www/student-portal.html) and its sign-in page (www/student/login.html)."""
 	return {
 		"manifest": f"/{MANIFEST_PATH}",
 		"theme_color": theme_color(),
