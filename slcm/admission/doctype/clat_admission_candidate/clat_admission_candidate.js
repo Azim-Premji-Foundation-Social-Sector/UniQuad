@@ -195,12 +195,28 @@ function add_fee_buttons(frm) {
 	}
 }
 
+// The saved link is built on the server; when that ran outside a browser request (scripts,
+// background jobs) it carries the internal site name (e.g. slcm.local), which the office's
+// browser may not resolve. Then use the address the office is on instead.
+function clat_portal_link(frm) {
+	const link = frm.doc.portal_link;
+	try {
+		const url = new URL(link, window.location.origin);
+		if (url.hostname === frappe.boot.sitename && url.hostname !== window.location.hostname) {
+			return window.location.origin + url.pathname;
+		}
+		return url.href;
+	} catch (e) {
+		return window.location.origin + "/clat-admission";
+	}
+}
+
 function add_link_buttons(frm) {
 	if (!frm.doc.portal_link) return;
 	frm.add_custom_button(__("Copy Portal Link"), () => {
-		frappe.utils.copy_to_clipboard(frm.doc.portal_link);
+		frappe.utils.copy_to_clipboard(clat_portal_link(frm));
 	}, __("Portal"));
-	frm.add_custom_button(__("Open Portal"), () => window.open(frm.doc.portal_link, "_blank"), __("Portal"));
+	frm.add_custom_button(__("Open Portal"), () => window.open(clat_portal_link(frm), "_blank", "noopener"), __("Portal"));
 	// a late form / re-upload for this candidate only (the portal locks at the round's form deadline)
 	if (CLAT_PORTAL_EDIT_STATUSES.includes(frm.doc.status)) {
 		frm.add_custom_button(frm.doc.portal_open_for_corrections ? __("Close Form Again") : __("Allow Late Submission"), () => {
