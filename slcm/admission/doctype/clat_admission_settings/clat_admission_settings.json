@@ -13,6 +13,7 @@
   "sender_email_account",
   "signature",
   "portal_base_url",
+  "meeting_platform",
   "links_section",
   "faq_url",
   "fee_details_url_ug",
@@ -20,6 +21,7 @@
   "cb_links",
   "financial_aid_policy_url",
   "financial_aid_form_url",
+  "financial_aid_form_url_pg",
   "pm_vidyalaxmi_url",
   "rules_tab",
   "upload_section",
@@ -33,6 +35,10 @@
   "cb_rules",
   "karnataka_min_years",
   "pwd_min_benchmark",
+  "verifier_team_section",
+  "verifiers_ug",
+  "cb_verifiers",
+  "verifiers_pg",
   "checklist_section",
   "verifier_checklist",
   "document_section",
@@ -125,6 +131,14 @@
    "label": "Portal Base URL"
   },
   {
+   "fieldname": "meeting_platform",
+   "fieldtype": "Select",
+   "label": "Interview Meeting Platform",
+   "options": "Zoom\nMicrosoft Teams\nGoogle Meet",
+   "default": "Zoom",
+   "description": "Named in the mails and the portal. Meetings are created in this platform by the office; only the link is pasted into Uniquad."
+  },
+  {
    "fieldname": "links_section",
    "fieldtype": "Section Break",
    "label": "Links used in mails"
@@ -156,7 +170,13 @@
   {
    "fieldname": "financial_aid_form_url",
    "fieldtype": "Data",
-   "label": "Financial Aid Application Form URL"
+   "label": "Financial Aid Application Form URL (BA LLB)"
+  },
+  {
+   "fieldname": "financial_aid_form_url_pg",
+   "fieldtype": "Data",
+   "label": "Financial Aid Application Form URL (LLM)",
+   "description": "Empty = the BA LLB form is used for LLM too."
   },
   {
    "default": "https://pmvidyalaxmi.co.in",
@@ -229,6 +249,28 @@
    "fieldname": "pwd_min_benchmark",
    "fieldtype": "Int",
    "label": "PwD: minimum benchmark disability (%)"
+  },
+  {
+   "fieldname": "verifier_team_section",
+   "fieldtype": "Section Break",
+   "label": "Verifier teams",
+   "description": "The staff who take the online verification interviews. Schedule Interview and the round's interview slots offer only the team of the candidate's programme."
+  },
+  {
+   "fieldname": "verifiers_ug",
+   "fieldtype": "Table MultiSelect",
+   "label": "Verifier Team (BA LLB)",
+   "options": "CLAT Verifier"
+  },
+  {
+   "fieldname": "cb_verifiers",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "verifiers_pg",
+   "fieldtype": "Table MultiSelect",
+   "label": "Verifier Team (LLM)",
+   "options": "CLAT Verifier"
   },
   {
    "fieldname": "checklist_section",
@@ -347,7 +389,7 @@
   {
    "fieldname": "tpl_deficiency",
    "fieldtype": "Link",
-   "label": "Document Deficiency Mail",
+   "label": "Returned for Correction Mail",
    "options": "Email Template"
   },
   {
@@ -438,7 +480,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-07 11:10:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

@@ -17,12 +17,13 @@ class IntegrationTestShortlistingMeritList(IntegrationTestCase):
 		sp.campus = "Main"
 		sp.program_level = "Undergraduate"
 		sp.program = "BA LLB"
-		sp.append("shortlist_applicants", {
-			"applicant_id": "APP-TEST-SHORTLIST-01",
-			"shortlist_status": "Shortlisted"
-		})
+		sp.append(
+			"shortlist_applicants",
+			{"applicant_id": "APP-TEST-SHORTLIST-01", "shortlist_status": "Shortlisted"},
+		)
 
 		sql_queries = []
+
 		def mock_sql(query, values=None, *args, **kwargs):
 			sql_queries.append((query, values))
 			return []
@@ -36,7 +37,10 @@ class IntegrationTestShortlistingMeritList(IntegrationTestCase):
 
 			# Test Sync
 			sp.sync_shortlisted_status_to_entrance_test_allocations()
-			assert any("SET shortlisted_status = %(status)s" in q[0] and q[1].get("status") == "Shortlisted" for q in sql_queries)
+			assert any(
+				"SET shortlisted_status = %(status)s" in q[0] and q[1].get("status") == "Shortlisted"
+				for q in sql_queries
+			)
 
 			# Test Clear on Deletion
 			sql_queries.clear()
@@ -55,30 +59,36 @@ class IntegrationTestShortlistingMeritList(IntegrationTestCase):
 		from slcm.admission.doctype.merit_generation.merit_service import _rank_applicants
 
 		cands = [
-			frappe._dict({
-				"applicant_id": "APP-01",
-				"total_score": 90.0,
-				"entrance_score": 50.0,
-				"interview_score": 40.0,
-				"status": "Selected",
-				"overall_rank": 0
-			}),
-			frappe._dict({
-				"applicant_id": "APP-02",
-				"total_score": 60.0,
-				"entrance_score": 60.0,
-				"interview_score": 0.0,  # Zero Part B -> should be Rejected
-				"status": "Selected",
-				"overall_rank": 0
-			}),
-			frappe._dict({
-				"applicant_id": "APP-03",
-				"total_score": 50.0,
-				"entrance_score": 30.0,
-				"interview_score": 20.0,
-				"status": "Selected",
-				"overall_rank": 0
-			}),
+			frappe._dict(
+				{
+					"applicant_id": "APP-01",
+					"total_score": 90.0,
+					"entrance_score": 50.0,
+					"interview_score": 40.0,
+					"status": "Selected",
+					"overall_rank": 0,
+				}
+			),
+			frappe._dict(
+				{
+					"applicant_id": "APP-02",
+					"total_score": 60.0,
+					"entrance_score": 60.0,
+					"interview_score": 0.0,  # Zero Part B -> should be Rejected
+					"status": "Selected",
+					"overall_rank": 0,
+				}
+			),
+			frappe._dict(
+				{
+					"applicant_id": "APP-03",
+					"total_score": 50.0,
+					"entrance_score": 30.0,
+					"interview_score": 20.0,
+					"status": "Selected",
+					"overall_rank": 0,
+				}
+			),
 		]
 
 		_rank_applicants(cands, use_advanced_ranking=True, processing_stage="Final Allotment Ranking")
@@ -106,33 +116,39 @@ class IntegrationTestShortlistingMeritList(IntegrationTestCase):
 		from slcm.admission.doctype.merit_generation.merit_service import _rank_applicants
 
 		cands = [
-			frappe._dict({
-				"applicant_id": "APP-01",
-				"total_score": 90.0,
-				"entrance_score": 50.0,
-				"interview_score": 40.0,
-				"part_b_not_appeared": False,
-				"status": "Selected",
-				"overall_rank": 0
-			}),
-			frappe._dict({
-				"applicant_id": "APP-02",
-				"total_score": 60.0,
-				"entrance_score": 60.0,
-				"interview_score": 10.0,
-				"part_b_not_appeared": False,
-				"status": "Selected",
-				"overall_rank": 0
-			}),
-			frappe._dict({
-				"applicant_id": "APP-04",
-				"total_score": 70.0,
-				"entrance_score": 70.0,
-				"interview_score": 0.0,  # Did NOT appear for Part B
-				"part_b_not_appeared": True,
-				"status": "Selected",
-				"overall_rank": 0
-			}),
+			frappe._dict(
+				{
+					"applicant_id": "APP-01",
+					"total_score": 90.0,
+					"entrance_score": 50.0,
+					"interview_score": 40.0,
+					"part_b_not_appeared": False,
+					"status": "Selected",
+					"overall_rank": 0,
+				}
+			),
+			frappe._dict(
+				{
+					"applicant_id": "APP-02",
+					"total_score": 60.0,
+					"entrance_score": 60.0,
+					"interview_score": 10.0,
+					"part_b_not_appeared": False,
+					"status": "Selected",
+					"overall_rank": 0,
+				}
+			),
+			frappe._dict(
+				{
+					"applicant_id": "APP-04",
+					"total_score": 70.0,
+					"entrance_score": 70.0,
+					"interview_score": 0.0,  # Did NOT appear for Part B
+					"part_b_not_appeared": True,
+					"status": "Selected",
+					"overall_rank": 0,
+				}
+			),
 		]
 
 		_rank_applicants(cands, use_advanced_ranking=True, processing_stage="Final Allotment Ranking")
@@ -161,26 +177,30 @@ class IntegrationTestShortlistingMeritList(IntegrationTestCase):
 		from slcm.admission.doctype.merit_generation.merit_service import _rank_applicants
 
 		cands = [
-			frappe._dict({
-				"applicant_id": "APP-01",
-				"total_score": 110.0,
-				"entrance_score": 50.0,
-				"interview_score": 60.0,
-				"shortlist_rank": 15,  # Original Part A Rank from shortlist
-				"part_a_rank": 15,
-				"status": "Selected",
-				"overall_rank": 0
-			}),
-			frappe._dict({
-				"applicant_id": "APP-02",
-				"total_score": 120.0,
-				"entrance_score": 40.0,
-				"interview_score": 80.0,
-				"shortlist_rank": 45,  # Original Part A Rank from shortlist
-				"part_a_rank": 45,
-				"status": "Selected",
-				"overall_rank": 0
-			}),
+			frappe._dict(
+				{
+					"applicant_id": "APP-01",
+					"total_score": 110.0,
+					"entrance_score": 50.0,
+					"interview_score": 60.0,
+					"shortlist_rank": 15,  # Original Part A Rank from shortlist
+					"part_a_rank": 15,
+					"status": "Selected",
+					"overall_rank": 0,
+				}
+			),
+			frappe._dict(
+				{
+					"applicant_id": "APP-02",
+					"total_score": 120.0,
+					"entrance_score": 40.0,
+					"interview_score": 80.0,
+					"shortlist_rank": 45,  # Original Part A Rank from shortlist
+					"part_a_rank": 45,
+					"status": "Selected",
+					"overall_rank": 0,
+				}
+			),
 		]
 
 		_rank_applicants(cands, use_advanced_ranking=True, processing_stage="Final Allotment Ranking")

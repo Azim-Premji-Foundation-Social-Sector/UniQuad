@@ -21,138 +21,63 @@ def get_columns() -> list[dict]:
 			"fieldname": "admission_year",
 			"fieldtype": "Link",
 			"options": "Admission Year",
-			"width": 120
+			"width": 120,
 		},
 		{
 			"label": _("Applicant ID"),
 			"fieldname": "applicant",
 			"fieldtype": "Link",
 			"options": "Applicant",
-			"width": 140
+			"width": 140,
 		},
-		{
-			"label": _("Email Address"),
-			"fieldname": "email",
-			"fieldtype": "Data",
-			"width": 180
-		},
-		{
-			"label": _("Mobile Number"),
-			"fieldname": "mobile_number",
-			"fieldtype": "Data",
-			"width": 140
-		},
-		{
-			"label": _("Candidate Name"),
-			"fieldname": "applicant_name",
-			"fieldtype": "Data",
-			"width": 180
-		},
-
+		{"label": _("Email Address"), "fieldname": "email", "fieldtype": "Data", "width": 180},
+		{"label": _("Mobile Number"), "fieldname": "mobile_number", "fieldtype": "Data", "width": 140},
+		{"label": _("Candidate Name"), "fieldname": "applicant_name", "fieldtype": "Data", "width": 180},
 		{
 			"label": _("Programme"),
 			"fieldname": "program",
 			"fieldtype": "Link",
 			"options": "Programme",
-			"width": 180
+			"width": 180,
 		},
-		{
-			"label": _("Assignment Date"),
-			"fieldname": "assignment_date",
-			"fieldtype": "Date",
-			"width": 120
-		},
-		{
-			"label": _("Status"),
-			"fieldname": "status",
-			"fieldtype": "Data",
-			"width": 100
-		},
-		{
-			"label": _("Fee Type"),
-			"fieldname": "fee_type",
-			"fieldtype": "Data",
-			"width": 140
-		},
-		{
-			"label": _("Payment Date"),
-			"fieldname": "payment_date",
-			"fieldtype": "Date",
-			"width": 120
-		},
-		{
-			"label": _("Transaction ID"),
-			"fieldname": "transaction_id",
-			"fieldtype": "Data",
-			"width": 160
-		},
-		{
-			"label": _("Settlement ID"),
-			"fieldname": "settlement_id",
-			"fieldtype": "Data",
-			"width": 150
-		},
-		{
-			"label": _("Settlement UTR"),
-			"fieldname": "settlement_utr",
-			"fieldtype": "Data",
-			"width": 150
-		},
+		{"label": _("Assignment Date"), "fieldname": "assignment_date", "fieldtype": "Date", "width": 120},
+		{"label": _("Status"), "fieldname": "status", "fieldtype": "Data", "width": 100},
+		{"label": _("Fee Type"), "fieldname": "fee_type", "fieldtype": "Data", "width": 140},
+		{"label": _("Payment Date"), "fieldname": "payment_date", "fieldtype": "Date", "width": 120},
+		{"label": _("Transaction ID"), "fieldname": "transaction_id", "fieldtype": "Data", "width": 160},
+		{"label": _("Settlement ID"), "fieldname": "settlement_id", "fieldtype": "Data", "width": 150},
+		{"label": _("Settlement UTR"), "fieldname": "settlement_utr", "fieldtype": "Data", "width": 150},
 		{
 			"label": _("Settlement Date"),
 			"fieldname": "settlement_date",
 			"fieldtype": "Datetime",
-			"width": 150
+			"width": 150,
 		},
 		{
 			"label": _("Settlement Status"),
 			"fieldname": "settlement_status",
 			"fieldtype": "Data",
-			"width": 120
+			"width": 120,
 		},
 		{
 			"label": _("Settlement Amount"),
 			"fieldname": "settlement_amount",
 			"fieldtype": "Currency",
-			"width": 120
+			"width": 120,
 		},
-		{
-			"label": _("Gateway Fees"),
-			"fieldname": "gateway_fees",
-			"fieldtype": "Currency",
-			"width": 120
-		},
-		{
-			"label": _("Gateway Tax"),
-			"fieldname": "gateway_tax",
-			"fieldtype": "Currency",
-			"width": 120
-		},
-		{
-			"label": _("Net Settled"),
-			"fieldname": "net_settled",
-			"fieldtype": "Currency",
-			"width": 120
-		},
+		{"label": _("Gateway Fees"), "fieldname": "gateway_fees", "fieldtype": "Currency", "width": 120},
+		{"label": _("Gateway Tax"), "fieldname": "gateway_tax", "fieldtype": "Currency", "width": 120},
+		{"label": _("Net Settled"), "fieldname": "net_settled", "fieldtype": "Currency", "width": 120},
 		{
 			"label": _("Payable Amount"),
 			"fieldname": "final_payable_amount",
 			"fieldtype": "Currency",
-			"width": 120
+			"width": 120,
 		},
-		{
-			"label": _("Paid Amount"),
-			"fieldname": "paid_amount",
-			"fieldtype": "Currency",
-			"width": 120
-		},
-		{
-			"label": _("Pending Amount"),
-			"fieldname": "pending_amount",
-			"fieldtype": "Currency",
-			"width": 120
-		}
+		{"label": _("Paid Amount"), "fieldname": "paid_amount", "fieldtype": "Currency", "width": 120},
+		{"label": _("Pending Amount"), "fieldname": "pending_amount", "fieldtype": "Currency", "width": 120},
 	]
+
 
 def _sum_receipts_by_offer(offer_letters: list[str]) -> dict[str, float]:
 	if not offer_letters:
@@ -185,7 +110,7 @@ def _sum_receipts_by_offer(offer_letters: list[str]) -> dict[str, float]:
 		if r.ref_name not in result:
 			result[r.ref_name] = {"total_amount": 0.0}
 		result[r.ref_name]["total_amount"] += flt(r.total_amount)
-		
+
 	return result
 
 
@@ -222,7 +147,7 @@ def _sum_application_fee_receipts_by_applicant(applicants: list[str]) -> dict[st
 		if r.ref_name not in result:
 			result[r.ref_name] = {"total_amount": 0.0}
 		result[r.ref_name]["total_amount"] += flt(r.total_amount)
-		
+
 	return result
 
 
@@ -257,7 +182,7 @@ def get_data(filters: dict | None) -> list[dict]:
 		component_assignments = frappe.get_all(
 			"Applicant Fee Component Child",
 			filters={"fee_component": filters.get("fee_component"), "parenttype": "Applicant Fee Assignment"},
-			fields=["parent"]
+			fields=["parent"],
 		)
 		parents = [d.parent for d in component_assignments]
 		if parents:
@@ -315,20 +240,27 @@ def get_data(filters: dict | None) -> list[dict]:
 	allocated_applicant: dict[str, float] = {}
 
 	import datetime
+
 	ordered = sorted(data, key=lambda x: x.assignment_date or datetime.date.min)
-	
+
 	all_t_ids = list({str(row.transaction_id) for row in data if row.get("transaction_id")})
-	
+
 	pr_details = {}
 	if all_t_ids:
 		prs = frappe.get_all(
 			"SLCM Payment Request",
 			filters={"transaction_id": ["in", all_t_ids], "docstatus": 1},
 			fields=[
-				"transaction_id", "settlement_id", "settlement_utr", 
-				"settlement_date", "settlement_status", "settlement_amount", 
-				"gateway_fees", "gateway_tax", "net_settled"
-			]
+				"transaction_id",
+				"settlement_id",
+				"settlement_utr",
+				"settlement_date",
+				"settlement_status",
+				"settlement_amount",
+				"gateway_fees",
+				"gateway_tax",
+				"net_settled",
+			],
 		)
 		for pr in prs:
 			pr_details[pr.transaction_id] = pr
@@ -336,7 +268,7 @@ def get_data(filters: dict | None) -> list[dict]:
 	for row in ordered:
 		total = flt(row.get("final_payable_amount") or 0)
 		pool_dict = {}
-		
+
 		if row.get("fee_invoice"):
 			paid_for_this = invoice_paid_map.get(row.fee_invoice, 0)
 		elif (row.get("fee_type") or "") == "Application Fee":
@@ -356,7 +288,7 @@ def get_data(filters: dict | None) -> list[dict]:
 
 		row["paid_amount"] = paid_for_this
 		row["pending_amount"] = max(0, total - paid_for_this)
-		
+
 		if row.get("transaction_id") and row.transaction_id in pr_details:
 			pr = pr_details[row.transaction_id]
 			row["settlement_id"] = pr.settlement_id
@@ -370,9 +302,14 @@ def get_data(filters: dict | None) -> list[dict]:
 
 		if row["paid_amount"] >= total and row.status not in ["Paid", "Cancelled", "Converted"] and total > 0:
 			row["status"] = "Paid"
-		elif row["paid_amount"] > 0 and row["paid_amount"] < total and row.status not in (
-			"Partially Paid",
-			"Converted",
+		elif (
+			row["paid_amount"] > 0
+			and row["paid_amount"] < total
+			and row.status
+			not in (
+				"Partially Paid",
+				"Converted",
+			)
 		):
 			row["status"] = "Partially Paid"
 
@@ -385,7 +322,7 @@ def get_data(filters: dict | None) -> list[dict]:
 	filtered_data = []
 	from_date_obj = None
 	to_date_obj = None
-	
+
 	if filters.get("from_date"):
 		from_date_obj = frappe.utils.getdate(filters.get("from_date"))
 	if filters.get("to_date"):
@@ -422,7 +359,7 @@ def get_chart(data: list[dict]) -> dict:
 		},
 		"type": "donut",
 		"height": 300,
-		"colors": ["#28a745", "#ff5858"]
+		"colors": ["#28a745", "#ff5858"],
 	}
 
 
@@ -460,5 +397,5 @@ def get_report_summary(data: list[dict]) -> list[dict]:
 			"indicator": "Red",
 			"label": _("Pending Amount"),
 			"datatype": "Currency",
-		}
+		},
 	]

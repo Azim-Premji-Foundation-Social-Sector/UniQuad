@@ -1,16 +1,18 @@
 import frappe
 from frappe import _
 
+
 def execute(filters=None):
 	if not filters:
 		filters = {}
-		
+
 	columns = get_columns(filters)
 	data = get_data(filters)
 	chart = get_chart(data, filters)
 	summary = get_summary(data, filters)
-	
+
 	return columns, data, None, chart, summary
+
 
 def get_columns(filters):
 	if filters.get("state"):
@@ -20,27 +22,22 @@ def get_columns(filters):
 				"fieldname": "country",
 				"fieldtype": "Link",
 				"options": "Country",
-				"width": 140
+				"width": 140,
 			},
 			{
 				"label": _("State"),
 				"fieldname": "state",
 				"fieldtype": "Link",
 				"options": "State",
-				"width": 180
+				"width": 180,
 			},
-			{
-				"label": _("City"),
-				"fieldname": "city",
-				"fieldtype": "Data",
-				"width": 180
-			},
+			{"label": _("City"), "fieldname": "city", "fieldtype": "Data", "width": 180},
 			{
 				"label": _("Total Applications"),
 				"fieldname": "total_applications",
 				"fieldtype": "Int",
-				"width": 160
-			}
+				"width": 160,
+			},
 		]
 	else:
 		return [
@@ -49,31 +46,32 @@ def get_columns(filters):
 				"fieldname": "country",
 				"fieldtype": "Link",
 				"options": "Country",
-				"width": 150
+				"width": 150,
 			},
 			{
 				"label": _("State"),
 				"fieldname": "state",
 				"fieldtype": "Link",
 				"options": "State",
-				"width": 220
+				"width": 220,
 			},
 			{
 				"label": _("Total Applications"),
 				"fieldname": "total_applications",
 				"fieldtype": "Int",
-				"width": 180
-			}
+				"width": 180,
+			},
 		]
+
 
 def get_data(filters):
 	conditions = []
 	values = {}
-	
+
 	if filters.get("country"):
 		conditions.append("country = %(country)s")
 		values["country"] = filters.get("country")
-		
+
 	if filters.get("state"):
 		conditions.append("state = %(state)s")
 		values["state"] = filters.get("state")
@@ -89,11 +87,11 @@ def get_data(filters):
 	if filters.get("program"):
 		conditions.append("program = %(program)s")
 		values["program"] = filters.get("program")
-		
+
 	where_clause = ""
 	if conditions:
 		where_clause = " AND " + " AND ".join(conditions)
-		
+
 	if filters.get("state"):
 		query = f"""
 			SELECT 
@@ -119,13 +117,14 @@ def get_data(filters):
 			GROUP BY country, state
 			ORDER BY total_applications DESC, state ASC
 		"""
-	
+
 	return frappe.db.sql(query, values, as_dict=True)
+
 
 def get_chart(data, filters):
 	if not data:
 		return None
-		
+
 	labels = []
 	values = []
 
@@ -143,57 +142,29 @@ def get_chart(data, filters):
 			dataset_name = _("Applications in {0}").format(country_name)
 		else:
 			dataset_name = _("Applications by State")
-		
+
 	return {
-		"data": {
-			"labels": labels,
-			"datasets": [
-				{
-					"name": dataset_name,
-					"values": values
-				}
-			]
-		},
+		"data": {"labels": labels, "datasets": [{"name": dataset_name, "values": values}]},
 		"type": "bar",
-		"colors": ["#48C774"]
+		"colors": ["#48C774"],
 	}
+
 
 def get_summary(data, filters):
 	if not data:
 		return []
 
 	total_apps = sum(r.get("total_applications", 0) for r in data)
-	
+
 	if filters.get("state"):
 		unique_cities = len([r for r in data if r.get("city") and r.get("city") != "Not Specified"])
 		return [
-			{
-				"value": total_apps,
-				"indicator": "Blue",
-				"label": _("Total Applications"),
-				"datatype": "Int"
-			},
-			{
-				"value": unique_cities,
-				"indicator": "Green",
-				"label": _("Total Cities"),
-				"datatype": "Int"
-			}
+			{"value": total_apps, "indicator": "Blue", "label": _("Total Applications"), "datatype": "Int"},
+			{"value": unique_cities, "indicator": "Green", "label": _("Total Cities"), "datatype": "Int"},
 		]
 	else:
 		unique_states = len([r for r in data if r.get("state") and r.get("state") != "Unknown"])
 		return [
-			{
-				"value": total_apps,
-				"indicator": "Blue",
-				"label": _("Total Applications"),
-				"datatype": "Int"
-			},
-			{
-				"value": unique_states,
-				"indicator": "Green",
-				"label": _("Total States"),
-				"datatype": "Int"
-			}
+			{"value": total_apps, "indicator": "Blue", "label": _("Total Applications"), "datatype": "Int"},
+			{"value": unique_states, "indicator": "Green", "label": _("Total States"), "datatype": "Int"},
 		]
-

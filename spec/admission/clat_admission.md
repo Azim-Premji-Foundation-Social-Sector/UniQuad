@@ -6,7 +6,7 @@ mails. It follows *CLAT 2027 Counselling, First Round: Admission Process Flow fo
 (Hons)* and works the same way for LLM and for the second and later lists.
 
 Desk: **Admission → CLAT Admission** (Dashboard, Rounds, Candidates, Payment Requests,
-Mail Templates, Settings). Candidate portal: `/clat-admission?token=…`
+Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Card Number + password)
 
 ## The flow
 
@@ -16,7 +16,7 @@ Mail Templates, Settings). Candidate portal: `/clat-admission?token=…`
 | 1. Form released (D) | AAD | **Import Allotment List** (Consortium CSV / XLSX), then **Send Admission Forms** | Allotted → Form Sent |
 | 2. Form and upload (by D+1 14:00) | Candidate | Portal link from the mail: form, Karnataka schooling, documents, declarations, **Submit** | Form Submitted |
 | 3. Online verification (D+1 to D+3) | AAD | **Assign Interview Slots** (rank order, slot capacity) sends the Teams mail. The verifier works through the checklist on the Verification tab, then **Record Verification** | Interview Scheduled |
-| Decision: documents in order? | Verifier | Yes → acceptance mail. No → deficiency mail; the portal reopens for corrections. Reject → cancellation mail | Provisionally Accepted / Documents Deficient / Rejected |
+| Decision: documents in order? | Verifier | Yes → acceptance mail. No → correction mail; the portal reopens for corrections. Reject → cancellation mail | Provisionally Accepted / Returned for Correction / Rejected |
 | 4. Provisional acceptance (by D+8) | AAD | The acceptance mail goes out with the Record Verification step | Provisionally Accepted |
 | 5. Confirmation Fee (Consortium) | Candidate | Not collected here. Record it with **Confirmation Fee paid to the Consortium** and **Consortium Status** (Freeze / Float / Exit), or re-import the Consortium list | — |
 | 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays by Razorpay on the portal. Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
@@ -44,6 +44,53 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
 
 ## Rules built in
 
+- **Interviews** (2026-12-08): meetings are created in **Zoom** by the office (Settings → *Interview
+  Meeting Platform*, default Zoom); Uniquad only stores the pasted link, Meeting ID and Passcode
+  (link must start with `https://`). *Schedule Interview* (form and bulk) takes **Date**, **Start
+  time** and **End time** from dropdowns (dates of the round's verification window, 15-minute
+  times); a date + start time matching a round slot fills in that slot's meeting details. Scheduling
+  always sends the interview mail with the meeting details; the candidate sees them on the portal's
+  **Interview** tab (date, time, Meeting ID / Passcode with Copy, Join button, instructions).
+  *Time Slot* is now derived from the start and end time.
+- **Verifier teams** (2026-12-08): CLAT Admission Settings → *Verifier teams* has a multi-select team
+  for BA LLB and for LLM (child DocType *CLAT Verifier*). Schedule Interview offers only the team of
+  the candidate's programme; the round's interview slots and the bulk dialog search only the teams.
+  The server refuses a verifier outside the programme's team (no team set = any user).
+  An interview can have **several verifiers** (*Interview Verifiers*, multi-select in Schedule
+  Interview and the bulk dialog); the first is the *Lead Verifier* (field `verifier`, kept for
+  exports and the round's schedule). A round slot has one verifier; more are added per candidate.
+- **Verifier assignment** (2026-12-08): each candidate gets one or more verifiers (*Interview
+  Verifiers*; the first is the *Lead Verifier*) from the programme's verifier team. Ways to assign:
+  candidate → *Verification → Assign Verifiers*; Candidates list → *CLAT Bulk Actions → Assign
+  Verifiers…*; Round → *Verifiers* tab → *Auto-assign* (rank order, each to the verifier with the
+  least still to verify); or the verifiers picked in Schedule Interview. Every assignment is also a
+  Frappe assignment (ToDo: notification + "Assigned to me"); unassigning closes it.
+  **Scoping:** a user whose only CLAT role is *AAD Staff* sees and edits only the candidates
+  assigned to them (list, form, reports, dashboard, API: `slcm/admission/clat/permissions.py`,
+  `permission_query_conditions` + `has_permission` hooks) and cannot assign. Office roles see all.
+- **LL.M.** (2026-12-07): admission needs a **completed** law undergraduate degree (LLB status is
+  always Completed; the old "Awaiting Result / LLB Undertaking" path and the combined "LLB Degree
+  Certificate and Marksheet" row are switched off). Mandatory on submit: law degree (LL.B. 3-year /
+  integrated 5-year), college, university, year of completion (not in the future), LLB % / CGPA and
+  *Which degree certificate will you upload?*. Documents: **LLB Transcript / Consolidated
+  Marksheets** always; **LLB Degree Certificate**, or **LLB Provisional Degree Certificate** when the
+  degree certificate is not issued yet (conditions *LLB Degree Certificate* / *LLB Provisional Degree
+  Certificate*).
+- **Documents follow the allotted seat** (2026-12-07), not the candidate's own category. The seat is
+  the vertical category (Allotted Category: General / EWS / OBC / SC / ST; `KA-Students` = General)
+  plus the horizontal reservations read from the Consortium's Horizontal Category, in any
+  combination: `…-KA` = Karnataka Student (e.g. `SC-KA`, `OBC-KA*`, `GC-KA`), `PWD` = PwD, `W` =
+  Women. The `*` in codes does not change the reservation. The candidate shows it as **Allotted
+  Seat**, e.g. "SC · Karnataka Student", "ST · PwD", "OBC · Women".
+  | Seat | Certificates asked |
+  |---|---|
+  | SC / ST / OBC seat | Caste Certificate (SC / ST / OBC-NCL) |
+  | EWS seat | EWS Certificate |
+  | Karnataka Student (horizontal) | Karnataka Study Certificate (7 years of study in Karnataka) + Karnataka schooling table |
+  | PwD (horizontal) | Disability Certificate / UDID Card |
+  | Women (horizontal) | none |
+  Requirement conditions in Settings: *Allotted SC/ST/OBC*, *Allotted SC/ST*, *Allotted OBC*,
+  *Allotted EWS*, *Horizontal: Karnataka Student*, *Horizontal: PwD*, *Horizontal: Women*.
 - **Documents per candidate** are rebuilt from the settings whenever the category, PwD,
   Karnataka, Class XII or LLB answers change. Uploaded files are never dropped.
 - **PwD / Karnataka** are taken from the Consortium's horizontal category (`PWD*`, `GC-KA*`, …)
@@ -55,6 +102,16 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   Paid* from the Consortium list is used when present, otherwise the round's figure.
   Fees follow the round's fee table until paid (a background job recalculates on change).
 - **Accommodation**: not eligible when the Admit Card address is in Bengaluru.
+- **Parents / guardian** (2026-12-07): no single field is mandatory, but the form is submitted only
+  with the name and mobile of at least one of father, mother or local guardian.
+- **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
+  (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
+  (Annexure-I)** mandatory instead.
+- **University accommodation** ("Do you want to opt for University allotted Accommodation?", field
+  `hostel_required`): the round's Total Fee includes the Housing Fee; it is charged only when the
+  candidate opts in and is eligible. Bengaluru residents cannot opt in (forced to No). The
+  candidate's *Housing Fee (included in Total)* shows the amount; a paid fee is never recalculated.
+
 - **Payment window**: only between *University Fee opens* and the *fee deadline*, and only while
   Fee Pending.
 - **Fee default** (daily job, 10:00): unpaid candidates become **Overdue** after the deadline.
@@ -66,7 +123,7 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
 
 Thirteen Email Templates are created on migrate. Their text comes from the office's drafts
 (Welcome BA LLB / LLM, Teams interview, provisional verification UG / LLM, payment gateway
-UG / LLM), plus deficiency, fee reminder, fee received, cancellation, reporting day and
+UG / LLM), plus returned for correction, fee reminder, fee received, cancellation, reporting day and
 Class XII reminder. Edit them under **Mail Templates**. Jinja context: `doc` (candidate),
 `round`, `settings`, `portal_link`, `programme_name`, `fee_details_url`, `fmt_date()`,
 `fmt_datetime()` ("1400 hours, January 08, 2026"), `fmt_money()`, and `days_left` for reminders.
@@ -104,16 +161,32 @@ Every form action and bulk action checks **write** permission on the candidate o
 Create Student also needs Student Master create permission. The dashboard and the round summary
 use `frappe.get_list`, so they respect User Permissions.
 
-**Candidate portal security.** Candidates don't log in, as with the old Google Form. The mail
-carries a personal link with a random 256-bit token.
-- All portal methods are Guest, resolve the candidate only from the token, and are rate-limited per IP.
-- Only the candidate's own form fields can change. Allotment data and the University's decisions,
-  such as financial aid approval, cannot.
+**Candidate portal security.** Candidates log in at `/clat-admission` (changed 2026-12-07; it was a
+link-only portal before). The mails link to this login page; the link alone opens nothing.
+- **Step 1:** the candidate enters only the CLAT Admit Card Number. The server answers what comes next:
+  - a password is already set → **Password** (log in);
+  - first visit → **Date of Birth** (from the Consortium list) + a new password: 8 to 128
+    characters, letters and numbers, not containing the admit card.
+  An unknown admit card gets the same first-visit screen, so step 1 does not reveal whether an
+  admit card exists (only that a password has been set, for candidates who set one).
+- **Forgot password:** a one-hour, one-use reset link goes to the email registered with CLAT.
+  The office can also use **Portal → Reset Portal Password** on the candidate. That ends the
+  candidate's sessions, and they get the first-visit screen again.
+- Passwords are hashed in `__Auth` (as Frappe's user passwords), on every record of the admit
+  card, so a candidate allotted again in a later round keeps the same password.
+- A login gives a random 256-bit session token, kept in the browser tab's `sessionStorage`
+  (closing the tab logs out). Sessions last 4 hours, renewed on use, and end at a password reset.
+- Five failed attempts on one admit card lock it for 15 minutes. Every auth method is also
+  rate-limited per IP. Error messages and the reset reply never reveal whether an admit card exists.
+- The candidate record shows **Portal Password Set On** and **Portal Last Login** (read-only;
+  only the portal sets them, so a form saved by staff cannot wipe them).
+- All portal methods are Guest, resolve the candidate only from the session, and are rate-limited
+  per IP. Only the candidate's own form fields can change. Allotment data and the University's
+  decisions, such as financial aid approval, cannot.
 - Uploads are limited by type and size and checked by content (PDF / JPEG / PNG signatures,
   plus Frappe's own PDF check), and stored as private files.
-- The page sets `<meta name="referrer" content="no-referrer">`, so the token is not sent to
-  Teams or other linked sites, and `noindex`.
-- If a link is forwarded, **Portal → New Portal Link** invalidates the old one.
+- The page sets `<meta name="referrer" content="no-referrer">` (a reset link carries a one-time
+  token) and `noindex`.
 
 ## Deployment
 
@@ -131,6 +204,6 @@ carries a personal link with a random 256-bit token.
 
 - Housing fee for Bengaluru residents: the notification gives one fee table for everyone, and
   the system charges it as published. Change the fee table if residents should not pay housing.
-- The deficiency mail is new. The 2026 notification has no route back after a failed verification.
+- The correction mail is new. The 2026 notification has no route back after a failed verification.
 - Confirmation Fee status comes from the Consortium, either by re-importing its list (column
   *Confirmation Fee*) or by ticking it on the candidate.

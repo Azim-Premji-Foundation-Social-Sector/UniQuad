@@ -1,6 +1,6 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
-"""CLAT candidate portal. Data is loaded by the page through slcm.admission.clat.portal (token-checked)."""
+"""CLAT candidate portal. Candidates log in (admit card + password); data is loaded through slcm.admission.clat.portal (session-checked)."""
 
 import frappe
 

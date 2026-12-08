@@ -932,15 +932,8 @@ website_route_rules = [
     {"from_route": "/pace/helpdesk", "to_route": "admission/helpdesk"},
     {"from_route": "/nlsat/announcement/<name>", "to_route": "admission/announcement/announcement_detail"},
     {"from_route": "/pace/announcement/<name>", "to_route": "admission/announcement/announcement_detail"},
-    # Student Portal
-    {"from_route": "/student-portal", "to_route": "student-portal/index"},
-    {"from_route": "/student-portal/courses", "to_route": "student-portal/courses"},
-    {"from_route": "/student-portal/attendance", "to_route": "student-portal/attendance"},
-    {"from_route": "/student-portal/fees", "to_route": "student-portal/fees"},
-    {"from_route": "/student-portal/profile", "to_route": "student-portal/profile"},
-    {"from_route": "/student-portal/support", "to_route": "student-portal/support"},
-    {"from_route": "/student-portal/results", "to_route": "student-portal/results"},
-    {"from_route": "/student-portal/venue-booking", "to_route": "student-portal/venue-booking"},
+    # Student Portal: one Vue app (www/student-portal.html + student_portal.py) for every page under it
+    {"from_route": "/student-portal/<path:app_path>", "to_route": "student-portal"},
     # Parent Portal: one Vue app (www/parent-portal.html + parent_portal.py) for every page under it
     {"from_route": "/parent-portal/<path:app_path>", "to_route": "parent-portal"},
     # PACE (www/paceadmissions; application-card/ and progress-tracker/ are folder routes)
@@ -997,6 +990,8 @@ update_website_context = [
 #     "Entrance Test Seat Allocation": "slcm.permissions.seat_allocation_query_conditions",
 # }
 permission_query_conditions = {
+    # CLAT verifiers (AAD Staff only) see just the candidates assigned to them
+    "CLAT Admission Candidate": "slcm.admission.clat.permissions.candidate_query",
 
     # Student Course Marks - faculty (slcm_Faculty only) see marks of the courses they teach
     "Student Course Marks": "slcm.faculty_portal.marks_permissions.query_conditions",
@@ -1058,6 +1053,7 @@ permission_query_conditions = {
 }
 
 has_permission = {
+    "CLAT Admission Candidate": "slcm.admission.clat.permissions.candidate_has_permission",
     # Student Course Marks - faculty (slcm_Faculty only) open / edit marks of the courses they teach
     "Student Course Marks": "slcm.faculty_portal.marks_permissions.has_permission",
     # Exam Plan - only the plan's team when Exam Planner Access is on (slcm/slcm/utils/exam_plan_access.py)
@@ -1091,3 +1087,12 @@ has_permission = {
     "FA MFA Application": "slcm.security.student_scope.has_permission",
     "Venue Booking": "slcm.security.student_scope.has_permission",
 }
+
+# CLAT candidate portal: logins, password-reset links and the failed-login lockout live in the
+# cache. frappe.clear_cache() (bench clear-cache, migrate, "Reload" in the desk, test runs) deletes
+# every other key, which would log every candidate out in the middle of their form.
+persistent_cache_keys = [
+	"clat_portal_session:*",
+	"clat_portal_reset:*",
+	"clat_portal_fail:*",
+]

@@ -6,22 +6,27 @@ Plain methods (send_form, record_verification, ...) hold the stage logic and are
 the scheduler. The `action_*` methods are what the form calls: each checks write permission first.
 """
 
+import re
 import secrets
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, flt, get_datetime, getdate, now_datetime, today
+from frappe.utils import cint, flt, get_datetime, get_time, getdate, now_datetime, today
 
 from slcm.admission.clat import (
 	CLOSED_STATUSES,
 	FINAL_STATUSES,
 	MAIL_TYPES,
 	ROUND,
+	check_verifier,
 	fee_category_group,
 	get_settings,
 	mailer,
+	parse_verifiers,
 	portal_url,
+	seat_reservation,
+	verifier_options,
 )
 
 XII_APPEARING = "Appearing (Declaration)"
@@ -30,15 +35,55 @@ LLB_AWAITING = "Awaiting Result (Undertaking)"
 # Where each stage action may start from.
 ALLOWED_FROM = {
 	"send_form": ("Allotted", "Form Sent"),
-	"schedule_interview": ("Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"),
-	"record_verification": ("Form Submitted", "Interview Scheduled", "Documents Deficient"),
+	"schedule_interview": ("Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"),
+	"record_verification": ("Form Submitted", "Interview Scheduled", "Returned for Correction"),
 	# asking for missing / wrong documents is possible before submission too (the office checks uploads early)
-	"request_documents": ("Form Sent", "Form Submitted", "Interview Scheduled", "Documents Deficient"),
+	"request_documents": ("Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"),
 	"send_fee_link": ("Provisionally Accepted", "Fee Pending"),
 	"record_fee_payment": ("Provisionally Accepted", "Fee Pending"),
 	"mark_reported": ("Fee Paid",),
 	"create_student": ("Admission Confirmed",),
 	"send_reporting_mail": ("Fee Paid", "Admission Confirmed", "Enrolled"),
+}
+
+
+def interview_times(start=None, end=None, legacy=None):
+	"""Start and end time of an interview; the older "HH:MM - HH:MM" text is still accepted."""
+	if (not start or not end) and legacy:
+		m = re.match(r"^\s*(\d{1,2}[:.]\d{2})\s*(?:-|\u2013|to)\s*(\d{1,2}[:.]\d{2})\s*$", str(legacy))
+		if m:
+			start, end = m.group(1).replace(".", ":"), m.group(2).replace(".", ":")
+	if not start or not end:
+		frappe.throw(_("Interview start and end time are required."))
+	try:
+		start, end = get_time(start), get_time(end)
+	except Exception:
+		frappe.throw(_("Invalid interview time."))
+	if end <= start:
+		frappe.throw(_("The interview end time must be after the start time."))
+	return start, end
+
+
+def time_slot_label(start, end) -> str:
+	return f"{str(get_time(start))[:5]} - {str(get_time(end))[:5]}"
+
+
+def clean_meeting_link(link):
+	"""The meeting is created in Zoom by the office; only its link is pasted here."""
+	link = (link or "").strip()
+	if not link:
+		return None
+	if len(link) > 500 or not re.match(r"^https://[^\s<>\"']+$", link):
+		frappe.throw(_("Paste the full meeting link from Zoom, starting with https://"))
+	return link
+
+
+# condition names used before 2026-12-07 (renamed by patch clat_seat_based_documents)
+LEGACY_CONDITIONS = {
+	"Category SC/ST/OBC": "Allotted SC/ST/OBC",
+	"EWS": "Allotted EWS",
+	"PwD": "Horizontal: PwD",
+	"Karnataka Student": "Horizontal: Karnataka Student",
 }
 
 
@@ -49,19 +94,36 @@ class CLATAdmissionCandidate(Document):
 			self.portal_token = secrets.token_urlsafe(32)
 
 	def validate(self):
+		if not self.is_new():
+			# set only by the portal (frappe.db.set_value): a form opened earlier must not wipe them
+			self.portal_password_set_on, self.portal_last_login = frappe.db.get_value(
+				self.doctype, self.name, ["portal_password_set_on", "portal_last_login"]
+			)
 		self.email = (self.email or "").strip().lower()
 		self.admit_card_number = str(self.admit_card_number or "").strip()
 		self._validate_unique_in_round()
 		self._derive_flags()
+		self.seat_reservation = seat_reservation(self)["label"]
 		self.karnataka_years_total = sum(
 			max(cint(r.year_of_leaving) - cint(r.year_of_joining), 0) for r in self.schooling
 		)
+		if self.programme_level == "PG":
+			# LLM admission needs a completed law undergraduate degree
+			self.llb_status = "Completed"
+		if self.get("interview_verifiers"):
+			self.verifier = self.interview_verifiers[0].user
+		if self.interview_start_time and self.interview_end_time:
+			self.interview_time = time_slot_label(self.interview_start_time, self.interview_end_time)
+		if not self.class_xii_status:
+			self.class_xii_status = "Passed"  # default; Appearing is the exception (Annexure-I)
 		if self.class_xii_status == XII_APPEARING:
 			if self.class_xii_compliance in (None, "", "Not Required"):
 				self.class_xii_compliance = "Pending"
 		elif self.class_xii_status == "Passed" and not self.class_xii_compliance:
 			self.class_xii_compliance = "Not Required"
 		self.accommodation_eligible = 0 if self.is_bengaluru_resident == "Yes" else 1
+		if not self.accommodation_eligible and self.hostel_required == "Yes":
+			self.hostel_required = "No"  # Bengaluru residents are not given University accommodation
 		# interview cleared by hand: back to the "waiting for a slot" queue
 		if self.status == "Interview Scheduled" and not self.interview_date:
 			self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
@@ -69,12 +131,16 @@ class CLATAdmissionCandidate(Document):
 		self.sync_required_documents()
 		if self.university_fee_status != "Paid":
 			self.compute_fee(silent=True)
-		if self.portal_token:
-			self.portal_link = portal_url(self.portal_token)
+		self.portal_link = portal_url()
 
 	def onload(self):
 		self.set_onload("checklist", get_settings().verifier_checklist)
 		self.set_onload("mail_types", {k: v["label"] for k, v in MAIL_TYPES.items()})
+		self.set_onload("meeting_platform", get_settings().meeting_platform or "Zoom")
+		self.set_onload("verifier_team", verifier_options(self.programme_level))
+		from slcm.admission.clat.permissions import is_verifier_scoped
+
+		self.set_onload("can_assign_verifiers", not is_verifier_scoped() and self.has_permission("write"))
 
 	def _validate_unique_in_round(self):
 		dup = frappe.db.get_value(
@@ -101,17 +167,26 @@ class CLATAdmissionCandidate(Document):
 
 	# ------------------------------------------------------------------ documents
 	def _condition_met(self, when: str) -> bool:
-		cats = {self.category or "", self.allotted_category or ""}
+		"""Document conditions follow the allotted seat (vertical + horizontal reservation)."""
+		seat = seat_reservation(self)
+		vertical, horizontal = seat["vertical"], set(seat["horizontal"])
+		when = LEGACY_CONDITIONS.get(when, when)
 		return {
 			"Always": True,
 			"Class XII Passed": self.class_xii_status != XII_APPEARING,
 			"Class XII Appearing": self.class_xii_status == XII_APPEARING,
 			"LLB Completed": self.llb_status != LLB_AWAITING,
 			"LLB Awaiting Result": self.llb_status == LLB_AWAITING,
-			"Category SC/ST/OBC": bool(cats & {"SC", "ST", "OBC"}),
-			"EWS": "EWS" in cats,
-			"PwD": bool(self.is_pwd),
-			"Karnataka Student": bool(self.is_karnataka_student),
+			"LLB Degree Certificate": self.llb_certificate_type == "Degree Certificate",
+			"LLB Provisional Degree Certificate": self.llb_certificate_type
+			== "Provisional Degree Certificate",
+			"Allotted SC/ST/OBC": vertical in ("SC", "ST", "OBC"),
+			"Allotted SC/ST": vertical in ("SC", "ST"),
+			"Allotted OBC": vertical == "OBC",
+			"Allotted EWS": vertical == "EWS",
+			"Horizontal: Karnataka Student": "Karnataka Student" in horizontal,
+			"Horizontal: PwD": "PwD" in horizontal,
+			"Horizontal: Women": "Women" in horizontal,
 		}.get(when, False)
 
 	def applicable_requirements(self):
@@ -147,6 +222,10 @@ class CLATAdmissionCandidate(Document):
 					"verification_status": "Pending",
 				},
 			)
+		# settings order (an answer switched later must not push its document to the end);
+		# uploads that are no longer required go last
+		order = {d.document_type: i for i, d in enumerate(get_settings().document_requirements)}
+		self.documents = sorted(self.documents, key=lambda r: order.get(r.document_type, len(order)))
 		for idx, row in enumerate(self.documents, start=1):
 			row.idx = idx
 
@@ -168,9 +247,14 @@ class CLATAdmissionCandidate(Document):
 						self.admission_round, group
 					)
 				)
-			self.total_fee = self.less_counselling_fee = self.less_confirmation_fee = self.net_fee_payable = 0
+			self.total_fee = self.housing_fee = 0
+			self.less_counselling_fee = self.less_confirmation_fee = self.net_fee_payable = 0
 			return
-		self.total_fee = flt(row.total_fee)
+		# the round's Total includes the Housing Fee; it is charged only to candidates who opt for
+		# University accommodation and are eligible for it
+		opted = self.hostel_required == "Yes" and self.accommodation_eligible
+		self.housing_fee = flt(row.housing_fee) if opted else 0
+		self.total_fee = flt(row.total_fee) - (0 if opted else flt(row.housing_fee))
 		self.less_counselling_fee = flt(self.counselling_fee_paid) or flt(row.counselling_registration_fee)
 		self.less_confirmation_fee = flt(row.confirmation_fee)
 		self.net_fee_payable = max(self.total_fee - self.less_counselling_fee - self.less_confirmation_fee, 0)
@@ -211,7 +295,7 @@ class CLATAdmissionCandidate(Document):
 		self.form_submitted_on = now_datetime()
 		# a submitted form is read-only again, also after a late submission or corrections the office allowed
 		self.portal_open_for_corrections = 0
-		corrections = self.status == "Documents Deficient"
+		corrections = self.status == "Returned for Correction"
 		corrected = [d.document_type for d in self.documents if d.correction_requested]
 		if self.status in ("Allotted", "Form Sent"):
 			self.status = "Form Submitted"
@@ -219,14 +303,15 @@ class CLATAdmissionCandidate(Document):
 			still = [
 				d.document_type
 				for d in self.documents
-				if d.correction_requested and (not d.file or d.verification_status == "Deficient")
+				if d.correction_requested
+				and (not d.file or d.verification_status == "Returned for Correction")
 			]
 			if still:
 				frappe.throw(_("Please upload a corrected copy of: {0}").format(", ".join(still)))
 			self.document_verification_status = "Pending"
 			# back in the verification queue: the office records the result again
 			self.status = "Interview Scheduled" if self.interview_date else "Form Submitted"
-			self.add_comment("Info", _("Candidate re-submitted documents after the deficiency mail."))
+			self.add_comment("Info", _("Candidate re-submitted documents after the correction mail."))
 		self.save_as_system()
 		self._send_receipt_mails(corrections, corrected)
 
@@ -274,26 +359,44 @@ class CLATAdmissionCandidate(Document):
 	def schedule_interview(
 		self,
 		interview_date,
-		interview_time,
+		interview_time=None,
 		meeting_link=None,
 		meeting_id=None,
 		meeting_passcode=None,
 		verifier=None,
 		send_mail=None,
+		interview_start_time=None,
+		interview_end_time=None,
 	):
+		"""Date + start and end time (or the older "HH:MM - HH:MM" text) and the meeting details
+		pasted from Zoom (the meeting is created in Zoom, never here). The interview mail with the
+		meeting details goes to the candidate."""
 		self._expect("schedule_interview")
-		if not interview_date or not interview_time:
-			frappe.throw(_("Interview date and time slot are required."))
+		if not interview_date:
+			frappe.throw(_("Interview date is required."))
+		start, end = interview_times(interview_start_time, interview_end_time, interview_time)
+		if getdate(interview_date) < getdate(today()):
+			frappe.throw(_("The interview date cannot be in the past."))
 		rescheduled = bool(self.interview_date)
 		self.interview_date = getdate(interview_date)
-		self.interview_time = interview_time
-		self.meeting_link = meeting_link
-		self.meeting_id = meeting_id
-		self.meeting_passcode = meeting_passcode
-		self.verifier = verifier
+		self.interview_start_time, self.interview_end_time = start, end
+		self.interview_time = time_slot_label(start, end)
+		self.meeting_link = clean_meeting_link(meeting_link)
+		self.meeting_id = (meeting_id or "").strip()[:140] or None
+		self.meeting_passcode = (meeting_passcode or "").strip()[:140] or None
+		# verifiers picked here replace the assignment; none picked = keep the assigned verifiers
+		from slcm.admission.clat.verifiers import current_verifiers, sync_todos
+
+		before = current_verifiers(self)
+		verifiers = parse_verifiers(verifier)
+		if verifiers:
+			check_verifier(self.programme_level, verifiers)
+			self.set("interview_verifiers", [{"user": v} for v in verifiers])
+			self.verifier = verifiers[0]
 		self.interview_status = "Rescheduled" if rescheduled else "Scheduled"
 		self.status = "Interview Scheduled"
 		self.save_as_system()
+		sync_todos(self, before)
 		mailer.maybe_send(self, "interview", send_mail)
 
 	def cancel_interview(self, reason=None):
@@ -303,13 +406,15 @@ class CLATAdmissionCandidate(Document):
 		when = f"{frappe.utils.format_date(self.interview_date)} {self.interview_time or ''}".strip()
 		for f in (
 			"interview_date",
+			"interview_start_time",
+			"interview_end_time",
 			"interview_time",
 			"meeting_link",
 			"meeting_id",
 			"meeting_passcode",
-			"verifier",
 		):
 			self.set(f, None)
+		# the assigned verifiers stay: assignment is separate from the slot
 		self.interview_status = ""
 		self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
 		self.save_as_system()
@@ -321,11 +426,17 @@ class CLATAdmissionCandidate(Document):
 		)
 
 	def record_verification(
-		self, result, remarks=None, deficiency_details=None, mark_documents_verified=1, send_mail=None
+		self,
+		result,
+		remarks=None,
+		deficiency_details=None,
+		mark_documents_verified=1,
+		send_mail=None,
+		correction_deadline=None,
 	):
 		self._expect("record_verification")
-		if result not in ("Verified", "Deficient", "Rejected"):
-			frappe.throw(_("Result must be Verified, Deficient or Rejected."))
+		if result not in ("Verified", "Returned for Correction", "Rejected"):
+			frappe.throw(_("Result must be Verified, Returned for Correction or Rejected."))
 		if remarks:
 			self.verification_remarks = remarks
 		self.interview_status = "Completed"
@@ -355,44 +466,58 @@ class CLATAdmissionCandidate(Document):
 			self.portal_open_for_corrections = 0
 			self.save_as_system()
 			mailer.maybe_send(self, "acceptance", send_mail)
-		elif result == "Deficient":
-			self.request_documents(deficiency_details, send_mail=send_mail, from_verification=True)
+		elif result == "Returned for Correction":
+			self.request_documents(
+				deficiency_details,
+				send_mail=send_mail,
+				from_verification=True,
+				correction_deadline=correction_deadline,
+			)
 		else:
 			self._close("Rejected", remarks or deficiency_details or _("Documents not in order"), send_mail)
 
 	def deficiency_suggestion(self) -> str:
-		"""Draft text for the deficiency mail: rows marked Deficient (with their remarks) and
+		"""Draft text for the correction mail: rows returned for correction (with their remarks) and
 		mandatory documents not uploaded yet."""
 		lines = []
 		for d in self.documents:
-			if d.verification_status == "Deficient":
+			if d.verification_status == "Returned for Correction":
 				lines.append(
 					f"- {d.document_type}: {(d.remarks or '').strip() or _('please upload a correct, clear copy')}"
 				)
 		for d in self.documents:
-			if d.is_mandatory and not d.file and d.verification_status != "Deficient":
+			if d.is_mandatory and not d.file and d.verification_status != "Returned for Correction":
 				lines.append(f"- {d.document_type}: {_('not uploaded yet')}")
 		return "\n".join(lines)
 
-	def request_documents(self, deficiency_details=None, send_mail=None, from_verification=False):
-		"""Ask the candidate for missing or deficient documents: the portal reopens for corrections
-		and the deficiency mail goes out."""
+	def request_documents(
+		self, deficiency_details=None, send_mail=None, from_verification=False, correction_deadline=None
+	):
+		"""Ask the candidate for missing documents or documents returned for correction: the portal reopens for corrections
+		and the correction mail goes out."""
 		self._expect("record_verification" if from_verification else "request_documents")
 		details = (deficiency_details or "").strip() or self.deficiency_suggestion()
 		if not details:
 			frappe.throw(
-				_("Describe what is missing or wrong, or mark the documents as Deficient with a remark.")
+				_(
+					"Describe what is missing or wrong, or mark the documents as Returned for Correction with a remark."
+				)
 			)
 		self.deficiency_details = details
+		# by when the corrected documents are due (in the mail and on the portal)
+		deadline = correction_deadline or self._round().verification_closes_on
+		if deadline and get_datetime(deadline) <= now_datetime():
+			frappe.throw(_("The correction deadline must be in the future."))
+		self.correction_deadline = get_datetime(deadline) if deadline else None
 		# the rows the candidate may re-upload in correction mode: sent back, or required and still missing
 		for d in self.documents:
 			d.correction_requested = int(
-				d.verification_status == "Deficient" or bool(d.is_mandatory and not d.file)
+				d.verification_status == "Returned for Correction" or bool(d.is_mandatory and not d.file)
 			)
-		self.document_verification_status = "Deficient"
+		self.document_verification_status = "Returned for Correction"
 		self.verified_by = frappe.session.user
 		self.verified_on = now_datetime()
-		self.status = "Documents Deficient"
+		self.status = "Returned for Correction"
 		self.portal_open_for_corrections = 1
 		self.save_as_system()
 		mailer.maybe_send(self, "deficiency", send_mail)
@@ -456,13 +581,42 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(_("Set the Reporting Day on round {0} first.").format(self.admission_round))
 		mailer.send_mail(self, "reporting")
 
-	def mark_reported(self, originals_verified, parent_accompanied, remarks=None):
+	def mark_reported(
+		self,
+		originals_verified,
+		parent_accompanied,
+		remarks=None,
+		documents=None,
+		parent_name=None,
+		parent_relation=None,
+	):
+		"""Reporting Day: the candidate came with a parent / guardian and the originals were seen.
+		documents = the document rows whose original was seen; every uploaded mandatory one must be."""
 		self._expect("mark_reported")
 		if not cint(originals_verified):
 			frappe.throw(_("Admission is confirmed only after the original documents are verified."))
+		if documents is not None:
+			seen = set(frappe.parse_json(documents) if isinstance(documents, str) else documents or [])
+			missing = [
+				d.document_type for d in self.documents if d.file and d.is_mandatory and d.name not in seen
+			]
+			if missing:
+				frappe.throw(
+					_("Tick the original of every mandatory document: {0}").format(", ".join(missing)),
+					title=_("Originals not verified"),
+				)
+			for d in self.documents:
+				d.original_verified = 1 if d.name in seen and d.file else 0
+		if cint(parent_accompanied) and not (parent_name or "").strip():
+			frappe.throw(_("Enter the name of the parent or guardian who came."))
+		if parent_relation and parent_relation not in ("Father", "Mother", "Guardian"):
+			frappe.throw(_("Relation must be Father, Mother or Guardian."))
 		self.reported_on = getdate(today())
 		self.originals_verified = 1
 		self.parent_accompanied = cint(parent_accompanied)
+		self.reporting_parent_name = (parent_name or "").strip()[:140] or None
+		self.reporting_parent_relation = parent_relation or None
+		self.reported_by = frappe.session.user
 		if remarks:
 			self.reporting_remarks = remarks
 		self.status = "Admission Confirmed"
@@ -519,11 +673,13 @@ class CLATAdmissionCandidate(Document):
 	def action_schedule_interview(
 		self,
 		interview_date: str,
-		interview_time: str,
+		interview_start_time: str | None = None,
+		interview_end_time: str | None = None,
+		interview_time: str | None = None,
 		meeting_link: str | None = None,
 		meeting_id: str | None = None,
 		meeting_passcode: str | None = None,
-		verifier: str | None = None,
+		verifier: str | list | None = None,
 		send_mail: int = 1,
 	):
 		self.check_permission("write")
@@ -535,6 +691,8 @@ class CLATAdmissionCandidate(Document):
 			meeting_passcode,
 			verifier,
 			send_mail=cint(send_mail),
+			interview_start_time=interview_start_time,
+			interview_end_time=interview_end_time,
 		)
 
 	@frappe.whitelist()
@@ -550,16 +708,29 @@ class CLATAdmissionCandidate(Document):
 		deficiency_details: str | None = None,
 		mark_documents_verified: int = 1,
 		send_mail: int = 1,
+		correction_deadline: str | None = None,
 	):
 		self.check_permission("write")
 		self.record_verification(
-			result, remarks, deficiency_details, mark_documents_verified, send_mail=cint(send_mail)
+			result,
+			remarks,
+			deficiency_details,
+			mark_documents_verified,
+			send_mail=cint(send_mail),
+			correction_deadline=correction_deadline,
 		)
 
 	@frappe.whitelist()
-	def action_request_documents(self, deficiency_details: str | None = None, send_mail: int = 1):
+	def action_request_documents(
+		self,
+		deficiency_details: str | None = None,
+		send_mail: int = 1,
+		correction_deadline: str | None = None,
+	):
 		self.check_permission("write")
-		self.request_documents(deficiency_details, send_mail=cint(send_mail))
+		self.request_documents(
+			deficiency_details, send_mail=cint(send_mail), correction_deadline=correction_deadline
+		)
 
 	@frappe.whitelist()
 	def action_deficiency_suggestion(self):
@@ -589,10 +760,18 @@ class CLATAdmissionCandidate(Document):
 
 	@frappe.whitelist()
 	def action_mark_reported(
-		self, originals_verified: int, parent_accompanied: int = 0, remarks: str | None = None
+		self,
+		originals_verified: int,
+		parent_accompanied: int = 0,
+		remarks: str | None = None,
+		documents: str | list | None = None,
+		parent_name: str | None = None,
+		parent_relation: str | None = None,
 	):
 		self.check_permission("write")
-		self.mark_reported(originals_verified, parent_accompanied, remarks)
+		self.mark_reported(
+			originals_verified, parent_accompanied, remarks, documents, parent_name, parent_relation
+		)
 
 	@frappe.whitelist()
 	def action_create_student(self):
@@ -626,13 +805,15 @@ class CLATAdmissionCandidate(Document):
 		subject, body = mailer.render_mail(self, mail_type)
 		return {"subject": subject, "body": body}
 
-	@frappe.whitelist()
-	def action_regenerate_link(self):
-		"""New portal link; the old one stops working (e.g. it was forwarded to someone else)."""
+	@frappe.whitelist(methods=["POST"])
+	def action_reset_portal_password(self):
+		"""Forget the candidate's portal password (every record of this admit card) and end their
+		sessions. At the next visit they use 'First time login' (Date of Birth) and set a new one."""
 		self.check_permission("write")
-		self.portal_token = secrets.token_urlsafe(32)
-		self.save_as_system()
-		return self.portal_link
+		from slcm.admission.clat.portal import clear_portal_password
+
+		clear_portal_password(self.admit_card_number)
+		return True
 
 
 # ---------------------------------------------------------------------- bulk actions
@@ -661,10 +842,14 @@ BULK_ACTIONS = {
 		p.get("meeting_passcode"),
 		p.get("verifier"),
 		send_mail=cint(p.get("send_mail", 1)),
+		interview_start_time=p.get("interview_start_time"),
+		interview_end_time=p.get("interview_end_time"),
 	),
 	"send_interview_mail": lambda d, p: mailer.send_mail(d, "interview"),
 	"request_documents": lambda d, p: d.request_documents(
-		p.get("deficiency_details"), send_mail=cint(p.get("send_mail", 1))
+		p.get("deficiency_details"),
+		send_mail=cint(p.get("send_mail", 1)),
+		correction_deadline=p.get("correction_deadline") or None,
 	),
 	"mark_confirmation_fee": _bulk_confirmation_fee,
 	"send_fee_link": lambda d, p: d.send_fee_link(),
@@ -676,6 +861,8 @@ BULK_ACTIONS = {
 BULK_PARAMS = {
 	"schedule_interview": (
 		"interview_date",
+		"interview_start_time",
+		"interview_end_time",
 		"interview_time",
 		"meeting_link",
 		"meeting_id",
@@ -683,7 +870,7 @@ BULK_PARAMS = {
 		"verifier",
 		"send_mail",
 	),
-	"request_documents": ("deficiency_details", "send_mail"),
+	"request_documents": ("deficiency_details", "send_mail", "correction_deadline"),
 	"mark_confirmation_fee": ("paid_on",),
 	"close": ("outcome", "reason", "send_mail"),
 	"resend_mail": ("mail_type",),
@@ -712,9 +899,13 @@ def bulk_action(names: list | str, action: str, params: dict | str | None = None
 	params = frappe.parse_json(params) if isinstance(params, str) else (params or {})
 	if not isinstance(params, dict):
 		frappe.throw(_("Invalid parameters"))
-	# only the parameters this action takes, as short strings
+	# only the parameters this action takes, as short strings (lists, e.g. verifiers, stay JSON)
 	params = {
-		k: (str(v)[:2000] if v is not None else None)
+		k: (
+			(frappe.as_json(v, indent=None) if isinstance(v, list) else str(v))[:2000]
+			if v is not None
+			else None
+		)
 		for k, v in params.items()
 		if k in BULK_PARAMS.get(action, ())
 	}

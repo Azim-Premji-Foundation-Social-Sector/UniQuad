@@ -53,11 +53,7 @@ def get_active_stages_sequence(admission_cycle):
 		"Cycle Closed",
 	]
 
-	active_optional = [
-		stage_name
-		for flag, stage_name in stage_flag_map.items()
-		if cycle.get(flag)
-	]
+	active_optional = [stage_name for flag, stage_name in stage_flag_map.items() if cycle.get(flag)]
 
 	# Build sequence using actual stages in cycle
 	result = []
@@ -78,7 +74,7 @@ def get_cycle_rule(admission_cycle, rule_type):
 
 	cycle = frappe.get_doc("Admission Cycle", admission_cycle)
 
-	for rule in (cycle.rules or []):
+	for rule in cycle.rules or []:
 		if rule.rule_type == rule_type and rule.is_active:
 			return rule.rule_value
 
@@ -106,7 +102,9 @@ def assert_stage_enabled_and_active(admission_cycle, stage_flag, stage_name):
 	current_stage = get_current_stage(admission_cycle)
 	if not current_stage or current_stage.stage_name != stage_name:
 		frappe.throw(
-			_("Admission Cycle '{0}' is not currently in the '{1}' stage.").format(admission_cycle, stage_name)
+			_("Admission Cycle '{0}' is not currently in the '{1}' stage.").format(
+				admission_cycle, stage_name
+			)
 		)
 
 
@@ -120,7 +118,7 @@ def validate_cycle_deadline(action, admission_cycle, throw=True):
 
 	cycle = frappe.get_doc("Admission Cycle", admission_cycle)
 	current_date = getdate(today())
-	
+
 	deadlines = {
 		"Application": ("start_date", "end_date", _("Application window")),
 		"Interview": ("interview_start_date", "interview_end_date", _("Interview window")),
@@ -150,8 +148,9 @@ def validate_cycle_deadline(action, admission_cycle, throw=True):
 	if not (getdate(start_date) <= current_date <= getdate(end_date)):
 		if throw:
 			frappe.throw(
-				_("The {0} for Admission Cycle '{1}' is currently closed. (Open from {2} to {3})")
-				.format(label, admission_cycle, start_date, end_date)
+				_("The {0} for Admission Cycle '{1}' is currently closed. (Open from {2} to {3})").format(
+					label, admission_cycle, start_date, end_date
+				)
 			)
 		return False
 

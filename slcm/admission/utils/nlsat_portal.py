@@ -115,7 +115,9 @@ def set_user_registration_url(user, portal_type=None):
 	req = getattr(frappe.local, "request", None)
 	url = (req.headers.get("Referer") if req else "") or ""
 	if not url.startswith(("http://", "https://")):
-		url = get_portal_url(PORTAL_BASES[normalize_portal_type(portal_type)], portal_type, use_request_host=True)
+		url = get_portal_url(
+			PORTAL_BASES[normalize_portal_type(portal_type)], portal_type, use_request_host=True
+		)
 	frappe.db.set_value(
 		"User", user, USER_REGISTRATION_URL_FIELD, url[:REGISTRATION_URL_MAX_LENGTH], update_modified=False
 	)
@@ -280,7 +282,7 @@ def enforce_portal_access(portal_type):
 	req = getattr(frappe.local, "request", None)
 	path = _request_path()
 	current_base = PORTAL_BASES[normalize_portal_type(portal_type)]
-	target = PORTAL_BASES[allowed] + (path[len(current_base):] if path.startswith(current_base) else "")
+	target = PORTAL_BASES[allowed] + (path[len(current_base) :] if path.startswith(current_base) else "")
 	query = req.query_string.decode() if req and req.query_string else ""
 	frappe.local.flags.redirect_location = target + ("?" + query if query else "")
 	raise frappe.Redirect

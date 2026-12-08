@@ -16,6 +16,9 @@ export default {
 	// (the page root and the overlay portal), and win over desk's own rules.
 	// Base/preflight rules are scoped by ./postcss-scope.js.
 	important: ".slcm-fui",
+	// hover: utilities only on devices that can hover: a tap on a phone no longer leaves a button
+	// or row "hovered" (mobile-native). Mouse and trackpad behaviour is unchanged.
+	future: { hoverOnlyWhenSupported: true },
 	// Desk (Bootstrap) has its own `.container`.
 	corePlugins: { container: false },
 	theme: {
@@ -53,6 +56,35 @@ export default {
 					"danger-soft": "var(--fp-danger-soft)",
 					info: "var(--fp-info)",
 					"info-soft": "var(--fp-info-soft)",
+				},
+				// Student Portal: the same idea, from Student Portal Settings (src/student_portal/utils/theme.js)
+				sp: {
+					accent: "var(--sp-accent)",
+					"accent-strong": "var(--sp-accent-strong)",
+					"accent-soft": "var(--sp-accent-soft)",
+					"accent-mid": "var(--sp-accent-mid)",
+					"on-accent": "var(--sp-on-accent)",
+					secondary: "var(--sp-secondary)",
+					bg: "var(--sp-bg)",
+					card: "var(--sp-card)",
+					border: "var(--sp-border)",
+					"nav-bg": "var(--sp-nav-bg)",
+					"nav-text": "var(--sp-nav-text)",
+					"nav-hover": "var(--sp-nav-hover)",
+					"sidebar-bg": "var(--sp-sidebar-bg)",
+					"menu-text": "var(--sp-menu-text)",
+					"menu-hover-bg": "var(--sp-menu-hover-bg)",
+					"menu-hover-text": "var(--sp-menu-hover-text)",
+					"menu-active-bg": "var(--sp-menu-active-bg)",
+					"menu-active-text": "var(--sp-menu-active-text)",
+					success: "var(--sp-success)",
+					"success-soft": "var(--sp-success-soft)",
+					warning: "var(--sp-warning)",
+					"warning-soft": "var(--sp-warning-soft)",
+					danger: "var(--sp-danger)",
+					"danger-soft": "var(--sp-danger-soft)",
+					info: "var(--sp-info)",
+					"info-soft": "var(--sp-info-soft)",
 				},
 				pp: {
 					accent: "var(--pp-accent)",

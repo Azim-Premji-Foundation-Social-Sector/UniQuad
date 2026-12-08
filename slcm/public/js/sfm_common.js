@@ -65,6 +65,11 @@ const SFM_STATUS_CLASS = {
 	Exhausted: "muted",
 	"Moved to Excess": "excess",
 	"Cancelled & Moved to Excess": "excess-cancelled",
+	// Data Import states (bulk upload history)
+	Error: "overdue",
+	"Partial Success": "partial",
+	"Timed Out": "overdue",
+	"In Progress": "pending",
 };
 
 // A cancelled due whose paid money went to excess is stored as Cancelled + moved_to_excess_amount.

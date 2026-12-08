@@ -20,6 +20,7 @@
   "category",
   "allotted_category",
   "horizontal_category",
+  "seat_reservation",
   "is_pwd",
   "is_karnataka_student",
   "consortium_section",
@@ -38,6 +39,8 @@
   "alternate_mobile",
   "portal_section",
   "portal_link",
+  "portal_password_set_on",
+  "portal_last_login",
   "portal_token",
   "cb_portal",
   "form_submitted_on",
@@ -84,11 +87,14 @@
   "class_xii_percentage",
   "llb_section",
   "llb_status",
+  "llb_degree",
   "llb_college",
+  "llb_university",
   "llb_city",
   "cb_llb",
   "llb_year",
   "llb_percentage",
+  "llb_certificate_type",
   "karnataka_section",
   "schooling",
   "karnataka_years_total",
@@ -106,8 +112,11 @@
   "checklist_html",
   "interview_section",
   "interview_date",
+  "interview_start_time",
+  "interview_end_time",
   "interview_time",
   "verifier",
+  "interview_verifiers",
   "interview_status",
   "cb_interview",
   "meeting_link",
@@ -117,6 +126,7 @@
   "document_verification_status",
   "verification_remarks",
   "deficiency_details",
+  "correction_deadline",
   "cb_verif",
   "escalated_to_faculty",
   "second_verification_done",
@@ -126,6 +136,7 @@
   "university_fee_section",
   "fee_category_group",
   "total_fee",
+  "housing_fee",
   "less_counselling_fee",
   "less_confirmation_fee",
   "net_fee_payable",
@@ -147,9 +158,12 @@
   "reported_on",
   "originals_verified",
   "parent_accompanied",
+  "reporting_parent_name",
+  "reporting_parent_relation",
   "cb_report",
   "accommodation_eligible",
   "reporting_remarks",
+  "reported_by",
   "xii_section",
   "class_xii_compliance",
   "class_xii_final_marksheet",
@@ -230,7 +244,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Allotted\nForm Sent\nForm Submitted\nInterview Scheduled\nDocuments Deficient\nProvisionally Accepted\nFee Pending\nFee Paid\nAdmission Confirmed\nEnrolled\nWithdrawn\nCancelled\nRejected",
+   "options": "Allotted\nForm Sent\nForm Submitted\nInterview Scheduled\nReturned for Correction\nProvisionally Accepted\nFee Pending\nFee Paid\nAdmission Confirmed\nEnrolled\nWithdrawn\nCancelled\nRejected",
    "read_only": 1,
    "reqd": 1
   },
@@ -273,10 +287,18 @@
    "options": "\nGeneral\nEWS\nOBC\nSC\nST\nKA-Students"
   },
   {
-   "description": "As in the Consortium list, e.g. W, PWD*, GC-KA*",
+   "description": "As in the Consortium list, e.g. W (Women), PWD*, GC-KA*, OBC-KA*, SC-KA (vertical-KA = Karnataka Student seat).",
    "fieldname": "horizontal_category",
    "fieldtype": "Data",
    "label": "Horizontal Category"
+  },
+  {
+   "fieldname": "seat_reservation",
+   "fieldtype": "Data",
+   "label": "Allotted Seat (Reservation)",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Worked out from the Allotted Category and the Horizontal Category: vertical (General / EWS / OBC / SC / ST) and horizontal (Karnataka Student / PwD / Women). The documents asked for follow this seat."
   },
   {
    "fieldname": "is_pwd",
@@ -379,11 +401,26 @@
    "label": "Candidate portal"
   },
   {
-   "description": "Personal link sent in the admission form mail. Anyone with this link can open the candidate's form, so share it only with the candidate.",
+   "description": "The candidate portal's login page. Candidates log in with their Admit Card Number and password (first time: Date of Birth, then they set a password).",
    "fieldname": "portal_link",
    "fieldtype": "Small Text",
    "label": "Portal Link",
    "read_only": 1
+  },
+  {
+   "fieldname": "portal_password_set_on",
+   "fieldtype": "Datetime",
+   "label": "Portal Password Set On",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Empty = the candidate has not set a portal password yet (or the office reset it)."
+  },
+  {
+   "fieldname": "portal_last_login",
+   "fieldtype": "Datetime",
+   "label": "Portal Last Login",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "portal_token",
@@ -408,7 +445,7 @@
    "read_only": 1
   },
   {
-   "description": "Lets the candidate re-upload documents after the form deadline (set by a deficiency mail).",
+   "description": "Lets the candidate re-upload documents after the form deadline (set by a correction mail).",
    "fieldname": "portal_open_for_corrections",
    "fieldtype": "Check",
    "label": "Open for corrections",
@@ -484,8 +521,9 @@
   {
    "fieldname": "hostel_required",
    "fieldtype": "Select",
-   "label": "Hostel accommodation required?",
-   "options": "\nYes\nNo"
+   "label": "Do you want to opt for University allotted Accommodation?",
+   "options": "\nYes\nNo",
+   "description": "The Housing Fee is charged only if the candidate opts in and is eligible (not for Bengaluru residents)."
   },
   {
    "fieldname": "family_section",
@@ -589,7 +627,8 @@
    "fieldname": "class_xii_status",
    "fieldtype": "Select",
    "label": "Class XII",
-   "options": "\nPassed\nAppearing (Declaration)"
+   "options": "\nPassed\nAppearing (Declaration)",
+   "default": "Passed"
   },
   {
    "fieldname": "class_xii_school",
@@ -625,13 +664,26 @@
   {
    "fieldname": "llb_status",
    "fieldtype": "Select",
-   "label": "LLB",
-   "options": "\nCompleted\nAwaiting Result (Undertaking)"
+   "label": "LLB Status",
+   "options": "\nCompleted\nAwaiting Result (Undertaking)",
+   "default": "Completed",
+   "description": "LLM candidates must have completed a law undergraduate degree."
+  },
+  {
+   "fieldname": "llb_degree",
+   "fieldtype": "Select",
+   "label": "Law Degree",
+   "options": "\nLL.B. (3-year)\nIntegrated LL.B. (5-year, e.g. B.A., LL.B.)"
   },
   {
    "fieldname": "llb_college",
    "fieldtype": "Data",
-   "label": "LLB College / University"
+   "label": "LLB College"
+  },
+  {
+   "fieldname": "llb_university",
+   "fieldtype": "Data",
+   "label": "LLB University"
   },
   {
    "fieldname": "llb_city",
@@ -650,7 +702,14 @@
   {
    "fieldname": "llb_percentage",
    "fieldtype": "Float",
-   "label": "LLB %"
+   "label": "LLB % / CGPA"
+  },
+  {
+   "fieldname": "llb_certificate_type",
+   "fieldtype": "Select",
+   "label": "Degree Certificate Uploaded",
+   "options": "\nDegree Certificate\nProvisional Degree Certificate",
+   "description": "Decides the mandatory upload: the LLB Degree Certificate, or the Provisional Degree Certificate when the degree certificate is not issued yet."
   },
   {
    "depends_on": "is_karnataka_student",
@@ -742,15 +801,36 @@
    "label": "Interview Date"
   },
   {
+   "fieldname": "interview_start_time",
+   "fieldtype": "Time",
+   "label": "Start Time"
+  },
+  {
+   "fieldname": "interview_end_time",
+   "fieldtype": "Time",
+   "label": "End Time"
+  },
+  {
    "fieldname": "interview_time",
    "fieldtype": "Data",
-   "label": "Time Slot"
+   "label": "Time Slot",
+   "read_only": 1,
+   "description": "Filled from the start and end time."
   },
   {
    "fieldname": "verifier",
    "fieldtype": "Link",
-   "label": "Verifier",
-   "options": "User"
+   "label": "Lead Verifier",
+   "options": "User",
+   "read_only": 1,
+   "description": "The first of the Interview Verifiers."
+  },
+  {
+   "fieldname": "interview_verifiers",
+   "fieldtype": "Table MultiSelect",
+   "label": "Interview Verifiers",
+   "options": "CLAT Verifier",
+   "description": "Everyone taking this interview (from the programme's verifier team). Verifier above is the first of them."
   },
   {
    "fieldname": "interview_status",
@@ -765,7 +845,8 @@
   {
    "fieldname": "meeting_link",
    "fieldtype": "Small Text",
-   "label": "Teams Meeting Link"
+   "label": "Meeting Link (paste from Zoom)",
+   "description": "Create the meeting in Zoom, then paste its link here (https://…). Uniquad does not create meetings."
   },
   {
    "fieldname": "meeting_id",
@@ -788,7 +869,7 @@
    "fieldtype": "Select",
    "in_standard_filter": 1,
    "label": "Verification Status",
-   "options": "Pending\nVerified\nDeficient\nRejected",
+   "options": "Pending\nVerified\nReturned for Correction\nRejected",
    "read_only": 1
   },
   {
@@ -797,10 +878,17 @@
    "label": "Verifier Remarks"
   },
   {
-   "description": "What is missing or wrong. Goes into the deficiency mail.",
+   "description": "What is missing or wrong. Goes into the correction mail.",
    "fieldname": "deficiency_details",
    "fieldtype": "Small Text",
-   "label": "Deficiency (sent to the candidate)"
+   "label": "Correction needed (sent to the candidate)"
+  },
+  {
+   "fieldname": "correction_deadline",
+   "fieldtype": "Datetime",
+   "label": "Correction Deadline",
+   "read_only": 1,
+   "description": "Set by Return for Correction (default: the round's online verification closing time). Goes in the mail and on the portal."
   },
   {
    "fieldname": "cb_verif",
@@ -852,6 +940,15 @@
    "label": "Total Fee",
    "options": "INR",
    "read_only": 1
+  },
+  {
+   "fieldname": "housing_fee",
+   "fieldtype": "Currency",
+   "label": "Housing Fee (included in Total)",
+   "options": "INR",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The round's Housing Fee when the candidate opted for University accommodation and is eligible; otherwise 0 and it is left out of the Total Fee."
   },
   {
    "fieldname": "less_counselling_fee",
@@ -968,7 +1065,8 @@
    "fieldname": "reported_on",
    "fieldtype": "Date",
    "label": "Reported On",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Filled by On-campus Reporting (the candidate's Admission → Reporting Day)."
   },
   {
    "fieldname": "originals_verified",
@@ -980,6 +1078,19 @@
    "fieldname": "parent_accompanied",
    "fieldtype": "Check",
    "label": "At least one parent accompanied",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reporting_parent_name",
+   "fieldtype": "Data",
+   "label": "Parent / Guardian Present",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reporting_parent_relation",
+   "fieldtype": "Select",
+   "label": "Relation",
+   "options": "\nFather\nMother\nGuardian",
    "read_only": 1
   },
   {
@@ -997,6 +1108,13 @@
    "fieldname": "reporting_remarks",
    "fieldtype": "Small Text",
    "label": "Reporting Remarks"
+  },
+  {
+   "fieldname": "reported_by",
+   "fieldtype": "Link",
+   "label": "Reporting Recorded By",
+   "options": "User",
+   "read_only": 1
   },
   {
    "depends_on": "eval:doc.class_xii_status=='Appearing (Declaration)'",
@@ -1082,7 +1200,7 @@
   {
    "fieldname": "deficiency_mail_sent_on",
    "fieldtype": "Datetime",
-   "label": "Deficiency mail",
+   "label": "Correction mail",
    "no_copy": 1,
    "read_only": 1
   },
@@ -1159,7 +1277,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-07 11:00:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

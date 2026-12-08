@@ -12,8 +12,11 @@ class Campus(Document):
 			enable_multi_campus = frappe.db.get_single_value("Institution Settings", "enable_multi_campus")
 			if not enable_multi_campus:
 				if frappe.db.count("Campus") > 0:
-					frappe.throw(_("Please first enable the 'Enable Multi Campus' in Institution Settings to create multiple campus records."))
-
+					frappe.throw(
+						_(
+							"Please first enable the 'Enable Multi Campus' in Institution Settings to create multiple campus records."
+						)
+					)
 
 	# def validate(self):
 	# 	self.validate_intake_capacity()

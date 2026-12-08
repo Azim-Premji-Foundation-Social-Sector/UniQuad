@@ -23,11 +23,7 @@ def execute(filters: dict | None = None):
 		}
 	]
 
-	message = (
-		_("Scheduled applicant counts by centre.")
-		if data
-		else _("No scheduled entrance tests found.")
-	)
+	message = _("Scheduled applicant counts by centre.") if data else _("No scheduled entrance tests found.")
 
 	return columns, data, message, None, summary
 

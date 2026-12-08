@@ -5,6 +5,7 @@ import frappe
 import unittest
 from frappe.utils import flt, nowdate, add_days, getdate
 
+
 class TestApplicantFeeAssignment(unittest.TestCase):
 	def setUp(self):
 		# Create test Applicant if not exists
@@ -20,7 +21,7 @@ class TestApplicantFeeAssignment(unittest.TestCase):
 			applicant.admission_cycle = "test"
 			applicant.program = "BCA"
 			applicant.insert(ignore_permissions=True, ignore_mandatory=True)
-		
+
 		# Create test Fee Component
 		if not frappe.db.exists("Fee Component", "Tuition Fee"):
 			comp = frappe.new_doc("Fee Component")
@@ -34,14 +35,12 @@ class TestApplicantFeeAssignment(unittest.TestCase):
 	def test_fee_calculation(self):
 		doc = frappe.new_doc("Applicant Fee Assignment")
 		doc.applicant = "TEST-APP-001"
-		doc.append("fee_components", {
-			"fee_component": "Tuition Fee",
-			"amount": 1000,
-			"is_taxable": 1,
-			"tax_rate": 10
-		})
+		doc.append(
+			"fee_components",
+			{"fee_component": "Tuition Fee", "amount": 1000, "is_taxable": 1, "tax_rate": 10},
+		)
 		doc.validate()
-		
+
 		self.assertEqual(doc.fee_components[0].tax_amount, 100)
 		self.assertEqual(doc.fee_components[0].total_amount, 1100)
 		self.assertEqual(doc.total_amount, 1100)
@@ -49,13 +48,10 @@ class TestApplicantFeeAssignment(unittest.TestCase):
 	def test_status_transitions(self):
 		doc = frappe.new_doc("Applicant Fee Assignment")
 		doc.applicant = "TEST-APP-001"
-		doc.append("fee_components", {
-			"fee_component": "Tuition Fee",
-			"amount": 1000
-		})
+		doc.append("fee_components", {"fee_component": "Tuition Fee", "amount": 1000})
 		doc.insert(ignore_permissions=True, ignore_links=True)
 		self.assertEqual(doc.status, "Draft")
-		
+
 		doc.submit()
 		self.assertEqual(doc.status, "Assigned")
 
@@ -67,7 +63,7 @@ class TestApplicantFeeAssignment(unittest.TestCase):
 
 	def test_applicant_to_student_mapping(self):
 		from slcm.admission.doctype.applicant_fee_assignment.applicant_fee_assignment import create_invoice
-		
+
 		# 1. Create Applicant with documents
 		applicant = frappe.new_doc("Applicant")
 		applicant.candidate_name = "Mapping Test Student"
@@ -78,16 +74,16 @@ class TestApplicantFeeAssignment(unittest.TestCase):
 		applicant.academic_year = "2026-27"
 		applicant.admission_cycle = "test"
 		applicant.program = "BCA"
-		
+
 		# Document fields
 		applicant.candidate_photo = "/files/test_photo.jpg"
 		applicant.id_proof = "/files/test_id.pdf"
 		applicant.class_x_marksheet = "/files/test_x.pdf"
 		applicant.class_xii_marksheet = "/files/test_xii.pdf"
 		applicant.whether_scstobc_ncl = "EWS"
-		
+
 		applicant.insert(ignore_permissions=True, ignore_mandatory=True)
-		
+
 		# 2. Create a real Offer Letter
 		offer = frappe.new_doc("Offer Letter")
 		offer.applicant = applicant.name
@@ -110,7 +106,7 @@ class TestApplicantFeeAssignment(unittest.TestCase):
 			ch.start_date = add_days(nowdate(), -120)
 			ch.end_date = add_days(nowdate(), 400)
 			ch.insert(ignore_permissions=True, ignore_mandatory=True, ignore_links=True)
-		
+
 		# 3. Create AFA and mark Paid
 		afa = frappe.new_doc("Applicant Fee Assignment")
 		afa.applicant = applicant.name
@@ -119,31 +115,30 @@ class TestApplicantFeeAssignment(unittest.TestCase):
 		afa.academic_year = "2026-27"
 		afa.admission_cycle = "test"
 		afa.program = "BCA"
-		afa.append("fee_components", {
-			"fee_component": "Tuition Fee",
-			"amount": 1000
-		})
+		afa.append("fee_components", {"fee_component": "Tuition Fee", "amount": 1000})
 		afa.insert(ignore_permissions=True, ignore_links=True)
 		afa.submit()
 		afa.db_set("status", "Paid")
-		
+
 		# 4. Create Invoice & Convert
 		invoice_name = create_invoice(afa.name)
 		inv = frappe.get_doc("Fee Invoice", invoice_name)
 		self.assertTrue(inv.enrollment, "Student Enrollment must be linked on Fee Invoice when Cohort exists")
-		
+
 		# 5. Verify Student Master mapping
 		student_name = frappe.db.get_value("Student Master", {"application_number": applicant.name}, "name")
 		self.assertTrue(student_name)
-		
+
 		student = frappe.get_doc("Student Master", student_name)
 		self.assertTrue(student.passport_size_photo.endswith("/files/test_photo.jpg"))
 		self.assertTrue(student.aadhaar_card.endswith("/files/test_id.pdf"))
 		self.assertTrue(student.std_x_marksheet.endswith("/files/test_x.pdf"))
 		self.assertTrue(student.class_xii_marksheet.endswith("/files/test_xii.pdf"))
-		self.assertTrue(student.offer_letter.endswith("/files/test_offer.pdf")) # Verify Offer Letter PDF mapping
-		
-		self.assertEqual(student.academic_year, "2026-27") # Verify Academic Year mapping
+		self.assertTrue(
+			student.offer_letter.endswith("/files/test_offer.pdf")
+		)  # Verify Offer Letter PDF mapping
+
+		self.assertEqual(student.academic_year, "2026-27")  # Verify Academic Year mapping
 		self.assertEqual(student.quota, "EWS")
 		self.assertEqual(student.email, "mapping@test.com")
 		self.assertEqual(student.personal_email, "mapping@test.com")

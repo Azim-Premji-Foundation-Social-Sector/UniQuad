@@ -1,0 +1,341 @@
+/* frappe-ui's typeface (by path: the package's `exports` only publish ./style.css) */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Theme ───────────────────────────────────────────────────────────────────
+   utils/theme.js puts the Student Portal Settings values on <body> as --sp-*-base / *-light.
+   These rules turn them into the variables the app uses (tailwind `sp-*` colours), and lift
+   them for dark mode so the admin's colours stay readable on dark surfaces.
+   <body> is the .slcm-fui scope root, so selectors name `.slcm-fui.sp-app`. */
+.slcm-fui.sp-app {
+	--sp-accent: var(--sp-primary-base);
+	--sp-accent-strong: color-mix(in srgb, var(--sp-primary-base) 82%, black);
+	--sp-on-accent: #ffffff; /* text on accent / status fills; dark mode lifts those, so it turns dark */
+	--sp-secondary: var(--sp-secondary-base);
+	--sp-bg: var(--sp-bg-light);
+	--sp-card: var(--sp-card-light);
+	--sp-nav-bg: var(--sp-nav-bg-light);
+	--sp-nav-text: var(--sp-nav-text-light);
+	--sp-nav-hover: color-mix(in srgb, var(--sp-nav-text-light) 10%, transparent);
+	--sp-sidebar-bg: var(--sp-sidebar-bg-light);
+	--sp-menu-text: var(--sp-menu-text-light);
+	--sp-menu-hover-bg: var(--sp-menu-hover-bg-light);
+	--sp-menu-hover-text: var(--sp-menu-hover-text-light);
+	--sp-menu-active-bg: var(--sp-primary-base);
+	--sp-menu-active-text: var(--sp-menu-active-text-light);
+	--sp-border: #e2e8f0;
+	--sp-success: var(--sp-success-base);
+	--sp-warning: var(--sp-warning-base);
+	--sp-danger: var(--sp-danger-base);
+	--sp-info: var(--sp-info-base);
+	--sp-grade-excellent: var(--sp-grade-excellent-base);
+	--sp-grade-good: var(--sp-grade-good-base);
+	--sp-grade-average: var(--sp-grade-average-base);
+	--sp-grade-fail: var(--sp-grade-fail-base);
+	--sp-grade-default: var(--sp-grade-default-base);
+	--sp-pad: 20px;
+	--sp-gap: 20px;
+	--sp-main-pad: 28px;
+
+	/* Soft tints for chips, active rows and highlights */
+	--sp-accent-soft: color-mix(in srgb, var(--sp-accent) 8%, transparent);
+	--sp-accent-mid: color-mix(in srgb, var(--sp-accent) 18%, transparent);
+	--sp-success-soft: color-mix(in srgb, var(--sp-success) 12%, transparent);
+	--sp-warning-soft: color-mix(in srgb, var(--sp-warning) 14%, transparent);
+	--sp-danger-soft: color-mix(in srgb, var(--sp-danger) 10%, transparent);
+	--sp-info-soft: color-mix(in srgb, var(--sp-info) 12%, transparent);
+
+	background: var(--sp-bg);
+	color: var(--ink-gray-8);
+	font-family: var(--sp-font);
+	-webkit-font-smoothing: antialiased;
+}
+
+[data-theme="dark"] .slcm-fui.sp-app {
+	--sp-accent: color-mix(in srgb, var(--sp-primary-base) 55%, white);
+	--sp-accent-strong: color-mix(in srgb, var(--sp-primary-base) 70%, white);
+	--sp-on-accent: #111111;
+	--sp-secondary: color-mix(in srgb, var(--sp-secondary-base) 70%, white);
+	--sp-bg: var(--surface-base);
+	--sp-card: var(--surface-elevation-1);
+	--sp-nav-bg: var(--surface-base);
+	--sp-nav-text: var(--sp-accent);
+	--sp-nav-hover: var(--surface-gray-2);
+	--sp-sidebar-bg: var(--surface-base);
+	--sp-menu-text: var(--ink-gray-7);
+	--sp-menu-hover-bg: var(--surface-gray-2);
+	--sp-menu-hover-text: var(--ink-gray-9);
+	--sp-menu-active-bg: var(--sp-accent);
+	--sp-menu-active-text: #111111;
+	--sp-border: var(--outline-gray-2);
+	--sp-success: color-mix(in srgb, var(--sp-success-base) 55%, white);
+	--sp-warning: color-mix(in srgb, var(--sp-warning-base) 60%, white);
+	--sp-danger: color-mix(in srgb, var(--sp-danger-base) 50%, white);
+	--sp-info: color-mix(in srgb, var(--sp-info-base) 55%, white);
+	--sp-grade-excellent: color-mix(in srgb, var(--sp-grade-excellent-base) 55%, white);
+	--sp-grade-good: color-mix(in srgb, var(--sp-grade-good-base) 55%, white);
+	--sp-grade-average: color-mix(in srgb, var(--sp-grade-average-base) 60%, white);
+	--sp-grade-fail: color-mix(in srgb, var(--sp-grade-fail-base) 55%, white);
+	--sp-grade-default: var(--ink-gray-9);
+	/* frappe-ui's dark gray-1 equals the card colour, so inset boxes vanished inside cards */
+	--surface-gray-1: var(--surface-gray-2);
+	color-scheme: dark;
+}
+
+/* Layout Density: Compact */
+.slcm-fui.sp-app.sp-compact {
+	--sp-pad: 14px;
+	--sp-gap: 14px;
+	--sp-main-pad: 18px;
+}
+
+@media (max-width: 767px) {
+	.slcm-fui.sp-app {
+		--sp-main-pad: 14px;
+		--sp-pad: 16px;
+		--sp-gap: 14px;
+	}
+}
+
+@layer components {
+/* ── Shell ──────────────────────────────────────────────────────────────────
+   Class names match the old portal (sp-nav, sp-sidebar, sp-main, sp-card, sp-card-header,
+   sp-stat-card, sp-nav-item…), so a site's Custom CSS written for it keeps applying. */
+.slcm-fui .sp-nav {
+	height: var(--sp-nav-h);
+	background: var(--sp-nav-bg);
+	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.1);
+}
+[data-theme="dark"] .slcm-fui .sp-nav {
+	box-shadow: none;
+	border-bottom: 1px solid var(--sp-border);
+}
+.slcm-fui .sp-sidebar {
+	top: var(--sp-nav-h);
+	width: var(--sp-sidebar-w);
+	background: var(--sp-sidebar-bg);
+	border-right: 1px solid var(--sp-sidebar-border, var(--sp-border));
+	left: 0;
+}
+.slcm-fui .sp-body {
+	padding-top: var(--sp-nav-h);
+}
+@media (min-width: 768px) {
+	/* Icons-only sidebar is a desktop preference: the phone drawer always opens full width */
+	.slcm-fui .sp-sidebar.sp-mini {
+		width: 68px;
+	}
+	.slcm-fui .sp-main {
+		margin-left: var(--sp-sidebar-w);
+	}
+	.slcm-fui .sp-main.sp-main-mini {
+		margin-left: 68px;
+	}
+	/* Sidebar Position: Right */
+	.slcm-fui.sp-right-sidebar .sp-sidebar {
+		left: auto;
+		right: 0;
+		border-right: none;
+		border-left: 1px solid var(--sp-sidebar-border, var(--sp-border));
+	}
+	.slcm-fui.sp-right-sidebar .sp-main,
+	.slcm-fui.sp-right-sidebar .sp-main.sp-main-mini {
+		margin-left: 0;
+		margin-right: var(--sp-sidebar-w);
+	}
+	.slcm-fui.sp-right-sidebar .sp-main.sp-main-mini {
+		margin-right: 68px;
+	}
+}
+.slcm-fui .sp-main-inner {
+	padding: var(--sp-main-pad);
+	zoom: var(--sp-zoom, 1);
+}
+.slcm-fui .sp-zoom {
+	zoom: var(--sp-zoom, 1);
+}
+
+/* Menu items */
+.slcm-fui .sp-nav-item {
+	color: var(--sp-menu-text);
+}
+/* Hover only for a real pointer: a tap on a phone left the item "hovered" (mobile-native) */
+@media (hover: hover) and (pointer: fine) {
+	.slcm-fui .sp-nav-item:hover:not(.active) {
+		background: var(--sp-menu-hover-bg);
+		color: var(--sp-menu-hover-text);
+	}
+}
+.slcm-fui .sp-nav-item:active:not(.active) {
+	background: var(--sp-menu-hover-bg);
+}
+.slcm-fui .sp-nav-item.active {
+	background: var(--sp-menu-active-bg);
+	color: var(--sp-menu-active-text);
+	font-weight: 600;
+}
+/* Collapsed menu group that holds the current page: stronger label + a dot, so you still see where you are */
+.slcm-fui .sp-nav-group-header.has-current {
+	color: var(--sp-menu-hover-text);
+	font-weight: 600;
+}
+.slcm-fui.sp-compact .sp-nav-item {
+	padding-top: 6px;
+	padding-bottom: 6px;
+}
+
+/* Cards: Corner Style and Layout Density from the settings */
+.slcm-fui .sp-card {
+	background: var(--sp-card);
+	border: 1px solid var(--sp-border);
+	border-radius: var(--sp-radius);
+	box-shadow: 0 1px 4px rgba(16, 24, 40, 0.05);
+}
+.slcm-fui .sp-card-pad {
+	padding: var(--sp-pad);
+}
+.slcm-fui .sp-card-header {
+	padding: calc(var(--sp-pad) - 4px) var(--sp-pad);
+	border-bottom: 1px solid var(--sp-border);
+}
+.slcm-fui .sp-radius {
+	border-radius: var(--sp-radius);
+}
+.slcm-fui .sp-radius-sm {
+	border-radius: var(--sp-radius-sm);
+}
+.slcm-fui .sp-gap {
+	gap: var(--sp-gap);
+}
+.slcm-fui .sp-stack > * + * {
+	margin-top: var(--sp-gap);
+}
+
+/* Brand button: frappe-ui's solid button in the portal's Primary Colour */
+.slcm-fui .sp-btn-brand {
+	background-color: var(--sp-accent) !important;
+	color: var(--sp-on-accent) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+	.slcm-fui .sp-btn-brand:hover:not(:disabled) {
+		background-color: var(--sp-accent-strong) !important;
+	}
+}
+.slcm-fui .sp-btn-brand:active:not(:disabled) {
+	background-color: var(--sp-accent-strong) !important;
+}
+.slcm-fui .install-brand-button {
+	background-color: var(--install-brand) !important;
+	color: #fff !important;
+}
+
+/* Grade colours (Student Portal Settings > Grading Colours), by band */
+.slcm-fui .sp-grade-excellent { color: var(--sp-grade-excellent); background: color-mix(in srgb, var(--sp-grade-excellent) 12%, transparent); }
+.slcm-fui .sp-grade-good { color: var(--sp-grade-good); background: color-mix(in srgb, var(--sp-grade-good) 12%, transparent); }
+.slcm-fui .sp-grade-average { color: var(--sp-grade-average); background: color-mix(in srgb, var(--sp-grade-average) 14%, transparent); }
+.slcm-fui .sp-grade-fail { color: var(--sp-grade-fail); background: color-mix(in srgb, var(--sp-grade-fail) 12%, transparent); }
+.slcm-fui .sp-grade-default { color: var(--sp-grade-default); background: var(--surface-gray-2); }
+.slcm-fui .sp-grade-pending { color: var(--ink-gray-5); background: var(--surface-gray-2); }
+
+/* Bottom tab bar (phones) clears the iPhone home indicator */
+.slcm-fui .sp-tabbar {
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* viewport-fit=cover: keep the navbar and pages clear of a landscape notch */
+.slcm-fui .sp-nav {
+	padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+	padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+@media (max-width: 767px) {
+	.slcm-fui .sp-main-inner {
+		padding-left: max(var(--sp-main-pad), env(safe-area-inset-left, 0px));
+		padding-right: max(var(--sp-main-pad), env(safe-area-inset-right, 0px));
+	}
+}
+
+/* Wide tables scroll inside their own box, never the page */
+.slcm-fui .sp-scroll-x {
+	/* relative: absolutely positioned children (sr-only labels in cells) stay inside the scroller
+	   instead of widening the page */
+	position: relative;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.slcm-fui.sp-app *,
+	.slcm-fui .sp-fade {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+@keyframes sp-fade-up {
+	from { opacity: 0; transform: translateY(8px); }
+	to { opacity: 1; transform: none; }
+}
+.slcm-fui .sp-fade {
+	animation: sp-fade-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Portal notifications (src/shared/notifications) take the portal's accent colour */
+.slcm-fui.sp-app {
+	--nt-accent: var(--sp-accent);
+	--nt-accent-soft: var(--sp-accent-soft);
+	--nt-on-accent: var(--sp-on-accent);
+}
+
+/* ── Feels like an installed app on phones (mobile-native) ───────────────────── */
+html:has(body.sp-app) {
+	-webkit-tap-highlight-color: transparent; /* no grey flash on tap */
+	-webkit-text-size-adjust: 100%;
+	overscroll-behavior-y: none; /* pull-to-refresh can't fight the drawer and dialogs */
+}
+.slcm-fui.sp-app button,
+.slcm-fui.sp-app a,
+.slcm-fui.sp-app [role="button"] {
+	touch-action: manipulation; /* no 300 ms double-tap wait */
+}
+.slcm-fui.sp-app button,
+.slcm-fui.sp-app [role="button"],
+.slcm-fui .sp-nav-item,
+.slcm-fui .sp-tabbar a {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none; /* long-press doesn't select a label */
+}
+/* Phone menu drawer: its own scroll never drags the page behind it */
+.slcm-fui .sp-sidebar {
+	overscroll-behavior: contain;
+}
+/* Touch screens: frappe-ui's 28 px buttons and inputs grow to a 40 px tap target */
+@media (pointer: coarse) {
+	.slcm-fui.sp-app button.h-7,
+	.slcm-fui.sp-app a.h-7,
+	.slcm-fui.sp-app input.h-7,
+	.slcm-fui.sp-app select.h-7 {
+		min-height: 40px;
+	}
+	.slcm-fui.sp-app button.h-7.w-7 {
+		min-width: 40px;
+	}
+	/* Select triggers and segmented tab buttons (TabButtons) */
+	.slcm-fui.sp-app button[role="combobox"] {
+		min-height: 40px;
+	}
+	.slcm-fui.sp-app button.appearance-none.border-0.bg-transparent.p-0 {
+		min-height: 40px;
+		align-items: center;
+	}
+}
+/* iOS zooms into inputs under 16 px and never zooms back */
+@media (pointer: coarse) {
+	.slcm-fui.sp-app input,
+	.slcm-fui.sp-app select,
+	.slcm-fui.sp-app textarea {
+		font-size: 16px !important;
+	}
+}

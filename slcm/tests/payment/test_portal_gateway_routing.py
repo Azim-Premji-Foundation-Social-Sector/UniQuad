@@ -77,18 +77,21 @@ class GatewayTestCase(unittest.TestCase):
 		frappe.cache().delete_value(f"slcm_checkout_claim:{self.student}")
 
 	# ── fixtures ──
-	def make_user(self, email, first_name):
+	def make_user(self, email, first_name, role=None):
 		if not frappe.db.exists("User", email):
 			frappe.get_doc({
 				"doctype": "User", "email": email, "first_name": first_name,
 				"user_type": "Website User", "send_welcome_email": 0,
 			}).insert(ignore_permissions=True)
+		if role and role not in frappe.get_roles(email):
+			# Students get the Student Portal role on admission; the student payment APIs require it
+			frappe.get_doc("User", email).add_roles(role)
 		return email
 
 	def make_fixtures(self):
-		self.student_user = self.make_user("_gw_student@example.com", "GwStudent")
+		self.student_user = self.make_user("_gw_student@example.com", "GwStudent", "slcm_Student")
 		self.parent_user = self.make_user("_gw_parent@example.com", "GwParent")
-		self.other_user = self.make_user("_gw_other@example.com", "GwOther")
+		self.other_user = self.make_user("_gw_other@example.com", "GwOther", "slcm_Student")
 
 		sm = frappe.new_doc("Student Master")
 		sm.update({

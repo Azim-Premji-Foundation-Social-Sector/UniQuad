@@ -45,7 +45,8 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Required When",
-   "options": "Always\nClass XII Passed\nClass XII Appearing\nLLB Completed\nLLB Awaiting Result\nCategory SC/ST/OBC\nEWS\nPwD\nKarnataka Student"
+   "options": "Always\nClass XII Passed\nClass XII Appearing\nLLB Completed\nLLB Awaiting Result\nLLB Degree Certificate\nLLB Provisional Degree Certificate\nAllotted SC/ST/OBC\nAllotted SC/ST\nAllotted OBC\nAllotted EWS\nHorizontal: Karnataka Student\nHorizontal: PwD\nHorizontal: Women",
+   "description": "Allotted = the vertical category of the seat allotted by the Consortium (not the candidate's own category). Horizontal = Karnataka Student / PwD / Women reservation of that seat; a candidate can hold several (e.g. SC + Karnataka Student)."
   },
   {
    "columns": 1,
@@ -66,7 +67,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-05 12:00:00.000000",
+ "modified": "2026-12-07 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Document Requirement",
