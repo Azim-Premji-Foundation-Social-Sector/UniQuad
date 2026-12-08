@@ -1235,3 +1235,311 @@ class TestTimeTable(ProgrammeManagementTestCase):
 			"Time Table", filters={"parent_schedule": doc.name}, pluck="schedule_date"
 		)]
 		self.assertEqual(dates, [MONDAY + timedelta(weeks=2)])
+
+
+class TestCombinedClass(ProgrammeManagementTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.faculty2 = cls.make_faculty()
+		cls.e1 = cls.make_enrollment(section=cls.section_a)
+		cls.e2 = cls.make_enrollment(section=cls.section_b)
+		cls.c1 = cls.make_class(
+			enrollments=[cls.e1.name],
+			section=cls.section_a,
+			faculty=[{"faculty": cls.faculty}],
+		)
+		cls.c2 = cls.make_class(
+			enrollments=[cls.e2.name],
+			section=cls.section_b,
+			faculty=[{"faculty": cls.faculty2}],
+		)
+
+	def test_combine_class_info_preview_and_create(self):
+		from slcm.slcm.doctype.time_table.combined_class import (
+			create_combine_class,
+			get_combine_classes_info,
+			preview_combine_class,
+		)
+
+		info = get_combine_classes_info([self.c1.name, self.c2.name])
+		self.assertEqual([c["name"] for c in info["classes"]], [self.c1.name, self.c2.name])
+		self.assertEqual([str(f) for f in info["faculty"]], [str(self.faculty), str(self.faculty2)])
+		self.assertEqual({s["student"] for s in info["students"]}, {self.e1.student, self.e2.student})
+		self.assertTrue(info["has_overlap"])
+
+		preview = preview_combine_class({
+			"combined_classes": [self.c1.name, self.c2.name],
+			"faculty": [self.faculty2],
+			"schedule_date": str(MONDAY),
+			"from_time": "10:00:00",
+			"to_time": "11:00:00",
+			"venue": self.venue,
+			"repeat_frequency": "Weekly",
+			"repeats_till": str(MONDAY + timedelta(weeks=2)),
+		})
+		self.assertEqual(preview["errors"], [])
+		self.assertEqual(len(preview["dates"]), 3)
+
+		created = create_combine_class({
+			"combined_classes": [self.c1.name, self.c2.name],
+			"faculty": [self.faculty2],  # edited faculty for this session
+			"title": f"{self.p} Combined Lecture",
+			"schedule_date": str(MONDAY),
+			"from_time": "10:00:00",
+			"to_time": "11:00:00",
+			"venue": self.venue,
+			"repeat_frequency": "Weekly",
+			"repeats_till": str(MONDAY + timedelta(weeks=2)),
+		})
+		self.assertEqual(created["sessions"], 3)
+
+		root = frappe.get_doc("Time Table", created["name"])
+		self.assertEqual(root.based_on, "Combined Class")
+		self.assertIsNone(root.class_name)
+		self.assertEqual([r.class_name for r in root.combined_classes], [self.c1.name, self.c2.name])
+		self.assertEqual([str(r.faculty) for r in root.faculty], [str(self.faculty2)])
+		self.assertEqual(str(root.instructor), str(self.faculty2))
+
+		# Attendance Session created with combined roster and both classes
+		sess_name = frappe.db.get_value("Attendance Session", {"class_schedule": root.name}, "name")
+		self.assertTrue(sess_name)
+		sess = frappe.get_doc("Attendance Session", sess_name)
+		self.assertEqual(sess.based_on, "Combined Class")
+		self.assertEqual([r.class_name for r in sess.combined_classes], [self.c1.name, self.c2.name])
+		self.assertEqual(set(sess.get_enrolled_students()), {self.e1.student, self.e2.student})
+
+		# Schedule log written for both combined classes
+		for cname in (self.c1.name, self.c2.name):
+			self.assertTrue(frappe.db.exists("Class Schedule Log", {"class_name": cname, "time_table": root.name}))
+
+	def test_combined_class_attendance_and_portals(self):
+		from slcm.api.bulk_attendance import mark_attendance
+		from slcm.api.faculty_portal import _assert_session_owned_by_faculty, _cal_timetable
+		from slcm.api.student_portal import _student_calendar_timetable
+		from slcm.faculty_portal.attendance import build_attendance_page
+		from slcm.slcm.doctype.classes.class_time_table import get_class_schedule_events, get_session_details
+		from slcm.slcm.doctype.time_table.combined_class import create_combine_class, student_time_table_entries
+
+		past_day = date(2025, 1, 6)
+		# Use a date inside AY1 for Time Table validation, and mark via bulk_attendance with past check bypassed
+		created = create_combine_class({
+			"combined_classes": [self.c1.name, self.c2.name],
+			"faculty": [self.faculty, self.faculty2],
+			"title": f"{self.p} Combined Session",
+			"schedule_date": str(MONDAY),
+			"from_time": "14:00:00",
+			"to_time": "15:00:00",
+			"venue": self.venue2,
+			"repeat_frequency": "Never",
+		})
+		tt_name = created["name"]
+		sess_name = frappe.db.get_value("Attendance Session", {"class_schedule": tt_name}, "name")
+		sess = frappe.get_doc("Attendance Session", sess_name)
+
+		# Both faculty (lead and co-faculty) own the session and see it in Faculty Portal
+		_assert_session_owned_by_faculty(sess, self.faculty)
+		_assert_session_owned_by_faculty(sess, self.faculty2)
+
+		cal_items, _ = _cal_timetable(self.faculty2, MONDAY, MONDAY, MONDAY)
+		self.assertTrue(any(i["id"] == f"tt::{tt_name}" for i in cal_items))
+
+		att_page = build_attendance_page(self.faculty2)
+		self.assertTrue(any(s["name"] == sess_name and s["is_combined"] for s in att_page["sessions"]))
+
+		# Both students' Student Portal queries return the combined session
+		for stu in (self.e1.student, self.e2.student):
+			stu_cal = _student_calendar_timetable(stu, MONDAY, MONDAY)
+			self.assertTrue(any(i["id"] == f"tt::{tt_name}" for i in stu_cal), f"Missing from Student Portal calendar for {stu}")
+
+		for cname in (self.c1.name, self.c2.name):
+			entries = student_time_table_entries([cname], extra_filters=[["docstatus", "<", 2]])
+			self.assertTrue(any(e.name == tt_name for e in entries))
+			evts = get_class_schedule_events(cname, MONDAY, MONDAY)
+			self.assertTrue(any(e["id"] == tt_name for e in evts))
+
+		# Mark attendance (temporarily allow future date 2091 in mark_attendance)
+		with patch("slcm.api.bulk_attendance.get_datetime", side_effect=[past_day, MONDAY]):
+			res = mark_attendance(
+				students_present=[self.e1.student],
+				students_absent=[self.e2.student],
+				class_schedule=tt_name,
+				date=str(MONDAY),
+				based_on="Combined Class",
+			)
+		self.assertEqual(res["status"], "success")
+
+		# Each student's Student Attendance & Attendance Summary points to their own Class
+		self.assertEqual(
+			frappe.db.get_value("Student Attendance", {"attendance_session": sess_name, "student": self.e1.student}, "class_name"),
+			self.c1.name,
+		)
+		self.assertEqual(
+			frappe.db.get_value("Student Attendance", {"attendance_session": sess_name, "student": self.e2.student}, "class_name"),
+			self.c2.name,
+		)
+		self.assertEqual(
+			frappe.db.get_value("Attendance Summary", {"student": self.e1.student, "class_name": self.c1.name}, "attendance_percentage"),
+			100.0,
+		)
+		self.assertEqual(
+			frappe.db.get_value("Attendance Summary", {"student": self.e2.student, "class_name": self.c2.name}, "attendance_percentage"),
+			0.0,
+		)
+
+		details = get_session_details(tt_name)
+		self.assertEqual({s["student"] for s in details["attendance"]["students"]}, {self.e1.student, self.e2.student})
+
+	def test_faculty_portal_save_and_edit_cancel(self):
+		"""Faculty Portal get_session_students + save_attendance and Desk Edit/Cancel
+		must work cleanly on Combined Class sessions."""
+		from types import SimpleNamespace
+		from slcm.api.faculty_portal import get_session_students, save_attendance
+		from slcm.slcm.doctype.classes.class_time_table import cancel_class_session, update_class_time_table
+		from slcm.slcm.doctype.time_table.combined_class import create_combine_class
+
+		created = create_combine_class({
+			"combined_classes": [self.c1.name, self.c2.name],
+			"faculty": [self.faculty, self.faculty2],
+			"schedule_date": str(MONDAY),
+			"from_time": "16:00:00",
+			"to_time": "17:00:00",
+			"venue": self.venue2,
+			"repeat_frequency": "Never",
+			"title": "PMTEBD500 Combined Edit Test",
+		})
+		tt_name = created["name"]
+		sess_name = frappe.db.get_value("Attendance Session", {"class_schedule": tt_name}, "name")
+
+		# Edit title and end time via class_time_table.update_class_time_table
+		update_class_time_table(
+			tt_name,
+			{
+				"schedule_date": str(MONDAY),
+				"from_time": "16:00:00",
+				"to_time": "17:30:00",
+				"venue": self.venue2,
+				"title": "PMTEBD500 Combined Renamed",
+				"faculty": [self.faculty, self.faculty2],
+			},
+			"this",
+		)
+		self.assertEqual(frappe.db.get_value("Time Table", tt_name, "title"), "PMTEBD500 Combined Renamed")
+
+		# Faculty Portal roster + save_attendance
+		frappe.db.set_value("Attendance Session", sess_name, "session_status", "Conducted")
+		unlocked = SimpleNamespace(locked=False, reopened=False, past_lock=False, reopen_reason="")
+		with (
+			patch("slcm.api.faculty_portal.require_faculty", return_value=self.faculty2),
+			patch("slcm.api.faculty_portal._attendance_marking_enabled", return_value=True),
+			patch("slcm.api.faculty_portal._assert_session_held", return_value=None),
+			patch("slcm.api.faculty_portal.assert_session_editable", return_value=None),
+			patch("slcm.api.faculty_portal.compute_lock_state", return_value=unlocked),
+		):
+			roster_data = get_session_students(sess_name)
+			self.assertEqual({s["student"] for s in roster_data["students"]}, {self.e1.student, self.e2.student})
+
+			save_res = save_attendance(
+				sess_name,
+				[
+					{"student": self.e1.student, "status": "Absent"},
+					{"student": self.e2.student, "status": "Present"},
+				],
+			)
+		self.assertEqual(save_res["present"], 1)
+		self.assertEqual(save_res["absent"], 1)
+		self.assertEqual(
+			frappe.db.get_value("Student Attendance", {"attendance_session": sess_name, "student": self.e1.student}, "class_name"),
+			self.c1.name,
+		)
+		self.assertEqual(
+			frappe.db.get_value("Student Attendance", {"attendance_session": sess_name, "student": self.e2.student}, "class_name"),
+			self.c2.name,
+		)
+		self.assertEqual(
+			frappe.db.get_value("Attendance Summary", {"student": self.e1.student, "class_name": self.c1.name}, "attendance_percentage"),
+			0.0,
+		)
+		self.assertEqual(
+			frappe.db.get_value("Attendance Summary", {"student": self.e2.student, "class_name": self.c2.name}, "attendance_percentage"),
+			100.0,
+		)
+
+		# Separate session to verify cancel logs to both combined classes
+		created2 = create_combine_class({
+			"combined_classes": [self.c1.name, self.c2.name],
+			"faculty": [self.faculty],
+			"schedule_date": str(MONDAY),
+			"from_time": "18:00:00",
+			"to_time": "19:00:00",
+			"venue": self.venue2,
+			"repeat_frequency": "Never",
+			"title": "PMTEBD500 Combined Cancel Test",
+		})
+		tt2 = created2["name"]
+		sess2 = frappe.db.get_value("Attendance Session", {"class_schedule": tt2}, "name")
+		cancel_class_session(tt2, "Guest lecture rescheduled")
+		self.assertEqual(frappe.db.get_value("Time Table", tt2, "is_cancelled"), 1)
+		self.assertEqual(frappe.db.get_value("Attendance Session", sess2, "session_status"), "Cancelled")
+		for cname in (self.c1.name, self.c2.name):
+			self.assertTrue(
+				frappe.db.exists("Class Schedule Log", {"class_name": cname, "time_table": tt2, "action": "Cancelled"}),
+				f"Missing Class Schedule Log for {cname}",
+			)
+
+	def test_bulk_schedule_multifaculty_and_slot_venue(self):
+		"""Bulk Time Table accepts multi-select faculty per class and per-slot venues."""
+		from slcm.slcm.doctype.time_table.bulk_schedule import create_bulk_schedule, preview_bulk_schedule
+		from slcm.slcm.doctype.time_table.session_faculty import faculty_ids
+
+		args = {
+			"classes": [{"class_name": self.c1.name, "faculty": [self.faculty, self.faculty2]}],
+			"start_date": str(MONDAY),
+			"repeat": "Never",
+			"slots": [
+				{"day": None, "from_time": "08:00:00", "to_time": "09:00:00", "venue": self.venue},
+				{"day": None, "from_time": "10:00:00", "to_time": "11:00:00", "venue": self.venue2},
+			],
+		}
+		plan = preview_bulk_schedule(args)
+		self.assertEqual(plan["summary"]["create"], 2)
+		self.assertEqual({s["venue"] for s in plan["sessions"]}, {self.venue, self.venue2})
+
+		res = create_bulk_schedule(args)
+		self.assertEqual(res["created"], 2)
+
+		tts = frappe.get_all(
+			"Time Table",
+			filters={"class_name": self.c1.name, "schedule_date": str(MONDAY), "from_time": ["in", ["08:00:00", "10:00:00"]]},
+			fields=["name", "venue"],
+		)
+		self.assertEqual({t.venue for t in tts}, {self.venue, self.venue2})
+		for t in tts:
+			doc = frappe.get_doc("Time Table", t.name)
+			self.assertEqual(faculty_ids(doc.faculty), [str(self.faculty), str(self.faculty2)])
+
+	def test_bulk_schedule_venue_optional_single_class(self):
+		"""Bulk Time Table slots may skip the venue; a run takes exactly one class."""
+		from slcm.slcm.doctype.time_table.bulk_schedule import create_bulk_schedule
+
+		args = {
+			"classes": [{"class_name": self.c1.name}],
+			"start_date": str(MONDAY),
+			"repeat": "Never",
+			"slots": [
+				{"day": None, "from_time": "12:00:00", "to_time": "13:00:00"},
+				{"day": None, "from_time": "14:00:00", "to_time": "15:00:00", "venue": self.venue},
+			],
+		}
+		res = create_bulk_schedule(args)
+		self.assertEqual(res["created"], 2)
+		venues = frappe.get_all(
+			"Time Table",
+			filters={"class_name": self.c1.name, "schedule_date": str(MONDAY), "from_time": ["in", ["12:00:00", "14:00:00"]]},
+			pluck="venue",
+		)
+		self.assertCountEqual(venues, [None, self.venue])
+
+		args["classes"].append({"class_name": self.c2.name})
+		with self.assertRaises(frappe.ValidationError):
+			create_bulk_schedule(args)

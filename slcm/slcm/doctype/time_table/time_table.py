@@ -152,6 +152,9 @@ class TimeTable(Document):
                     self.academic_year = self.academic_year or cls.academic_year
                     self.academic_term = self.academic_term or cls.academic_term
             return
+        if self.based_on == "Combined Class":
+            self._set_combined_class_details()
+            return
         if self.based_on != "Class":
             return
         if not self.class_name:
@@ -173,12 +176,92 @@ class TimeTable(Document):
         if not self.title:
             self.title = " - ".join(filter(None, [cls.course_name, cls.section or cls.group_name]))
 
+    def _set_combined_class_details(self):
+        """Populate metadata and validate selected classes for a Combined Class entry."""
+        from slcm.slcm.doctype.time_table.combined_class import combined_class_ids, combined_session_label
+
+        classes = combined_class_ids(self.get("combined_classes"))
+        if len(classes) < 2:
+            frappe.throw(_("Select at least 2 Classes to combine."), title=_("Combined Classes Required"))
+
+        rows = frappe.get_all(
+            "Classes",
+            filters={"name": ["in", classes]},
+            fields=["name", "course", "course_name", "programme", "section", "group_name", "academic_year", "academic_term"],
+        )
+        by_name = {r.name: r for r in rows}
+        missing = [c for c in classes if c not in by_name]
+        if missing:
+            frappe.throw(_("Class {0} does not exist.").format(missing[0]))
+
+        ordered = [by_name[c] for c in classes]
+        self.set("combined_classes", [
+            {
+                "class_name": r.name,
+                "course": r.course,
+                "course_name": r.course_name,
+                "section": r.section,
+                "group_name": r.group_name,
+                "academic_term": r.academic_term,
+            }
+            for r in ordered
+        ])
+        self.class_name = None
+        self.section = None
+
+        def _common(field):
+            vals = {r.get(field) for r in ordered if r.get(field)}
+            return next(iter(vals)) if len(vals) == 1 else None
+
+        self.course = _common("course")
+        self.programme = _common("programme")
+        self.academic_year = _common("academic_year")
+        self.academic_term = _common("academic_term")
+        if not self.title:
+            self.title = combined_session_label(ordered)
+
     def validate_class_term_dates(self):
         """A class runs in its Academic Term: its sessions (and a repeating
         series) must fall within the term's dates."""
-        if self.based_on != "Class" or not (self.academic_term and self.schedule_date):
-            return
         from frappe.utils import formatdate, getdate
+
+        if not self.schedule_date:
+            return
+        if self.based_on == "Combined Class":
+            from slcm.slcm.doctype.time_table.combined_class import combined_class_ids
+
+            classes = combined_class_ids(self.get("combined_classes"))
+            cls_terms = frappe.get_all(
+                "Classes",
+                filters={"name": ["in", classes]},
+                fields=["name", "academic_term"],
+            ) if classes else []
+            term_ids = list({c.academic_term for c in cls_terms if c.academic_term})
+            terms = {
+                t.name: t
+                for t in frappe.get_all(
+                    "Academic Term",
+                    filters={"name": ["in", term_ids]},
+                    fields=["name", "term_start_date", "term_end_date"],
+                )
+            } if term_ids else {}
+            last = getdate(self.repeats_till) if self.repeat_frequency not in (None, "", "Never") and self.repeats_till else getdate(self.schedule_date)
+            for c in cls_terms:
+                term = terms.get(c.academic_term)
+                if not (term and term.term_start_date and term.term_end_date):
+                    continue
+                start, end = getdate(term.term_start_date), getdate(term.term_end_date)
+                if getdate(self.schedule_date) < start or last > end:
+                    frappe.throw(
+                        _("Class {0} runs in {1} ({2} to {3}): Schedule Date and Repeats Till must be within those dates.").format(
+                            c.name, c.academic_term, formatdate(start), formatdate(end)
+                        ),
+                        title=_("Outside the Academic Term"),
+                    )
+            return
+
+        if self.based_on != "Class" or not self.academic_term:
+            return
 
         term = frappe.db.get_value(
             "Academic Term", self.academic_term, ["term_start_date", "term_end_date"], as_dict=True
@@ -258,7 +341,10 @@ class TimeTable(Document):
     def log_edit(self):
         """One-off saves (the desk form, calendar drag) log what changed; bulk
         operations (quiet_bulk_operation) log one summary of their own."""
-        if frappe.flags.tt_bulk_stats is not None or not self.class_name:
+        from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
+        target_classes = session_class_names(self)
+        if frappe.flags.tt_bulk_stats is not None or not target_classes:
             return
         before = self.get_doc_before_save()
         if not before:
@@ -274,13 +360,16 @@ class TimeTable(Document):
         if changes:
             from slcm.slcm.doctype.class_schedule_log.class_schedule_log import add_log
 
-            add_log(self.class_name, "Edited", self.name, self.schedule_date, "; ".join(changes))
+            for cname in target_classes:
+                add_log(cname, "Edited", self.name, self.schedule_date, "; ".join(changes))
 
     def on_trash(self):
         from slcm.slcm.doctype.class_schedule_log.class_schedule_log import add_log
+        from slcm.slcm.doctype.time_table.combined_class import session_class_names
 
-        add_log(self.class_name, "Deleted", self.name, self.schedule_date,
-                f"{self.title or self.course or ''} {format_time_12h(self.from_time)} – {format_time_12h(self.to_time)}, {self.venue or ''}".strip())
+        details = f"{self.title or self.course or ''} {format_time_12h(self.from_time)} – {format_time_12h(self.to_time)}, {self.venue or ''}".strip()
+        for cname in session_class_names(self):
+            add_log(cname, "Deleted", self.name, self.schedule_date, details)
         self.delete_attendance_sessions()
 
     def delete_attendance_sessions(self):
@@ -431,7 +520,38 @@ class TimeTable(Document):
         # parallel sections of the same course meeting at the same time in
         # different venues/sections are a legitimate schedule, not a duplicate — the
         # venue itself is separately protected by check_venue_conflict().
-        if self.class_name:
+        if self.based_on == "Combined Class":
+            from slcm.slcm.doctype.time_table.combined_class import combined_class_ids, combined_time_table_names
+
+            classes = combined_class_ids(self.get("combined_classes"))
+            if classes:
+                base_filters = {
+                    "name": ["!=", self.name],
+                    "schedule_date": self.schedule_date,
+                    "venue": self.venue or ["is", "not set"],
+                    "docstatus": ["<", 2],
+                    "is_cancelled": 0,
+                }
+                direct = frappe.get_all(
+                    "Time Table",
+                    filters={**base_filters, "class_name": ["in", classes]},
+                    fields=["name", "from_time", "to_time", "course", "title"],
+                )
+                comb_names = [n for n in combined_time_table_names(classes) if n != self.name]
+                combined = frappe.get_all(
+                    "Time Table",
+                    filters={**base_filters, "name": ["in", comb_names]},
+                    fields=["name", "from_time", "to_time", "course", "title"],
+                ) if comb_names else []
+                for conflict in direct + combined:
+                    if self.times_overlap(self.from_time, self.to_time, conflict.from_time, conflict.to_time):
+                        frappe.throw(
+                            _("Already scheduled same time session ({0}) for a selected class ({1} - {2}).").format(
+                                conflict.title or conflict.course or conflict.name, conflict.from_time, conflict.to_time
+                            ),
+                            title=_("Duplicate Schedule"),
+                        )
+        elif self.class_name:
             filters = {
                 "name": ["!=", self.name],
                 "class_name": self.class_name,
@@ -526,12 +646,16 @@ class TimeTable(Document):
         # the occurrences it generates carry parent_schedule and are not.
         if not self.parent_schedule:
             from slcm.slcm.doctype.class_schedule_log.class_schedule_log import add_log
+            from slcm.slcm.doctype.time_table.combined_class import session_class_names
 
             count = 1 + frappe.db.count("Time Table", {"parent_schedule": self.name})
             repeat = self.repeat_frequency if self.repeat_frequency not in (None, "", "Never") else "Once"
-            add_log(self.class_name, "Created", self.name, self.schedule_date,
-                    f"{count} session(s), {repeat}, {format_time_12h(self.from_time)} – {format_time_12h(self.to_time)}, {self.venue or ''}"
-                    + (f", till {self.repeats_till}" if repeat != "Once" and self.repeats_till else ""))
+            details = (
+                f"{count} session(s), {repeat}, {format_time_12h(self.from_time)} – {format_time_12h(self.to_time)}, {self.venue or ''}"
+                + (f", till {self.repeats_till}" if repeat != "Once" and self.repeats_till else "")
+            )
+            for cname in session_class_names(self):
+                add_log(cname, "Created", self.name, self.schedule_date, details)
 
     def get_session_office_hours_group(self):
         """Office Hours Group (a Student Group) to carry onto the Attendance Session."""
@@ -566,6 +690,18 @@ class TimeTable(Document):
             # Office Hours entries carry their group's Class too (for the
             # attendance summary); their roster still comes from the group.
             "class_name": self.class_name,
+            "combined_classes": [
+                {
+                    "class_name": r.class_name,
+                    "course": r.course,
+                    "course_name": r.course_name,
+                    "section": r.section,
+                    "group_name": r.group_name,
+                    "academic_term": r.academic_term,
+                }
+                for r in (self.get("combined_classes") or [])
+                if r.class_name
+            ],
             "section": self.section,
             "course": self.course,
             "instructor": self.instructor,
@@ -646,6 +782,18 @@ class TimeTable(Document):
         session.office_hours_group = self.get_session_office_hours_group()
         session.class_name = self.class_name
         session.section = self.section
+        session.set("combined_classes", [
+            {
+                "class_name": r.class_name,
+                "course": r.course,
+                "course_name": r.course_name,
+                "section": r.section,
+                "group_name": r.group_name,
+                "academic_term": r.academic_term,
+            }
+            for r in (self.get("combined_classes") or [])
+            if r.class_name
+        ])
 
         # Save the session
         session.save(ignore_permissions=True)
@@ -1091,12 +1239,11 @@ def get_sessions_roster(time_table_names):
     if not time_table_names:
         return {"students": []}
 
-    rows = frappe.get_all(
-        "Time Table",
-        filters={"name": ["in", time_table_names]},
-        fields=["class_name"],
-    )
-    classes = {row.class_name for row in rows if row.class_name}
+    from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
+    classes = set()
+    for name in time_table_names:
+        classes.update(session_class_names(time_table=name))
 
     students = []
     for class_name in sorted(classes):

@@ -219,9 +219,15 @@ def calculate_sessions(class_name):
 				END
 			), 0) as total_hours
 		FROM `tabTime Table`
-		WHERE class_name = %s
+		WHERE (
+			class_name = %(cls)s
+			OR name IN (
+				SELECT parent FROM `tabTime Table Combined Class`
+				WHERE parenttype = 'Time Table' AND parentfield = 'combined_classes' AND class_name = %(cls)s
+			)
+		)
 		AND docstatus < 2
-	""", class_name, as_dict=True)
+	""", {"cls": class_name}, as_dict=True)
 	
 	# Get conducted sessions count from Attendance Session
 	# We still track conducted sessions for reference
@@ -230,10 +236,16 @@ def calculate_sessions(class_name):
 			COUNT(name) as conducted_sessions,
 			COALESCE(SUM(duration_hours), 0) as conducted_hours
 		FROM `tabAttendance Session`
-		WHERE class_name = %s
+		WHERE (
+			class_name = %(cls)s
+			OR name IN (
+				SELECT parent FROM `tabTime Table Combined Class`
+				WHERE parenttype = 'Attendance Session' AND parentfield = 'combined_classes' AND class_name = %(cls)s
+			)
+		)
 		AND session_type IN ('Lecture', 'Tutorial')
 		AND session_status = 'Conducted'
-	""", class_name, as_dict=True)
+	""", {"cls": class_name}, as_dict=True)
 	
 	result = {
 		'total_hours': 0,

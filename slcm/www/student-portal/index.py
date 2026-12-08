@@ -219,21 +219,30 @@ def get_context(context):
         context.todays_classes = []
         if enrolled_co_set:
             try:
-                todays_raw = frappe.get_all(
-                    "Time Table",
-                    filters=[
-                        ["class_name", "in", list(enrolled_co_set)],
-                        ["schedule_date", "=", today],
-                    ],
+                from slcm.slcm.doctype.time_table.combined_class import (
+                    combined_classes_by_parent,
+                    combined_session_label,
+                    student_time_table_entries,
+                )
+
+                todays_raw = student_time_table_entries(
+                    list(enrolled_co_set),
+                    extra_filters=[["schedule_date", "=", today], ["docstatus", "<", 2], ["is_cancelled", "=", 0]],
                     fields=[
-                        "name", "course", "class_name", "instructor",
+                        "name", "course", "class_name", "based_on", "instructor",
                         "from_time", "to_time", "venue", "title",
                     ],
                     order_by="from_time asc",
                     limit=6,
-                    ignore_permissions=True,
                 )
-                co_names = [row.class_name for row in todays_raw if row.class_name]
+                comb_today = combined_classes_by_parent(
+                    "Time Table", [r.name for r in todays_raw if r.get("based_on") == "Combined Class"]
+                )
+                co_names = [
+                    r.class_name or next((c.class_name for c in comb_today.get(r.name, []) if c.class_name in enrolled_co_set), "")
+                    for r in todays_raw
+                ]
+                co_names = [c for c in co_names if c]
                 co_info = {}
                 if co_names:
                     co_rows = frappe.get_all(
@@ -244,9 +253,13 @@ def get_context(context):
                     )
                     co_info = {row.name: row for row in co_rows}
                 for row in todays_raw:
-                    co = co_info.get(row.class_name, frappe._dict())
+                    eff_cls = row.class_name or next(
+                        (c.class_name for c in comb_today.get(row.name, []) if c.class_name in enrolled_co_set), ""
+                    )
+                    co = co_info.get(eff_cls, frappe._dict())
+                    comb_title = combined_session_label(comb_today.get(row.name)) if row.name in comb_today else ""
                     context.todays_classes.append({
-                        "course_name": co.get("course_name") or row.title or row.course or row.class_name or "Class",
+                        "course_name": co.get("course_name") or comb_title or row.title or row.course or eff_cls or "Class",
                         "faculty": co.get("faculty") or row.instructor or "",
                         "from_time": _fmt_time(row.from_time),
                         "to_time": _fmt_time(row.to_time),
@@ -258,26 +271,42 @@ def get_context(context):
         context.week_classes = []
         if enrolled_co_set:
             try:
-                week_raw = frappe.get_all(
-                    "Time Table",
-                    filters=[
-                        ["class_name", "in", list(enrolled_co_set)],
+                from slcm.slcm.doctype.time_table.combined_class import (
+                    combined_classes_by_parent,
+                    combined_session_label,
+                    student_time_table_entries,
+                )
+
+                week_raw = student_time_table_entries(
+                    list(enrolled_co_set),
+                    extra_filters=[
                         ["schedule_date", "between", [today, frappe.utils.add_days(today, 6)]],
+                        ["docstatus", "<", 2],
+                        ["is_cancelled", "=", 0],
                     ],
-                    fields=["course", "class_name", "schedule_date",
+                    fields=["name", "course", "class_name", "based_on", "schedule_date",
                             "from_time", "to_time", "venue", "title"],
                     order_by="schedule_date asc, from_time asc",
                     limit=8,
-                    ignore_permissions=True,
                 )
-                wk_cos = list({r.class_name for r in week_raw if r.class_name})
+                comb_week = combined_classes_by_parent(
+                    "Time Table", [r.name for r in week_raw if r.get("based_on") == "Combined Class"]
+                )
+                wk_cos = list({
+                    r.class_name or next((c.class_name for c in comb_week.get(r.name, []) if c.class_name in enrolled_co_set), "")
+                    for r in week_raw
+                } - {""})
                 wk_names = dict(frappe.get_all(
                     "Classes", filters={"name": ["in", wk_cos]},
                     fields=["name", "course_name"], as_list=True, ignore_permissions=True,
                 )) if wk_cos else {}
                 for r in week_raw:
+                    eff_cls = r.class_name or next(
+                        (c.class_name for c in comb_week.get(r.name, []) if c.class_name in enrolled_co_set), ""
+                    )
+                    comb_title = combined_session_label(comb_week.get(r.name)) if r.name in comb_week else ""
                     context.week_classes.append({
-                        "course_name": wk_names.get(r.class_name) or r.title or r.course or "Class",
+                        "course_name": wk_names.get(eff_cls) or comb_title or r.title or r.course or "Class",
                         "date": frappe.utils.formatdate(r.schedule_date, "EEE, dd MMM"),
                         "is_today": str(r.schedule_date) == str(today),
                         "from_time": _fmt_time(r.from_time),

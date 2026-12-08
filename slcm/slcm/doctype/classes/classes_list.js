@@ -1,37 +1,36 @@
 // Copyright (c) 2026, TFSS and contributors
 // For license information, please see license.txt
 
+frappe.provide("slcm.classes");
+
 frappe.listview_settings["Classes"] = {
 	onload(listview) {
-		if (frappe.model.can_get_report("Classes")) {
-			listview.page.add_inner_button(__("Student Changes Report"), () =>
-				frappe.set_route("query-report", "Class Student Changes"));
-		}
 		if (frappe.model.can_create("Time Table")) {
-			const $btn = listview.page
-				.add_inner_button(__("Bulk Time Table"), () =>
-					new BulkTimeTableDialog(listview.get_checked_items(true)).show())
-				.addClass("btt-dark-btn");
-			if ($btn && $btn.length && !$btn.find(".btt-btn-icon").length) {
-				$btn.prepend(`<svg class="btt-btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`);
-			}
+			listview.page.add_inner_button(
+				__("Combine Class"),
+				() => slcm.classes.open_combine_class(listview.get_checked_items(true), listview),
+				__("Action")
+			);
+			listview.page.add_inner_button(
+				__("Bulk Time Table"),
+				() => new BulkTimeTableDialog(listview.get_checked_items(true)).show(),
+				__("Action")
+			);
 			add_bulk_tt_style();
 		}
-	},
-	refresh(listview) {
-		const $btn = listview.page?.inner_toolbar?.find('button[data-label*="Bulk"]');
-		if ($btn && $btn.length) {
-			$btn.addClass("btt-dark-btn");
-			if (!$btn.find(".btt-btn-icon").length) {
-				$btn.prepend(`<svg class="btt-btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:-2px;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`);
-			}
+		if (frappe.model.can_get_report("Classes")) {
+			listview.page.add_inner_button(
+				__("Student Changes Report"),
+				() => frappe.set_route("query-report", "Class Student Changes"),
+				__("Action")
+			);
 		}
 	},
 };
 
 /* --------------------------------------------------------------------
-   Bulk Time Table: Modern scheduling tool to create recurring sessions
-   for one or more Classes with faculty, venues, conflict checks, and preview.
+   Bulk Time Table: creates recurring sessions for one Class, with one or
+   more time slots per day, an optional venue per slot, and a preview.
 -------------------------------------------------------------------- */
 const BTT_METHOD = "slcm.slcm.doctype.time_table.bulk_schedule";
 const BTT_DAYS = [
@@ -45,45 +44,33 @@ const BTT_DAYS = [
 ];
 const BTT_OFF_DAYS = ["Sunday"]; // Institutional default weekly off
 const BTT_DEFAULT_SLOT = { from_time: "09:00:00", to_time: "10:00:00", venue: "" };
-const BTT_SKIP_OPTIONS = [
-	{
-		key: "skip_holidays",
-		default: 1,
-		label: __("Holidays & Weekly Offs"),
-		help: __("Skip institutional holidays and Sundays (untick to schedule make-up sessions)"),
-		icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10H12V2z"></path><path d="M12 12 2.1 7.1"></path><path d="M12 12v9"></path></svg>`,
-	},
-	{
-		key: "skip_exams",
-		default: 1,
-		label: __("Exam Periods"),
-		help: __("Skip scheduled exam periods marked in the Institutional Calendar"),
-		icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`,
-	},
-	{
-		key: "skip_others",
-		default: 0,
-		label: __("Events & Other Days"),
-		help: __("Skip orientation, university events, and special non-teaching days"),
-		icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`,
-	},
-];
 
 class BulkTimeTableDialog {
 	constructor(class_names) {
 		this.classes = [];
 		this.days = {};
 		this.common_slots = [{ ...BTT_DEFAULT_SLOT }];
-		this.venue_per_slot = 0;
-		this.skip = Object.fromEntries(BTT_SKIP_OPTIONS.map((o) => [o.key, o.default]));
+		this.skip = { skip_holidays: 1, skip_exams: 1, skip_others: 0 };
 		this.view = "config"; // "config" | "review"
 		this.plan = null;
 		this.args = null;
 		this.busy = false;
 
 		this.make();
-		this.add_classes(class_names || []);
+		this.prefill_class(class_names || []);
 		this.set_default_day();
+	}
+
+	prefill_class(class_names) {
+		// One class per run: a single ticked class is used, several are ignored
+		if (class_names.length === 1) {
+			this.set_class(class_names[0]);
+		} else if (class_names.length > 1) {
+			frappe.show_alert({
+				message: __("Bulk Time Table schedules one class at a time. Select the class to schedule."),
+				indicator: "orange",
+			});
+		}
 	}
 
 	show() {
@@ -91,29 +78,119 @@ class BulkTimeTableDialog {
 	}
 
 	make() {
+		const me = this;
 		this.dialog = new frappe.ui.Dialog({
 			title: __("Bulk Time Table"),
 			size: "extra-large",
 			fields: [
-				// Header and Stepper
-				{ fieldname: "top_header_html", fieldtype: "HTML" },
+				{ fieldname: "steps_html", fieldtype: "HTML" },
 
-				// Configuration View Sections (100% full width, no column breaks)
-				{ fieldtype: "Section Break", fieldname: "sb_config" },
+				// Step 1: Setup sections with proper Frappe Section Breaks & Column Breaks
+				{ fieldtype: "Section Break", fieldname: "sb_classes", label: __("Class") },
 				{ fieldname: "classes_html", fieldtype: "HTML" },
-				{ fieldname: "schedule_html", fieldtype: "HTML" },
-				{ fieldname: "slots_html", fieldtype: "HTML" },
-				{ fieldname: "skip_html", fieldtype: "HTML" },
 
-				// Review & Preview View Section
-				{ fieldtype: "Section Break", fieldname: "sb_review" },
+				{ fieldtype: "Section Break", fieldname: "sb_schedule", label: __("Date & Recurrence") },
+				{
+					fieldname: "start_date",
+					fieldtype: "Date",
+					label: __("Start Date"),
+					reqd: 1,
+					default: frappe.datetime.get_today(),
+					description: __("Date of the first session."),
+					onchange: () => {
+						me.set_default_day();
+						me.update_footer_summary();
+					},
+				},
+				{ fieldtype: "Column Break", fieldname: "cb_repeat" },
+				{
+					fieldname: "repeat",
+					fieldtype: "Select",
+					label: __("Repeat Frequency"),
+					options: ["Weekly", "Daily", "Monthly", "Never"].join("\n"),
+					default: "Weekly",
+					onchange: () => {
+						me.render_slots();
+						me.update_footer_summary();
+					},
+				},
+				{ fieldtype: "Column Break", fieldname: "cb_till" },
+				{
+					fieldname: "repeats_till",
+					fieldtype: "Date",
+					label: __("Repeats Till"),
+					depends_on: "eval:doc.repeat != 'Never'",
+					mandatory_depends_on: "eval:doc.repeat != 'Never'",
+					description: __("Defaulted to the Academic Term end."),
+					onchange: () => me.update_footer_summary(),
+				},
+
+				{ fieldtype: "Section Break", fieldname: "sb_slots", label: __("Time Slots & Schedule") },
+				{ fieldname: "slots_html", fieldtype: "HTML" },
+
+				{ fieldtype: "Section Break", fieldname: "sb_skip", label: __("Calendar Exclusions") },
+				{
+					fieldname: "skip_holidays",
+					fieldtype: "Check",
+					label: __("Holidays & Weekly Offs"),
+					default: 1,
+					description: __("Skip institutional holidays and Sundays (untick to schedule make-up sessions)."),
+					onchange: () => {
+						me.skip.skip_holidays = cint(me.dialog.get_value("skip_holidays"));
+						me.render_slots();
+					},
+				},
+				{ fieldtype: "Column Break", fieldname: "cb_skip_exams" },
+				{
+					fieldname: "skip_exams",
+					fieldtype: "Check",
+					label: __("Exam Periods"),
+					default: 1,
+					description: __("Skip scheduled exam periods marked in the Institutional Calendar."),
+					onchange: () => {
+						me.skip.skip_exams = cint(me.dialog.get_value("skip_exams"));
+					},
+				},
+				{ fieldtype: "Column Break", fieldname: "cb_skip_others" },
+				{
+					fieldname: "skip_others",
+					fieldtype: "Check",
+					label: __("Events & Other Days"),
+					default: 0,
+					description: __("Skip orientation, university events, and special non-teaching days."),
+					onchange: () => {
+						me.skip.skip_others = cint(me.dialog.get_value("skip_others"));
+					},
+				},
+
+				// Step 2: Review & Create
+				{ fieldtype: "Section Break", fieldname: "sb_review", label: __("Schedule Preview") },
 				{ fieldname: "preview_html", fieldtype: "HTML" },
 			],
 		});
 
 		const $w = this.dialog.$wrapper.addClass("btt-dialog");
 
-		// Header navigation click
+		// Footer live summary
+		this.dialog.footer.removeClass("hide");
+		this.$footer_summary = $(`<div class="btt-footer-summary" aria-live="polite"></div>`).prependTo(this.dialog.footer);
+
+		// Busy guard & Esc back to Setup
+		const hide = this.dialog.hide.bind(this.dialog);
+		this.dialog.hide = (...args) => (this.busy ? slcm.dialog?.nudge_busy?.(this.dialog) : hide(...args));
+		$w.on("hide.bs.modal", (e) => {
+			if (this.busy) {
+				e.preventDefault();
+				slcm.dialog?.nudge_busy?.(this.dialog);
+			}
+		});
+		slcm.dialog?.back_on_escape?.(this.dialog, () => {
+			if (this.view === "config" || this.busy) return false;
+			this.set_view("config");
+			return true;
+		});
+
+		// Stepper navigation
 		$w.on("click", ".btt-step-nav-btn", (e) => {
 			const target = $(e.currentTarget).attr("data-view");
 			if (target === "config") {
@@ -124,8 +201,8 @@ class BulkTimeTableDialog {
 		});
 
 		// Classes events
-		$w.on("click", ".btt-add-classes", () => this.pick_classes());
-		$w.on("click", ".btt-remove-class", (e) => this.remove_class($(e.currentTarget).attr("data-class")));
+		$w.on("click", ".btt-pick-class", () => this.pick_class());
+		$w.on("click", ".btt-remove-class", () => this.clear_class());
 
 		// Schedule & Slots events
 		$w.on("click", ".btt-day-chip:not(.disabled)", (e) => this.toggle_day($(e.currentTarget).attr("data-day")));
@@ -134,23 +211,6 @@ class BulkTimeTableDialog {
 		$w.on("click", ".btt-remove-slot", (e) =>
 			this.remove_slot($(e.currentTarget).attr("data-day") || null, cint($(e.currentTarget).attr("data-idx"))));
 		$w.on("click", ".btt-copy-slots", (e) => this.copy_slots_to_all($(e.currentTarget).attr("data-day")));
-		$w.on("change", ".btt-venue-toggle", (e) => {
-			this.venue_per_slot = e.currentTarget.checked ? 1 : 0;
-			this.render_slots();
-		});
-
-		// Skip options events
-		$w.on("click", ".btt-skip-card", (e) => {
-			if ($(e.target).is('input[type="checkbox"]')) return;
-			const $cb = $(e.currentTarget).find('input[type="checkbox"]');
-			$cb.prop("checked", !$cb.prop("checked")).trigger("change");
-		});
-		$w.on("change", ".btt-skip-input", (e) => {
-			const key = $(e.currentTarget).attr("data-key");
-			this.skip[key] = e.currentTarget.checked ? 1 : 0;
-			this.render_skip();
-			if (key === "skip_holidays") this.render_slots();
-		});
 
 		// Review filter events
 		$w.on("click", ".btt-filter-pill", (e) => this.render_session_list($(e.currentTarget).attr("data-filter")));
@@ -158,9 +218,7 @@ class BulkTimeTableDialog {
 		// Initialize UI
 		this.render_top_header();
 		this.render_classes();
-		this.render_schedule();
 		this.render_slots();
-		this.render_skip();
 		this.set_view("config");
 	}
 
@@ -170,7 +228,9 @@ class BulkTimeTableDialog {
 		this.view = view;
 		const is_config = view === "config";
 
-		$(this.dialog.fields_dict.sb_config.wrapper).toggle(is_config);
+		["sb_classes", "sb_schedule", "sb_slots", "sb_skip"].forEach((s) => {
+			$(this.dialog.fields_dict[s].wrapper).toggle(is_config);
+		});
 		$(this.dialog.fields_dict.sb_review.wrapper).toggle(!is_config);
 
 		this.render_top_header();
@@ -178,7 +238,7 @@ class BulkTimeTableDialog {
 
 		if (is_config) {
 			this.set_actions(
-				__("Preview Schedule") + ` <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-left:6px;vertical-align:-1px;"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>`,
+				__("Preview Schedule") + " →",
 				() => this.preview(),
 				__("Cancel"),
 				() => this.dialog.hide()
@@ -187,13 +247,13 @@ class BulkTimeTableDialog {
 			const { summary } = this.plan || {};
 			const can_create = summary && summary.create && summary.create <= summary.max_sessions;
 			const primary_label = can_create
-				? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;vertical-align:-2px;"><polyline points="20 6 9 17 4 12"></polyline></svg>` + __("Create {0} Sessions", [summary.create])
+				? __("Create {0} {1}", [summary.create, summary.create === 1 ? __("Session") : __("Sessions")])
 				: __("Nothing to Create");
 
 			this.set_actions(
 				primary_label,
 				() => this.create(),
-				`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;vertical-align:-2px;"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>` + __("Back to Setup"),
+				"← " + __("Back to Setup"),
 				() => this.set_view("config")
 			);
 			this.toggle_primary(Boolean(can_create));
@@ -204,8 +264,8 @@ class BulkTimeTableDialog {
 	set_actions(primary_label, primary, secondary_label, secondary) {
 		this.dialog.footer.removeClass("hide");
 		this.dialog.get_primary_btn().removeClass("hide disabled").prop("disabled", false)
-			.html(primary_label).off("click").on("click", primary);
-		this.dialog.get_secondary_btn().removeClass("hide").html(secondary_label).off("click").on("click", secondary);
+			.text(primary_label).off("click").on("click", primary);
+		this.dialog.get_secondary_btn().removeClass("hide").text(secondary_label).off("click").on("click", secondary);
 	}
 
 	toggle_primary(enabled) {
@@ -214,137 +274,45 @@ class BulkTimeTableDialog {
 
 	render_top_header() {
 		const is_config = this.view === "config";
-		const class_count = this.classes.length;
+		const cls = this.classes[0];
+		const pill = cls
+			? `<span class="btt-ctx-pill ready" title="${frappe.utils.escape_html(cls.course_name || "")}">${frappe.utils.escape_html(cls.class_name)}</span>`
+			: `<span class="btt-ctx-pill">${__("No class selected")}</span>`;
 
-		const html = `
-			<div class="btt-header-panel">
-				<div class="btt-header-info">
-					<div class="btt-header-icon-box">
-						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-							<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-							<line x1="16" y1="2" x2="16" y2="6"></line>
-							<line x1="8" y1="2" x2="8" y2="6"></line>
-							<line x1="3" y1="10" x2="21" y2="10"></line>
-						</svg>
-					</div>
-					<div>
-						<div class="btt-header-title-row">
-							<h3 class="btt-title">${__("Bulk Time Table")}</h3>
-							<span class="btt-badge ${class_count ? "has-items" : ""}">${class_count} ${class_count === 1 ? __("Class") : __("Classes")}</span>
-						</div>
-						<p class="btt-subtitle">${__("Configure recurring schedules, faculty, and venues across multiple classes with automated conflict checking.")}</p>
-					</div>
-				</div>
-				<div class="btt-stepper-pills">
-					<button type="button" class="btt-step-pill btt-step-nav-btn ${is_config ? "active" : "done"}" data-view="config">
-						<span class="btt-step-num">${is_config ? "1" : "✓"}</span>
-						<span class="btt-step-text">${__("1. Schedule Setup")}</span>
+		this.dialog.fields_dict.steps_html.$wrapper.html(`
+			<div class="btt-steps-bar" role="navigation" aria-label="${__("Bulk Time Table Steps")}">
+				<div class="btt-steps">
+					<button type="button" class="btt-step btt-step-nav-btn ${is_config ? "active" : "done"}" data-view="config" ${is_config ? 'aria-current="step"' : ""}>
+						<span class="btt-step-no">${is_config ? "1" : "✓"}</span>
+						<span class="btt-step-label">${__("Schedule Setup")}</span>
 					</button>
-					<div class="btt-step-divider ${!is_config ? "active" : ""}"></div>
-					<button type="button" class="btt-step-pill btt-step-nav-btn ${!is_config ? "active" : ""}" data-view="review" ${!this.plan ? "disabled" : ""}>
-						<span class="btt-step-num">2</span>
-						<span class="btt-step-text">${__("2. Review & Create")}</span>
+					<span class="btt-step-line" aria-hidden="true"></span>
+					<button type="button" class="btt-step btt-step-nav-btn ${!is_config ? "active" : ""}" data-view="review" ${!this.plan ? "disabled" : ""} ${!is_config ? 'aria-current="step"' : ""}>
+						<span class="btt-step-no">2</span>
+						<span class="btt-step-label">${__("Review & Create")}</span>
 					</button>
 				</div>
-			</div>
-		`;
-		this.dialog.fields_dict.top_header_html.$wrapper.html(html);
-	}
-
-	render_schedule() {
-		const $area = this.dialog.fields_dict.schedule_html.$wrapper;
-		$area.html(`
-			<div class="btt-card btt-dates-card">
-				<div class="btt-card-head">
-					<div class="btt-card-head-left">
-						<div class="btt-card-icon-pill">
-							<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-						</div>
-						<div>
-							<div class="btt-card-title">${__("Date & Recurrence")}</div>
-							<div class="btt-card-desc">${__("Specify the first session date and repeating frequency.")}</div>
-						</div>
-					</div>
-				</div>
-				<div class="btt-card-body">
-					<div class="btt-dates-grid">
-						<div class="btt-field-col" data-field="start_date">
-							<label class="btt-field-label">${__("Start Date")} <span class="text-danger">*</span></label>
-							<div class="btt-field-input" id="btt-ctrl-start-date"></div>
-						</div>
-						<div class="btt-field-col" data-field="repeat">
-							<label class="btt-field-label">${__("Repeat Frequency")}</label>
-							<div class="btt-field-input" id="btt-ctrl-repeat"></div>
-						</div>
-						<div class="btt-field-col" data-field="repeats_till">
-							<label class="btt-field-label">${__("Repeats Till")} <span class="text-danger">*</span></label>
-							<div class="btt-field-input" id="btt-ctrl-repeats-till"></div>
-							<div class="btt-field-help">${__("Defaulted to Academic Term end")}</div>
-						</div>
-					</div>
-				</div>
+				<div class="btt-context-badges">${pill}</div>
 			</div>
 		`);
-
-		const me = this;
-		this.start_date_ctrl = btt_date_control(
-			$area.find("#btt-ctrl-start-date"),
-			"start_date",
-			__("Select Start Date"),
-			frappe.datetime.get_today(),
-			() => {
-				me.set_default_day();
-				me.update_footer_summary();
-			},
-			true
-		);
-
-		this.repeat_ctrl = btt_select_control(
-			$area.find("#btt-ctrl-repeat"),
-			"repeat",
-			["Weekly", "Daily", "Monthly", "Never"].map((v) => ({ label: __(v), value: v })),
-			"Weekly",
-			(v) => {
-				const is_never = v === "Never";
-				$area.find('[data-field="repeats_till"]').toggle(!is_never);
-				me.render_slots();
-				me.update_footer_summary();
-			}
-		);
-
-		this.repeats_till_ctrl = btt_date_control(
-			$area.find("#btt-ctrl-repeats-till"),
-			"repeats_till",
-			__("Select End Date"),
-			"",
-			() => {
-				me.update_footer_summary();
-			},
-			true
-		);
 	}
 
 	get_start_date() {
-		return this.start_date_ctrl?.get_value() || "";
+		return this.dialog.get_value("start_date") || "";
 	}
 	get_repeat() {
-		return this.repeat_ctrl?.get_value() || "Weekly";
+		return this.dialog.get_value("repeat") || "Weekly";
 	}
 	get_repeats_till() {
-		return this.repeats_till_ctrl?.get_value() || "";
+		return this.dialog.get_value("repeats_till") || "";
 	}
 	set_repeats_till(val) {
-		if (this.repeats_till_ctrl) {
-			this.repeats_till_ctrl.set_value(val);
-		}
+		this.dialog.set_value("repeats_till", val);
 	}
 
 	update_footer_summary() {
-		let $summary = this.dialog.$wrapper.find(".btt-footer-summary");
-		if (!$summary.length) {
-			$summary = $(`<div class="btt-footer-summary"></div>`);
-			this.dialog.footer.prepend($summary);
-		}
+		const $summary = this.$footer_summary || this.dialog.$wrapper.find(".btt-footer-summary");
+		if (!$summary.length) return;
 
 		if (this.view === "review") {
 			const { summary } = this.plan || {};
@@ -360,7 +328,7 @@ class BulkTimeTableDialog {
 			return;
 		}
 
-		const count = this.classes.length;
+		const cls = this.classes[0];
 		const repeat = this.get_repeat();
 		const start = this.get_start_date();
 		const till = this.get_repeats_till();
@@ -374,11 +342,11 @@ class BulkTimeTableDialog {
 		}
 
 		const parts = [];
-		parts.push(`<b>${count}</b> ${count === 1 ? __("Class") : __("Classes")}`);
+		parts.push(cls ? `<b>${frappe.utils.escape_html(cls.class_name)}</b>` : __("No class selected"));
 		if (repeat === "Weekly") {
-			parts.push(`<b>${days.length}</b> ${days.length === 1 ? __("day") : __("days")}/wk (${total_slots} slots)`);
+			parts.push(`<b>${days.length}</b> ${days.length === 1 ? __("day") : __("days")}/wk · ${total_slots} ${total_slots === 1 ? __("slot") : __("slots")}`);
 		} else if (repeat !== "Never") {
-			parts.push(`<b>${repeat}</b> (${total_slots} slots)`);
+			parts.push(`<b>${__(repeat)}</b> (${total_slots} slots)`);
 		} else {
 			parts.push(__("One-time"));
 		}
@@ -392,205 +360,134 @@ class BulkTimeTableDialog {
 			}
 		}
 
-		$summary.html(`<span class="btt-summary-text">${parts.join(" · ")}</span>`);
+		$summary.html(parts.join(" · "));
 	}
 
-	/* ---------- Step 1: Classes ---------- */
+	/* ---------- Step 1: Class ---------- */
 
-	class_names() {
-		return this.classes.map((c) => c.class_name);
-	}
-
-	pick_classes() {
+	pick_class() {
+		const current = this.classes[0];
 		new BttClassPicker({
-			added: this.class_names(),
-			default_term: this.classes.find((c) => c.academic_term)?.academic_term || "",
-			on_add: (names) => this.add_classes(names),
+			single: true,
+			current: current?.class_name,
+			default_term: current?.academic_term || "",
+			on_add: (names) => this.set_class(names[0]),
 		}).show();
 	}
 
-	add_classes(names) {
-		const existing = new Set(this.class_names());
-		names = names.filter((n) => n && !existing.has(n));
-		if (!names.length) {
-			this.render_classes();
-			this.update_footer_summary();
-			return;
-		}
-
+	set_class(name) {
+		if (!name || this.classes[0]?.class_name === name) return;
 		Promise.all([
-			frappe.db.get_list("Classes", {
-				filters: { name: ["in", names] },
-				fields: ["name", "course_name", "course", "section", "group_name", "academic_term"],
-				limit: names.length,
-			}),
-			// Class faculty is a child table: the first one is the default instructor
+			frappe.model.with_doctype("Class Faculty"),
+			frappe.db.get_value("Classes", name, ["name", "course_name", "course", "section", "group_name", "academic_term"]),
 			frappe.db.get_list("Class Faculty", {
 				parent_doctype: "Classes",
-				filters: { parent: ["in", names], parenttype: "Classes" },
-				fields: ["parent", "faculty", "faculty_name", "idx"],
+				filters: { parent: name, parenttype: "Classes" },
+				fields: ["faculty", "faculty_name", "idx"],
 				order_by: "idx asc",
 				limit: 0,
 			}),
-		])
-			.then(([rows, faculty_rows]) => {
-				const first_faculty = {};
-				faculty_rows.forEach((f) => {
-					if (!first_faculty[f.parent]) first_faculty[f.parent] = f;
-				});
-				const have = new Set(this.class_names());
-				rows.forEach((c) => {
-					if (have.has(c.name)) return;
-					const f = first_faculty[c.name];
-					const instructor = f ? String(f.faculty) : "";
-					if (instructor && f.faculty_name) frappe.utils.add_link_title("Faculty", instructor, f.faculty_name);
-					this.classes.push({
-						class_name: c.name,
-						course_name: c.course_name || c.course,
-						group: c.section || c.group_name || "",
-						academic_term: c.academic_term,
-						instructor,
-						venue: "",
-					});
-				});
-				this.render_top_header();
-				this.render_classes();
-				this.render_slots();
-				this.default_repeats_till();
-				this.update_footer_summary();
+		]).then(([_, r, faculty_rows]) => {
+			const c = r?.message;
+			if (!c?.name) return;
+			const faculty = [];
+			faculty_rows.forEach((f) => {
+				if (!f.faculty) return;
+				const fid = String(f.faculty);
+				if (f.faculty_name) frappe.utils.add_link_title("Faculty", fid, f.faculty_name);
+				if (!faculty.includes(fid)) faculty.push(fid);
 			});
+			// A new class may sit in another term, so its end date wins
+			const term_changed = this.classes[0]?.academic_term !== c.academic_term;
+			this.classes = [{
+				class_name: c.name,
+				course_name: c.course_name || c.course,
+				group: c.section || c.group_name || "",
+				academic_term: c.academic_term,
+				faculty,
+			}];
+			if (term_changed) this.set_repeats_till("");
+			this.refresh_class();
+			this.default_repeats_till();
+		});
 	}
 
-	remove_class(name) {
-		this.classes = this.classes.filter((c) => c.class_name !== name);
-		if (this.classes.length !== 1) this.venue_per_slot = 0;
+	clear_class() {
+		this.classes = [];
+		this.refresh_class();
+	}
+
+	refresh_class() {
 		this.render_top_header();
 		this.render_classes();
-		this.render_slots();
 		this.update_footer_summary();
 	}
 
 	default_repeats_till() {
-		// Latest term end among the selected classes, used only if it isn't
-		// before the Start Date (an old term would give an impossible range)
-		const terms = [...new Set(this.classes.map((c) => c.academic_term).filter(Boolean))];
-		if (!terms.length || this.get_repeats_till()) return;
-		frappe.db
-			.get_list("Academic Term", { filters: { name: ["in", terms] }, fields: ["term_end_date"], limit: terms.length })
-			.then((rows) => {
-				const end = rows.map((r) => r.term_end_date).filter(Boolean).sort().pop();
-				const start = this.get_start_date();
-				if (!end || this.get_repeats_till() || (start && end < start)) return;
-				this.set_repeats_till(end);
-				this.update_footer_summary();
-			});
+		// Term end of the class, used only if it isn't before the Start Date
+		// (an old term would give an impossible range)
+		const term = this.classes[0]?.academic_term;
+		if (!term || this.get_repeats_till()) return;
+		frappe.db.get_value("Academic Term", term, "term_end_date").then((r) => {
+			const end = r?.message?.term_end_date;
+			const start = this.get_start_date();
+			if (!end || this.get_repeats_till() || (start && end < start)) return;
+			this.set_repeats_till(end);
+			this.update_footer_summary();
+		});
 	}
 
 	render_classes() {
-		const esc = frappe.utils.escape_html;
 		const $area = this.dialog.fields_dict.classes_html.$wrapper;
-		const count = this.classes.length;
+		const c = this.classes[0];
+		if (!c) {
+			$area.html(this.empty_class_html());
+			return;
+		}
+		$area.html(this.class_card_html(c));
+		btt_faculty_multiselect_control($area.find('[data-field="faculty"]'), c.faculty, (ids) => {
+			c.faculty = ids;
+		});
+	}
 
-		let bodyHtml = "";
-		if (!count) {
-			bodyHtml = `
-				<div class="btt-empty-state">
-					<div class="btt-empty-icon-wrap">
-						<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-							<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-							<circle cx="9" cy="7" r="4"></circle>
-							<path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-							<path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-						</svg>
+	empty_class_html() {
+		return `
+			<button type="button" class="btt-class-empty btt-pick-class">
+				<span class="btt-class-empty-icon" aria-hidden="true">
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+				</span>
+				<span class="btt-class-empty-text">
+					<span class="btt-empty-title">${__("Select a class")}</span>
+					<span class="btt-empty-desc">${__("Search by course or class ID. A class ticked in the list opens here directly.")}</span>
+				</span>
+			</button>
+		`;
+	}
+
+	class_card_html(c) {
+		const esc = frappe.utils.escape_html;
+		return `
+			<div class="btt-class-card">
+				<div class="btt-class-card-main">
+					<div class="btt-class-course-title">${esc(c.course_name || __("Untitled Course"))}</div>
+					<div class="btt-class-meta-row">
+						<span class="btt-code-pill">${esc(c.class_name)}</span>
+						${c.group ? `<span class="btt-section-badge">${__("Sec")} ${esc(c.group)}</span>` : ""}
+						${c.academic_term ? `<span class="btt-class-term">${esc(c.academic_term)}</span>` : ""}
 					</div>
-					<div class="btt-empty-title">${__("No classes selected yet")}</div>
-					<div class="btt-empty-desc">${__("Add classes to schedule their recurring timetable sessions. Ticking classes in the list before opening this tool adds them automatically.")}</div>
-					<button type="button" class="btn btn-sm btt-primary-btn btt-add-classes mt-3">
-						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-						${__("Add Classes")}
+				</div>
+				<div class="btt-class-card-actions">
+					<button type="button" class="btn btn-xs btn-default btt-pick-class">${__("Change")}</button>
+					<button type="button" class="btt-icon-btn btt-remove-class" aria-label="${__("Remove {0}", [esc(c.class_name)])}" title="${__("Remove class")}">
+						<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
 					</button>
 				</div>
-			`;
-		} else {
-			const rows = this.classes
-				.map(
-					(c) => `
-					<div class="btt-table-row btt-class-row" data-class="${esc(c.class_name)}">
-						<div class="btt-col-class">
-							<div class="btt-class-course-title">${esc(c.course_name || __("Untitled Course"))}</div>
-							<div class="btt-class-meta-row">
-								<span class="btt-code-pill">${esc(c.class_name)}</span>
-								${c.group ? `<span class="btt-section-badge">${__("Sec")} ${esc(c.group)}</span>` : ""}
-							</div>
-						</div>
-						<div class="btt-col-faculty" data-field="instructor"></div>
-						<div class="btt-col-venue" data-field="venue"></div>
-						<div class="btt-col-action">
-							<button type="button" class="btt-icon-btn btt-remove-class" data-class="${esc(c.class_name)}" title="${__("Remove class")}">
-								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-							</button>
-						</div>
-					</div>
-				`
-				)
-				.join("");
-
-			bodyHtml = `
-				<div class="btt-table-wrap">
-					<div class="btt-table-head btt-class-head">
-						<div class="btt-col-class">${__("Class & Course")}</div>
-						<div class="btt-col-faculty">${__("Faculty")}</div>
-						<div class="btt-col-venue">${__("Default Venue")}</div>
-						<div class="btt-col-action"></div>
-					</div>
-					<div class="btt-table-rows">${rows}</div>
+				<div class="btt-class-card-faculty">
+					<label class="btt-field-label">${__("Faculty")}</label>
+					<div data-field="faculty"></div>
 				</div>
-			`;
-		}
-
-		$area.html(`
-			<div class="btt-card btt-classes-card">
-				<div class="btt-card-head">
-					<div class="btt-card-head-left">
-						<div class="btt-card-icon-pill">
-							<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-						</div>
-						<div>
-							<div class="btt-card-title">${__("Selected Classes")} ${count ? `<span class="btt-count-chip">${count}</span>` : ""}</div>
-							<div class="btt-card-desc">${__("Each class can have its own dedicated faculty and venue.")}</div>
-						</div>
-					</div>
-					<div class="btt-card-head-right">
-						<button type="button" class="btn btn-xs btt-outline-btn btt-add-classes">
-							<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-							${__("Add Classes")}
-						</button>
-					</div>
-				</div>
-				<div class="btt-card-body">${bodyHtml}</div>
-				${count ? `<div class="btt-card-foot-tip"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> ${__("Tip: You can change the instructor or venue per class directly here before creating the schedule.")}</div>` : ""}
 			</div>
-		`);
-
-		// Bind link controls
-		this.classes.forEach((c) => {
-			const $row = $area.find(`.btt-class-row[data-class="${CSS.escape(c.class_name)}"]`);
-			btt_link_control(
-				$row.find('[data-field="instructor"]'),
-				"Faculty",
-				__("Select Faculty..."),
-				c.instructor,
-				(v) => (c.instructor = v)
-			);
-			btt_link_control(
-				$row.find('[data-field="venue"]'),
-				"Venue Master",
-				__("Select Venue..."),
-				c.venue,
-				(v) => (c.venue = v),
-				{ is_active: 1 }
-			);
-		});
+		`;
 	}
 
 	/* ---------- Step 2: Time Slots ---------- */
@@ -714,7 +611,7 @@ class BulkTimeTableDialog {
 							</div>
 							<span class="btt-duration-badge">${dur || "–"}</span>
 						</div>
-						${this.venue_per_slot ? `<div class="btt-slot-venue-wrap" data-day="${key}" data-idx="${idx}"></div>` : ""}
+						<div class="btt-slot-venue-wrap" data-day="${key}" data-idx="${idx}"></div>
 						<button type="button" class="btt-icon-btn btt-remove-slot" data-day="${key}" data-idx="${idx}"
 							title="${__("Remove slot")}" ${slots.length <= 1 ? "disabled" : ""}>
 							<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -739,14 +636,13 @@ class BulkTimeTableDialog {
 							<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
 							${__("Add Slot")}
 						</button>
-						${
-							can_copy
-								? `<button type="button" class="btn btn-xs btt-link-btn btt-copy-slots" data-day="${day}">
+						${can_copy
+				? `<button type="button" class="btn btn-xs btt-link-btn btt-copy-slots" data-day="${day}">
 									<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
 									${__("Copy to all active days")}
 								</button>`
-								: ""
-						}
+				: ""
+			}
 					</div>
 				</div>
 				<div class="btt-day-slots-list">${this.slot_list_html(day)}</div>
@@ -757,18 +653,6 @@ class BulkTimeTableDialog {
 	render_slots() {
 		if (!this.dialog) return;
 		const $area = this.dialog.fields_dict.slots_html.$wrapper;
-		const single_class = this.classes.length === 1;
-		if (!single_class) this.venue_per_slot = 0;
-
-		const venue_toggle = single_class
-			? `
-				<label class="btt-toggle-switch-wrap">
-					<input type="checkbox" class="btt-toggle-input btt-venue-toggle" ${this.venue_per_slot ? "checked" : ""}>
-					<span class="btt-toggle-track"></span>
-					<span class="btt-toggle-label">${__("Different venue per slot")}</span>
-				</label>
-			`
-			: "";
 
 		let body = "";
 		if (this.is_weekly()) {
@@ -792,13 +676,12 @@ class BulkTimeTableDialog {
 					<div class="btt-day-chips-group">${chips}</div>
 				</div>
 				<div class="btt-days-container">
-					${
-						days.map((day) => this.day_block_html(day, __(day))).join("") ||
-						`<div class="btt-empty-day-state">
+					${days.map((day) => this.day_block_html(day, __(day))).join("") ||
+				`<div class="btt-empty-day-state">
 							<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
 							<span>${__("Select one or more weekdays above to set class times.")}</span>
 						</div>`
-					}
+				}
 				</div>
 			`;
 		} else {
@@ -810,70 +693,16 @@ class BulkTimeTableDialog {
 		}
 
 		$area.html(`
-			<div class="btt-card btt-slots-card">
-				<div class="btt-card-head">
-					<div class="btt-card-head-left">
-						<div class="btt-card-icon-pill">
-							<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-						</div>
-						<div>
-							<div class="btt-card-title">${__("Time Slots & Schedule")}</div>
-							<div class="btt-card-desc">${__("Define one or more session intervals per day (e.g. morning & afternoon).")}</div>
-						</div>
-					</div>
-					<div class="btt-card-head-right">${venue_toggle}</div>
-				</div>
-				<div class="btt-card-body">${body}</div>
+			<div class="btt-slots-toolbar">
+				<span class="btt-toolbar-help">${__("Add one or more time slots per day. Venue is optional for each slot.")}</span>
 			</div>
+			${body}
 		`);
 
-		if (this.venue_per_slot) {
-			$area.find(".btt-slot-venue-wrap").each((_, el) => {
-				const slot = this.slots_for($(el).attr("data-day") || null)[cint($(el).attr("data-idx"))];
-				btt_link_control($(el), "Venue Master", __("Venue..."), slot.venue, (v) => (slot.venue = v), { is_active: 1 });
-			});
-		}
-	}
-
-	/* ---------- Step 3: Skip & Exclusions ---------- */
-
-	render_skip() {
-		const options = BTT_SKIP_OPTIONS.map(
-			(o) => `
-			<div class="btt-skip-card ${this.skip[o.key] ? "checked" : ""}" data-key="${o.key}">
-				<div class="btt-skip-icon-wrap">${o.icon}</div>
-				<div class="btt-skip-body">
-					<div class="btt-skip-title-row">
-						<span class="btt-skip-title">${o.label}</span>
-						<label class="btt-toggle-switch-wrap small">
-							<input type="checkbox" class="btt-toggle-input btt-skip-input" data-key="${o.key}" ${this.skip[o.key] ? "checked" : ""}>
-							<span class="btt-toggle-track"></span>
-						</label>
-					</div>
-					<div class="btt-skip-help">${o.help}</div>
-				</div>
-			</div>
-		`
-		).join("");
-
-		this.dialog.fields_dict.skip_html.$wrapper.html(`
-			<div class="btt-card btt-skip-card-container">
-				<div class="btt-card-head">
-					<div class="btt-card-head-left">
-						<div class="btt-card-icon-pill">
-							<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-						</div>
-						<div>
-							<div class="btt-card-title">${__("Calendar Exclusions")}</div>
-							<div class="btt-card-desc">${__("Automatically skip non-teaching dates, holidays, and institutional exam schedules.")}</div>
-						</div>
-					</div>
-				</div>
-				<div class="btt-card-body">
-					<div class="btt-skip-grid">${options}</div>
-				</div>
-			</div>
-		`);
+		$area.find(".btt-slot-venue-wrap").each((_, el) => {
+			const slot = this.slots_for($(el).attr("data-day") || null)[cint($(el).attr("data-idx"))];
+			btt_link_control($(el), "Venue Master", __("Venue (optional)"), slot.venue, (v) => (slot.venue = v), { is_active: 1 });
+		});
 	}
 
 	/* ---------- Step 4: Review & Preview ---------- */
@@ -881,18 +710,11 @@ class BulkTimeTableDialog {
 	get_args() {
 		const classes = this.classes.map((c) => ({
 			class_name: c.class_name,
-			instructor: c.instructor || "",
-			venue: c.venue || "",
+			faculty: c.faculty || [],
+			instructor: (c.faculty && c.faculty[0]) || "",
 		}));
 		if (!classes.length) {
-			frappe.msgprint(__("Please select at least one Class."));
-			return null;
-		}
-
-		const venue_per_day = this.venue_per_slot && classes.length === 1 ? 1 : 0;
-		const missing_venue = classes.filter((c) => !c.venue).map((c) => c.class_name);
-		if (!venue_per_day && missing_venue.length) {
-			frappe.msgprint(__("Please select the default Venue for: {0}", [missing_venue.join(", ")]));
+			frappe.msgprint(__("Please select a Class."));
 			return null;
 		}
 
@@ -932,14 +754,12 @@ class BulkTimeTableDialog {
 			frappe.msgprint(__("Please provide valid start and end times for all slots."));
 			return null;
 		}
-
 		return {
 			classes,
 			start_date,
 			repeat,
 			repeats_till,
 			slots,
-			venue_per_day,
 			...this.skip,
 		};
 	}
@@ -950,40 +770,33 @@ class BulkTimeTableDialog {
 		if (!args) return;
 		this.busy = true;
 
-		frappe.call({
-			method: `${BTT_METHOD}.preview_bulk_schedule`,
-			args: { args },
-			freeze: true,
-			freeze_message: `<svg class="btt-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;vertical-align:-3px;"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a10 10 0 0 1 10 10"></path></svg>` + __("Checking calendar holidays and conflicts..."),
-			always: () => (this.busy = false),
-			callback: (r) => {
-				if (!r.message) return;
-				this.args = args;
-				this.plan = r.message;
-				this.render_preview();
-				this.set_view("review");
-			},
+		const run = slcm.dialog?.run_busy
+			? slcm.dialog.run_busy(
+				this.dialog,
+				__("Checking calendar holidays and conflicts..."),
+				() => frappe.call({ method: `${BTT_METHOD}.preview_bulk_schedule`, args: { args } }),
+				{ note: false }
+			)
+			: frappe.call({
+				method: `${BTT_METHOD}.preview_bulk_schedule`,
+				args: { args },
+				freeze: true,
+				freeze_message: __("Checking calendar holidays and conflicts..."),
+			}).then((r) => (r && r.message) || null);
+
+		run.then((plan) => {
+			this.busy = false;
+			if (!plan) return;
+			this.args = args;
+			this.plan = plan;
+			this.render_preview();
+			this.set_view("review");
 		});
 	}
 
 	render_preview() {
 		const { summary, classes } = this.plan;
 		const esc = frappe.utils.escape_html;
-		const too_many = summary.create > summary.max_sessions;
-
-		const by_day = {};
-		summary.slots.forEach((s) => {
-			const time = `${btt_time(s.from_time)} – ${btt_time(s.to_time)}${s.venue ? ` · ${esc(s.venue)}` : ""}`;
-			(by_day[s.day || ""] = by_day[s.day || ""] || []).push(time);
-		});
-		const slot_chips = Object.entries(by_day)
-			.map(([day, times]) => `<span class="btt-meta-pill">${day ? `<b>${__(day).slice(0, 3)}</b> ` : ""}${times.join(", ")}</span>`)
-			.join("");
-
-		const range =
-			summary.repeat === "Never"
-				? frappe.datetime.str_to_user(summary.start_date)
-				: `${frappe.datetime.str_to_user(summary.start_date)} → ${frappe.datetime.str_to_user(summary.end_date)}`;
 
 		const class_rows = classes
 			.map(
@@ -1007,51 +820,19 @@ class BulkTimeTableDialog {
 			.join("");
 
 		this.dialog.fields_dict.preview_html.$wrapper.html(`
-			<div class="btt-review-overview-card">
-				<div class="btt-overview-head">
-					<div>
-						<div class="btt-overview-title">${__(summary.repeat === "Never" ? "One-Time Schedule" : `${summary.repeat} Recurrence`)}</div>
-						<div class="btt-overview-range">${range}</div>
-					</div>
-					<div class="btt-overview-slots">${slot_chips}</div>
-				</div>
+			${this.preview_overview_html(summary, classes[0])}
+			${this.preview_alerts_html(summary)}
 
-				<div class="btt-stats-grid">
-					<div class="btt-stat-card primary">
-						<div class="btt-stat-num">${summary.create}</div>
-						<div class="btt-stat-label">${__("Sessions to Create")}</div>
-					</div>
-					<div class="btt-stat-card">
-						<div class="btt-stat-num">${summary.classes}</div>
-						<div class="btt-stat-label">${__("Target Classes")}</div>
-					</div>
-					<div class="btt-stat-card ${summary.warnings ? "warning" : ""}">
-						<div class="btt-stat-num">${summary.warnings}</div>
-						<div class="btt-stat-label">${__("With Warnings")}</div>
-					</div>
-					<div class="btt-stat-card">
-						<div class="btt-stat-num">${summary.skipped}</div>
-						<div class="btt-stat-label">${__("Skipped Dates")}</div>
+			<div class="btt-card">
+				<div class="btt-card-head">
+					<div class="btt-card-head-left">
+						<div>
+							<div class="btt-card-title">${__("Week Preview")}</div>
+							<div class="btt-card-desc">${__("How the sessions fall in a week. Nothing is saved until you create.")}</div>
+						</div>
 					</div>
 				</div>
-
-				${
-					too_many
-						? `<div class="btt-alert danger">
-							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-							<span>${__("This run would generate {0} sessions; system limit is {1}. Please shorten the date range or schedule fewer classes.", [summary.create, summary.max_sessions])}</span>
-						</div>`
-						: ""
-				}
-
-				${
-					summary.warnings
-						? `<div class="btt-alert warning">
-							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-							<span>${__("Some sessions have warnings (e.g. faculty teaching another class simultaneously, or dates falling on holidays). These sessions will still be created, but flagged.")}</span>
-						</div>`
-						: ""
-				}
+				<div class="btt-week-preview"></div>
 			</div>
 
 			<div class="btt-card mt-3">
@@ -1098,7 +879,67 @@ class BulkTimeTableDialog {
 			</div>
 		`);
 
+		new slcm.classes.BttWeekPreview({
+			$wrapper: this.dialog.$wrapper.find(".btt-week-preview"),
+			sessions: this.plan.sessions,
+			start_date: summary.start_date,
+			end_date: summary.end_date,
+		});
 		this.render_session_list(summary.skipped ? "skipped" : "create");
+	}
+
+	preview_overview_html(summary, cls) {
+		const esc = frappe.utils.escape_html;
+		const range =
+			summary.repeat === "Never"
+				? frappe.datetime.str_to_user(summary.start_date)
+				: `${frappe.datetime.str_to_user(summary.start_date)} → ${frappe.datetime.str_to_user(summary.end_date)}`;
+		const repeat_label = summary.repeat === "Never" ? __("One-time") : __(summary.repeat);
+		const stat = (num, label, tone) => `
+			<div class="btt-ov-stat ${tone || ""}">
+				<div class="btt-ov-num">${num}</div>
+				<div class="btt-ov-label">${label}</div>
+			</div>`;
+
+		return `
+			<div class="btt-overview">
+				<div class="btt-ov-info">
+					<div class="btt-overview-title">${esc(cls?.course || cls?.class_name || "")}</div>
+					<div class="btt-overview-range">
+						${cls ? `<span class="btt-code-pill">${esc(cls.class_name)}</span>` : ""}
+						<span>${repeat_label} · ${range}</span>
+					</div>
+				</div>
+				<div class="btt-ov-stats">
+					${stat(summary.create, __("To create"), "primary")}
+					${stat(summary.warnings, __("Warnings"), summary.warnings ? "warning" : "")}
+					${stat(summary.skipped, __("Skipped"), "")}
+				</div>
+			</div>
+		`;
+	}
+
+	preview_alerts_html(summary) {
+		const alerts = [];
+		if (summary.create > summary.max_sessions) {
+			alerts.push(`<div class="btt-alert danger" role="alert">
+				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+				<span>${__("This run would generate {0} sessions; system limit is {1}. Please shorten the date range.", [summary.create, summary.max_sessions])}</span>
+			</div>`);
+		}
+		if (!summary.create) {
+			alerts.push(`<div class="btt-alert danger" role="alert">
+				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+				<span>${__("Every date was skipped. Go back to setup and change the dates, slots or exclusions.")}</span>
+			</div>`);
+		}
+		if (summary.warnings) {
+			alerts.push(`<div class="btt-alert warning">
+				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+				<span>${__("Some sessions have warnings (e.g. faculty teaching another class at the same time, or a non-teaching day). They will still be created, but flagged.")}</span>
+			</div>`);
+		}
+		return alerts.length ? `<div class="btt-alerts">${alerts.join("")}</div>` : "";
 	}
 
 	render_session_list(filter) {
@@ -1141,8 +982,8 @@ class BulkTimeTableDialog {
 				</thead>
 				<tbody>
 					${rows
-						.map(
-							(s) => `
+				.map(
+					(s) => `
 						<tr>
 							<td class="text-nowrap">
 								<div style="font-weight:600;">${frappe.datetime.str_to_user(s.date)}</div>
@@ -1158,8 +999,8 @@ class BulkTimeTableDialog {
 							<td class="btt-note-cell">${esc(s.reason || "–")}</td>
 						</tr>
 					`
-						)
-						.join("")}
+				)
+				.join("")}
 				</tbody>
 			</table>
 		`);
@@ -1170,42 +1011,53 @@ class BulkTimeTableDialog {
 		if (this.busy || !summary || !summary.create || summary.create > summary.max_sessions) return;
 		this.busy = true;
 		this.toggle_primary(false);
-		bind_bulk_tt_progress();
 
-		frappe.call({
-			method: `${BTT_METHOD}.create_bulk_schedule`,
-			args: { args: this.args },
-			freeze: true,
-			freeze_message: `<svg class="btt-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;vertical-align:-3px;"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a10 10 0 0 1 10 10"></path></svg>` + __("Generating Time Table sessions..."),
-			always: () => (this.busy = false),
-			error: () => this.toggle_primary(true),
-			callback: (r) => {
-				if (!r.message) return;
-				const res = r.message;
-				this.dialog.hide();
-
-				let message = `<div style="font-size:14px;margin-bottom:8px;">${__("Successfully created <b>{0}</b> session(s) for <b>{1}</b> class(es).", [res.created, res.classes.length])}</div>`;
-				if (res.skipped) {
-					message += `<div class="text-muted small mb-1">• ${__("{0} date(s) skipped due to holidays or exam periods.", [res.skipped])}</div>`;
+		const run = slcm.dialog?.run_busy
+			? slcm.dialog.run_busy(
+				this.dialog,
+				__("Generating Time Table sessions..."),
+				() => frappe.call({ method: `${BTT_METHOD}.create_bulk_schedule`, args: { args: this.args } }),
+				{
+					phases: [{ label: "Scheduling", text: __("Creating sessions..."), unit: __("{0} of {1}"), from: 0, to: 100 }],
 				}
-				if (res.warnings) {
-					message += `<div class="text-warning small">• ${__("{0} session(s) created with faculty conflict warnings.", [res.warnings])}</div>`;
-				}
+			)
+			: (bind_bulk_tt_progress(),
+				frappe.call({
+					method: `${BTT_METHOD}.create_bulk_schedule`,
+					args: { args: this.args },
+					freeze: true,
+					freeze_message: __("Generating Time Table sessions..."),
+				}).then((r) => (r && r.message) || null));
 
-				frappe.msgprint({
-					title: __("Time Table Generated"),
-					message,
-					indicator: res.warnings ? "orange" : "green",
-					primary_action: {
-						label: __("Open in Time Table List"),
-						action: () => {
-							frappe.hide_msgprint();
-							frappe.route_options = { class_name: ["in", res.classes] };
-							frappe.set_route("List", "Time Table");
-						},
+		run.then((res) => {
+			this.busy = false;
+			if (!res) {
+				this.toggle_primary(true);
+				return;
+			}
+			this.dialog.hide();
+
+			let message = `<div style="font-size:14px;margin-bottom:8px;">${__("Successfully created <b>{0}</b> session(s) for <b>{1}</b> class(es).", [res.created, res.classes.length])}</div>`;
+			if (res.skipped) {
+				message += `<div class="text-muted small mb-1">• ${__("{0} date(s) skipped due to holidays or exam periods.", [res.skipped])}</div>`;
+			}
+			if (res.warnings) {
+				message += `<div class="text-warning small">• ${__("{0} session(s) created with faculty conflict warnings.", [res.warnings])}</div>`;
+			}
+
+			frappe.msgprint({
+				title: __("Time Table Generated"),
+				message,
+				indicator: res.warnings ? "orange" : "green",
+				primary_action: {
+					label: __("Open in Time Table List"),
+					action: () => {
+						frappe.hide_msgprint();
+						frappe.route_options = { class_name: ["in", res.classes] };
+						frappe.set_route("List", "Time Table");
 					},
-				});
-			},
+				},
+			});
 		});
 	}
 }
@@ -1213,6 +1065,31 @@ class BulkTimeTableDialog {
 /* --------------------------------------------------------------------
    Helpers
 -------------------------------------------------------------------- */
+function btt_faculty_multiselect_control($parent, values, on_change) {
+	let suppress = true;
+	const control = frappe.ui.form.make_control({
+		df: {
+			fieldtype: "Table MultiSelect",
+			options: "Class Faculty",
+			fieldname: "faculty",
+			placeholder: __("Add Faculty..."),
+			onchange: () => {
+				if (suppress) return;
+				const ids = [...new Set((control.get_value() || []).map((r) => String(r.faculty || "")).filter(Boolean))];
+				on_change(ids);
+			},
+		},
+		parent: $parent,
+		render_input: true,
+		only_input: true,
+	});
+	const rows = (values || []).filter(Boolean).map((f) => ({ faculty: String(f) }));
+	Promise.resolve(control.set_value(rows)).finally(() => {
+		suppress = false;
+	});
+	return control;
+}
+
 function btt_link_control($parent, doctype, placeholder, value, on_change, filters) {
 	const control = frappe.ui.form.make_control({
 		df: {
@@ -1295,10 +1172,12 @@ const BTT_PICKER_FILTERS = [
 ];
 
 class BttClassPicker {
-	constructor({ added, default_term, on_add }) {
+	constructor({ added, default_term, on_add, single, current }) {
 		this.added = new Set(added || []);
 		this.on_add = on_add;
+		this.single = Boolean(single); // radio rows: exactly one class is picked
 		this.selected = new Map(); // name -> row, kept across searches
+		if (this.single && current) this.selected.set(current, { name: current });
 		this.rows = [];
 		this.query = "";
 		this.filters = { academic_term: default_term || "", programme: "", section: "" };
@@ -1315,32 +1194,19 @@ class BttClassPicker {
 
 	make() {
 		this.dialog = new frappe.ui.Dialog({
-			title: __("Add Classes"),
+			title: this.single ? __("Select Class") : __("Add Classes"),
 			size: "large",
 			fields: [{ fieldname: "picker_html", fieldtype: "HTML" }],
 		});
-		this.dialog.$wrapper.addClass("btt-dialog btt-picker");
+		this.dialog.$wrapper.addClass("btt-dialog btt-picker").toggleClass("btt-picker-single", this.single);
 		this.$area = this.dialog.fields_dict.picker_html.$wrapper;
 
 		this.$area.html(`
-			<div class="btt-picker-head">
-				<div class="btt-header-info">
-					<div class="btt-header-icon-box">
-						<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
-					</div>
-					<div>
-						<h3 class="btt-title">${__("Add Classes")}</h3>
-						<p class="btt-subtitle">${__("Search and tick the classes to schedule together.")}</p>
-					</div>
-				</div>
-				<button type="button" class="btt-icon-btn btt-picker-close" title="${__("Close")}">
-					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-				</button>
-			</div>
+			<p class="text-muted small mb-3">${this.single ? __("Search and pick the class to schedule.") : __("Search and tick the classes to include.")}</p>
 			<div class="btt-picker-filters">
 				<div class="btt-picker-search">
 					<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-					<input type="search" class="form-control btt-picker-q" placeholder="${__("Search course or class ID...")}" autocomplete="off">
+					<input type="search" class="form-control btt-picker-q" placeholder="${__("Search course or class ID...")}" autocomplete="off" aria-label="${__("Search course or class ID")}">
 				</div>
 				${BTT_PICKER_FILTERS.map((f) => `<div class="btt-picker-filter" data-filter="${f.fieldname}"></div>`).join("")}
 			</div>
@@ -1349,7 +1215,7 @@ class BttClassPicker {
 					<input type="checkbox" class="btt-picker-all">
 					<span>${__("Select all shown")}</span>
 				</label>
-				<span class="btt-picker-status"></span>
+				<span class="btt-picker-status" aria-live="polite"></span>
 				<button type="button" class="btt-link-btn btt-picker-reset">${__("Clear filters")}</button>
 			</div>
 			<div class="btt-picker-list"></div>
@@ -1464,8 +1330,9 @@ class BttClassPicker {
 						const added = this.added.has(c.name);
 						const checked = added || this.selected.has(c.name);
 						const group = c.section || c.group_name || "";
+						const input_type = this.single ? 'type="radio" name="btt-pick-class"' : 'type="checkbox"';
 						return `<label class="btt-pick-row ${added ? "is-added" : ""} ${checked && !added ? "is-checked" : ""}">
-							<input type="checkbox" class="btt-pick-cb" data-name="${esc(c.name)}" ${checked ? "checked" : ""} ${added ? "disabled" : ""}>
+							<input ${input_type} class="btt-pick-cb" data-name="${esc(c.name)}" ${checked ? "checked" : ""} ${added ? "disabled" : ""}>
 							<div class="btt-pick-main">
 								<div class="btt-pick-title">${esc(c.course_name || c.course || c.name)}</div>
 								<div class="btt-pick-meta">
@@ -1501,6 +1368,10 @@ class BttClassPicker {
 	toggle_row(name, checked) {
 		const row = this.rows.find((c) => c.name === name);
 		if (!row || this.added.has(name)) return;
+		if (this.single) {
+			this.selected.clear();
+			this.$area.find(".btt-pick-row").removeClass("is-checked");
+		}
 		if (checked) this.selected.set(name, row);
 		else this.selected.delete(name);
 		this.$area.find(`.btt-pick-cb[data-name="${CSS.escape(name)}"]`).closest(".btt-pick-row").toggleClass("is-checked", checked);
@@ -1524,6 +1395,7 @@ class BttClassPicker {
 	}
 
 	update_footer() {
+		if (this.single) return this.update_single_footer();
 		const n = this.selected.size;
 		this.$selected.html(
 			n
@@ -1536,12 +1408,26 @@ class BttClassPicker {
 			.toggleClass("disabled", !n);
 	}
 
+	update_single_footer() {
+		const name = this.selected.keys().next().value;
+		this.$selected.html(
+			name
+				? `<span class="btt-summary-chip btt-chip-success">${__("Selected")}: <b>${frappe.utils.escape_html(name)}</b></span>`
+				: `<span class="btt-summary-text">${__("No class selected")}</span>`
+		);
+		this.dialog.get_primary_btn().html(__("Select Class")).prop("disabled", !name).toggleClass("disabled", !name);
+	}
+
 	submit() {
 		if (!this.selected.size) return;
 		this.on_add(Array.from(this.selected.keys()));
 		this.dialog.hide();
 	}
 }
+
+slcm.classes.ClassPicker = BttClassPicker;
+slcm.classes.BulkTimeTableDialog = BulkTimeTableDialog;
+slcm.classes.inject_btt_style = add_bulk_tt_style;
 
 function bind_bulk_tt_progress() {
 	if (frappe.flags.bulk_tt_progress_bound) return;
@@ -1650,189 +1536,118 @@ function add_bulk_tt_style() {
 		}
 
 		/* ==========================================================================
-		   MODERN DIALOG SHELL & FULL-WIDTH LAYOUT
+		   FRAPPE-NATIVE DIALOG SHELL WITH EXPANDED HEIGHT
 		   ========================================================================== */
 		.btt-dialog .modal-dialog {
-			max-width: 1040px !important;
-			width: 95% !important;
-			margin: 20px auto !important;
+			max-width: 1120px;
+			width: 95vw;
+			margin: 1.25rem auto;
 		}
 		.btt-dialog .modal-content {
-			border-radius: 16px !important;
-			border: 1px solid var(--border-color, #e2e8f0) !important;
-			box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.22) !important;
-			background: var(--modal-bg, #ffffff) !important;
-			overflow: hidden;
+			min-height: 84vh;
+			max-height: 92vh;
+			display: flex;
+			flex-direction: column;
 		}
-		.btt-dialog .modal-header {
-			display: none !important; /* Replaced by custom btt-header-panel */
+		.btt-dialog.btt-picker .modal-dialog {
+			max-width: 900px;
+		}
+		.btt-dialog.btt-picker .modal-content {
+			min-height: 70vh;
+			max-height: 88vh;
+		}
+		.btt-dialog .modal-header,
+		.btt-dialog .modal-footer {
+			flex-shrink: 0;
 		}
 		.btt-dialog .modal-body {
-			padding: 22px 28px !important;
-			max-height: calc(88vh - 120px) !important;
-			overflow-y: auto !important;
+			flex: 1 1 auto;
+			overflow-y: auto;
+			padding: 18px 24px 24px;
 		}
 		.btt-dialog .modal-footer {
-			padding: 14px 28px !important;
-			border-top: 1px solid var(--border-color, #e2e8f0) !important;
-			background: var(--subtle-fg, #fafafa) !important;
-			display: flex !important;
-			align-items: center !important;
-			justify-content: space-between !important;
-		}
-
-		/* Force Frappe sections to full width and zero unwanted margins */
-		.btt-dialog .form-section {
-			border-top: none !important;
-			padding: 0 !important;
-			margin: 0 !important;
-			width: 100% !important;
-			display: block !important;
-		}
-		.btt-dialog .form-section .section-body {
-			padding: 0 !important;
-			margin: 0 !important;
-			width: 100% !important;
-			display: block !important;
-		}
-		.btt-dialog .form-section .form-column {
-			width: 100% !important;
-			max-width: 100% !important;
-			flex: 1 1 100% !important;
-			padding: 0 !important;
-			margin: 0 !important;
-		}
-
-		/* ==========================================================================
-		   CUSTOM HEADER & STEPPER
-		   ========================================================================== */
-		.btt-header-panel {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			padding-bottom: 20px;
-			margin-bottom: 22px;
-			border-bottom: 1px solid var(--border-color, #e2e8f0);
-			gap: 16px;
+			gap: 12px;
 			flex-wrap: wrap;
 		}
-		.btt-header-info {
-			display: flex;
-			align-items: center;
-			gap: 14px;
+		.btt-dialog .btt-footer-summary {
+			font-size: 12.5px;
+			color: var(--text-muted);
+			margin-right: auto;
 		}
-		.btt-header-icon-box {
-			width: 44px;
-			height: 44px;
-			border-radius: 12px;
-			background: linear-gradient(135deg, var(--btt-brand) 0%, var(--btt-brand-active) 100%);
-			color: #ffffff;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			box-shadow: 0 4px 6px -1px var(--btt-brand-shadow);
-			flex-shrink: 0;
+		.btt-dialog .form-section {
+			padding-top: 12px;
+			padding-bottom: 8px;
 		}
-		.btt-header-title-row {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-		}
-		.btt-title {
-			font-size: 18px;
-			font-weight: 700;
-			color: var(--text-color, #0f172a);
-			margin: 0;
-			letter-spacing: -0.01em;
-		}
-		.btt-subtitle {
+		.btt-dialog .form-section .section-head {
 			font-size: 13px;
-			color: var(--text-muted, #64748b);
-			margin: 2px 0 0;
-		}
-		.btt-badge {
-			display: inline-flex;
-			align-items: center;
-			font-size: 11px;
 			font-weight: 600;
-			padding: 2px 9px;
-			border-radius: 12px;
-			background: var(--control-bg, #f1f5f9);
-			color: var(--text-muted, #64748b);
-			border: 1px solid var(--border-color, #e2e8f0);
-		}
-		.btt-badge.has-items {
-			background: var(--btt-brand-tint);
-			color: var(--btt-brand-text);
-			border-color: var(--btt-brand-tint-border);
+			color: var(--heading-color, var(--text-color));
+			padding-bottom: 6px;
 		}
 
-		/* Stepper Pills */
-		.btt-stepper-pills {
+		/* ==========================================================================
+		   STEPPER BAR & TOOLBARS
+		   ========================================================================== */
+		.btt-steps-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			padding: 4px 0 14px;
+			margin-bottom: 4px;
+			border-bottom: 1px solid var(--border-color);
+		}
+		.btt-steps {
+			display: flex;
+			align-items: center;
+			flex: 1 1 auto;
+			min-width: 240px;
+			overflow-x: auto;
+		}
+		.btt-step {
 			display: inline-flex;
 			align-items: center;
 			gap: 8px;
-			background: var(--control-bg, #f8fafc);
-			padding: 4px;
-			border-radius: 10px;
-			border: 1px solid var(--border-color, #e2e8f0);
-		}
-		.btt-step-pill {
-			border: none;
 			background: transparent;
-			padding: 6px 14px;
-			border-radius: 7px;
-			font-size: 12px;
-			font-weight: 500;
-			color: var(--text-muted, #64748b);
-			display: inline-flex;
-			align-items: center;
-			gap: 7px;
+			border: none;
+			padding: 2px 4px;
+			color: var(--text-muted);
+			white-space: nowrap;
 			cursor: pointer;
-			transition: all 0.15s;
 		}
-		.btt-step-pill:hover:not(:disabled) {
-			color: var(--text-color, #0f172a);
-		}
-		.btt-step-pill:disabled {
-			opacity: 0.45;
-			cursor: not-allowed;
-		}
-		.btt-step-pill.active {
-			background: var(--card-bg, #ffffff);
-			color: var(--text-color, #0f172a);
-			font-weight: 600;
-			box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-		}
-		.btt-step-num {
-			width: 18px;
-			height: 18px;
+		.btt-step:disabled { opacity: 0.5; cursor: not-allowed; }
+		.btt-step-no {
+			width: 24px;
+			height: 24px;
 			border-radius: 50%;
-			background: var(--border-color, #e2e8f0);
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			font-size: 10px;
+			font-size: 11.5px;
 			font-weight: 700;
-			color: var(--text-muted, #64748b);
+			border: 1px solid var(--border-color);
+			background: var(--control-bg);
 		}
-		.btt-step-pill.active .btt-step-num {
-			background: var(--btt-brand);
-			color: #ffffff;
+		.btt-step-label { font-size: 13px; font-weight: 600; }
+		.btt-step.active { color: var(--text-color); }
+		.btt-step.active .btt-step-no { background: var(--primary); border-color: var(--primary); color: #fff; }
+		.btt-step.done .btt-step-no { background: var(--green-500, #22c55e); border-color: transparent; color: #fff; }
+		.btt-step-line { flex: 1 1 24px; max-width: 72px; min-width: 20px; height: 1px; background: var(--border-color); margin: 0 10px; }
+		.btt-context-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+		.btt-ctx-pill {
+			padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+			background: var(--control-bg); border: 1px solid var(--border-color); color: var(--text-muted);
 		}
-		.btt-step-pill.done .btt-step-num {
-			background: var(--btt-brand-tint);
-			color: var(--btt-brand-text);
-			box-shadow: inset 0 0 0 1px var(--btt-brand-tint-border);
+		.btt-ctx-pill.ready { background: var(--subtle-fg, var(--control-bg)); color: var(--text-color); }
+		.btt-classes-toolbar,
+		.btt-slots-toolbar {
+			display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
 		}
-		.btt-step-divider {
-			width: 16px;
-			height: 1px;
-			background: var(--border-color, #e2e8f0);
-		}
-		.btt-step-divider.active {
-			background: var(--btt-brand);
-		}
+		.btt-toolbar-help { font-size: 12.5px; color: var(--text-muted); }
 
 		/* ==========================================================================
 		   CARD SYSTEM (100% Full Width Containers)
@@ -1934,7 +1749,7 @@ function add_bulk_tt_style() {
 		}
 		.btt-table-head {
 			display: grid;
-			grid-template-columns: minmax(280px, 2.5fr) minmax(200px, 1.5fr) minmax(200px, 1.5fr) 40px;
+			grid-template-columns: minmax(220px, 1.2fr) minmax(280px, 1.8fr) 36px;
 			gap: 14px;
 			padding: 10px 16px;
 			background: var(--control-bg, #f8fafc);
@@ -1965,7 +1780,7 @@ function add_bulk_tt_style() {
 		}
 		.btt-table-row {
 			display: grid;
-			grid-template-columns: minmax(280px, 2.5fr) minmax(200px, 1.5fr) minmax(200px, 1.5fr) 40px;
+			grid-template-columns: minmax(220px, 1.2fr) minmax(280px, 1.8fr) 36px;
 			gap: 14px;
 			align-items: center;
 			padding: 10px 16px;
@@ -2013,12 +1828,16 @@ function add_bulk_tt_style() {
 			color: var(--btt-brand-text);
 		}
 		.btt-col-faculty .form-group,
-		.btt-col-venue .form-group,
 		.btt-slot-venue-wrap .form-group {
 			margin: 0 !important;
 		}
-		.btt-col-faculty input,
-		.btt-col-venue input,
+		.btt-col-faculty .table-multiselect {
+			min-height: 36px;
+			height: auto !important;
+			padding: 4px 8px;
+			border-radius: 7px !important;
+			font-size: 12.5px !important;
+		}
 		.btt-slot-venue-wrap input {
 			height: 34px !important;
 			border-radius: 7px !important;
@@ -2259,7 +2078,9 @@ function add_bulk_tt_style() {
 			text-align: center;
 		}
 		.btt-slot-venue-wrap {
-			width: 220px;
+			flex: 1 1 220px;
+			min-width: 190px;
+			max-width: 280px;
 		}
 		.btt-empty-day-state {
 			display: flex;
@@ -2791,6 +2612,57 @@ function add_bulk_tt_style() {
 			.btt-pick-side { display: none; }
 		}
 
+		.btt-picker-single .btt-picker-all-label { visibility: hidden; }
+
+		/* ==========================================================================
+		   SINGLE CLASS: EMPTY PICKER + SELECTED CARD
+		   ========================================================================== */
+		.btt-class-empty {
+			display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+			padding: 16px 18px; border: 1.5px dashed var(--border-color, #e2e8f0); border-radius: 10px;
+			background: transparent; cursor: pointer; transition: border-color 0.15s, background 0.15s;
+		}
+		.btt-class-empty:hover, .btt-class-empty:focus-visible {
+			border-color: var(--btt-brand); background: var(--btt-brand-tint); outline: none;
+		}
+		.btt-class-empty-icon {
+			width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
+			display: inline-flex; align-items: center; justify-content: center;
+			background: var(--btt-brand-tint); color: var(--btt-brand-text);
+		}
+		.btt-class-empty-text { display: flex; flex-direction: column; gap: 2px; }
+		.btt-class-empty-text .btt-empty-desc { margin: 0; max-width: none; }
+		.btt-class-card {
+			display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: start;
+			padding: 14px 16px; border: 1px solid var(--border-color, #e2e8f0); border-radius: 10px;
+		}
+		.btt-class-card-main { min-width: 0; }
+		.btt-class-card-actions { display: flex; align-items: center; gap: 6px; }
+		.btt-class-card-faculty { grid-column: 1 / -1; }
+		.btt-class-card-faculty .form-group { margin: 0 !important; }
+		.btt-class-card-faculty .table-multiselect {
+			min-height: 36px; height: auto !important; padding: 4px 8px; border-radius: 7px !important; font-size: 13px !important;
+		}
+		.btt-class-term { font-size: 12px; color: var(--text-muted, #64748b); }
+
+		/* ==========================================================================
+		   PREVIEW OVERVIEW (flat header + inline stats)
+		   ========================================================================== */
+		.btt-overview {
+			display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+			padding: 4px 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border-color, #e2e8f0);
+		}
+		.btt-ov-info { min-width: 0; }
+		.btt-overview .btt-overview-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+		.btt-ov-stats { display: flex; gap: 28px; }
+		.btt-ov-stat { text-align: right; }
+		.btt-ov-num { font-size: 22px; font-weight: 700; line-height: 1.1; color: var(--text-color, #0f172a); font-variant-numeric: tabular-nums; }
+		.btt-ov-label { font-size: 12px; color: var(--text-muted, #64748b); margin-top: 2px; }
+		.btt-ov-stat.primary .btt-ov-num { color: var(--btt-brand-text); }
+		.btt-ov-stat.warning .btt-ov-num { color: #d97706; }
+		.btt-alerts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+		.btt-alerts .btt-alert { margin-top: 0; }
+
 		@keyframes btt-spin {
 			from { transform: rotate(0deg); }
 			to { transform: rotate(360deg); }
@@ -2803,11 +2675,11 @@ function add_bulk_tt_style() {
 		@media (max-width: 820px) {
 			.btt-table-head { display: none; }
 			.btt-table-row { grid-template-columns: 1fr 36px; }
-			.btt-table-row .btt-col-faculty,
-			.btt-table-row .btt-col-venue { grid-column: 1 / 2; }
-			.btt-dates-grid, .btt-skip-grid, .btt-stats-grid { grid-template-columns: 1fr; }
-			.btt-header-panel { flex-direction: column; align-items: flex-start; }
-			.btt-stepper-pills { width: 100%; justify-content: space-between; }
+			.btt-table-row .btt-col-faculty { grid-column: 1 / 2; }
+			.btt-slot-venue-wrap { width: 100%; max-width: 100%; flex-basis: 100%; }
+			.btt-stats-grid { grid-template-columns: 1fr 1fr; }
+			.btt-ov-stats { gap: 20px; }
+			.btt-ov-stat { text-align: left; }
 		}
 	</style>`).appendTo("head");
 }

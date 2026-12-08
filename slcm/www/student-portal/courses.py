@@ -297,39 +297,41 @@ def _build_course_entry(co_name, course_id, course_code, course_name, faculty, c
     today_date = now.strftime("%Y-%m-%d")
     current_time = now.strftime("%H:%M:%S")
 
-    # Fetch from Time Table
-    # 1. Normal (future) schedules
-    filters1 = [
-        ["schedule_date", ">=", today_date],
-    ]
+    # Fetch from Time Table (direct + Combined Class)
+    from slcm.slcm.doctype.time_table.combined_class import student_time_table_entries
+
     if co_name:
-        filters1.append(["class_name", "=", co_name])
-    elif course_id:
-        filters1.append(["course", "=", course_id])
-
-    raw_schedules = frappe.get_all(
-        "Time Table",
-        filters=filters1,
-        fields=["name", "schedule_date", "from_time", "to_time", "venue", "instructor"],
-        ignore_permissions=True,
-    )
-
-    # 2. Recurring schedules
-    filters2 = [
-        ["repeat_frequency", "=", "Weekly"],
-        ["parent_schedule", "is", "not set"],
-    ]
-    if co_name:
-        filters2.append(["class_name", "=", co_name])
-    elif course_id:
-        filters2.append(["course", "=", course_id])
-
-    recurring = frappe.get_all(
-        "Time Table",
-        filters=filters2,
-        fields=["name", "schedule_date", "from_time", "to_time", "venue", "instructor", "repeats_till"],
-        ignore_permissions=True,
-    )
+        raw_schedules = student_time_table_entries(
+            [co_name],
+            extra_filters=[["schedule_date", ">=", today_date], ["docstatus", "<", 2], ["is_cancelled", "=", 0]],
+            fields=["name", "schedule_date", "from_time", "to_time", "venue", "instructor"],
+        )
+        recurring = student_time_table_entries(
+            [co_name],
+            extra_filters=[
+                ["repeat_frequency", "=", "Weekly"],
+                ["parent_schedule", "is", "not set"],
+                ["docstatus", "<", 2],
+                ["is_cancelled", "=", 0],
+            ],
+            fields=["name", "schedule_date", "from_time", "to_time", "venue", "instructor", "repeats_till"],
+        )
+    else:
+        filters1 = [["schedule_date", ">=", today_date], ["docstatus", "<", 2], ["is_cancelled", "=", 0]]
+        filters2 = [["repeat_frequency", "=", "Weekly"], ["parent_schedule", "is", "not set"], ["docstatus", "<", 2], ["is_cancelled", "=", 0]]
+        if course_id:
+            filters1.append(["course", "=", course_id])
+            filters2.append(["course", "=", course_id])
+        raw_schedules = frappe.get_all(
+            "Time Table", filters=filters1,
+            fields=["name", "schedule_date", "from_time", "to_time", "venue", "instructor"],
+            ignore_permissions=True,
+        )
+        recurring = frappe.get_all(
+            "Time Table", filters=filters2,
+            fields=["name", "schedule_date", "from_time", "to_time", "venue", "instructor", "repeats_till"],
+            ignore_permissions=True,
+        )
 
     from frappe.utils import getdate
     import datetime

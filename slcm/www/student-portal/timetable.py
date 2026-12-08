@@ -143,42 +143,46 @@ def get_context(context):
 
         # ── Fetch Time Table entries for the week ────────────────────
         raw_schedules = []
+        comb_map = {}
         if enrolled_co_set:
-            filters = [
-                ["class_name", "in", list(enrolled_co_set)],
-                ["schedule_date", "between", [str(week_start), str(week_end)]],
-            ]
-            if course_param and course_param != "all":
-                filters.append(["class_name", "=", course_param])
+            from slcm.slcm.doctype.time_table.combined_class import (
+                combined_classes_by_parent,
+                combined_session_label,
+                student_time_table_entries,
+            )
 
-            raw_schedules = frappe.get_all(
-                "Time Table",
-                filters=filters,
-                fields=["name", "course", "class_name", "instructor",
+            target_classes = (
+                [course_param]
+                if course_param and course_param != "all" and course_param in enrolled_co_set
+                else ([] if (course_param and course_param != "all") else list(enrolled_co_set))
+            )
+
+            raw_schedules = student_time_table_entries(
+                target_classes,
+                extra_filters=[
+                    ["schedule_date", "between", [str(week_start), str(week_end)]],
+                    ["docstatus", "<", 2],
+                    ["is_cancelled", "=", 0],
+                ],
+                fields=["name", "course", "class_name", "based_on", "instructor",
                         "schedule_date", "from_time", "to_time", "duration_hours",
                         "venue", "title", "color"],
-                order_by="schedule_date asc, from_time asc",
-                ignore_permissions=True,
             )
 
             # ── Also handle weekly-repeating parent schedules ─────
             try:
-                rec_filters = [
-                    ["class_name", "in", list(enrolled_co_set)],
-                    ["repeat_frequency", "=", "Weekly"],
-                    ["schedule_date", "<=", str(week_end)],
-                    ["parent_schedule", "is", "not set"],
-                ]
-                if course_param and course_param != "all":
-                    rec_filters.append(["class_name", "=", course_param])
-
-                recurring = frappe.get_all(
-                    "Time Table",
-                    filters=rec_filters,
-                    fields=["name", "course", "class_name", "instructor",
+                recurring = student_time_table_entries(
+                    target_classes,
+                    extra_filters=[
+                        ["repeat_frequency", "=", "Weekly"],
+                        ["schedule_date", "<=", str(week_end)],
+                        ["parent_schedule", "is", "not set"],
+                        ["docstatus", "<", 2],
+                        ["is_cancelled", "=", 0],
+                    ],
+                    fields=["name", "course", "class_name", "based_on", "instructor",
                             "schedule_date", "from_time", "to_time", "duration_hours",
                             "venue", "title", "color", "repeats_till"],
-                    ignore_permissions=True,
                 )
                 for r in recurring:
                     orig = frappe.utils.getdate(r.schedule_date)
@@ -189,7 +193,7 @@ def get_context(context):
                             if not till or curr <= till:
                                 already = any(
                                     frappe.utils.getdate(s.schedule_date) == curr
-                                    and s.class_name == r.class_name
+                                    and (s.class_name == r.class_name or s.name == r.name)
                                     and str(s.from_time) == str(r.from_time)
                                     for s in raw_schedules
                                 )
@@ -198,9 +202,13 @@ def get_context(context):
                                     copy.schedule_date = curr
                                     raw_schedules.append(copy)
                         curr += timedelta(days=1)
-                        
+
             except Exception:
                 pass
+
+            comb_map = combined_classes_by_parent(
+                "Time Table", [s.name for s in raw_schedules if s.get("based_on") == "Combined Class"]
+            )
 
         # ── Enrich with course display names ──────────────────────
         co_info_map = {}
@@ -238,12 +246,16 @@ def get_context(context):
             d_str = str(d)
             if d_str not in schedules_by_day:
                 continue
-            co   = co_info_map.get(s.class_name, frappe._dict())
+            comb_rows = comb_map.get(s.name) or []
+            eff_cls = s.class_name or next((c.class_name for c in comb_rows if c.class_name in enrolled_co_set), "")
+            co   = co_info_map.get(eff_cls, frappe._dict())
+            comb_title = combined_session_label(comb_rows) if comb_rows else ""
             name = (
                 co.get("course_name")
+                or comb_title
                 or s.get("title")
                 or s.course
-                or s.class_name
+                or eff_cls
                 or "—"
             )
             
@@ -262,11 +274,11 @@ def get_context(context):
                 height_px = max(20, duration_mins)
                 to_str = _fmt_parsed(eh, em)
             
-            course_code = s.course or s.class_name
+            course_code = s.course or eff_cls
 
             schedules_by_day[d_str].append({
                 "name":           s.name,
-                "class_name":     s.class_name or "",
+                "class_name":     eff_cls,
                 "course":         course_code,
                 "course_name":    name,
                 "instructor":     faculty_names.get(s.instructor) or s.instructor or co.get("faculty") or "—",
@@ -275,7 +287,7 @@ def get_context(context):
                 "top_px":         top_px,
                 "height_px":      height_px,
                 "venue":          s.venue or "—",
-                "color":          color_map.get(s.class_name) or s.color or _PALETTE[0],
+                "color":          color_map.get(eff_cls) or s.color or _PALETTE[0],
             })
 
         # ── Clustering for Overlap ─────────────────────────────────

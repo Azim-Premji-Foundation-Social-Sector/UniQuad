@@ -3,8 +3,8 @@
 
 """Bulk Time Table creation from the Classes list.
 
-One run schedules several Classes on the same slot pattern (dates, weekdays,
-times), each Class with its own Faculty and Venue. preview_bulk_schedule() and
+One run schedules a single Class on a slot pattern (dates, weekdays, one or
+more times per day), each slot with an optional Venue. preview_bulk_schedule() and
 create_bulk_schedule() share build_plan(), so what gets created is exactly what
 the preview showed - re-checked against the database at the moment of creation.
 
@@ -22,6 +22,8 @@ from frappe import _
 from frappe.utils import cint, formatdate, getdate, to_timedelta
 
 from slcm.slcm.doctype.institutional_calendar.institutional_calendar import DEFAULT_WEEKLY_OFF_DAYS
+from slcm.slcm.doctype.classes.class_faculty import faculty_by_class, faculty_display_names
+from slcm.slcm.doctype.time_table.session_faculty import faculty_bookings, faculty_ids
 from slcm.slcm.doctype.time_table.time_table import (
 	format_time_12h,
 	publish_bulk_progress,
@@ -41,14 +43,14 @@ MAX_SESSIONS = 600
 OK, WARNING, SKIPPED = "ok", "warning", "skipped"
 
 
-@frappe.whitelist()
-def preview_bulk_schedule(args):
+@frappe.whitelist(methods=["POST"])
+def preview_bulk_schedule(args: str | dict):
 	plan = build_plan(_parse_args(args))
 	return {"summary": plan["summary"], "classes": plan["classes"], "sessions": plan["sessions"]}
 
 
-@frappe.whitelist()
-def create_bulk_schedule(args):
+@frappe.whitelist(methods=["POST"])
+def create_bulk_schedule(args: str | dict):
 	from slcm.slcm.doctype.class_schedule_log.class_schedule_log import add_log, no_schedule_log
 
 	args = _parse_args(args)
@@ -76,6 +78,7 @@ def create_bulk_schedule(args):
 				"based_on": "Class",
 				"class_name": s["class_name"],
 				"instructor": s["instructor"] or None,
+				"faculty": [{"faculty": f} for f in (s.get("faculty") or [])],
 				"schedule_date": s["date"],
 				"from_time": s["from_time"],
 				"to_time": s["to_time"],
@@ -104,7 +107,8 @@ def create_bulk_schedule(args):
 		add_log(
 			info.class_name, "Created", root, info.first,
 			f"Bulk: {info.count} session(s), {args.repeat if info.count > 1 else 'Once'}, "
-			f"{format_time_12h(slot['from_time'])} – {format_time_12h(slot['to_time'])}, {slot['venue']}"
+			f"{format_time_12h(slot['from_time'])} – {format_time_12h(slot['to_time'])}"
+			+ (f", {slot['venue']}" if slot["venue"] else "")
 			+ (f", {formatdate(info.first)} to {formatdate(info.last)}" if info.count > 1 else ""),
 		)
 
@@ -158,7 +162,7 @@ def _parse_args(args):
 				frappe.throw(_("Invalid weekday {0}.").format(d.day))
 		else:
 			d.day = None
-		slots.append(frappe._dict(day=d.day, from_time=d.from_time, to_time=d.to_time, venue=d.venue if args.venue_per_day else None))
+		slots.append(frappe._dict(day=d.day, from_time=d.from_time, to_time=d.to_time, venue=d.venue or None))
 	if not slots:
 		frappe.throw(_("Select at least one day of the week.") if args.repeat == "Weekly" else _("Add at least one time slot."))
 
@@ -170,8 +174,6 @@ def _parse_args(args):
 		slot.from_time, slot.to_time = _normalise_time(slot.from_time), _normalise_time(slot.to_time)
 		if to_timedelta(slot.from_time) >= to_timedelta(slot.to_time):
 			frappe.throw(_("End time must be after Start time for {0}.").format(label))
-		if args.venue_per_day and not slot.venue:
-			frappe.throw(_("Select the Venue for {0} ({1} – {2}).").format(label, format_time_12h(slot.from_time), format_time_12h(slot.to_time)))
 		for other in by_day.get(slot.day, []):
 			if _overlaps(slot.from_time, slot.to_time, other.from_time, other.to_time):
 				frappe.throw(_("Time slots {0} – {1} and {2} – {3} on {4} overlap.").format(
@@ -181,26 +183,27 @@ def _parse_args(args):
 		by_day.setdefault(slot.day, []).append(slot)
 	args.slots = sorted(slots, key=lambda x: (WEEKDAYS.index(x.day) if x.day else 0, x.from_time))
 
-	# Classes, each with its own faculty and venue
+	# Classes, each with multi-select faculty; venue comes from each slot (or legacy class venue)
 	rows, seen = [], set()
 	for r in args.classes or []:
 		r = frappe._dict(r)
 		if not r.class_name or r.class_name in seen:
 			continue
 		seen.add(r.class_name)
+		r.faculty = faculty_ids(r.get("faculty") or ([r.instructor] if r.get("instructor") else []))
+		r.instructor = r.faculty[0] if r.faculty else ""
 		rows.append(r)
 	if not rows:
-		frappe.throw(_("Add at least one Class."))
-	if args.venue_per_day and len(rows) > 1:
-		frappe.throw(_("A different venue per slot can only be used when scheduling a single Class."))
+		frappe.throw(_("Select a Class."))
+	if len(rows) > 1:
+		frappe.throw(_("Bulk Time Table schedules one Class at a time."))
 
 	readable = set(frappe.get_list("Classes", filters={"name": ["in", list(seen)]}, pluck="name"))
 	missing = [r.class_name for r in rows if r.class_name not in readable]
 	if missing:
 		frappe.throw(_("Class(es) not found or not permitted: {0}").format(", ".join(missing)))
-	for r in rows:
-		if not args.venue_per_day and not r.venue:
-			frappe.throw(_("Select the Venue for Class {0}.").format(r.class_name))
+
+	# Venue is optional per slot; a slot without one books no room
 	args.classes = rows
 	return args
 
@@ -209,6 +212,14 @@ def _normalise_time(value):
 	td = to_timedelta(value)
 	total = int(td.total_seconds())
 	return f"{total // 3600:02d}:{total % 3600 // 60:02d}:00"
+
+
+def _course_names(courses):
+	courses = [c for c in courses if c]
+	if not courses:
+		return {}
+	rows = frappe.get_all("Course", filters={"name": ["in", courses]}, fields=["name", "course_name"])
+	return {r.name: r.course_name for r in rows if r.course_name}
 
 
 def _overlaps(start1, end1, start2, end2):
@@ -256,11 +267,8 @@ def build_plan(args):
 			fields=["name", "course", "course_name", "section", "group_name", "academic_term"],
 		)
 	}
-	from slcm.slcm.doctype.classes.class_faculty import faculty_by_class
-
-	# The first faculty of a class is the default instructor
-	for name, ids in faculty_by_class(list(class_info)).items():
-		class_info[name].faculty = ids[0]
+	# Every faculty assigned to a class is default when none passed explicitly
+	class_faculty_map = faculty_by_class(list(class_info))
 	terms = {
 		t.name: t
 		for t in frappe.get_all(
@@ -272,12 +280,13 @@ def build_plan(args):
 
 	# Faculty is autoname: autoincrement, so names come back as ints - compare as strings
 	for r in args.classes:
-		r.instructor = str(r.instructor or class_info[r.class_name].faculty or "")
-	faculty_ids = list({r.instructor for r in args.classes} - {""})
+		r.faculty = faculty_ids(r.get("faculty")) or list(class_faculty_map.get(r.class_name) or [])
+		r.instructor = r.faculty[0] if r.faculty else ""
+	all_faculty_ids = sorted({f for r in args.classes for f in r.faculty})
 	faculty_names = {
 		str(f.name): " ".join(filter(None, [f.first_name, f.last_name])) or str(f.name)
-		for f in frappe.get_all("Faculty", filters={"name": ["in", faculty_ids]}, fields=["name", "first_name", "last_name"])
-	} if faculty_ids else {}
+		for f in frappe.get_all("Faculty", filters={"name": ["in", all_faculty_ids]}, fields=["name", "first_name", "last_name"])
+	} if all_faculty_ids else {}
 
 	venues = list({r.venue for r in args.classes if r.venue} | {s.venue for s in args.slots if s.venue})
 	inactive = set(frappe.get_all("Venue Master", filters={"name": ["in", venues], "is_active": 0}, pluck="name")) if venues else set()
@@ -301,9 +310,16 @@ def build_plan(args):
 	existing = frappe.get_all(
 		"Time Table",
 		filters={"schedule_date": ["between", [start, end]], "docstatus": ["<", 2], "is_cancelled": 0},
-		or_filters={"class_name": ["in", class_names], "venue": ["in", venues or [""]], "instructor": ["in", faculty_ids or [""]]},
+		or_filters={"class_name": ["in", class_names], "venue": ["in", venues or [""]], "instructor": ["in", all_faculty_ids or [""]]},
 		fields=["name", "class_name", "venue", "instructor", "schedule_date", "from_time", "to_time", "course"],
 	)
+	faculty_rows = faculty_bookings(all_faculty_ids, start, end)
+	exams = [e for e in get_exam_bookings(None, start, end) if e.venue in venues]
+	# Skip reasons name the course, not its ID, so users can recognise the clash
+	course_names = _course_names({row.course for row in existing + faculty_rows} | {e.course for e in exams})
+	for row in existing + faculty_rows:
+		row.course = course_names.get(row.course) or row.course or row.name
+
 	by_class, by_venue, by_faculty = {}, {}, {}
 	for row in existing:
 		day = getdate(row.schedule_date)
@@ -311,17 +327,22 @@ def build_plan(args):
 		by_venue.setdefault((row.venue, day), []).append(row)
 		if row.instructor:
 			by_faculty.setdefault((str(row.instructor), day), []).append(row)
-	for exam in get_exam_bookings(None, start, end):
-		if exam.venue in venues:
-			by_venue.setdefault((exam.venue, getdate(exam.exam_date)), []).append(frappe._dict(
-				name=exam.exam_plan, from_time=exam.start_time, to_time=exam.end_time, course=f"Exam · {exam.course}"
-			))
+	for row in faculty_rows:
+		day = getdate(row.schedule_date)
+		by_faculty.setdefault((str(row.faculty), day), []).append(row)
+	for exam in exams:
+		by_venue.setdefault((exam.venue, getdate(exam.exam_date)), []).append(frappe._dict(
+			name=exam.exam_plan, from_time=exam.start_time, to_time=exam.end_time,
+			course=f"Exam · {course_names.get(exam.course) or exam.course}",
+		))
 
 	sessions, class_rows = [], []
 	batch_venue, batch_faculty = {}, {}
 	for r in args.classes:
 		cls = class_info[r.class_name]
+		r_faculty = r.faculty
 		instructor = r.instructor
+		faculty_label = ", ".join(faculty_names.get(f, f) for f in r_faculty) if r_faculty else ""
 		term = terms.get(cls.academic_term)
 		counts = frappe._dict(ok=0, warning=0, skipped=0)
 		for slot in args.slots:
@@ -346,9 +367,9 @@ def build_plan(args):
 					clash = next((c for c in by_class.get((r.class_name, day), []) if _overlaps(ft, tt, c.from_time, c.to_time)), None)
 					if clash:
 						status, reason = SKIPPED, _("Class already scheduled {0} – {1} ({2})").format(
-							format_time_12h(clash.from_time), format_time_12h(clash.to_time), clash.name
+							format_time_12h(clash.from_time), format_time_12h(clash.to_time), clash.course
 						)
-				if status == OK:
+				if status == OK and venue:
 					clash = next((c for c in by_venue.get((venue, day), []) if _overlaps(ft, tt, c.from_time, c.to_time)), None)
 					if clash:
 						status, reason = SKIPPED, _("{0} booked for {1} ({2} – {3})").format(
@@ -358,14 +379,15 @@ def build_plan(args):
 						clash = next((c for c in batch_venue.get((venue, day), []) if _overlaps(ft, tt, c["from_time"], c["to_time"])), None)
 						if clash:
 							status, reason = SKIPPED, _("{0} already used by {1} in this run").format(venue, clash["class_name"])
-				if status == OK and instructor:
-					busy = next((c for c in by_faculty.get((instructor, day), []) if _overlaps(ft, tt, c.from_time, c.to_time)), None)
-					busy = busy or next(
-						(frappe._dict(course=c["course"]) for c in batch_faculty.get((instructor, day), []) if _overlaps(ft, tt, c["from_time"], c["to_time"])),
-						None,
-					)
-					if busy:
-						notes.append(_("Faculty also teaching {0} at this time").format(busy.course))
+				if status == OK and r_faculty:
+					for fid in r_faculty:
+						busy = next((c for c in by_faculty.get((fid, day), []) if _overlaps(ft, tt, c.from_time, c.to_time)), None)
+						busy = busy or next(
+							(frappe._dict(course=c["course"]) for c in batch_faculty.get((fid, day), []) if _overlaps(ft, tt, c["from_time"], c["to_time"])),
+							None,
+						)
+						if busy:
+							notes.append(_("{0} also teaching {1} at this time").format(faculty_names.get(fid, fid), busy.course))
 				if status == OK and holiday:
 					notes.append(_("On a non-teaching day: {0}").format(holiday))
 				if status == OK and notes:
@@ -375,8 +397,9 @@ def build_plan(args):
 					"class_name": r.class_name,
 					"course": cls.course_name or cls.course,
 					"group": cls.section or cls.group_name or "",
+					"faculty": list(r_faculty),
 					"instructor": instructor or "",
-					"faculty_name": faculty_names.get(instructor, instructor or ""),
+					"faculty_name": faculty_label,
 					"venue": venue,
 					"date": str(day),
 					"weekday": day.strftime("%A"),
@@ -390,15 +413,16 @@ def build_plan(args):
 				sessions.append(s)
 				counts[status] += 1
 				if status != SKIPPED:
-					batch_venue.setdefault((venue, day), []).append(s)
-					if instructor:
-						batch_faculty.setdefault((instructor, day), []).append(s)
+					if venue:
+						batch_venue.setdefault((venue, day), []).append(s)
+					for fid in r_faculty:
+						batch_faculty.setdefault((fid, day), []).append(s)
 		class_rows.append({
 			"class_name": r.class_name,
 			"course": cls.course_name or cls.course,
 			"group": cls.section or cls.group_name or "",
-			"faculty_name": faculty_names.get(instructor, instructor or ""),
-			"venue": ", ".join(sorted({s.venue or r.venue for s in args.slots})),
+			"faculty_name": faculty_label,
+			"venue": ", ".join(sorted({s.venue or r.venue for s in args.slots if (s.venue or r.venue)})),
 			"create": counts.ok + counts.warning,
 			"warnings": counts.warning,
 			"skipped": counts.skipped,

@@ -452,11 +452,15 @@ def _auto_create_session_from_schedule(cs, date):
             else 0
         )
 
+        from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
+        comb_classes = session_class_names(cs) if cs.get("based_on") == "Combined Class" else []
         doc = frappe.get_doc({
             "doctype":           "Attendance Session",
-            "based_on":          "Time Table",
+            "based_on":          cs.get("based_on") or "Time Table",
             "class_schedule":    cs.name,
             "class_name":        cs.class_name,
+            "combined_classes":  [{"class_name": c} for c in comb_classes],
             "course":            cs.course,
             "section":           cs.get("section"),
             "session_date":      date,
@@ -503,8 +507,12 @@ def _is_student_in_session(student, session):
     if frappe.db.exists("Student Attendance", {"student": student, "attendance_session": session.get("name")}):
         return True
 
-    # Cohort enrollment
-    return _is_student_in_class(student, session.get("class_name"))
+    from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
+    class_names = session_class_names(attendance_session=session.get("name"))
+    if not class_names and session.get("class_name"):
+        class_names = [session.get("class_name")]
+    return any(_is_student_in_class(student, cname) for cname in class_names)
 
 
 def _is_student_in_class(student, class_name):

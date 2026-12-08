@@ -383,20 +383,31 @@ def read_cp_upload(class_name, file_url, week_count):
 
 @frappe.whitelist()
 def get_class_schedule_events(class_name, start, end):
-	"""The class's Time Table entries between start and end, for the calendar.
-	Each carries its attendance state: marked / pending (held, not marked) /
-	upcoming / cancelled."""
+	"""The class's Time Table entries (including Combined Class sessions)
+	between start and end, for the calendar. Each carries its attendance state:
+	marked / pending (held, not marked) / upcoming / cancelled."""
+	from slcm.slcm.doctype.time_table.combined_class import combined_time_table_names
+
 	frappe.has_permission("Time Table", "read", throw=True)
-	rows = frappe.get_all(
+	date_filter = ["schedule_date", "between", [getdate(start), getdate(end)]]
+	fields = ["name", "title", "course", "schedule_date", "from_time", "to_time", "venue", "instructor", "color", "is_cancelled", "session_status", "based_on"]
+	direct = frappe.get_all(
 		"Time Table",
-		filters={
-			"class_name": class_name,
-			"schedule_date": ["between", [getdate(start), getdate(end)]],
-			"docstatus": ["<", 2],
-		},
-		fields=["name", "title", "course", "schedule_date", "from_time", "to_time", "venue", "instructor", "color", "is_cancelled", "session_status"],
+		filters=[date_filter, ["docstatus", "<", 2], ["class_name", "=", class_name]],
+		fields=fields,
 		order_by="schedule_date asc, from_time asc",
 	)
+	comb_names = combined_time_table_names([class_name])
+	combined = frappe.get_all(
+		"Time Table",
+		filters=[date_filter, ["docstatus", "<", 2], ["name", "in", comb_names]],
+		fields=fields,
+		order_by="schedule_date asc, from_time asc",
+	) if comb_names else []
+	by_name = {r.name: r for r in direct}
+	for r in combined:
+		by_name.setdefault(r.name, r)
+	rows = sorted(by_name.values(), key=lambda r: (str(r.schedule_date), str(r.from_time or "")))
 	sessions = {
 		s.class_schedule: s
 		for s in frappe.get_all(
@@ -476,7 +487,15 @@ def get_session_details(time_table):
 			fields=["student", "status"],
 		)
 	}
-	students = _class_roster(tt.class_name) if tt.class_name else []
+	from slcm.slcm.doctype.time_table.combined_class import combined_roster, session_class_names
+
+	class_names = session_class_names(tt)
+	if len(class_names) > 1 or tt.based_on == "Combined Class":
+		students = combined_roster(class_names)
+	elif tt.class_name:
+		students = _class_roster(tt.class_name)
+	else:
+		students = []
 	in_class = {s.student for s in students}
 	extra = [s for s in marked if s not in in_class]
 	if extra:
@@ -621,7 +640,10 @@ def update_class_time_table(time_table, data, scope):
 		detail = _("This session only.")
 	else:
 		detail = _("This and the following {0} session(s).").format(summary["update"])
-	add_log(tt.class_name, "Edited", tt.name, tt.schedule_date, f"{detail} {changes}".strip())
+	from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
+	for cname in session_class_names(tt):
+		add_log(cname, "Edited", tt.name, tt.schedule_date, f"{detail} {changes}".strip())
 	frappe.db.commit()
 	return summary
 
@@ -1052,7 +1074,10 @@ def delete_class_time_table(time_table, scope):
 		if plan.keep:
 			detail += _(", {0} kept (attendance taken)").format(len(plan.keep))
 		detail += "."
-	add_log(tt.class_name, "Deleted", tt.name, tt.schedule_date, f"{detail} {_slot_text(tt)}")
+	from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
+	for cname in session_class_names(tt):
+		add_log(cname, "Deleted", tt.name, tt.schedule_date, f"{detail} {_slot_text(tt)}")
 	frappe.db.commit()
 	return _delete_summary(plan)
 
@@ -1099,8 +1124,11 @@ def cancel_class_session(time_table, reason):
 		delete_linked_google_event(tt)
 		tt.db_set("linked_google_event", None)
 
-	add_log(tt.class_name, "Cancelled", tt.name, tt.schedule_date,
-		_("{0}. Reason: {1}. The venue and faculty slot is free for other classes.").format(_slot_text(tt), reason))
+	from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
+	for cname in session_class_names(tt):
+		add_log(cname, "Cancelled", tt.name, tt.schedule_date,
+			_("{0}. Reason: {1}. The venue and faculty slot is free for other classes.").format(_slot_text(tt), reason))
 	return {"name": tt.name}
 
 

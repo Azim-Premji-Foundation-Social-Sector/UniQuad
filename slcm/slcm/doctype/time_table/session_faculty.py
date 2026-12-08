@@ -90,6 +90,14 @@ def _lead_was_changed(doc, lead) -> bool:
 
 
 def _default_faculty(doc) -> list[str]:
+	if doc.get("based_on") == "Combined Class":
+		from slcm.slcm.doctype.classes.class_faculty import class_faculty
+		from slcm.slcm.doctype.time_table.combined_class import combined_class_ids
+
+		ids = []
+		for cname in combined_class_ids(doc.get("combined_classes")):
+			ids.extend(class_faculty(cname))
+		return faculty_ids(ids)
 	if not doc.class_name:
 		return []
 	from slcm.slcm.doctype.classes.class_faculty import class_faculty

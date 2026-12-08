@@ -163,6 +163,15 @@ def mark_attendance(
 	elif office_group and office_group.class_name:
 		class_name = office_group.class_name
 
+	combined_classes = []
+	student_classes = {}
+	if class_sched and class_sched.based_on == "Combined Class":
+		from slcm.slcm.doctype.time_table.combined_class import session_class_names, student_class_map
+
+		combined_classes = session_class_names(class_sched)
+		student_classes = student_class_map(combined_classes)
+		based_on = "Combined Class"
+
 	# Backfill program/course from the resolved Class when the source doc's
 	# own fields were blank (e.g. a Time Table entry created without a Class
 	# Configuration has no `programme` value).
@@ -176,7 +185,7 @@ def mark_attendance(
 
 	# Fallback when nothing above resolved a Class: match course + programme,
 	# narrowed by the source's academic year / term / section where known.
-	if not class_name and course and program:
+	if not class_name and course and program and based_on != "Combined Class":
 		class_name = _find_class(
 			course,
 			program,
@@ -205,10 +214,10 @@ def mark_attendance(
 		"session_date": date,
 		"docstatus": ("<", 2)
 	}
-	if class_name:
+	if class_name and based_on != "Combined Class":
 		session_filters["class_name"] = class_name
 
-	if based_on in ("Class", "Time Table") and class_schedule:
+	if based_on in ("Class", "Time Table", "Combined Class") and class_schedule:
 		session_filters["class_schedule"] = class_schedule
 	elif based_on == "Office Hours" and office_hours_group:
 		session_filters["office_hours_group"] = office_hours_group
@@ -255,6 +264,7 @@ def mark_attendance(
 				"based_on": based_on,
 				"class_schedule": class_schedule,
 				"class_name": class_name,
+				"combined_classes": [{"class_name": c} for c in combined_classes],
 				"course": course,
 				"section": class_sched.section if class_sched else None,
 				"office_hours_group": office_hours_group if based_on == "Office Hours" else None,
@@ -323,7 +333,7 @@ def mark_attendance(
 				"office_hours_group": office_hours_group,
 				"program": program,
 				"course": course,
-				"class_name": class_name,
+				"class_name": student_classes.get(student_id) or class_name,
 				"academic_year": office_group.academic_year if office_group else None,
 				"academic_term": office_group.academic_term if office_group else None,
 				"attendance_session": attendance_session,
@@ -375,12 +385,15 @@ def mark_attendance(
 			# Don't fail the whole request if summary update fails, just log it
 			frappe.log_error(message=f"Failed to update summary for session {attendance_session}: {e!s}", title="Update Session Summary Error")
 	
-	# Trigger individual student calculation if the Class is known
-	if class_name:
+	# Trigger individual student calculation against each student's Class
+	if student_classes or class_name:
 		from slcm.slcm.utils.attendance_calculator import calculate_student_attendance
 		for student_id in affected_students:
+			target_class = student_classes.get(student_id) or class_name
+			if not target_class:
+				continue
 			try:
-				calculate_student_attendance(student_id, class_name)
+				calculate_student_attendance(student_id, target_class)
 			except Exception as e:
 				frappe.log_error(message=f"Failed to calculate attendance for {student_id}: {e!s}", title="Attendance Calculation Error")
 

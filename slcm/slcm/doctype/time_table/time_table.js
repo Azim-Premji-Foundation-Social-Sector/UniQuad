@@ -82,9 +82,9 @@ frappe.ui.form.on('Time Table', {
                     'date': frm.doc.schedule_date
                 };
                 frappe.set_route('Form', 'Student Attendance Tool');
-            });
+            }, __('Actions'));
 
-            if (frm.doc.class_name) {
+            if (frm.doc.class_name || frm.doc.based_on === 'Combined Class') {
                 frm.events.add_class_session_buttons(frm);
             } else if (frm.doc.parent_schedule || frm.doc.repeat_frequency !== 'Never') {
                 // Only meaningful for recurring series (this doc is either the
@@ -123,7 +123,7 @@ frappe.ui.form.on('Time Table', {
                 return;
             }
             slcm.class_time_table.open_edit_from_form(frm);
-        });
+        }, __('Actions'));
         frm.add_custom_button(__('Cancel Session'), function () {
             slcm.class_time_table.cancel_from_form(frm);
         }, __('Actions'));

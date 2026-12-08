@@ -191,22 +191,26 @@ slcm.class_time_table.open_edit = (frm, info, time_table, on_saved, host) => {
  * (this session or this and the following, Cancel Session, Delete). A rebuild
  * or delete can remove this entry: then the form goes to its class. */
 slcm.class_time_table.open_edit_from_form = (frm) => {
-	const { name, class_name } = frm.doc;
-	ctt_load_info(class_name).then((info) => {
-		slcm.class_time_table.open_edit(frm, info, name, () => ctt_after_form_change(frm, name, class_name));
+	const { name, class_name, combined_classes } = frm.doc;
+	const target_class = class_name || (combined_classes && combined_classes[0] && combined_classes[0].class_name);
+	if (!target_class) return;
+	ctt_load_info(target_class).then((info) => {
+		slcm.class_time_table.open_edit(frm, info, name, () => ctt_after_form_change(frm, name, target_class));
 	});
 };
 
 /** Time Table form → Cancel Session. */
 slcm.class_time_table.cancel_from_form = (frm) => {
-	const { name, class_name } = frm.doc;
-	slcm.class_time_table.cancel_session(ctt_session_slot(frm.doc), () => ctt_after_form_change(frm, name, class_name));
+	const { name, class_name, combined_classes } = frm.doc;
+	const target_class = class_name || (combined_classes && combined_classes[0] && combined_classes[0].class_name);
+	slcm.class_time_table.cancel_session(ctt_session_slot(frm.doc), () => ctt_after_form_change(frm, name, target_class));
 };
 
 function ctt_after_form_change(frm, name, class_name) {
 	frappe.db.exists("Time Table", name).then((exists) => {
 		if (exists) frm.reload_doc();
-		else frappe.set_route("Form", "Classes", class_name);
+		else if (class_name) frappe.set_route("Form", "Classes", class_name);
+		else frappe.set_route("List", "Time Table");
 	});
 }
 

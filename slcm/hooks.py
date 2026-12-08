@@ -104,6 +104,8 @@ doctype_list_js = {
     "Student Master": "public/js/enrollment_wizard.js",
     # Create Class → Courses table (with faculty) and Add / Remove Students
     "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
+    # Combine Class dialog and the Bulk Time Table week preview on Classes list
+    "Classes": ["public/js/combine_class_dialog.js", "public/js/bulk_tt_week_preview.js"],
 }
 
 doctype_calendar_js = {

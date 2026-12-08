@@ -42,16 +42,20 @@ def _ordinal_label(d):
 	return f"{d.day}{suffix} {d.strftime('%B')}"
 
 
-def _session_rows(sessions, labels):
+def _session_rows(sessions, labels, comb_map=None):
+	from slcm.slcm.doctype.time_table.combined_class import combined_session_label
+
 	venues = session_venue_map(sessions)
+	comb_map = comb_map or {}
 	rows = []
 	for s in sessions:
 		status = s.session_status or "Scheduled"
+		comb_label = combined_session_label(comb_map.get(s.name)) if s.name in comb_map else ""
 		rows.append(
 			{
 				"name": s.name,
 				"class_name": s.class_name,
-				"course_name": labels.get(s.class_name) or s.class_name,
+				"course_name": comb_label or labels.get(s.class_name) or s.class_name or s.name,
 				"date": str(s.session_date),
 				"date_label": formatdate(s.session_date, "dd MMM"),
 				"from_time": fmt_time(s.session_start_time),
@@ -77,23 +81,28 @@ def build_dashboard(faculty_name):
 	labels = {c.name: _class_label(c) for c in classes}
 	co_names = list(labels)
 
+	from slcm.slcm.doctype.time_table.combined_class import (
+		combined_classes_by_parent,
+		faculty_attendance_sessions,
+	)
+
 	fields = [
 		"name", "class_name", "session_date", "session_start_time", "session_end_time", "room",
 		"class_schedule", "session_status", "total_students", "attendance_marked",
 	]
 	todays, upcoming = [], []
-	if co_names:
-		todays = frappe.get_all(
-			"Attendance Session",
-			filters=[["class_name", "in", co_names], ["session_date", "=", now], ["docstatus", "<", 2]],
+	if co_names or faculty_name:
+		todays = faculty_attendance_sessions(
+			faculty_name,
+			co_names,
+			extra_filters=[["session_date", "=", now], ["docstatus", "<", 2]],
 			fields=fields,
 			order_by="session_start_time asc",
-			ignore_permissions=True,  # scoped to the faculty member's classes
 		)
-		upcoming = frappe.get_all(
-			"Attendance Session",
-			filters=[
-				["class_name", "in", co_names],
+		upcoming = faculty_attendance_sessions(
+			faculty_name,
+			co_names,
+			extra_filters=[
 				["session_date", ">", now],
 				["session_date", "<=", add_days(now, 7)],
 				["docstatus", "<", 2],
@@ -101,10 +110,10 @@ def build_dashboard(faculty_name):
 			fields=fields,
 			order_by="session_date asc, session_start_time asc",
 			limit=8,
-			ignore_permissions=True,
 		)
 
-	tasks = task_counts(co_names)
+	comb_map = combined_classes_by_parent("Attendance Session", [s.name for s in todays + upcoming if not s.class_name])
+	tasks = task_counts(co_names, faculty_name=faculty_name)
 	emails = frappe.db.get_value("Faculty", faculty_name, ["official_email_id", "email"], as_dict=True) or {}
 	official = (emails.get("official_email_id") or "").strip()
 	personal = (emails.get("email") or "").strip()
@@ -113,8 +122,8 @@ def build_dashboard(faculty_name):
 		"sync_emails": {"official": official, "personal": personal if personal != official else ""},
 		"today": now,
 		"today_label": _ordinal_label(getdate(now)),
-		"todays_sessions": _session_rows(todays, labels),
-		"upcoming_sessions": _session_rows(upcoming, labels),
+		"todays_sessions": _session_rows(todays, labels, comb_map),
+		"upcoming_sessions": _session_rows(upcoming, labels, comb_map),
 		"kpis": {
 			"courses": len(co_names),
 			"students": distinct_student_count(co_names),
