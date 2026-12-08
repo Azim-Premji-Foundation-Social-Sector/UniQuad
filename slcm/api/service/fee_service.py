@@ -960,7 +960,8 @@ class FeeService:
                 frappe.throw(_("Your payment is being verified. Please wait a few moments and refresh the page."))
 
             # Step 7: mark paid
-            paid_rupees = flt(actual_amount) / 100.0 if actual_amount else flt(pr.get("grand_total") or pr.amount)
+            from slcm.api.service.razorpay_utils import credited_amount_rupees
+            paid_rupees = credited_amount_rupees(payment, pr.get("grand_total") or pr.amount)
             FeeService.complete_offer_payment(
                 offer,
                 razorpay_payment_id,
@@ -2080,7 +2081,8 @@ class FeeService:
                 frappe.throw(_("Payment is not captured"))
 
             # Step 7: mark paid
-            paid_rupees = flt(actual_amount) / 100.0 if actual_amount else flt(pr.get("grand_total") or pr.amount)
+            from slcm.api.service.razorpay_utils import credited_amount_rupees
+            paid_rupees = credited_amount_rupees(payment, pr.get("grand_total") or pr.amount)
             FeeService.complete_application_fee_payment(
                 applicant,
                 razorpay_payment_id,
