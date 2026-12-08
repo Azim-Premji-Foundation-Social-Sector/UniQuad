@@ -254,11 +254,11 @@ def create_support_ticket(category, subject, description, attachment=None):
         s = frappe.db.get_value(
             "Student Master",
             student,
-            ["first_name", "last_name", "registration_id"],
+            ["first_name", "registration_id"],
             as_dict=True,
         )
         if s:
-            student_name_display = " ".join(filter(None, [s.first_name, s.last_name])) or student
+            student_name_display = s.first_name or student  # the "Full Name" field
             student_id = s.registration_id or student
 
     full_subject = f"[{category}] {str(subject).strip()}"

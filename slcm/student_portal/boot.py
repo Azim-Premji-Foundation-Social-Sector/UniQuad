@@ -140,12 +140,12 @@ def student_summary(student_name: str) -> dict:
 	s = frappe.db.get_value(
 		"Student Master",
 		student_name,
-		["name", "first_name", "middle_name", "last_name", "registration_id", "passport_size_photo",
-		 "department", "batch", "current_term", "current_year", "academic_year", "student_status",
+		["name", "first_name", "registration_id", "passport_size_photo", "batch", "current_term", "current_year", "academic_year", "student_status",
 		 "is_hosteller"],
 		as_dict=True,
 	) or frappe._dict()
-	full_name = " ".join(x for x in (s.first_name, s.middle_name, s.last_name) if x) or student_name
+	# first_name is the "Full Name" field (Student Master has no middle/last name fields)
+	full_name = s.first_name or student_name
 	try:
 		programme = get_student_programme(student_name) or ""
 	except Exception:
@@ -156,7 +156,7 @@ def student_summary(student_name: str) -> dict:
 		"student_id": s.registration_id or student_name,
 		"photo": viewable_file_url(s.passport_size_photo),
 		"programme": programme,
-		"department": s.department or "",
+		"department": "",  # Student Master has no department field (only stale columns on old sites)
 		"batch": s.batch or "",
 		"current_term": s.current_term or "",
 		"year_of_study": _ordinal_year(s.current_year) if s.current_year else "",

@@ -68,7 +68,7 @@ def build(student: str) -> dict:
 	from slcm.slcm.utils.exam_schedule import get_student_programme
 
 	s = frappe.get_doc("Student Master", student)
-	full_name = " ".join(x for x in (s.first_name, s.middle_name, s.last_name) if x) or s.name
+	full_name = s.first_name or s.name  # the "Full Name" field
 	enrollment = frappe.db.get_value(
 		"Student Enrollment", {"student": student, "status": "Enrolled"}, "name", order_by="creation desc"
 	)

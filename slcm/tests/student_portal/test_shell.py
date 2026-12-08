@@ -170,3 +170,78 @@ class TestStudentSignInRouting(IntegrationTestCase):
 		finally:
 			frappe.local.request = None
 			frappe.set_user("Administrator")
+
+
+class TestQueriesUseRealFields(IntegrationTestCase):
+	"""Every field the portal's builders and APIs read must exist in the DocType's meta.
+
+	Sites created long ago still carry columns of fields that were removed from a DocType (Student
+	Master middle_name / last_name / department), so a query naming them works there and fails on a
+	fresh site with "Unknown column" (CI, a new production site). This reads the literal field and
+	filter names of every frappe.db.get_value / get_all / get_list call and checks them."""
+
+	FILES = ("student_portal/*.py", "api/student_portal_*.py", "www/student_portal.py")
+	CALLS = ("get_value", "get_values", "get_cached_value", "get_all", "get_list")
+
+	@staticmethod
+	def _names(value):
+		import re
+
+		if isinstance(value, str):
+			value = [value]
+		if isinstance(value, dict):
+			value = list(value)
+		out = []
+		for item in value if isinstance(value, list | tuple) else []:
+			if isinstance(item, str):
+				name = re.split(r"\s+as\s+|\s", item.strip(), flags=re.I)[0]
+			elif isinstance(item, list | tuple) and len(item) >= 3 and isinstance(item[0], str):
+				name = str(item[1] if len(item) == 4 else item[0])
+			else:
+				continue
+			if re.fullmatch(r"[a-z_][a-z0-9_]*", name):
+				out.append(name)
+		return out
+
+	def test_fields_exist(self):
+		import ast
+		import glob
+		import os
+
+		from frappe.model import child_table_fields, default_fields
+
+		std = set(default_fields) | set(child_table_fields)
+		base = frappe.get_app_path("slcm")
+		files = sorted(f for pattern in self.FILES for f in glob.glob(os.path.join(base, pattern)))
+		self.assertTrue(files)
+
+		def lit(node):
+			try:
+				return ast.literal_eval(node)
+			except Exception:
+				return None
+
+		bad = []
+		for path in files:
+			with open(path, encoding="utf-8") as fh:
+				tree = ast.parse(fh.read())
+			for node in ast.walk(tree):
+				if not (isinstance(node, ast.Call) and node.args):
+					continue
+				func = ast.unparse(node.func)
+				if not func.endswith(self.CALLS):
+					continue
+				doctype = lit(node.args[0])
+				if not isinstance(doctype, str) or not frappe.db.exists("DocType", doctype):
+					continue
+				kw = {k.arg: k.value for k in node.keywords}
+				if func.endswith(("get_value", "get_values", "get_cached_value")):
+					parts = list(node.args[1:3]) + [kw[k] for k in ("filters", "fieldname") if k in kw]
+				else:
+					parts = list(node.args[1:2]) + [kw[k] for k in ("fields", "filters", "or_filters", "pluck") if k in kw]
+				valid = {df.fieldname for df in frappe.get_meta(doctype).fields} | std
+				for part in parts:
+					for name in self._names(lit(part)):
+						if name not in valid:
+							bad.append(f"{os.path.relpath(path, base)}:{node.lineno} {doctype}.{name}")
+		self.assertEqual(bad, [], "fields that don't exist on a fresh site")

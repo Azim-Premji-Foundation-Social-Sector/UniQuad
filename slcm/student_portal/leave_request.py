@@ -89,11 +89,11 @@ def submit(student: str, from_date: str, to_date: str, reason: str) -> dict:
 
 	sm = (
 		frappe.db.get_value(
-			"Student Master", student, ["first_name", "middle_name", "last_name"], as_dict=True
+			"Student Master", student, ["first_name"], as_dict=True
 		)
 		or {}
 	)
-	full_name = " ".join(x for x in (sm.get("first_name"), sm.get("middle_name"), sm.get("last_name")) if x)
+	full_name = sm.get("first_name") or ""  # the "Full Name" field
 	doc = frappe.get_doc(
 		{
 			"doctype": DOCTYPE,

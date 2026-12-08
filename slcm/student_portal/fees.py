@@ -360,7 +360,7 @@ def _student_card(student):
 		term = student.get("current_term") or get_current_term() or ""
 	except Exception:
 		term = student.get("current_term") or ""
-	full_name = " ".join(x for x in (student.first_name, student.middle_name, student.last_name) if x)
+	full_name = student.get("first_name") or ""  # the "Full Name" field
 	return {
 		"full_name": full_name or student.name,
 		"student_id": student.registration_id or student.name,
@@ -405,25 +405,9 @@ def _shape_invoices(invoices):
 	except Exception:
 		payments_by_inv = {}
 
-	# Gateway attempts with a known outcome (not Pending / Queued; Completed ones are payments above)
-	try:
-		for ir in frappe.get_all(
-			"Integration Request",
-			filters={
-				"reference_doctype": "Fee Invoice",
-				"reference_docname": ["in", names],
-				"status": ["not in", ["Pending", "Queued", "Completed"]],
-			},
-			fields=["name", "modified", "status", "payment_id", "reference_docname"],
-			order_by="modified desc",
-			ignore_permissions=True,
-		):
-			payments_by_inv.setdefault(ir.reference_docname, []).append(frappe._dict(
-				payment=ir.payment_id or ir.name, payment_date=ir.modified, amount=0, payment_mode="",
-				rzp_status=ir.status, is_rzp_only=True,
-			))
-	except Exception:
-		pass
+	# The old page also listed failed / cancelled gateway attempts from Integration Request, but it read
+	# a `payment_id` field Integration Request doesn't have, so the query always failed and nothing was
+	# ever shown. Dropped (same output as before); the student's payment history is the Fee Payments.
 
 	try:
 		receipts_by_inv = {}
