@@ -36,7 +36,7 @@ def execute(filters=None):
 	msg = ""
 	if warnings:
 		warn_text = "<br>".join(
-			f"Settlement Ref: {w['reference_number']} | Student: {w['student']} | Reason: {w['reason']}"
+			f"Ref: {w['reference_number']} | Student: {w['student']} | Reason: {w['reason']}"
 			for w in warnings[:20]
 		)
 		msg = f"<div style='color: orange'><b>{len(warnings)} Warnings (Showing first 20)</b><br>{warn_text}</div>"
@@ -46,9 +46,9 @@ def execute(filters=None):
 
 def get_columns():
 	return [
-		{"fieldname": "journal_date", "label": _("Journal Date (DD-MM-YYYY)"), "fieldtype": "Data", "width": 120},
-		{"fieldname": "settlement_date", "label": _("Settlement Date (DD-MM-YYYY)"), "fieldtype": "Data", "width": 120},
-		{"fieldname": "reference_number", "label": _("Settlement Reference Number"), "fieldtype": "Data", "width": 170},
+		{"fieldname": "journal_date", "label": _("Journal Date"), "fieldtype": "Data", "width": 120},
+		{"fieldname": "settlement_date", "label": _("Settlement Date"), "fieldtype": "Data", "width": 120},
+		{"fieldname": "reference_number", "label": _("Reference Number"), "fieldtype": "Data", "width": 150},
 		{"fieldname": "journal_number_prefix", "label": _("Journal Number Prefix"), "fieldtype": "Data", "width": 150},
 		{"fieldname": "journal_number_suffix", "label": _("Journal Number Suffix"), "fieldtype": "Data", "width": 150},
 		{"fieldname": "notes", "label": _("Notes"), "fieldtype": "Data", "width": 200},
@@ -71,11 +71,12 @@ def get_columns():
 
 
 STUDENT_ONLY_FIELDS = ("payment_reference_number", "student_id", "student_name", "student_email", "student_phone")
+NOT_IN_GROUPED_EXPORT = (*STUDENT_ONLY_FIELDS, "settlement_date")
 CONTACT_NAME = "Frappe"
 
 
 def get_grouped_columns():
-	return [c for c in get_columns() if c["fieldname"] not in STUDENT_ONLY_FIELDS]
+	return [c for c in get_columns() if c["fieldname"] not in NOT_IN_GROUPED_EXPORT]
 
 
 def get_data(filters):
@@ -104,7 +105,13 @@ def get_data(filters):
 			fp_list = _fetch_offline_student_payments(filters)
 			append_student_fee_rows(rows, warnings, fp_list, is_online=False, filters=filters)
 
+	# Stable sort: a payment's credit and debit rows share a date, so they stay together.
+	rows.sort(key=_journal_date)
 	return rows, warnings
+
+
+def _journal_date(row):
+	return getdate(row.get("raw_date") or "2099-01-01")
 
 
 def group_data(data):
@@ -114,8 +121,7 @@ def group_data(data):
 
 	def sort_key(item):
 		base = item[1][0]
-		d = getdate(base.get("raw_date") or "2099-01-01")
-		return (d, 1 if base.get("is_online") else 0)
+		return (_journal_date(base), 1 if base.get("is_online") else 0, base.get("reference_number") or "")
 
 	grouped_rows = []
 	for _batch_id, group_rows in sorted(groups.items(), key=sort_key):
@@ -165,7 +171,16 @@ def group_data(data):
 			})
 			grouped_rows.append(new_r)
 
+	_number_journals(grouped_rows)
 	return grouped_rows
+
+
+def _number_journals(rows):
+	"""Set Journal Number Suffix to 1, 2, 3... per reference number, in journal date order."""
+	serials = {}
+	for row in rows:
+		key = row.get("reference_number") or row.get("batch_id")
+		row["journal_number_suffix"] = serials.setdefault(key, len(serials) + 1)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -246,7 +261,7 @@ def _process_online_requests(rows, warnings, req_kinds, pay_ids, settlements, re
 		append_request_rows(
 			rows,
 			warnings,
-			[frappe._dict(ar, amount=amount)],
+			[frappe._dict(ar, amount=amount, payment_id=pid)],
 			filters,
 			is_online=True,
 			s_date_override=s_date,
@@ -300,7 +315,7 @@ def _process_online_student_payments(rows, warnings, pay_ids, settlements, recon
 			amount = _collected_amount(fp.amount, item)
 			if amount <= 0:
 				continue
-			valid_fps.append(frappe._dict(fp, amount=amount))
+			valid_fps.append(frappe._dict(fp, amount=amount, payment_id=pay_id))
 
 		append_student_fee_rows(rows, warnings, valid_fps, is_online=True, filters=filters, s_date_override=s_date, ref_override=utr)
 

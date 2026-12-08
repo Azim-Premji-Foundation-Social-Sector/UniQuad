@@ -134,3 +134,4 @@ slcm.patches.v2_0.clat_mark_sent_back_documents
 slcm.patches.v2_0.clat_corrections_back_to_queue
 slcm.patches.v2_0.clat_receipt_mails
 slcm.patches.v2_0.time_table_faculty_multiselect
+slcm.patches.v2_0.zoho_journal_regular_department_academics

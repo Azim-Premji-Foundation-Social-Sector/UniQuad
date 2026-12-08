@@ -1,0 +1,25 @@
+{
+ "content": null,
+ "creation": "2026-12-08 17:14:30.786964",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-08 17:14:48.917739",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "timetable",
+ "owner": "Administrator",
+ "page_name": "timetable",
+ "roles": [
+  {
+   "role": "AAD"
+  }
+ ],
+ "script": null,
+ "shared_page": 0,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "TimeTable",
+ "type": ""
+}
