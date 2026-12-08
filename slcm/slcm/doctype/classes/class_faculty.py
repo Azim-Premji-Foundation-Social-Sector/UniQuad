@@ -87,11 +87,12 @@ def faculty_display_names(faculty_ids: list[str]) -> str:
 	"""'First Last, First Last' for the given faculty, in that order."""
 	if not faculty_ids:
 		return ""
+	# Faculty is autoincrement-named: names come back as ints, links as strings
 	names = {
-		f.name: " ".join(filter(None, [f.first_name, f.last_name])) or f.name
+		str(f.name): " ".join(p for p in (f.first_name, f.last_name) if p) or str(f.name)
 		for f in frappe.get_all(
 			"Faculty", filters={"name": ["in", faculty_ids]},
 			fields=["name", "first_name", "last_name"], ignore_permissions=True,
 		)
 	}
-	return ", ".join(names.get(f, f) for f in faculty_ids)
+	return ", ".join(names.get(str(f), str(f)) for f in faculty_ids)

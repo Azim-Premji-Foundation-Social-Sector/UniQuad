@@ -1195,8 +1195,10 @@ def _cal_timetable(faculty_name, start, end, today):
     fields = ["name", "title", "course", "class_name", "section", "based_on",
               "schedule_date", "from_time", "to_time", "venue", "linked_google_event"]
 
+    from slcm.slcm.doctype.time_table.session_faculty import faculty_session_filter
+
     rows = {r.name: r for r in frappe.get_all(
-        "Time Table", filters=base_filters + [["instructor", "=", faculty_name]],
+        "Time Table", filters=base_filters + [faculty_session_filter(faculty_name)],
         fields=fields, limit_page_length=0, ignore_permissions=True,
     )}
     co_names = _get_faculty_class_names(faculty_name, active_only=False)

@@ -75,7 +75,10 @@ app_include_js = [
     "/assets/slcm/js/sidebar_toggle.js?v=8",
     "/assets/slcm/js/sidebar_fallback.js?v=3",
     # Company > View > Cost Centers / Chart of Accounts: open the tree of that company, not the cached one
-    "/assets/slcm/js/tree_route_filters.js?v=1"
+    "/assets/slcm/js/tree_route_filters.js?v=1",
+    # Multi-step dialogs: a progress card over the dialog while a request
+    # runs, and Esc going back one view before closing
+    "/assets/slcm/js/slcm_dialog.js?v=1",
 ]
 app_include_css = ["/assets/slcm/css/sidebar_toggle.css?v=6"]
 
@@ -86,6 +89,8 @@ doctype_js = {
     "Company": "erpnext_bridge/company.js",
     # Time Table → Create / View / Edit dialogs; Add / Remove Students
     "Classes": ["public/js/class_time_table.js", "public/js/class_student_picker.js"],
+    # Edit Session / Cancel Session on a class's Time Table entry: the same dialogs
+    "Time Table": "public/js/class_time_table.js",
 }
 
 # Bulk-upload templates (Download / Upload buttons) on these lists
@@ -97,8 +102,8 @@ doctype_list_js = {
     "Student Credit Note": "public/js/bulk_upload_template.js",
     # Action → Enroll step-by-step wizard
     "Student Master": "public/js/enrollment_wizard.js",
-    # Create Class → Add / Remove Students
-    "Student Enrollment": "public/js/class_student_picker.js",
+    # Create Class → Courses table (with faculty) and Add / Remove Students
+    "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
 }
 
 doctype_calendar_js = {

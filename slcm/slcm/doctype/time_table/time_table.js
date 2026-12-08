@@ -84,9 +84,11 @@ frappe.ui.form.on('Time Table', {
                 frappe.set_route('Form', 'Student Attendance Tool');
             });
 
-            // Only meaningful for recurring series (this doc is either the
-            // parent of a series or one of its generated children).
-            if (frm.doc.parent_schedule || frm.doc.repeat_frequency !== 'Never') {
+            if (frm.doc.class_name) {
+                frm.events.add_class_session_buttons(frm);
+            } else if (frm.doc.parent_schedule || frm.doc.repeat_frequency !== 'Never') {
+                // Only meaningful for recurring series (this doc is either the
+                // parent of a series or one of its generated children).
                 frm.add_custom_button(__('Apply Changes to Future Occurrences'), function () {
                     frm.events.show_apply_future_dialog(frm);
                 }, __('Actions'));
@@ -108,6 +110,23 @@ frappe.ui.form.on('Time Table', {
 
             frm.events.render_attendance_lock(frm);
         }
+    },
+
+    // A class session is changed through the class's Edit dialog
+    // (public/js/class_time_table.js): this session or this and the following,
+    // with availability checks, Cancel Session and Delete.
+    add_class_session_buttons: function (frm) {
+        if (frm.doc.is_cancelled || !frappe.model.can_write('Time Table')) return;
+        frm.add_custom_button(__('Edit Session'), function () {
+            if (frm.is_dirty()) {
+                frappe.msgprint(__('Please save or discard your changes on this form first.'));
+                return;
+            }
+            slcm.class_time_table.open_edit_from_form(frm);
+        });
+        frm.add_custom_button(__('Cancel Session'), function () {
+            slcm.class_time_table.cancel_from_form(frm);
+        }, __('Actions'));
     },
 
     // Attendance lock: a headline with the linked session's lock state, and
@@ -255,7 +274,8 @@ frappe.ui.form.on('Time Table', {
                             fieldname: 'instructor',
                             fieldtype: 'Link',
                             options: 'Faculty',
-                            label: __('Faculty'),
+                            label: __('Lead Faculty'),
+                            description: __('Replaces the first faculty of each session; co-faculty stay.'),
                             default: frm.doc.instructor
                         },
                         {
@@ -337,24 +357,23 @@ frappe.ui.form.on('Time Table', {
                             return;
                         }
 
-                        frappe.call({
+                        // Progress card over this dialog (Frappe's freeze is drawn behind it)
+                        slcm.dialog.run_busy(dialog, __('Checking for conflicts and updating...'), () => frappe.call({
                             method: 'slcm.slcm.doctype.time_table.time_table.bulk_update_future_occurrences',
                             args: {
                                 time_table_name: frm.doc.name,
                                 updates: updates
-                            },
-                            freeze: true,
-                            freeze_message: __('Checking for conflicts and updating...'),
-                            callback: function (res) {
-                                if (res.message) {
-                                    dialog.hide();
-                                    frappe.show_alert({
-                                        message: __('Updated {0} occurrence(s)', [res.message.updated_count]),
-                                        indicator: 'green'
-                                    }, 5);
-                                    frm.reload_doc();
-                                }
                             }
+                        }), {
+                            phases: [{ label: 'Updating', text: __('Updating occurrences...'), unit: __('Occurrence {0} of {1}'), from: 0, to: 100 }]
+                        }).then(function (m) {
+                            if (!m) return;
+                            dialog.hide();
+                            frappe.show_alert({
+                                message: __('Updated {0} occurrence(s)', [m.updated_count]),
+                                indicator: 'green'
+                            }, 5);
+                            frm.reload_doc();
                         });
                     }
                 });
@@ -365,16 +384,27 @@ frappe.ui.form.on('Time Table', {
     },
 
     class_name: function (frm) {
-        // Course, programme, section, faculty, academic year and term
-        // come from the Class (fetch_from); the title names the class.
+        // Course, programme, section, academic year and term come from the
+        // Class (fetch_from); the title names the class. A class can have
+        // several faculty: a new session gets all of them.
         frm.set_df_property('course', 'read_only', frm.doc.class_name ? 1 : 0);
         if (!frm.doc.class_name) return;
         frappe.db.get_value('Classes', frm.doc.class_name,
-            ['course_name', 'section', 'group_name', 'faculty'], (r) => {
+            ['course_name', 'section', 'group_name'], (r) => {
                 if (!r) return;
                 frm.set_value('title', [r.course_name, r.section || r.group_name].filter(Boolean).join(' - '));
-                if (!frm.doc.instructor && r.faculty) frm.set_value('instructor', r.faculty);
             });
+        if (!(frm.doc.faculty || []).length) {
+            frappe.db.get_list('Class Faculty', {
+                parent_doctype: 'Classes',
+                filters: { parent: frm.doc.class_name, parenttype: 'Classes' },
+                fields: ['faculty'], order_by: 'idx asc', limit: 0,
+            }).then((rows) => {
+                if (rows.length && !(frm.doc.faculty || []).length) {
+                    frm.set_value('faculty', rows.map((r) => ({ faculty: r.faculty })));
+                }
+            });
+        }
     },
 
     course: function (frm) {

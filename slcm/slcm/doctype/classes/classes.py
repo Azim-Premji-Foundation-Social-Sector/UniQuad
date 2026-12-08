@@ -351,8 +351,28 @@ def import_class_students(filename, content):
 	}
 
 
-@frappe.whitelist()
-def create_classes(data):
+@frappe.whitelist(methods=["GET", "POST"])
+def get_course_details(courses: str | list) -> dict:
+	"""{course: {course_name, course_type, credit}} for Create Class.
+
+	Read here, not with frappe.db.get_value on Course: roles that create
+	classes (e.g. Registrar) may have no read right on Course, and the
+	dialog then showed blank Course Type and Credit."""
+	frappe.has_permission("Classes", "create", throw=True)
+	names = frappe.parse_json(courses) if isinstance(courses, str) else courses
+	return {
+		c.name: {"course_name": c.course_name, "course_type": c.course_type, "credit": c.credit_value}
+		for c in frappe.get_all(
+			"Course",
+			filters={"name": ["in", list(names or []) or [""]]},
+			fields=["name", "course_name", "course_type", "credit_value"],
+			ignore_permissions=True,
+		)
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def create_classes(data: str | dict) -> dict:
 	"""Create one Classes record per course picked, all with the same students.
 
 	data.courses: [{course, faculty: [Faculty], credit}]. A class that already exists for

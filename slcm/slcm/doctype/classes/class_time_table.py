@@ -21,8 +21,9 @@ from dateutil.relativedelta import relativedelta
 from frappe import _
 from frappe.utils import cint, flt, formatdate, get_datetime, getdate, now_datetime, to_timedelta
 
-from slcm.slcm.doctype.classes.class_faculty import class_faculty
+from slcm.slcm.doctype.classes.class_faculty import class_faculty, faculty_display_names
 from slcm.slcm.doctype.classes.classes import get_class_students
+from slcm.slcm.doctype.time_table.session_faculty import faculty_bookings, faculty_ids
 from slcm.slcm.doctype.time_table.time_table import format_time_12h, get_session_status, publish_bulk_progress
 
 # Progress labels shown by the Create Time Table dialog
@@ -160,11 +161,9 @@ def _check_dates(dates, data, exclude=()):
 	non_teaching = get_non_teaching_dates_in_range(dates[0], dates[-1])
 
 	busy = {}
-	for field in ("venue", "instructor"):
-		if not data.get(field):
-			continue
+	if data.get("venue"):
 		# A cancelled session has given up its slot
-		filters = {field: data.get(field), "schedule_date": ["between", [dates[0], dates[-1]]], "docstatus": ["<", 2], "is_cancelled": 0}
+		filters = {"venue": data.venue, "schedule_date": ["between", [dates[0], dates[-1]]], "docstatus": ["<", 2], "is_cancelled": 0}
 		if exclude:
 			filters["name"] = ["not in", list(exclude)]
 		for row in frappe.get_all(
@@ -173,7 +172,11 @@ def _check_dates(dates, data, exclude=()):
 			fields=["schedule_date", "from_time", "to_time", "course", "title"],
 		):
 			if _overlaps(data.from_time, data.to_time, row.from_time, row.to_time):
-				busy.setdefault((field, getdate(row.schedule_date)), row)
+				busy.setdefault(("venue", getdate(row.schedule_date)), row)
+	# Any of the session's faculty teaching elsewhere at the same time
+	for row in faculty_bookings(data.get("faculty"), dates[0], dates[-1], exclude=exclude):
+		if _overlaps(data.from_time, data.to_time, row.from_time, row.to_time):
+			busy.setdefault(("faculty", getdate(row.schedule_date)), row)
 	if data.get("venue"):
 		# Exams booked in the room count like another session
 		from slcm.slcm.utils.exam_timetable import exam_bookings_by_date
@@ -208,11 +211,12 @@ def _check_dates(dates, data, exclude=()):
 					"The venue {0} is already reserved on {1} for the {2} time slot ({3}). "
 					"Kindly choose a different date, time slot or venue for this class."
 				).format(frappe.bold(data.venue), frappe.bold(day), slot(clash), frappe.bold(session(clash))))
-		elif (clash := busy.get(("instructor", d))):
+		elif (clash := busy.get(("faculty", d))):
 			# Only a venue clash blocks a date; the faculty's other session is a
 			# warning (the session is still created, as in Time Table).
 			status = "faculty_warn"
-			note = _("Faculty already engaged in {0} ({1})").format(session(clash), slot(clash))
+			note = _("{0} already engaged in {1} ({2})").format(
+				faculty_display_names([clash.faculty]), session(clash), slot(clash))
 		rows.append({"date": str(d), "date_fmt": formatdate(d, "EEE, dd MMM yyyy"), "status": status, "note": note})
 	return {"dates": rows, "errors": errors}
 
@@ -223,8 +227,9 @@ def create_class_time_table(data):
 	Participation groups (one Student Group per week) in one go - if anything
 	fails nothing is kept.
 
-	data: class_name, schedule_date, from_time, to_time, venue, instructor,
-	repeat_frequency, repeats_till, title, color, and
+	data: class_name, schedule_date, from_time, to_time, venue (optional),
+	faculty ([Faculty], the first is the lead), repeat_frequency, repeats_till,
+	title, color, and
 	cp_weeks: [{start_date, end_date, students: [Student Master]}]."""
 	data = frappe._dict(json.loads(data) if isinstance(data, str) else data)
 	frappe.has_permission("Time Table", "create", throw=True)
@@ -234,11 +239,11 @@ def create_class_time_table(data):
 		"doctype": "Time Table",
 		"based_on": "Class",
 		"class_name": cls.name,
-		"instructor": data.instructor or cls.faculty,
+		"faculty": [{"faculty": f} for f in faculty_ids(data.faculty)],
 		"schedule_date": data.schedule_date,
 		"from_time": data.from_time,
 		"to_time": data.to_time,
-		"venue": data.venue,
+		"venue": data.venue or None,
 		"repeat_frequency": data.repeat_frequency or "Never",
 		"repeats_till": data.repeats_till if data.repeat_frequency not in (None, "", "Never") else None,
 		"title": data.title,
@@ -439,10 +444,7 @@ def get_session_details(time_table):
 	tt = frappe.get_doc("Time Table", time_table)
 	tt.check_permission("read")
 
-	faculty = ""
-	if tt.instructor:
-		f = frappe.db.get_value("Faculty", tt.instructor, ["first_name", "last_name"], as_dict=True)
-		faculty = " ".join(filter(None, [f.first_name, f.last_name])) if f else tt.instructor
+	faculty = faculty_display_names(faculty_ids(tt.get("faculty")))
 
 	info = {
 		"name": tt.name,
@@ -531,7 +533,7 @@ def get_session_details(time_table):
 
 # ── Edit one session / this and the following sessions ───────────────────────
 
-EDIT_FIELDS = ("title", "instructor", "venue", "color", "from_time", "to_time")
+EDIT_FIELDS = ("title", "faculty", "venue", "color", "from_time", "to_time")
 
 
 def _series(tt):
@@ -557,7 +559,7 @@ def get_session_for_edit(time_table):
 		"name": tt.name,
 		"class_name": tt.class_name,
 		"title": tt.title,
-		"instructor": tt.instructor,
+		"faculty": faculty_ids(tt.get("faculty")),
 		"venue": tt.venue,
 		"color": tt.color,
 		"schedule_date": str(tt.schedule_date),
@@ -568,6 +570,8 @@ def get_session_for_edit(time_table):
 		"series_start": str(min(dates)) if dates else None,
 		"series_end": str(max(dates)) if dates else None,
 		"following": len([d for d in dates if getdate(d) >= getdate(tt.schedule_date)]),
+		# Cancel Session in the dialog: only while attendance is not marked
+		"attendance_marked": bool(_marked([tt.name])),
 	}
 
 
@@ -593,7 +597,8 @@ def update_class_time_table(time_table, data, scope):
 			_("Class Participation week {0} ({1}) would fall outside the new schedule.").format(w["idx"], w["dates"])
 			for w in plan.cp_outside), title=_("Class Participation Weeks Outside the Schedule"))
 
-	before = {f: tt.get(f) for f in ("schedule_date", "from_time", "to_time", "venue", "instructor", "title")}
+	before = {f: tt.get(f) for f in ("schedule_date", "from_time", "to_time", "venue", "title")}
+	before_faculty = faculty_ids(tt.get("faculty"))
 	with no_schedule_log():
 		if not plan.rebuild:
 			_apply_updates_to_rows(plan.following, plan.updates)
@@ -605,6 +610,11 @@ def update_class_time_table(time_table, data, scope):
 		f"{f.replace('_', ' ').title()}: {before[f] or '–'} → {plan.updates[f]}"
 		for f in before if f in plan.updates and str(before[f] or "") != str(plan.updates[f] or "")
 	)
+	after_faculty = faculty_ids(plan.updates.get("faculty")) if "faculty" in plan.updates else before_faculty
+	if after_faculty != before_faculty:
+		faculty_change = "Faculty: {0} → {1}".format(
+			faculty_display_names(before_faculty) or "–", faculty_display_names(after_faculty) or "–")
+		changes = f"{changes}; {faculty_change}" if changes else faculty_change
 	if plan.rebuild:
 		detail = _("This and following sessions rebuilt: {0} scheduled, {1} kept.").format(summary["create"], summary["keep"])
 	elif scope == "this":
@@ -645,6 +655,11 @@ def _plan_update(tt, data, scope):
 	replaced), the faculty and the Institutional Calendar."""
 	root, names = _series(tt)
 	updates = {f: data.get(f) for f in EDIT_FIELDS if f in data}
+	if "faculty" in updates:
+		# Fresh rows: the dialog's rows may carry another session's names
+		updates["faculty"] = [{"faculty": f} for f in faculty_ids(updates["faculty"])]
+	if "venue" in updates:
+		updates["venue"] = updates["venue"] or None
 	slot = frappe._dict(tt.as_dict())
 	slot.update(updates)
 	plan = frappe._dict(scope=scope, root=root, names=names, updates=updates, rebuild=False,
@@ -680,6 +695,10 @@ def _plan_update(tt, data, scope):
 			plan.rows = _check_dates([r.schedule_date for r in following], slot, exclude=plan.following)["dates"]
 		else:
 			plan.update(freq=freq, till=till, start=start)
+			# Without an end, a repeating series would shrink to this one session
+			if freq != "Never" and not till:
+				plan.errors.append(_("Set Repeats Till for a {0} series.").format(_(freq)))
+				return plan
 			if till and till < start:
 				plan.errors.append(_("Repeats Till cannot be before the Schedule Date."))
 				return plan
@@ -1161,7 +1180,7 @@ def _plan_swap(a, b):
 	moves = []
 	for doc, slot in ((a, b), (b, a)):
 		new = frappe._dict(schedule_date=slot.schedule_date, from_time=slot.from_time, to_time=slot.to_time, venue=slot.venue)
-		check = _check_dates([new.schedule_date], frappe._dict(new, instructor=doc.instructor), exclude=[a.name, b.name])
+		check = _check_dates([new.schedule_date], frappe._dict(new, faculty=faculty_ids(doc.get("faculty"))), exclude=[a.name, b.name])
 		row = check["dates"][0] if check["dates"] else {"status": "ok", "note": ""}
 		label = doc.title or doc.course
 		if row["status"] in ("holiday", "venue"):

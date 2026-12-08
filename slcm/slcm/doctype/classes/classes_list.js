@@ -426,7 +426,7 @@ class BulkTimeTableDialog {
 			}),
 			// Class faculty is a child table: the first one is the default instructor
 			frappe.db.get_list("Class Faculty", {
-				parent: "Classes",
+				parent_doctype: "Classes",
 				filters: { parent: ["in", names], parenttype: "Classes" },
 				fields: ["parent", "faculty", "faculty_name", "idx"],
 				order_by: "idx asc",

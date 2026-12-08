@@ -18,6 +18,7 @@
   "programme",
   "course",
   "column_break_2",
+  "faculty",
   "instructor",
   "instructor_name",
   "section",
@@ -90,12 +91,19 @@
    "fieldtype": "Column Break"
   },
   {
-   "fetch_from": "class_name.faculty",
-   "fetch_if_empty": 1,
+   "description": "Everyone who takes this session. Left empty, all faculty of the class are used.",
+   "fieldname": "faculty",
+   "fieldtype": "Table MultiSelect",
+   "label": "Faculty",
+   "options": "Class Faculty"
+  },
+  {
+   "description": "The first faculty in the list. Set automatically.",
    "fieldname": "instructor",
    "fieldtype": "Link",
-   "label": "Faculty",
-   "options": "Faculty"
+   "label": "Lead Faculty",
+   "options": "Faculty",
+   "read_only": 1
   },
   {
    "fetch_from": "instructor.first_name",
@@ -274,8 +282,7 @@
    "fieldname": "venue",
    "fieldtype": "Link",
    "label": "Venue",
-   "options": "Venue Master",
-   "reqd": 1
+   "options": "Venue Master"
   },
   {
    "fetch_from": "venue.capacity",
@@ -318,7 +325,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-03 15:54:47.044370",
+ "modified": "2026-12-02 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Time Table",

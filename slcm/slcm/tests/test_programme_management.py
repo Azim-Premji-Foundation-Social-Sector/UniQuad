@@ -1053,6 +1053,40 @@ class TestClasses(ProgrammeManagementTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "at least one student"):
 			create_classes({**data, "courses": [{"course": self.course}], "students": []})
 
+	def test_class_faculty_reportview_get_list_uses_parent_doctype(self):
+		from frappe.desk.reportview import get_list as reportview_get_list
+
+		second_faculty = self.make_faculty()
+		cls_doc = self.make_class(faculty=[{"faculty": self.faculty}, {"faculty": second_faculty}])
+		base_args = {
+			"doctype": "Class Faculty",
+			"filters": frappe.as_json({"parent": ["in", [cls_doc.name]], "parenttype": "Classes"}),
+			"fields": frappe.as_json(["parent", "faculty", "faculty_name", "idx"]),
+			"order_by": "idx asc",
+			"limit": 0,
+		}
+
+		old_form_dict = frappe.local.form_dict
+		try:
+			frappe.local.form_dict = frappe._dict({**base_args, "parent_doctype": "Classes"})
+			rows = reportview_get_list()
+			self.assertEqual([str(r["faculty"]) for r in rows], [str(self.faculty), str(second_faculty)])
+			self.assertEqual([r["idx"] for r in rows], [1, 2])
+			self.assertTrue(all(r["parent"] == cls_doc.name for r in rows))
+
+			# reportview.get_list forwards kwargs to DatabaseQuery.execute(), which rejects `parent`
+			frappe.local.form_dict = frappe._dict({**base_args, "parent": "Classes"})
+			with self.assertRaises(TypeError):
+				reportview_get_list()
+
+			frappe.set_user("Guest")
+			frappe.local.form_dict = frappe._dict({**base_args, "parent_doctype": "Classes"})
+			with self.assertRaises(frappe.PermissionError):
+				reportview_get_list()
+		finally:
+			frappe.local.form_dict = old_form_dict
+			frappe.set_user("Administrator")
+
 
 # ── Time Table ────────────────────────────────────────────────────────────────
 

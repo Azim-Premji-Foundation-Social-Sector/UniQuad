@@ -33,6 +33,8 @@ from dateutil.relativedelta import relativedelta
 from frappe.utils import getdate, to_timedelta
 from contextlib import contextmanager
 
+from slcm.slcm.doctype.time_table.session_faculty import faculty_bookings, faculty_ids, sync_session_faculty
+
 
 @contextmanager
 def quiet_bulk_operation():
@@ -113,6 +115,7 @@ class TimeTable(Document):
     def validate(self):
         """Validate the Time Table entry"""
         self.set_class_details()
+        sync_session_faculty(self)
         self.validate_time()
         self.validate_class_term_dates()
         self.validate_repeat_settings()
@@ -167,10 +170,6 @@ class TimeTable(Document):
         self.section = cls.section
         self.academic_year = cls.academic_year
         self.academic_term = cls.academic_term
-        if not self.instructor:
-            from slcm.slcm.doctype.classes.class_faculty import first_class_faculty
-
-            self.instructor = first_class_faculty(self.class_name)
         if not self.title:
             self.title = " - ".join(filter(None, [cls.course_name, cls.section or cls.group_name]))
 
@@ -252,8 +251,9 @@ class TimeTable(Document):
         )
 
     # Fields whose change is worth a Class Schedule Log row
+    # (the faculty list is compared separately, in log_edit)
     LOGGED_FIELDS = (("schedule_date", "Date"), ("from_time", "From"), ("to_time", "To"),
-                     ("venue", "Venue"), ("instructor", "Faculty"), ("title", "Title"))
+                     ("venue", "Venue"), ("title", "Title"))
 
     def log_edit(self):
         """One-off saves (the desk form, calendar drag) log what changed; bulk
@@ -268,6 +268,9 @@ class TimeTable(Document):
             for f, label in self.LOGGED_FIELDS
             if str(before.get(f) or "") != str(self.get(f) or "")
         ]
+        old_faculty, new_faculty = faculty_ids(before.get("faculty")), faculty_ids(self.get("faculty"))
+        if old_faculty != new_faculty:
+            changes.append(f"Faculty: {', '.join(old_faculty) or '–'} → {', '.join(new_faculty) or '–'}")
         if changes:
             from slcm.slcm.doctype.class_schedule_log.class_schedule_log import add_log
 
@@ -423,8 +426,8 @@ class TimeTable(Document):
             return
 
         # 1. Check for Duplicate Time Table entry (Same Class, Same Venue,
-        # Same Title/Section, Same Date, Overlapping Time). Venue is required and
-        # Title carries the section identifier (e.g. "BLM101-Legal Methods-A"), so
+        # Same Title/Section, Same Date, Overlapping Time). Venue is optional (two
+        # sessions with none count as the same venue) and Title carries the section identifier (e.g. "BLM101-Legal Methods-A"), so
         # parallel sections of the same course meeting at the same time in
         # different venues/sections are a legitimate schedule, not a duplicate — the
         # venue itself is separately protected by check_venue_conflict().
@@ -433,7 +436,7 @@ class TimeTable(Document):
                 "name": ["!=", self.name],
                 "class_name": self.class_name,
                 "schedule_date": self.schedule_date,
-                "venue": self.venue,
+                "venue": self.venue or ["is", "not set"],
                 "title": self.title,
                 "docstatus": ["<", 2], # Exclude cancelled
                 "is_cancelled": 0,
@@ -452,28 +455,15 @@ class TimeTable(Document):
                         title="Duplicate Schedule"
                     )
 
-        # 2. Check Instructor Conflict
-        if self.instructor:
-            conflicts = frappe.get_all(
-                "Time Table",
-                filters={
-                    "name": ["!=", self.name],
-                    "instructor": self.instructor,
-                    "schedule_date": self.schedule_date,
-                    "docstatus": ["<", 2],
-                    "is_cancelled": 0,
-                },
-                fields=["name", "from_time", "to_time", "course"],
-            )
-
-            for conflict in conflicts:
-                if self.times_overlap(self.from_time, self.to_time, conflict.from_time, conflict.to_time):
-                    frappe.msgprint(
-                        f"Warning: Instructor {self.instructor} has another class ({conflict.course}) "
-                        f"from {conflict.from_time} to {conflict.to_time} on {self.schedule_date}",
-                        indicator="orange",
-                        alert=True,
-                    )
+        # 2. Any of the session's faculty teaching elsewhere at the same time: a warning
+        for conflict in faculty_bookings(self.get("faculty"), self.schedule_date, self.schedule_date, exclude=[self.name]):
+            if self.times_overlap(self.from_time, self.to_time, conflict.from_time, conflict.to_time):
+                frappe.msgprint(
+                    f"Warning: Faculty {conflict.faculty} has another class ({conflict.course}) "
+                    f"from {conflict.from_time} to {conflict.to_time} on {self.schedule_date}",
+                    indicator="orange",
+                    alert=True,
+                )
 
     def check_venue_conflict(self):
         """Block double-booking a Venue Master for overlapping times on the
@@ -720,20 +710,8 @@ class TimeTable(Document):
             non_teaching_dates = get_non_teaching_dates_in_range(current_date.date(), end_date.date())
 
             existing_by_date = {}
-            if self.instructor:
-                existing = frappe.get_all(
-                    "Time Table",
-                    filters={
-                        "name": ["!=", self.name],
-                        "instructor": self.instructor,
-                        "schedule_date": ["between", [current_date.date(), end_date.date()]],
-                        "docstatus": ["<", 2],
-                        "is_cancelled": 0,
-                    },
-                    fields=["name", "schedule_date", "from_time", "to_time", "course"],
-                )
-                for row in existing:
-                    existing_by_date.setdefault(getdate(row.schedule_date), []).append(row)
+            for row in faculty_bookings(self.get("faculty"), current_date.date(), end_date.date(), exclude=[self.name]):
+                existing_by_date.setdefault(getdate(row.schedule_date), []).append(row)
 
             # Same batch pre-check for venue double-booking as above for the
             # instructor, so a venue clash on one date in the range is skipped
