@@ -888,7 +888,6 @@ def get_context(context):
         from slcm.api.service.application_fee_service import (
             get_application_fee_paid_amount,
             get_application_fee_receipts,
-            get_application_fee_refunds,
         )
 
         context.fee_payment_status = applicant.get("application_fee_status") or ""
@@ -896,9 +895,6 @@ def get_context(context):
         context.application_fee_paid = flt(applicant.get("application_fee_paid") or 0) or get_application_fee_paid_amount(_app_name)
         context.application_fee_balance = max(0.0, flt(context.application_fee_total - context.application_fee_paid, 2))
         context.app_fee_receipts = get_application_fee_receipts(_app_name)
-        context.app_fee_refunds = get_application_fee_refunds(_app_name)
-        for _rf in context.app_fee_refunds:
-            _rf.refund_date_display = frappe.utils.formatdate(_rf.refund_date, "d MMM yyyy") if _rf.refund_date else ""
         context.fee_receipt_ready = bool(context.app_fee_receipts) or (
             (context.fee_payment_status or "").strip() in ("Paid", "Partially Paid")
             and bool(_latest_application_fee_receipt_for_portal(_app_name))

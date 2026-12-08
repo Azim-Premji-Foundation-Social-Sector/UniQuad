@@ -140,3 +140,4 @@ slcm.patches.v2_0.clat_seat_based_documents
 slcm.patches.v2_0.clat_llm_degree_documents
 slcm.patches.v2_0.clat_interview_meeting_platform
 slcm.patches.v2_0.clat_mails_office_drafts_dec08
+slcm.patches.v2_0.app_fee_exclude_gateway_charge

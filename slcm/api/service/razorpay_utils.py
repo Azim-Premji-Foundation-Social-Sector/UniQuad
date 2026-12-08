@@ -89,9 +89,23 @@ def get_expected_amount_paise(ref_doctype, ref_name, pr_amount_fallback=None):
 
 
 def payment_amount_matches(payment, expected_paise):
-	actual = int(payment.get("amount") or 0)
+	return int(payment.get("amount") or 0) >= expected_paise
+
+
+def credited_amount_rupees(payment, order_rupees):
+	"""Fee amount the payment settles, without the gateway charge the payer bore.
+
+	When the customer bears the gateway fee, Razorpay's ``amount`` is the order amount plus
+	``fee`` (fee includes GST). That charge is not fee paid, so it must never count as excess.
+	"""
+	amount = int(payment.get("amount") or 0)
+	if not amount:
+		return flt(order_rupees, 2)
 	fee = int(payment.get("fee") or 0)
-	return actual >= expected_paise
+	order_paise = int(round(flt(order_rupees) * 100))
+	if fee and order_paise and amount - fee >= order_paise - 1:
+		amount -= fee
+	return flt(amount / 100.0, 2)
 
 
 def fetch_order_payments(rzp_client, order_id):
@@ -293,7 +307,7 @@ def complete_admission_payment_from_gateway(
 		if payment.get("currency") != "INR":
 			return False
 		from slcm.api.service.fee_service import FeeService
-		paid_rupees = flt(payment.get("amount") or pr_amount or 0) / 100.0 if payment.get("amount") else flt(pr_amount)
+		paid_rupees = credited_amount_rupees(payment, pr_amount)
 		FeeService.complete_offer_payment(
 			offer, payment_id, order_id, gateway, response_data=response_data, paid_amount=paid_rupees
 		)
@@ -312,7 +326,7 @@ def complete_admission_payment_from_gateway(
 		if payment.get("currency") != currency:
 			return False
 		from slcm.api.service.fee_service import FeeService
-		paid_rupees = flt(payment.get("amount") or pr_amount or 0) / 100.0 if payment.get("amount") else flt(pr_amount)
+		paid_rupees = credited_amount_rupees(payment, pr_amount)
 		FeeService.complete_application_fee_payment(
 			applicant, payment_id, order_id, gateway, response_data=response_data, paid_amount=paid_rupees
 		)
