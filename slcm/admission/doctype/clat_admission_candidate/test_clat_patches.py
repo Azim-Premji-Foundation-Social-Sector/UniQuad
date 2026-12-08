@@ -47,7 +47,11 @@ class TestCLATPatchOrder(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		apply_defaults()
-		# a fresh site (CI) has no Programme; the round needs one
+		# a fresh site (CI) has neither; the round links a Programme and defaults its gateway to Razorpay
+		if not frappe.db.exists("Payment Gateway", "Razorpay"):
+			frappe.get_doc({"doctype": "Payment Gateway", "gateway": "Razorpay"}).insert(
+				ignore_permissions=True
+			)
 		if not frappe.db.get_value("Programme", {}, "name"):
 			frappe.get_doc(
 				{
