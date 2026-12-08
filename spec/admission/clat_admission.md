@@ -203,6 +203,9 @@ link-only portal before). The mails link to this login page; the link alone open
    fails the Select check. `test_clat_patches` runs both in `patches.txt` order on such a
    candidate; the *CLAT admission* workflow runs it on every pull request that touches
    `patches.txt` or the CLAT code.
+   Default mail subjects in `clat/defaults.py` must stay within 140 characters: a fresh site's
+   Email Template subject column is 140 wide until the 500-length property setter reaches the
+   table, and `apply_defaults()` fails there otherwise (`test_subjects_fit_a_fresh_site`).
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
    new scheduler job is picked up.
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),

@@ -31,6 +31,17 @@ def _patches_in_file_order():
 	return sorted(CLAT_PATCHES, key=lines.index)
 
 
+class TestCLATDefaultTemplates(IntegrationTestCase):
+	def test_subjects_fit_a_fresh_site(self):
+		# Email Template.subject is a Data field (140 characters) until slcm's 500-length property
+		# setter is applied to the table, which a fresh install does not do; a longer default
+		# subject makes apply_defaults() fail there with "Data too long for column 'subject'"
+		from slcm.admission.clat.defaults import TEMPLATES
+
+		for name, subject, _body in TEMPLATES.values():
+			self.assertLessEqual(len(subject), 140, name)
+
+
 class TestCLATPatchOrder(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
