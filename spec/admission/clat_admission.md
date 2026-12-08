@@ -193,6 +193,11 @@ link-only portal before). The mails link to this login page; the link alone open
 1. `bench --site <site> migrate` creates the DocTypes, page, sidebar and icon. The patch
    `slcm.patches.v2_0.clat_admission_defaults` creates the mail templates and the default
    document checklist. It only fills what is empty, so it is safe to run again.
+   The patch `clat_returned_for_correction` renames the mail template "CLAT - Document
+   Deficiency" to "CLAT - Returned for Correction". It moves the Settings links itself instead
+   of re-saving Settings, because on older sites the document checklist still holds condition
+   names ("Category SC/ST/OBC", "EWS", …) that only the next patch, `clat_seat_based_documents`,
+   renames. (Re-saving Settings failed UAT migrate on 2026-12-08.)
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
    new scheduler job is picked up.
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),
