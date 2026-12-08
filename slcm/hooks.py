@@ -932,15 +932,8 @@ website_route_rules = [
     {"from_route": "/pace/helpdesk", "to_route": "admission/helpdesk"},
     {"from_route": "/nlsat/announcement/<name>", "to_route": "admission/announcement/announcement_detail"},
     {"from_route": "/pace/announcement/<name>", "to_route": "admission/announcement/announcement_detail"},
-    # Student Portal
-    {"from_route": "/student-portal", "to_route": "student-portal/index"},
-    {"from_route": "/student-portal/courses", "to_route": "student-portal/courses"},
-    {"from_route": "/student-portal/attendance", "to_route": "student-portal/attendance"},
-    {"from_route": "/student-portal/fees", "to_route": "student-portal/fees"},
-    {"from_route": "/student-portal/profile", "to_route": "student-portal/profile"},
-    {"from_route": "/student-portal/support", "to_route": "student-portal/support"},
-    {"from_route": "/student-portal/results", "to_route": "student-portal/results"},
-    {"from_route": "/student-portal/venue-booking", "to_route": "student-portal/venue-booking"},
+    # Student Portal: one Vue app (www/student-portal.html + student_portal.py) for every page under it
+    {"from_route": "/student-portal/<path:app_path>", "to_route": "student-portal"},
     # Parent Portal: one Vue app (www/parent-portal.html + parent_portal.py) for every page under it
     {"from_route": "/parent-portal/<path:app_path>", "to_route": "parent-portal"},
     # PACE (www/paceadmissions; application-card/ and progress-tracker/ are folder routes)

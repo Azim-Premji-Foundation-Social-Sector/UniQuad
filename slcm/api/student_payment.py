@@ -184,6 +184,11 @@ def _require_student():
     if frappe.session.user == "Guest":
         frappe.throw(_("Please log in to continue."), frappe.AuthenticationError)
 
+    # The Student Portal role (Roles & Permissions > Portals) closes the APIs too, not only the pages
+    from slcm.utils.portal_access import require_portal_access
+
+    require_portal_access("student")
+
     user = frappe.session.user
     for field in ("user", "email", "official_email_id"):
         name = frappe.db.get_value("Student Master", {field: user}, "name")
@@ -401,7 +406,7 @@ def _create_invoice_from_sm(student_name):
 
 # ── Public whitelisted endpoints ───────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_payment_order(invoice_name):
     """Create a Razorpay order for an existing Fee Invoice.
 
@@ -455,7 +460,7 @@ def create_payment_order(invoice_name):
     return _build_order_payload(controller, inv, student_name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def ensure_invoice_and_create_order():
     """Ensure the student has a payable Fee Invoice, creating one from their
     Student Master fee data if necessary, then create and return a Razorpay order.
@@ -567,7 +572,7 @@ def ensure_invoice_and_create_order():
     return _build_order_payload(controller, inv, student_name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_fee_payment(invoice_name, integration_request,
                         razorpay_payment_id, razorpay_order_id, razorpay_signature):
     """
@@ -661,7 +666,7 @@ def confirm_fee_payment(invoice_name, integration_request,
 # ── Fee Demand payment endpoints ──────────────────────────────────────────
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_demand_payment_order(fee_demand_name):
     """Create a Razorpay order for a Fee Demand outstanding amount.
 
@@ -776,7 +781,7 @@ def create_demand_payment_order(fee_demand_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_demand_payment(fee_demand_name, integration_request=None):
     """Called from the browser ondismiss handler when the student closes the
     Razorpay modal without completing payment for a Fee Demand.
@@ -900,7 +905,7 @@ def _reset_re_exams(registration_names, student_name, status):
             frappe.db.set_value("Re Exam Registration", n, "payment_status", status, update_modified=False)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_bulk_demand_payment_order(fee_demand_names, re_exam_registrations=None, payment_gateway=None):
     """Create a single order that covers multiple Fee Demands at once.
 
@@ -1062,7 +1067,7 @@ def create_bulk_demand_payment_order(fee_demand_names, re_exam_registrations=Non
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_bulk_demand_payment(fee_demand_names, integration_request,
                                 razorpay_payment_id, razorpay_order_id, razorpay_signature,
                                 re_exam_registrations=None):
@@ -1209,7 +1214,7 @@ def confirm_bulk_demand_payment(fee_demand_names, integration_request,
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_bulk_demand_payment(fee_demand_names, integration_request=None, re_exam_registrations=None):
     """Log a 'Payment Cancelled' entry when the student closes the Razorpay modal.
 
@@ -1250,7 +1255,7 @@ def cancel_bulk_demand_payment(fee_demand_names, integration_request=None, re_ex
     return {"status": "cancelled"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_demand_payment(fee_demand_name, integration_request,
                            razorpay_payment_id, razorpay_order_id, razorpay_signature):
     """Verify Razorpay HMAC-SHA256 signature and record payment against the Fee Demand.
@@ -1540,7 +1545,7 @@ def _build_re_exam_order_payload(controller, reg, student_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_re_exam_payment_order(exam_plan, course):
     """Create (or retrieve) a Re Exam Registration and return a Razorpay order payload.
 
@@ -1596,6 +1601,12 @@ def create_re_exam_payment_order(exam_plan, course):
         as_dict=True,
     )
 
+    if not existing:
+        # Only a course the student took and still failed, once the window opens (audit S1)
+        from slcm.student_portal.exam_registration import RE_EXAM, assert_can_register
+
+        assert_can_register(student_name, exam_plan, course, RE_EXAM)
+
     if existing and existing.payment_status in ("Paid", "Captured"):
         frappe.throw(_("You have already paid for this re-examination."))
 
@@ -1650,7 +1661,7 @@ def create_re_exam_payment_order(exam_plan, course):
     return _build_re_exam_order_payload(controller, reg, student_name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_re_exam_payment(registration_name, integration_request,
                              razorpay_payment_id, razorpay_order_id, razorpay_signature):
     """Verify Razorpay HMAC-SHA256 signature and mark Re Exam Registration as Paid.
@@ -1791,7 +1802,7 @@ def confirm_re_exam_payment(registration_name, integration_request,
     return {"status": "success", "registration_status": "Paid", "registration_name": registration_name}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def mark_exam_payment_failed(registration_name, kind="re_exam", payment_id="", error_description="", error_code=""):
     """Razorpay reported payment.failed on a re-exam / improvement exam checkout: mark the registration and
     record the failed attempt (with the gateway's reason) on its SLCM Payment Request, as Easebuzz does."""
@@ -1820,7 +1831,7 @@ def mark_exam_payment_failed(registration_name, kind="re_exam", payment_id="", e
     return {"status": "ok"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_re_exam_payment(registration_name):
     """Set payment_status to 'Payment Cancelled' when the student closes the Razorpay modal.
 
@@ -1915,7 +1926,7 @@ def _build_improvement_exam_order_payload(controller, reg, student_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_improvement_exam_payment_order(exam_plan, course):
     """Create (or retrieve) an Improvement Exam Registration and return a Razorpay order payload."""
     student_name = _require_student()
@@ -1970,6 +1981,11 @@ def create_improvement_exam_payment_order(exam_plan, course):
     if existing:
         reg_name = existing.name
     else:
+        # Only a course the student took in this plan, once the window opens (audit S1)
+        from slcm.student_portal.exam_registration import IMPROVEMENT, assert_can_register
+
+        assert_can_register(student_name, exam_plan, course, IMPROVEMENT)
+
         # Check registration limit
         if setting.get("registration_limit"):
             count_row = frappe.db.sql(
@@ -2022,7 +2038,7 @@ def create_improvement_exam_payment_order(exam_plan, course):
     return _build_improvement_exam_order_payload(controller, reg, student_name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_improvement_exam_payment(registration_name, integration_request,
                                       razorpay_payment_id, razorpay_order_id, razorpay_signature):
     """Verify Razorpay HMAC-SHA256 signature and mark Improvement Exam Registration as Paid."""
@@ -2154,7 +2170,7 @@ def confirm_improvement_exam_payment(registration_name, integration_request,
     return {"status": "success", "registration_status": "Paid", "registration_name": registration_name}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_improvement_exam_payment(registration_name):
     """Set payment_status to 'Payment Cancelled' when the student closes the Razorpay modal."""
     student_name = _require_student()
@@ -2229,7 +2245,7 @@ def _derive_resting_sm_status(student_name, invoice_name):
     return "Unpaid"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_fee_payment(invoice_name, integration_request=None):
     """Revert Student Master and Fee Invoice to the correct resting state when the
     student closes the Razorpay modal without completing payment.
@@ -2332,7 +2348,7 @@ def cancel_fee_payment(invoice_name, integration_request=None):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def mark_payment_failed(invoice_name, integration_request=None,
                         payment_id=None, error_code=None, error_description=None):
     """Directly mark a fee payment as failed on Student Master, Fee Invoice, and
@@ -2451,7 +2467,7 @@ def mark_payment_failed(invoice_name, integration_request=None,
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_payment_status(invoice_name, integration_request=None, payment_id=None):
     """Fetch the actual payment status from Razorpay and update local records.
 
@@ -2636,7 +2652,7 @@ def _revert_sm_if_in_flight(invoice_name, student_name, integration_request=None
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def register_re_exam_for_cash(exam_plan, course):
     """Create a Re Exam Registration for cash payment at the admin counter.
 
@@ -2682,6 +2698,11 @@ def register_re_exam_for_cash(exam_plan, course):
             frappe.throw(_("You have already paid for this re-examination."))
         return {"status": "already_registered", "registration_name": existing.name}
 
+    # Took and failed the course, window open, counter payment switched on (audit S1)
+    from slcm.student_portal.exam_registration import RE_EXAM, assert_can_register
+
+    assert_can_register(student_name, exam_plan, course, RE_EXAM, counter=True)
+
     fee_amount = flt(setting.get("re_exam_fee") or 0)
     if not frappe.db.exists("Course Schema Assignment", {"exam_plan": exam_plan, "course": course}):
         frappe.throw(_("No course schema found for this course/exam plan. Contact administration."))
@@ -2718,7 +2739,7 @@ def get_invoice_summary(invoice_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def mark_demand_payment_failed(fee_demand_names, integration_request=None,
                                payment_id=None, error_code=None, error_description=None,
                                re_exam_registrations=None):
@@ -2795,7 +2816,7 @@ def mark_demand_payment_failed(fee_demand_names, integration_request=None,
     return {"status": "logged", "demands": names}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_cancel_bulk_demand_payment(fee_demand_names, student_name, integration_request=None):
     """Log a 'Payment Cancelled' entry when a parent dismisses the Razorpay modal.
 
@@ -2838,7 +2859,7 @@ def parent_cancel_bulk_demand_payment(fee_demand_names, student_name, integratio
     return {"status": "cancelled"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_mark_demand_payment_failed(fee_demand_names, student_name,
                                       integration_request=None,
                                       payment_id=None, error_code=None, error_description=None):
@@ -2944,7 +2965,7 @@ def _require_parent_for_student(student_name):
     return student_name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_create_payment_order(invoice_name, student_name):
     """Create a Razorpay order for a parent paying a student's Fee Invoice.
 
@@ -3039,7 +3060,7 @@ def parent_create_payment_order(invoice_name, student_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_confirm_fee_payment(invoice_name, student_name, integration_request,
                                razorpay_payment_id, razorpay_order_id, razorpay_signature):
     """Verify Razorpay signature and record fee payment made by a parent.
@@ -3145,7 +3166,7 @@ def _parent_invoice_attempt_ended(invoice_name, student_name, integration_reques
         frappe.db.set_value("Fee Invoice", invoice_name, "payment_status", inv_status, update_modified=False)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_cancel_fee_payment(invoice_name, student_name, integration_request=None):
     """Parent closed the Razorpay window on an invoice without paying."""
     _parent_invoice_attempt_ended(invoice_name, student_name, integration_request, "Cancelled", "")
@@ -3159,7 +3180,7 @@ def parent_cancel_fee_payment(invoice_name, student_name, integration_request=No
     return {"status": "ok"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_mark_fee_payment_failed(invoice_name, student_name, integration_request=None,
                                    payment_id="", error_description="", error_code=""):
     """Razorpay reported payment.failed on a parent's invoice checkout."""
@@ -3179,7 +3200,7 @@ def parent_mark_fee_payment_failed(invoice_name, student_name, integration_reque
     return {"status": "ok"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_sync_payment_status(invoice_name, student_name,
                                integration_request=None, payment_id=None):
     """Sync payment status from Razorpay after a failure or modal dismissal."""
@@ -3244,7 +3265,7 @@ def parent_get_invoice_summary(invoice_name, student_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_create_demand_payment_order(fee_demand_name, student_name):
     """Create a Razorpay order for a parent paying a single Fee Demand.
 
@@ -3362,7 +3383,7 @@ def parent_create_demand_payment_order(fee_demand_name, student_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_confirm_demand_payment(fee_demand_name, student_name, integration_request,
                                   razorpay_payment_id, razorpay_order_id, razorpay_signature):
     """Verify Razorpay signature and record a parent's payment against a Fee Demand."""
@@ -3468,7 +3489,7 @@ def parent_confirm_demand_payment(fee_demand_name, student_name, integration_req
     return {"status": "success", "total_paid": outstanding}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_create_bulk_demand_payment_order(fee_demand_names, student_name, payment_gateway=None):
     """Create a single order covering multiple Fee Demands for a parent.
 
@@ -3609,7 +3630,7 @@ def parent_create_bulk_demand_payment_order(fee_demand_names, student_name, paym
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def parent_confirm_bulk_demand_payment(fee_demand_names, student_name, integration_request,
                                        razorpay_payment_id, razorpay_order_id, razorpay_signature):
     """Verify HMAC signature and record a single Fee Payment covering all demands (parent)."""
