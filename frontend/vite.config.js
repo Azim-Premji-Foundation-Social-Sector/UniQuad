@@ -22,6 +22,7 @@ const entries = {
 	parent_portal: "src/parent_portal/main.js", // web page /parent-portal (slcm/www/parent-portal.py)
 	faculty_portal: "src/faculty_portal/main.js", // web page /faculty-portal (slcm/www/faculty_portal.py)
 	student_portal: "src/student_portal/main.js", // web page /student-portal (slcm/www/student_portal.py)
+	timetable: "src/timetable/main.js", // desk page /desk/timetable
 };
 
 export default defineConfig(({ mode }) => ({

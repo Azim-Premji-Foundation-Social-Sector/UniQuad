@@ -49,18 +49,25 @@ def _get_faculty_name(user):
 
 
 def _get_faculty_classes(faculty_name):
-    """Return list of Classes names this faculty teaches, derived from
-    Classes.faculty and Time Table.instructor."""
-    primary = frappe.get_all(
-        "Classes",
-        filters={"faculty": faculty_name},
-        pluck="name",
-    )
-    via_timetable = frappe.get_all(
+    """Return list of Classes names this faculty teaches: every class that
+    lists them as faculty, plus those where they take a Time Table session."""
+    from slcm.slcm.doctype.classes.class_faculty import faculty_class_names
+    from slcm.slcm.doctype.time_table.combined_class import session_class_names
+    from slcm.slcm.doctype.time_table.session_faculty import faculty_session_filter
+
+    primary = faculty_class_names(faculty_name)
+    tt_rows = frappe.get_all(
         "Time Table",
-        filters={"instructor": faculty_name, "docstatus": ["<", 2]},
-        pluck="class_name",
+        filters=[["docstatus", "<", 2], faculty_session_filter(faculty_name)],
+        fields=["name", "class_name"],
+        ignore_permissions=True,
     )
+    via_timetable = []
+    for r in tt_rows:
+        if r.class_name:
+            via_timetable.append(r.class_name)
+        else:
+            via_timetable.extend(session_class_names(time_table=r.name))
     return list({c for c in (primary + via_timetable) if c})
 
 
@@ -166,18 +173,26 @@ def attendance_session_query_conditions(user):
         if not faculty_name:
             return "1=0"
 
+        from slcm.slcm.doctype.time_table.session_faculty import faculty_session_subquery
+
         classes = _get_faculty_classes(faculty_name)
         safe_fac = frappe.db.escape(faculty_name)
+        own = (
+            f"(`tabAttendance Session`.instructor = {safe_fac}"
+            f" OR `tabAttendance Session`.class_schedule IN ({faculty_session_subquery(faculty_name)}))"
+        )
 
         if not classes:
-            # No classes yet — only show sessions where they are the direct instructor
-            return f"`tabAttendance Session`.instructor = {safe_fac}"
+            return own
 
         safe_classes = _escape_list(classes)
-        return (
-            f"(`tabAttendance Session`.class_name IN ({safe_classes})"
-            f" OR `tabAttendance Session`.instructor = {safe_fac})"
+        combined = (
+            "`tabAttendance Session`.name IN ("
+            "SELECT parent FROM `tabTime Table Combined Class`"
+            " WHERE parenttype = 'Attendance Session' AND parentfield = 'combined_classes'"
+            f" AND class_name IN ({safe_classes}))"
         )
+        return f"(`tabAttendance Session`.class_name IN ({safe_classes}) OR {combined} OR {own})"
 
     return "1=0"
 
@@ -401,17 +416,22 @@ def class_schedule_query_conditions(user):
         if not faculty_name:
             return "1=0"
 
+        from slcm.slcm.doctype.time_table.session_faculty import faculty_session_subquery
+
         classes = _get_faculty_classes(faculty_name)
-        safe_fac = frappe.db.escape(faculty_name)
+        own = f"`tabTime Table`.name IN ({faculty_session_subquery(faculty_name)})"
 
         if not classes:
-            return f"`tabTime Table`.instructor = {safe_fac}"
+            return own
 
         safe_classes = _escape_list(classes)
-        return (
-            f"(`tabTime Table`.class_name IN ({safe_classes})"
-            f" OR `tabTime Table`.instructor = {safe_fac})"
+        combined = (
+            "`tabTime Table`.name IN ("
+            "SELECT parent FROM `tabTime Table Combined Class`"
+            " WHERE parenttype = 'Time Table' AND parentfield = 'combined_classes'"
+            f" AND class_name IN ({safe_classes}))"
         )
+        return f"(`tabTime Table`.class_name IN ({safe_classes}) OR {combined} OR {own})"
 
     return "1=0"
 

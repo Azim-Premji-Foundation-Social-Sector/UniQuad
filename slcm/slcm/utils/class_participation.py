@@ -165,11 +165,16 @@ def _cp_context(ctx, session, tt):
 	# Every Time Table class mapped to this same group in this week - across
 	# all series that reference it, so two weekly series (e.g. Mon + Thu)
 	# feeding one group get slots 1 and 2 instead of both claiming slot 1.
-	series = frappe.get_all(
+	# Each series may hold the week clipped to its own dates, so the week is
+	# the span of all its rows.
+	rows = frappe.get_all(
 		"Class Participation Week",
 		filters={"parenttype": "Time Table", "week": week.week},
-		pluck="parent",
+		fields=["parent", "start_date", "end_date"],
 	)
+	series = [r.parent for r in rows]
+	week.start_date = min(getdate(r.start_date) for r in rows)
+	week.end_date = max(getdate(r.end_date) for r in rows)
 	classes = frappe.get_all(
 		"Time Table",
 		filters={

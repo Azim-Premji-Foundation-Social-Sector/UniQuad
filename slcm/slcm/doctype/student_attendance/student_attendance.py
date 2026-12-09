@@ -59,18 +59,28 @@ class StudentAttendance(Document):
 	def fetch_course_details(self):
 		"""Fill class, course, programme, year and term from the session and its Class."""
 		# Pull class_name from the linked Attendance Session when not set directly.
-		# This fixes Manual records created without selecting a Class.
+		# This fixes Manual records created without selecting a Class, and
+		# resolves each student's own Class in a Combined Class session.
 		if not self.class_name and self.attendance_session:
-			session_class = frappe.db.get_value(
-				"Attendance Session", self.attendance_session, "class_name"
+			session_info = frappe.db.get_value(
+				"Attendance Session",
+				self.attendance_session,
+				["class_name", "class_schedule", "based_on"],
+				as_dict=True,
 			)
-			if not session_class:
-				# Sessions created before class_name existed: take their Time Table's
-				class_schedule = frappe.db.get_value(
-					"Attendance Session", self.attendance_session, "class_schedule"
-				)
-				if class_schedule:
-					session_class = frappe.db.get_value("Time Table", class_schedule, "class_name")
+			session_class = session_info.class_name if session_info else None
+			if not session_class and session_info and (
+				session_info.based_on == "Combined Class" or not session_info.class_name
+			):
+				from slcm.slcm.doctype.time_table.combined_class import session_class_names, student_class_map
+
+				class_names = session_class_names(attendance_session=self.attendance_session)
+				if len(class_names) > 1 or (session_info.based_on == "Combined Class"):
+					session_class = student_class_map(class_names).get(self.student)
+				elif class_names:
+					session_class = class_names[0]
+				elif session_info.class_schedule:
+					session_class = frappe.db.get_value("Time Table", session_info.class_schedule, "class_name")
 			if session_class:
 				self.class_name = session_class
 
@@ -182,11 +192,19 @@ class StudentAttendance(Document):
 		if self.class_name:
 			return [self.class_name]
 
-		# Fallback — get from the linked session
+		# Fallback — get from the linked session (including Combined Class rows)
 		if self.attendance_session:
 			session_class = frappe.db.get_value("Attendance Session", self.attendance_session, "class_name")
 			if session_class:
 				return [session_class]
+			from slcm.slcm.doctype.time_table.combined_class import session_class_names, student_class_map
+
+			class_names = session_class_names(attendance_session=self.attendance_session)
+			if len(class_names) > 1 and self.student:
+				mapped = student_class_map(class_names).get(self.student)
+				return [mapped] if mapped else class_names
+			if class_names:
+				return class_names
 
 		return []
 

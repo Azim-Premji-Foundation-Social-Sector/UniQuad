@@ -248,7 +248,7 @@ def get_dashboard(programme=None, academic_year=None, academic_term=None):
 			_card(_("This term"), "Classes", cls(academic_term=term_now), term_now) if term_now and not academic_term else None,
 			_card(_("Section classes"), "Classes", cls(class_type="Section")),
 			_card(_("Group classes"), "Classes", cls(class_type="Group")),
-			_card(_("No faculty"), "Classes", cls(faculty=["is", "not set"]), _("needs a faculty member")),
+			_card(_("No faculty"), "Classes", cls(faculty_name=["is", "not set"]), _("needs a faculty member")),
 			_card(_("No students"), "Classes", cls(total_students=["<", 1]), _("nobody enrolled yet")),
 		]),
 		_group(_("Time table"), [

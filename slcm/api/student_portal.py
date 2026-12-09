@@ -2648,9 +2648,15 @@ def _student_class_names(student_name):
 
 
 def _student_calendar_timetable(student_name, start, end):
-    """Class sessions (Time Table of the student's classes) and OH
-    sessions (Time Table OH entries whose OH Student Group lists the student)."""
+    """Class sessions (Time Table of the student's classes, including Combined
+    Class sessions) and OH sessions (Time Table OH entries whose OH Student
+    Group lists the student)."""
     from slcm.api.faculty_portal import _hhmm
+    from slcm.slcm.doctype.time_table.combined_class import (
+        combined_classes_by_parent,
+        combined_session_label,
+        combined_time_table_names,
+    )
 
     cos = _student_class_names(student_name)
     oh_groups = set(frappe.db.sql_list(
@@ -2660,13 +2666,18 @@ def _student_calendar_timetable(student_name, start, end):
         student_name,
     ))
 
+    comb_tts = combined_time_table_names(list(cos)) if cos else []
+    or_filters = [
+        ["class_name", "in", list(cos) or [""]],
+        ["based_on", "=", "Office Hours"],
+    ]
+    if comb_tts:
+        or_filters.append(["name", "in", comb_tts])
+
     rows = frappe.get_all(
         "Time Table",
         filters=[["schedule_date", "between", [start, end]], ["docstatus", "<", 2]],
-        or_filters=[
-            ["class_name", "in", list(cos) or [""]],
-            ["based_on", "=", "Office Hours"],
-        ],
+        or_filters=or_filters,
         fields=["name", "title", "course", "class_name", "based_on", "office_hours_group",
                 "parent_schedule", "schedule_date", "from_time", "to_time", "venue", "instructor"],
         limit_page_length=0,
@@ -2679,6 +2690,7 @@ def _student_calendar_timetable(student_name, start, end):
         as_list=True, ignore_permissions=True,
     )) if roots else {}
 
+    comb_map = combined_classes_by_parent("Time Table", [r.name for r in rows if r.based_on == "Combined Class"])
     co_names = dict(frappe.get_all(
         "Classes", filters={"name": ["in", list({r.class_name for r in rows if r.class_name}) or [""]]},
         fields=["name", "course_name"], as_list=True, ignore_permissions=True,
@@ -2693,27 +2705,34 @@ def _student_calendar_timetable(student_name, start, end):
     items = []
     for r in rows:
         is_oh = r.based_on == "Office Hours"
+        is_comb = r.based_on == "Combined Class"
+        comb_rows = comb_map.get(r.name) or []
+        matching_comb = next((c.class_name for c in comb_rows if c.class_name in cos), None)
         if is_oh:
             group = r.office_hours_group or root_group.get(r.parent_schedule)
             # The student's own OH group; ungrouped OH falls back to their classes
             if not (group in oh_groups if group else r.class_name in cos):
                 continue
+        elif is_comb:
+            if not matching_comb:
+                continue
         elif r.class_name not in cos:
             continue
         date = getdate(r.schedule_date)
+        comb_title = combined_session_label(comb_rows) if is_comb else ""
         items.append({
             "id": f"tt::{r.name}",
             "layer": "oh" if is_oh else "class",
-            "title": co_names.get(r.class_name) or r.title or r.course or ("OH" if is_oh else "Class"),
+            "title": co_names.get(r.class_name) or comb_title or r.title or r.course or ("OH" if is_oh else "Class"),
             "start_date": str(date),
             "end_date": str(date),
             "start_time": _hhmm(r.from_time),
             "end_time": _hhmm(r.to_time),
             "all_day": not r.from_time,
-            "subtitle": "OH" if is_oh else "Class Session",
+            "subtitle": "OH" if is_oh else ("Combined Class" if is_comb else "Class Session"),
             "venue": r.venue or "",
             "faculty": faculty_names.get(str(r.instructor)) or "",
-            "class_name": r.class_name or "",
+            "class_name": r.class_name or matching_comb or "",
         })
     return items
 

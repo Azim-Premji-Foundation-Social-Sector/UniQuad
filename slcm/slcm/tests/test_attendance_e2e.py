@@ -51,7 +51,9 @@ def _resolve_context():
         return {}
 
     cohort  = frappe.db.get_value("Classes", class_name, "section")
-    faculty_id = frappe.db.get_value("Classes", class_name, "faculty")
+    from slcm.slcm.doctype.classes.class_faculty import first_class_faculty
+
+    faculty_id = first_class_faculty(class_name)
 
     class_students = get_class_students(class_name)
     student = class_students[0].student if class_students else None

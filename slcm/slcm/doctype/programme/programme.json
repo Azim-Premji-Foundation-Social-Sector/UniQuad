@@ -23,6 +23,12 @@
   "portal_details_tab",
   "brochure_file",
   "program_description",
+  "domestic_question_paper_section",
+  "publish_domestic_question_paper",
+  "domestic_question_paper",
+  "international_question_paper_section",
+  "publish_international_question_paper",
+  "international_question_paper",
   "stages_tab",
   "domestic_applicant_stages_section",
   "submitted",
@@ -265,6 +271,46 @@
    "fieldtype": "Data",
    "label": "Programme URL",
    "options": "URL"
+  },
+  {
+   "fieldname": "domestic_question_paper_section",
+   "fieldtype": "Section Break",
+   "label": "Sample Question Paper (Domestic Portal)"
+  },
+  {
+   "default": "0",
+   "description": "Shows this programme's sample question paper on the Sample Questions page of the Domestic (Indian Nationals) applicant portal.",
+   "fieldname": "publish_domestic_question_paper",
+   "fieldtype": "Check",
+   "label": "Publish Sample Question Paper"
+  },
+  {
+   "depends_on": "eval:doc.publish_domestic_question_paper",
+   "description": "Shown to applicants exactly as written. To add a paper: upload the file, copy its link, select the paper's name here and click the Link button.",
+   "fieldname": "domestic_question_paper",
+   "fieldtype": "Text Editor",
+   "label": "Sample Question Paper",
+   "mandatory_depends_on": "eval:doc.publish_domestic_question_paper"
+  },
+  {
+   "fieldname": "international_question_paper_section",
+   "fieldtype": "Section Break",
+   "label": "Sample Question Paper (International Portal)"
+  },
+  {
+   "default": "0",
+   "description": "Shows this programme's sample question paper on the Sample Questions page of the International applicant portal.",
+   "fieldname": "publish_international_question_paper",
+   "fieldtype": "Check",
+   "label": "Publish Sample Question Paper"
+  },
+  {
+   "depends_on": "eval:doc.publish_international_question_paper",
+   "description": "Shown to applicants exactly as written. To add a paper: upload the file, copy its link, select the paper's name here and click the Link button.",
+   "fieldname": "international_question_paper",
+   "fieldtype": "Text Editor",
+   "label": "Sample Question Paper",
+   "mandatory_depends_on": "eval:doc.publish_international_question_paper"
   }
  ],
  "grid_page_length": 50,
@@ -283,7 +329,7 @@
   }
  ],
  "make_attachments_public": 1,
- "modified": "2026-11-18 12:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Programme",

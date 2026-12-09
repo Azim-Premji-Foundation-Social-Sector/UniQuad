@@ -14,6 +14,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 
 from slcm.faculty_portal.access import require_faculty
+from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, is_class_faculty
 from slcm.slcm.utils.attendance_lock import (
     assert_session_editable,
     compute_lock_state,
@@ -123,16 +124,23 @@ def get_class_students(class_name: str) -> list:
 
 
 def _assert_session_owned_by_faculty(session, faculty_name):
-    """Raise PermissionError unless the faculty member may act on this Attendance Session: they
-    teach its class, or (a session with no class) they are its instructor. Before, a session with
-    no class passed for every faculty member."""
-    # The session's own instructor (a substitute, or a class reassigned later) may act on it too
+    """Raise PermissionError unless the faculty member may act on this Attendance Session:
+    they are its instructor, listed on its Time Table's faculty table, or teach any
+    of its classes (direct or Combined Class)."""
+    from slcm.slcm.doctype.classes.class_faculty import is_class_faculty
+    from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
     if session.get("instructor") and str(session.get("instructor")) == str(faculty_name):
         return
-    class_name = session.get("class_name")
-    if class_name:
-        owner = frappe.db.get_value("Classes", class_name, "faculty")
-        if owner is not None and str(owner) == str(faculty_name):
+    if session.get("class_schedule") and frappe.db.exists("Class Faculty", {
+        "parenttype": "Time Table",
+        "parentfield": "faculty",
+        "parent": session.get("class_schedule"),
+        "faculty": str(faculty_name),
+    }):
+        return
+    for cname in session_class_names(session):
+        if is_class_faculty(cname, str(faculty_name)):
             return
     frappe.throw(_("You can only open attendance sessions of your own classes."), frappe.PermissionError)
 
@@ -185,9 +193,8 @@ def get_session_students(session_name: str) -> dict:
     """Roster of an attendance session with each student's current status and the session audit."""
     faculty_name = require_faculty()
     session = _get_owned_session(session_name, faculty_name)
-    # OH rosters come from the OH Student Group; refresh in memory so sessions
-    # saved before that rule (or before the group changed) list the right students.
-    if session.session_type == "Office Hour":
+    # Refresh combined-class or OH rosters so newly added students appear live
+    if session.session_type == "Office Hour" or session.based_on == "Combined Class":
         session.update_attendance_summary()
 
     att_by_student = {
@@ -205,7 +212,7 @@ def get_session_students(session_name: str) -> dict:
         for m in frappe.get_all(
             "Student Master",
             filters={"name": ["in", [r.student for r in roster] or [""]]},
-            fields=["name", "first_name", "last_name", "registration_id", "passport_size_photo"],
+            fields=["name", "first_name", "registration_id", "passport_size_photo"],
             ignore_permissions=True,  # students of this (owned) session only
         )
     }
@@ -217,16 +224,26 @@ def get_session_students(session_name: str) -> dict:
     show_photos = frappe.db.get_single_value("Faculty Portal Settings", "show_student_photos_attendance")
     show_photos = show_photos is None or bool(int(show_photos))
 
+    from slcm.slcm.doctype.time_table.combined_class import session_class_names, student_class_map
+
+    comb_classes = session_class_names(session)
+    is_combined = len(comb_classes) > 1 or session.based_on == "Combined Class"
+    sc_map = student_class_map(comb_classes) if is_combined else {}
+    comb_class_labels = _class_label_map(comb_classes) if is_combined else {}
+
     students = []
     for row in roster:
         m = masters.get(row.student) or frappe._dict()
-        full_name = " ".join(n for n in (m.get("first_name"), m.get("last_name")) if n)
+        full_name = m.get("first_name") or ""
         att = att_by_student.get(row.student)
+        stu_cls = sc_map.get(row.student) or session.get("class_name")
         students.append({
             "student": row.student,
             "student_name": full_name or row.student,
             "reg_id": m.get("registration_id") or row.student,
             "student_image": (m.get("passport_size_photo") or None) if show_photos else None,
+            "class_name": stu_cls or "",
+            "class_label": comb_class_labels.get(stu_cls, "") if is_combined else "",
             "status": row.status or "Absent",
             "source": (att.source if att else None) or "—",
             "type_label": _attendance_type_label(att.source) if att else "Not marked",
@@ -375,8 +392,13 @@ def save_attendance(session_name: str, attendance: str | list, participation: st
     if lock_state.reopened and lock_state.past_lock:
         edit_reason = "Edited after AAD reopened attendance: {0}".format(lock_state.reopen_reason or "")
     # Same roster the faculty was shown (see get_session_students)
-    if session.session_type == "Office Hour":
+    if session.session_type == "Office Hour" or session.based_on == "Combined Class":
         session.update_attendance_summary()
+
+    from slcm.slcm.doctype.time_table.combined_class import session_class_names, student_class_map
+
+    comb_classes = session_class_names(session)
+    sc_map = student_class_map(comb_classes) if (len(comb_classes) > 1 or session.based_on == "Combined Class") else {}
 
     if isinstance(attendance, str):
         attendance = json.loads(attendance or "[]")
@@ -421,7 +443,7 @@ def save_attendance(session_name: str, attendance: str | list, participation: st
                 "student": row.student,
                 "attendance_session": session_name,
                 "class_schedule": session.class_schedule,
-                "class_name": session.get("class_name"),
+                "class_name": sc_map.get(row.student) or session.get("class_name"),
                 "course": session.get("course"),
                 "attendance_date": session.session_date,
                 "date": session.session_date,
@@ -495,8 +517,7 @@ def save_condonation_recommendation(doc_name: str, recommendation: str, remarks:
         frappe.throw(_("Remarks can be at most 1000 characters."))
 
     doc = frappe.get_doc("Student Attendance Condonation", doc_name)
-    owner = frappe.db.get_value("Classes", doc.class_name, "faculty") if doc.class_name else None
-    if owner is None or str(owner) != str(faculty_name):
+    if not is_class_faculty(doc.class_name, str(faculty_name or "")):
         frappe.throw(_("You can only recommend requests of your own classes."), frappe.PermissionError)
     if doc.docstatus == 2 or doc.final_status != "Pending":
         frappe.throw(_("This request has already been decided."))
@@ -737,7 +758,7 @@ def _active_academic_years():
 def _get_faculty_classes(faculty_name, fields=None, active_only=True):
     """Classes this faculty teaches. With active_only, limited to Active
     academic years (when any year is marked Active)."""
-    filters = {"faculty": faculty_name}
+    filters = {"name": ["in", faculty_class_names(faculty_name) or [""]]}
     if active_only:
         active_ays = _active_academic_years()
         if active_ays:
@@ -891,7 +912,7 @@ def drilldown_students() -> dict:
 
     raw = frappe.db.sql(
         """
-        SELECT se.student, sm.first_name, sm.last_name, sm.registration_id, sm.gender,
+        SELECT se.student, sm.first_name, sm.registration_id, sm.gender,
                sm.passport_size_photo,
                COALESCE(NULLIF(ces.section, ''), sm.section) AS student_section,
                pm.program_name, ces.parent AS class_name
@@ -900,7 +921,7 @@ def drilldown_students() -> dict:
         LEFT JOIN `tabStudent Master` sm ON sm.name = se.student
         LEFT JOIN `tabProgramme` pm ON pm.name = se.program
         WHERE ces.parenttype = 'Classes' AND ces.parent IN %(classes)s AND ces.status = 'Enrolled'
-        ORDER BY sm.first_name, sm.last_name
+        ORDER BY sm.first_name
         """,
         {"classes": tuple(labels)},
         as_dict=True,
@@ -912,7 +933,7 @@ def drilldown_students() -> dict:
         if not row:
             row = by_student[r.student] = {
                 "student_id": r.registration_id or r.student,
-                "student_name": " ".join(n for n in (r.first_name, r.last_name) if n) or r.student,
+                "student_name": r.first_name or r.student,
                 "student_image": r.passport_size_photo or "",
                 "gender": r.gender or "—",
                 "program": r.program_name or "—",
@@ -962,21 +983,26 @@ def drilldown_pending_attendance() -> dict:
     co_names = _get_faculty_class_names(faculty_name)
     today = frappe.utils.getdate()
     empty = {"title": _("Attendance Tasks"), "unit": "session", "columns": [], "rows": [], "count": 0, "filters": []}
-    if not co_names:
+    if not co_names and not faculty_name:
         return empty
 
-    due = frappe.get_all(
-        "Attendance Session",
-        filters=[
-            ["class_name", "in", co_names],
+    from slcm.slcm.doctype.time_table.combined_class import (
+        combined_classes_by_parent,
+        combined_session_label,
+        faculty_attendance_sessions,
+    )
+
+    due = faculty_attendance_sessions(
+        faculty_name,
+        co_names,
+        extra_filters=[
             ["session_date", "<=", today],
             ["docstatus", "<", 2],
             ["session_status", "not in", ["Cancelled", "Postponed"]],
         ],
-        fields=["name", "class_name", "class_schedule", "session_date", "session_start_time",
+        fields=["name", "based_on", "class_name", "class_schedule", "session_date", "session_start_time",
                 "session_end_time", "session_type", "attendance_marked", "room", "total_students"],
         order_by="session_date asc, session_start_time asc",
-        ignore_permissions=True,  # scoped to the faculty member's classes
     )
     flags = get_session_task_flags(due)
     pending = [s for s in due if "course_att" in flags.get(s.name, ())]
@@ -984,12 +1010,14 @@ def drilldown_pending_attendance() -> dict:
     from slcm.faculty_portal.dashboard import session_venue_map
 
     labels = _class_label_map(co_names)
+    comb_map = combined_classes_by_parent("Attendance Session", [s.name for s in pending if not s.class_name])
     venues = session_venue_map(pending)
     rows = []
     for s in pending:
+        course_label = combined_session_label(comb_map.get(s.name)) if s.name in comb_map else ""
         rows.append({
             "session": s.name,
-            "course_name": labels.get(s.class_name, s.class_name),
+            "course_name": course_label or labels.get(s.class_name, s.class_name or s.name),
             "date": frappe.utils.formatdate(s.session_date, "dd MMM yyyy"),
             "date_sort": str(s.session_date),
             "start_time": fmt_time(s.session_start_time),
@@ -1194,8 +1222,15 @@ def _cal_timetable(faculty_name, start, end, today):
     fields = ["name", "title", "course", "class_name", "section", "based_on",
               "schedule_date", "from_time", "to_time", "venue", "linked_google_event"]
 
+    from slcm.slcm.doctype.time_table.combined_class import (
+        combined_classes_by_parent,
+        combined_session_label,
+        combined_time_table_names,
+    )
+    from slcm.slcm.doctype.time_table.session_faculty import faculty_session_filter
+
     rows = {r.name: r for r in frappe.get_all(
-        "Time Table", filters=base_filters + [["instructor", "=", faculty_name]],
+        "Time Table", filters=base_filters + [faculty_session_filter(faculty_name)],
         fields=fields, limit_page_length=0, ignore_permissions=True,
     )}
     co_names = _get_faculty_class_names(faculty_name, active_only=False)
@@ -1205,6 +1240,13 @@ def _cal_timetable(faculty_name, start, end, today):
             fields=fields, limit_page_length=0, ignore_permissions=True,
         ):
             rows.setdefault(r.name, r)
+        comb_tts = combined_time_table_names(co_names)
+        if comb_tts:
+            for r in frappe.get_all(
+                "Time Table", filters=base_filters + [["name", "in", comb_tts]],
+                fields=fields, limit_page_length=0, ignore_permissions=True,
+            ):
+                rows.setdefault(r.name, r)
     if not rows:
         return [], set()
 
@@ -1215,6 +1257,7 @@ def _cal_timetable(faculty_name, start, end, today):
             "Classes", filters={"name": ["in", class_names]},
             fields=["name", "course_name"], as_list=True, ignore_permissions=True,
         ))
+    comb_map = combined_classes_by_parent("Time Table", [r.name for r in rows.values() if r.based_on == "Combined Class"])
 
     sessions = {}
     for s in frappe.get_all(
@@ -1241,16 +1284,18 @@ def _cal_timetable(faculty_name, start, end, today):
         else:
             status = "Pending"
         is_oh = (sess.session_type == "Office Hour") if sess else r.based_on == "Office Hours"
+        is_comb = r.based_on == "Combined Class"
+        comb_title = combined_session_label(comb_map.get(r.name)) if is_comb else ""
         items.append({
             "id": f"tt::{r.name}",
             "layer": "timetable",
-            "title": co_titles.get(r.class_name) or r.title or r.course or "Class",
+            "title": co_titles.get(r.class_name) or comb_title or r.title or r.course or "Class",
             "start_date": str(date),
             "end_date": str(date),
             "start_time": _hhmm(r.from_time),
             "end_time": _hhmm(r.to_time),
             "all_day": not r.from_time,
-            "subtitle": " · ".join(filter(None, ["OH" if is_oh else "Class", r.section])),
+            "subtitle": " · ".join(filter(None, ["OH" if is_oh else ("Combined Class" if is_comb else "Class"), r.section])),
             "venue": r.venue or "",
             "status": status,
             # Opens this session in the attendance page's Student Attendance Tool

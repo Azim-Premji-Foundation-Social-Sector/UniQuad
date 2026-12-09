@@ -682,7 +682,8 @@ def sync_class_to_enrollments(class_doc, removed=False):
             "academic_term": class_doc.academic_term,
             "year_no":       class_doc.year_no,
             "class_name":    class_doc.name,
-            "faculty":       class_doc.faculty or row.faculty,
+            # A Link: the class's first faculty (the class lists them all)
+            "faculty":       (class_doc.faculty[0].faculty if class_doc.faculty else None) or row.faculty,
             "credits":       class_doc.credit or row.credits,
             "grade":         class_row.grade or row.grade,
             # validate() fills it from the term's dates when not set

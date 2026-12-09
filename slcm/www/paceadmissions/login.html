@@ -642,11 +642,13 @@ function gtag_report_conversion(url) {
         <span class="material-symbols-outlined">person_add</span>
         <span id="lp-reg-label">Register</span>
       </button>
-      <p style="text-align:center;margin-top:14px;">
-        Already registered ?
-        <a href="#login" onclick="event.preventDefault(); lpTab('login');"
-           style="color:var(--primary);font-weight:600;text-decoration:none;">Login</a>
-      </p>
+      <div class="lp-reg-foot">
+        <p>Already registered? <a href="#login" onclick="event.preventDefault(); lpTab('login');" style="font-weight:600;">Login</a></p>
+        <button type="button" class="gt-trigger" onclick="guestTicketOpen(this)" aria-haspopup="dialog">
+          <span class="material-symbols-outlined" aria-hidden="true">support_agent</span>
+          <span>Need help? Raise a ticket</span>
+        </button>
+      </div>
     </div>
     {% else %}
     <div id="panel-register-closed" class="lp-admission-closed-msg" style="display: none;">
@@ -1625,6 +1627,8 @@ document.addEventListener('DOMContentLoaded', function() {
   checkHash();
 });
 </script>
+
+{% if show_register_tab %}{% include "slcm/templates/includes/guest_ticket_modal.html" %}{% endif %}
 
 </body>
 </html>

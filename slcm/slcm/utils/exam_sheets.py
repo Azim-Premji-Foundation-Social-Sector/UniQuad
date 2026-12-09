@@ -667,9 +667,11 @@ def _course_faculty(course, term):
 	"""Faculty of the course's Classes this term, one name per line."""
 	if not term:
 		return ""
-	ids = frappe.get_all("Classes", filters={"course": course, "academic_term": term, "faculty": ["is", "set"]},
-	                     pluck="faculty", distinct=True, order_by="faculty")
+	from slcm.slcm.doctype.classes.class_faculty import faculty_by_class
 	from slcm.slcm.utils.exam_timetable import _faculty_label
+
+	classes = frappe.get_all("Classes", filters={"course": course, "academic_term": term}, pluck="name")
+	ids = sorted({f for fs in faculty_by_class(classes).values() for f in fs})
 
 	names = []
 	for f in ids:

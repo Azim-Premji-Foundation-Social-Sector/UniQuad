@@ -8,22 +8,24 @@ from frappe.utils import today
 from slcm.slcm.utils.class_participation import TASKS, get_session_task_flags
 
 
-def task_counts(class_names):
-	"""{task key: number of sessions} over sessions of `class_names` that have started (see
-	get_session_task_flags). Cancelled and Postponed sessions are never pending."""
+def task_counts(class_names, faculty_name=None):
+	"""{task key: number of sessions} over sessions of `class_names` (or combined
+	/ faculty-assigned sessions) that have started (see get_session_task_flags).
+	Cancelled and Postponed sessions are never pending."""
 	counts = dict.fromkeys(TASKS, 0)
-	if not class_names:
+	if not class_names and not faculty_name:
 		return counts
-	due = frappe.get_all(
-		"Attendance Session",
-		filters=[
-			["class_name", "in", list(class_names)],
+	from slcm.slcm.doctype.time_table.combined_class import faculty_attendance_sessions
+
+	due = faculty_attendance_sessions(
+		faculty_name or "",
+		list(class_names or []),
+		extra_filters=[
 			["session_date", "<=", today()],
 			["docstatus", "<", 2],
 			["session_status", "not in", ["Cancelled", "Postponed"]],
 		],
 		fields=["name", "class_schedule", "session_date", "session_start_time", "session_type", "attendance_marked"],
-		ignore_permissions=True,  # scoped to the faculty member's own classes by the caller
 	)
 	for keys in get_session_task_flags(due).values():
 		for key in keys:

@@ -62,11 +62,13 @@ def export_class_swipes(class_name, time_table=None, from_date=None, to_date=Non
 		frappe.throw(_("Minutes before / after must be between 0 and {0}.").format(MAX_WINDOW_MINUTES))
 	file_format = "csv" if file_format == "csv" else "xlsx"
 
+	from slcm.slcm.doctype.time_table.combined_class import combined_time_table_names, session_class_names
+
 	fields = ["name", "schedule_date", "from_time", "to_time", "venue", "title", "course", "is_cancelled", "class_name"]
 	if time_table:
 		tt = frappe.get_doc("Time Table", time_table)
 		tt.check_permission("read")
-		if tt.class_name != class_name:
+		if class_name not in session_class_names(tt):
 			frappe.throw(_("Session {0} does not belong to class {1}.").format(time_table, class_name))
 		sessions = [frappe._dict({f: tt.get(f) for f in fields})]
 	else:
@@ -77,12 +79,23 @@ def export_class_swipes(class_name, time_table=None, from_date=None, to_date=Non
 			frappe.throw(_("From Date cannot be after To Date."))
 		if (end - start).days > MAX_DAYS:
 			frappe.throw(_("Choose at most {0} days at a time.").format(MAX_DAYS))
-		sessions = frappe.get_all(
+		direct = frappe.get_all(
 			"Time Table",
 			filters={"class_name": class_name, "schedule_date": ["between", [start, end]],
 			         "docstatus": ["<", 2], "is_cancelled": 0},
 			fields=fields, order_by="schedule_date asc, from_time asc", limit_page_length=MAX_SESSIONS + 1,
 		)
+		comb_names = combined_time_table_names([class_name])
+		combined = frappe.get_all(
+			"Time Table",
+			filters={"name": ["in", comb_names], "schedule_date": ["between", [start, end]],
+			         "docstatus": ["<", 2], "is_cancelled": 0},
+			fields=fields, order_by="schedule_date asc, from_time asc", limit_page_length=MAX_SESSIONS + 1,
+		) if comb_names else []
+		by_name = {s.name: s for s in direct}
+		for s in combined:
+			by_name.setdefault(s.name, s)
+		sessions = sorted(by_name.values(), key=lambda s: (str(s.schedule_date), str(s.from_time or "")))
 		if not sessions:
 			frappe.throw(_("This class has no sessions between {0} and {1}.").format(formatdate(start), formatdate(end)))
 		if len(sessions) > MAX_SESSIONS:

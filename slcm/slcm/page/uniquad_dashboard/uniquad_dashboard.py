@@ -25,6 +25,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, get_first_day, get_last_day, getdate, now_datetime, nowdate
 
+from slcm.slcm.doctype.classes.class_faculty import faculty_by_class, faculty_class_names
+
 PAGE_ROLES = (
 	"System Manager",
 	"slcm_Registrar",
@@ -195,7 +197,7 @@ class Ctx:
 			if period and self.academic_term:
 				f.append(["academic_term", "in", self.academic_term])
 			if faculty and self.faculty:
-				f.append(["faculty", "in", self.faculty])
+				f.append(_in("name", faculty_class_names(self.faculty)))
 			self._cache[key] = frappe.get_all("Classes", filters=f, pluck="name") if f else None
 		return self._cache[key]
 
@@ -308,7 +310,7 @@ def f_class_list(ctx):
 	if ctx.course:
 		f.append(["course", "in", ctx.course])
 	if ctx.faculty:
-		f.append(["faculty", "in", ctx.faculty])
+		f.append(_in("name", faculty_class_names(ctx.faculty)))
 	return f
 
 
@@ -668,8 +670,11 @@ def _post_summary(rows):
 
 
 def _post_class_list(rows):
-	_post_faculty(rows, "faculty", "faculty_name")
 	names = [r.name for r in rows]
+	class_faculty = faculty_by_class(names)
+	labels = _faculty_labels(f for ids in class_faculty.values() for f in ids)
+	for r in rows:
+		r["faculty_name"] = ", ".join(labels.get(str(f), f) for f in class_faculty.get(r.name, []))
 	if names and _can("Attendance Session"):
 		held = {
 			g.class_name: g
@@ -766,7 +771,7 @@ DRILLDOWNS = {
 	"todays_classes": _drill("Today's Classes", "Time Table", CLASS_COLUMNS, lambda c, p: f_classes(c, False) + [["schedule_date", "=", nowdate()]], CLASS_SEARCH, ("from_time", "asc"), "classes_nodate", post=lambda r: _post_faculty(r, "instructor", "instructor_name"), extra_fields=["instructor"]),
 	"upcoming_classes": _drill("Upcoming Classes (Next 7 Days)", "Time Table", CLASS_COLUMNS, lambda c, p: f_classes(c, False) + [["schedule_date", "between", [add_days(nowdate(), 1), add_days(nowdate(), 7)]]], CLASS_SEARCH, ("schedule_date", "asc"), "classes_nodate", post=lambda r: _post_faculty(r, "instructor", "instructor_name"), extra_fields=["instructor"]),
 	# Academic structure
-	"offerings": _drill("Course Operations", "Classes", CLASS_LIST_COLUMNS, lambda c, p: f_running_classes(c), CLASS_LIST_SEARCH, ("course_name", "asc"), "offerings", post=_post_class_list, extra_fields=["faculty"], description="Classes of the selected (or the Active) academic year(s)."),
+	"offerings": _drill("Course Operations", "Classes", CLASS_LIST_COLUMNS, lambda c, p: f_running_classes(c), CLASS_LIST_SEARCH, ("course_name", "asc"), "offerings", post=_post_class_list, description="Classes of the selected (or the Active) academic year(s)."),
 	"programmes": _drill("Active Programmes", "Programme", [("name", "Programme", "form", True), ("program_name", "Programme Name", "text", True), ("program_code", "Code", "text", True), ("level_of_study", "Level", "text", True), ("program_duration", "Duration (Years)", "int", True), ("program_status", "Status", "badge", True)], lambda c, p: f_programmes(c) + [["program_status", "=", "Active"]], ["name", "program_name", "program_code"], ("program_name", "asc"), "programmes"),
 	"courses": _drill("Active Courses", "Course", [("name", "Course", "form", True), ("course_code", "Code", "text", True), ("course_name", "Course Name", "text", True), ("course_type", "Type", "badge", True), ("credit_value", "Credits", "int", True), ("status", "Status", "badge", True)], lambda c, p: ([["name", "in", c.course]] if c.course else []) + [["status", "=", "Active"]], ["name", "course_code", "course_name"], ("course_name", "asc"), "courses"),
 	"faculty": _drill("Active Faculty", "Faculty", [("name", "Faculty", "form", True), ("faculty_id", "Faculty ID", "text", True), ("first_name", "First Name", "text", True), ("last_name", "Last Name", "text", True), ("designation", "Designation", "text", True), ("is_hod", "HoD", "int", True), ("status", "Status", "badge", True)], lambda c, p: f_faculty(c) + [["status", "=", "Active"]], ["faculty_id", "first_name", "last_name"], ("first_name", "asc"), "faculty"),
@@ -1753,11 +1758,14 @@ def get_filter_options():
 	# (from Classes, which carry no batch.)
 	course_links = {}
 	if _can("Classes"):
-		for o in frappe.get_list("Classes", fields=["course", "programme", "academic_term", "academic_year", "faculty"]):
+		class_rows = frappe.get_list("Classes", fields=["name", "course", "programme", "academic_term", "academic_year"])
+		class_faculty = faculty_by_class([o.name for o in class_rows])
+		for o in class_rows:
 			link = course_links.setdefault(o.course, {"programme": set(), "academic_term": set(), "academic_year": set(), "faculty": set()})
-			for key, val in (("programme", o.programme), ("academic_term", o.academic_term), ("academic_year", o.academic_year), ("faculty", o.faculty)):
+			for key, val in (("programme", o.programme), ("academic_term", o.academic_term), ("academic_year", o.academic_year)):
 				if val not in (None, ""):
 					link[key].add(str(val))
+			link["faculty"].update(str(f) for f in class_faculty.get(o.name, []))
 
 	def pick_current(rows, start, end, status_field="status"):
 		current = [r for r in rows if r.get(start) and r.get(end) and getdate(r[start]) <= today <= getdate(r[end])]

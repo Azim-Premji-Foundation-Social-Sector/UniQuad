@@ -330,10 +330,13 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		student = self._make_student(self.reg_prog)
 		frappe.db.set_value("Student Master", student.name, "phone", "9876543210", update_modified=False)
 		d1 = self._make_fee_demand(student.name, "Zoho Tuition Component", 7000)
-		self._make_online_fee_payment(student, "pay_zoho_csv_stu_1", [(d1, 7000)])
+		# Unique ids: payment hooks commit, so a rerun would otherwise match the last run's records.
+		run_id = frappe.generate_hash(length=6)
+		stu_pay_id, app_pay_id, app_utr = f"pay_csv_stu_{run_id}", f"pay_csv_app_{run_id}", f"utr_csv_{run_id}"
+		self._make_online_fee_payment(student, stu_pay_id, [(d1, 7000)])
 		applicant = self._make_applicant(self.reg_prog)
 		frappe.db.set_value("Applicant", applicant.name, "mobile_number", "+91-9123456780", update_modified=False)
-		self._make_settled_pr("Applicant", applicant.name, 3500, "pay_zoho_csv_app_1", "utr_csv_01")
+		self._make_settled_pr("Applicant", applicant.name, 3500, app_pay_id, app_utr)
 
 		def export(mode):
 			with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=([], [])):
@@ -355,9 +358,20 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		self.assertEqual({r["Student Email"] for r in app}, {applicant.email})
 		self.assertEqual({r["Student Phone"] for r in app}, {"+91-9123456780"})
 		self.assertIn("7000.00", {r["Debit"] for r in stu})
+		header = list(student_rows[0])
+		self.assertEqual(header[:3], ["Journal Date", "Settlement Date", "Reference Number"])
+		self.assertEqual(header.index("Payment Reference Number") + 1, header.index("Student ID"))
+		self.assertEqual({r["Reference Number"] for r in stu}, {f"utr_{stu_pay_id}"})
+		self.assertEqual({r["Payment Reference Number"] for r in stu}, {stu_pay_id})
+		self.assertEqual({r["Reference Number"] for r in app}, {app_utr})
+		self.assertEqual({r["Payment Reference Number"] for r in app}, {app_pay_id})
+		self.assertEqual({r["Department"] for r in app}, {"ACADEMICS - TEACHING"})
 
 		grouped_rows = export("Grouped")
-		self.assertNotIn("Student Email", grouped_rows[0])
+		self.assertEqual(list(grouped_rows[0])[:2], ["Journal Date", "Reference Number"])
+		for absent in ("Student Email", "Payment Reference Number", "Settlement Date"):
+			self.assertNotIn(absent, grouped_rows[0])
+		self.assertNotIn("AAD", {r["Department"] for r in grouped_rows})
 		for row in student_rows + grouped_rows:
 			self.assertEqual(row["Contact Name"], "Frappe")
 			for amount in (row["Debit"], row["Credit"]):
@@ -394,6 +408,31 @@ class TestFeePaymentZohoJournalUpload(IntegrationTestCase):
 		phone_cell = rows[0][header.index("Student Phone")]
 		self.assertEqual(phone_cell.value, "+91-9123456780")
 		self.assertEqual(phone_cell.data_type, "s")
+
+	def test_rows_sorted_by_journal_date_and_grouped_journals_numbered(self):
+		self._use_month(7)
+		run_id = frappe.generate_hash(length=6)
+		later, earlier = self._make_applicant(self.reg_prog), self._make_applicant(self.reg_prog)
+		self.date_str = "2024-07-20"
+		self._make_settled_pr("Applicant", later.name, 3500, f"pay_sort_late_{run_id}", f"utr_sort_late_{run_id}")
+		self.date_str = "2024-07-05"
+		self._make_settled_pr("Applicant", earlier.name, 3000, f"pay_sort_early_{run_id}", f"utr_sort_early_{run_id}")
+
+		with patch("slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source._fetch_live_razorpay_settlements", return_value=([], [])):
+			_cols, student_rows, _msg = execute(self.filters)
+			_cols, grouped_rows, _msg = execute({**self.filters, "export_mode": "Grouped"})
+
+		for rows in (student_rows, grouped_rows):
+			dates = [datetime.strptime(r["journal_date"], "%d-%m-%Y") for r in rows]
+			self.assertEqual(dates, sorted(dates))
+		mine = [r["student_id"] for r in student_rows if r["student_id"] in (later.name, earlier.name)]
+		self.assertEqual(mine, [earlier.name] * 2 + [later.name] * 2)
+
+		suffix_by_ref = {}
+		for r in grouped_rows:
+			self.assertEqual(suffix_by_ref.setdefault(r["reference_number"], r["journal_number_suffix"]), r["journal_number_suffix"])
+		self.assertEqual(sorted(suffix_by_ref.values()), list(range(1, len(suffix_by_ref) + 1)))
+		self.assertLess(suffix_by_ref[f"utr_sort_early_{run_id}"], suffix_by_ref[f"utr_sort_late_{run_id}"])
 
 	def _make_online_fee_payment(self, student, pay_id, demand_amounts):
 		fp = frappe.get_doc({

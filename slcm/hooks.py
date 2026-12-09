@@ -75,7 +75,10 @@ app_include_js = [
     "/assets/slcm/js/sidebar_toggle.js?v=8",
     "/assets/slcm/js/sidebar_fallback.js?v=3",
     # Company > View > Cost Centers / Chart of Accounts: open the tree of that company, not the cached one
-    "/assets/slcm/js/tree_route_filters.js?v=1"
+    "/assets/slcm/js/tree_route_filters.js?v=1",
+    # Multi-step dialogs: a progress card over the dialog while a request
+    # runs, and Esc going back one view before closing
+    "/assets/slcm/js/slcm_dialog.js?v=1",
 ]
 app_include_css = ["/assets/slcm/css/sidebar_toggle.css?v=6"]
 
@@ -85,7 +88,14 @@ doctype_js = {
     # ERPNext Company form: "SLCM Fees" buttons (only loads where ERPNext provides Company)
     "Company": "erpnext_bridge/company.js",
     # Time Table → Create / View / Edit dialogs; Add / Remove Students
-    "Classes": ["public/js/class_time_table.js", "public/js/class_student_picker.js"],
+    "Classes": [
+        "public/js/class_time_table.js",
+        "public/js/class_student_picker.js",
+        "public/js/slot_schedule_editor.js",
+        "public/js/timetable_week_preview.js",
+    ],
+    # Edit Session / Cancel Session on a class's Time Table entry: the same dialogs
+    "Time Table": "public/js/class_time_table.js",
 }
 
 # Bulk-upload templates (Download / Upload buttons) on these lists
@@ -97,8 +107,16 @@ doctype_list_js = {
     "Student Credit Note": "public/js/bulk_upload_template.js",
     # Action → Enroll step-by-step wizard
     "Student Master": "public/js/enrollment_wizard.js",
-    # Create Class → Add / Remove Students
-    "Student Enrollment": "public/js/class_student_picker.js",
+    # Create Class → Courses table (with faculty) and Add / Remove Students
+    "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
+    # Bulk Time Table and Combine Class dialogs (also loaded by the Time Table page),
+    # and the slot editor / week preview they share
+    "Classes": [
+        "public/js/bulk_time_table_dialog.js",
+        "public/js/combine_class_dialog.js",
+        "public/js/slot_schedule_editor.js",
+        "public/js/timetable_week_preview.js",
+    ],
 }
 
 doctype_calendar_js = {

@@ -62,17 +62,19 @@ def build_attendance_page(faculty_name):
 	now = now_datetime()
 
 	sessions = []
-	if co_map:
-		raw = frappe.get_all(
-			"Attendance Session",
-			filters=[["class_name", "in", list(co_map)], ["docstatus", "<", 2]],
-			fields=["name", "class_name", "session_date", "session_type", "session_start_time",
+	if co_map or faculty_name:
+		from slcm.slcm.doctype.time_table.combined_class import faculty_attendance_sessions
+
+		raw = faculty_attendance_sessions(
+			faculty_name,
+			list(co_map),
+			extra_filters=[["docstatus", "<", 2]],
+			fields=["name", "based_on", "class_name", "session_date", "session_type", "session_start_time",
 					"session_end_time", "room", "class_schedule", "session_status", "total_students",
 					"present_count", "absent_count", "attendance_percentage", "attendance_marked",
 					"rfid_activated_by", "rfid_activation_time", "rfid_active_until",
 					"attendance_reopened", "reopened_by", "reopened_on", "reopen_reason"],
 			order_by="session_date desc",
-			ignore_permissions=True,  # limited to the faculty member's own classes above
 		)
 		sessions = _shape_sessions(raw, co_map, today, now)
 
@@ -125,9 +127,17 @@ def _shape_sessions(raw, co_map, today, now):
 	cp_ranges = _class_participation_ranges([s.class_schedule for s in raw if s.class_schedule])
 	task_flags = get_session_task_flags(raw)
 
+	from slcm.slcm.doctype.time_table.combined_class import combined_classes_by_parent, combined_session_label
+
+	comb_map = combined_classes_by_parent("Attendance Session", [s.name for s in raw if not s.class_name])
+
 	out = []
 	for s in raw:
-		co = co_map.get(s.class_name, frappe._dict())
+		comb_rows = comb_map.get(s.name) or []
+		# For a Combined Class session, pick the first matching faculty class for term/programme context
+		match_co = next((co_map[r.class_name] for r in comb_rows if r.class_name in co_map), None)
+		co = co_map.get(s.class_name) or match_co or frappe._dict()
+		comb_label = combined_session_label(comb_rows) if comb_rows else ""
 		session_type = s.session_type or "Lecture"
 		day = getdate(s.session_date) if s.session_date else None
 		date_str = str(day) if day else ""
@@ -148,10 +158,13 @@ def _shape_sessions(raw, co_map, today, now):
 
 		term_name = co.get("term_name") or "—"
 		academic_year = co.get("academic_year") or "—"
+		eff_class = s.class_name or (match_co.name if match_co else (comb_rows[0].class_name if comb_rows else ""))
 		out.append({
 			"name": s.name,
-			"course_name": co.get("label") or s.class_name,
-			"class_name": s.class_name,
+			"course_name": comb_label or co.get("label") or eff_class or s.name,
+			"class_name": eff_class,
+			"is_combined": bool(comb_rows),
+			"combined_classes": [r.class_name for r in comb_rows],
 			"programme_name": co.get("programme_name") or "",
 			"session_date": date_str,
 			"session_date_fmt": formatdate(day, "dd MMM yyyy") if day else "",
