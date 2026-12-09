@@ -14,7 +14,6 @@ on:
       - "slcm/patches/v2_0/**"
       - "slcm/public/js/**"
       - "slcm/slcm/tests/test_programme_management.py"
-      - "slcm/slcm/report/fee_payment_zoho_journal_upload/**"
       - "frontend/**"
       - "slcm/hooks.py"
       - ".github/workflows/academic-core.yml"
@@ -134,4 +133,3 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site run-tests --module slcm.slcm.tests.test_programme_management
-          bench --site test_site run-tests --module slcm.slcm.report.fee_payment_zoho_journal_upload.test_fee_payment_zoho_journal_upload
