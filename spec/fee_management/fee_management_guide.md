@@ -242,6 +242,7 @@ Other money fields: *Refunded Amount*, *Moved to Excess*, *Last Payment Date*, a
 - Email given on import must match one of the student's emails.
 - **Cancel Demand** (form button) only when nothing is paid.
 - A stale *Source Document* link (e.g. a deleted re-exam) never blocks later saves or payments.
+  This check overrides Frappe's `get_invalid_links` and passes every argument through to Frappe, so it keeps working when Frappe adds new ones (e.g. `prefetched` on newer v16; the old fixed signature broke every Fee Demand insert, including Data Import).
 
 ### 4.5 Who sees which dues
 Fee Demand and Fee Receipt reads are scoped by `slcm.security.student_scope` (a student sees only their own).
