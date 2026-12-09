@@ -197,6 +197,7 @@ Tick each row. "Expected" is what the code on disk does.
 | BU-2 | Import a Fee Payment sheet with a blank Payment Mode | Rejected when attached, row named |
 | BU-3 | Import the Fee Demand sheet by Registration ID | Dues created; due date ≤ creation date rejected |
 | BU-4 | Upload History → Delete upload | All active records reversed; if one cannot be reversed nothing changes and the reason is shown |
+| BU-5 | Upload History → download icon on an *Error* / *Partial Success* upload | CSV with only the failed rows + Import Error column; icon disabled when Failed = 0; hidden for users without Data Import read |
 
 ## 13. Admission refunds (Fee & Refund sidebar) [14]
 

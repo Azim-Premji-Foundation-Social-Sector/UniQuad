@@ -41,8 +41,6 @@
 			.clat-themed .page-head .inner-group-button > .btn svg,
 			.clat-themed .page-head .custom-actions .btn svg{stroke:${NLS}}
 			.clat-themed .clat-panel .btn-default:disabled{color:var(--text-muted);border-color:var(--border-color);background:transparent}
-			/* the round's next-step cards follow the same colour */
-			.clat-themed .clat-step.has{border-color:${NLS} !important;box-shadow:inset 3px 0 0 ${NLS} !important}
 			[data-theme="dark"] .clat-themed .page-head .page-actions .btn-default,
 			[data-theme="dark"] .clat-themed .page-head .custom-actions .btn,
 			[data-theme="dark"] .clat-themed .page-head .inner-group-button > .btn,

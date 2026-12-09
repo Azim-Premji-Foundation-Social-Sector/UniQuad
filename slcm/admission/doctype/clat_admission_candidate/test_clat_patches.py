@@ -1,0 +1,96 @@
+# Copyright (c) 2026, TFSS and contributors
+# For license information, please see license.txt
+"""CLAT patches run in patches.txt order on a site that still holds pre-rename data."""
+
+import importlib
+import os
+
+import frappe
+from frappe.tests import IntegrationTestCase
+
+from slcm.admission.clat.defaults import apply_defaults
+from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import (
+	CANDIDATE,
+	IGNORE_TEST_RECORD_DEPENDENCIES,  # read by the test runner
+	make_candidate,
+	make_round,
+)
+
+NEW = "Returned for Correction"
+# the patches that touch "Deficient" data: the rename and the one that re-saves every unpaid candidate
+CLAT_PATCHES = (
+	"slcm.patches.v2_0.clat_class_xii_and_accommodation",
+	"slcm.patches.v2_0.clat_returned_for_correction",
+)
+
+
+def _patches_in_file_order():
+	path = os.path.join(frappe.get_app_path("slcm"), "patches.txt")
+	with open(path) as f:
+		lines = [line.strip() for line in f]
+	return sorted(CLAT_PATCHES, key=lines.index)
+
+
+class TestCLATDefaultTemplates(IntegrationTestCase):
+	def test_subjects_fit_a_fresh_site(self):
+		# Email Template.subject is a Data field (140 characters) until slcm's 500-length property
+		# setter is applied to the table, which a fresh install does not do; a longer default
+		# subject makes apply_defaults() fail there with "Data too long for column 'subject'"
+		from slcm.admission.clat.defaults import TEMPLATES
+
+		for name, subject, _body in TEMPLATES.values():
+			self.assertLessEqual(len(subject), 140, name)
+
+
+class TestCLATPatchOrder(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		apply_defaults()
+		# a fresh site (CI) has neither; the round links a Programme and defaults its gateway to Razorpay
+		if not frappe.db.exists("Payment Gateway", "Razorpay"):
+			frappe.get_doc({"doctype": "Payment Gateway", "gateway": "Razorpay"}).insert(
+				ignore_permissions=True
+			)
+		if not frappe.db.get_value("Programme", {}, "name"):
+			frappe.get_doc(
+				{
+					"doctype": "Programme",
+					"program_code": "_TCLATP",
+					"program_name": "_Test CLAT Programme",
+					"level_of_study": "Undergraduate",
+					"program_status": "Active",
+				}
+			).insert(ignore_permissions=True, ignore_mandatory=True)
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.round = make_round(round_title=f"_Test CLAT {self._testMethodName}")
+
+	def test_patches_upgrade_deficient_candidate(self):
+		cand = make_candidate(self.round.name, admit="900000701")
+		# data as an older release left it: the values the Select options no longer allow
+		frappe.db.set_value(
+			CANDIDATE,
+			cand.name,
+			{"status": "Documents Deficient", "document_verification_status": "Deficient"},
+			update_modified=False,
+		)
+		frappe.db.set_value(
+			"CLAT Candidate Document", {"parent": cand.name}, "verification_status", "Deficient"
+		)
+
+		# migrate runs the patches in patches.txt order; none of them may fail on this candidate
+		for module in _patches_in_file_order():
+			importlib.import_module(module).execute()
+
+		row = frappe.db.get_value(
+			CANDIDATE, cand.name, ["status", "document_verification_status"], as_dict=True
+		)
+		self.assertEqual(row.status, NEW)
+		self.assertEqual(row.document_verification_status, NEW)
+		self.assertFalse(
+			frappe.db.exists(
+				"CLAT Candidate Document", {"parent": cand.name, "verification_status": "Deficient"}
+			)
+		)

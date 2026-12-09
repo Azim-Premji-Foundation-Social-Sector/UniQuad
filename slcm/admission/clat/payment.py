@@ -22,7 +22,16 @@ def payment_window(candidate) -> tuple[bool, str]:
 	if candidate.university_fee_status == "Paid":
 		return False, _("The University Fee is already paid.")
 	if candidate.status != "Fee Pending":
-		return False, _("Payment is not open for you yet.")
+		window = ""
+		round_doc = frappe.get_cached_doc(ROUND, candidate.admission_round)
+		if round_doc.fee_opens_on and round_doc.fee_deadline:
+			window = " " + _("For this round, payment is open from {0} to {1}.").format(
+				frappe.utils.format_date(round_doc.fee_opens_on, "dd MMMM yyyy"),
+				frappe.utils.format_datetime(round_doc.fee_deadline, "dd MMMM yyyy, hh:mm a"),
+			)
+		return False, _(
+			"You can pay after your documents are verified and the fee payment link is emailed to you."
+		) + window
 	if flt(candidate.net_fee_payable) <= 0:
 		return False, _("The fee amount is not set yet. Please contact the Admissions Office.")
 	round_doc = frappe.get_cached_doc(ROUND, candidate.admission_round)

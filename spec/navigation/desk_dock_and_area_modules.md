@@ -11,6 +11,7 @@ The SLCM dock (`slcm/dock/slcm/slcm.json`) has these entries, in this order:
 | Dock entry | Sidebar | Module | Workspaces in the module | Was (old desktop) |
 |---|---|---|---|---|
 | Admission | Admission | Admission | (Admission module, unchanged) | Admission folder |
+| CLAT Admission | CLAT Admission | Admission | (none: links only) | CLAT Admission icon (Admission folder) |
 | PACE Admission | PACE | PACE | (unchanged) | Admission folder |
 | Programme Management | Programme Management | Programme Management | Programme Management, Promotions, Student Registration | Academics folder |
 | Attendance | Attendance | Attendance | Attendance | Academics folder |
@@ -56,6 +57,25 @@ The desk decides which sidebar to show from the **module**:
   page of the slcm app (a reload, a shared link, a jump from ERPNext), it shows the page's area
   (`PAGE_AREA` there), else the SLCM sidebar last used, else the first area. Moving between SLCM
   pages is unchanged. Add a new exam or fee system page to `PAGE_AREA`.
+
+### CLAT Admission (added 2026-12-08)
+
+CLAT counselling admissions have their own dock entry (icon `scale`, right after Admission) and
+sidebar `slcm/admission/sidebar/clat_admission/` (Dashboard, Rounds, Candidates, Payment
+Requests, Mail Templates, Settings). It replaced the v16 `workspace_sidebar/clat_admission.json`,
+which v16.61 no longer reads.
+
+- The sidebar sits in module **Admission**, so the entry shows for exactly the users who can see
+  Admission (no new Module Def, no Module Profile change).
+- Admission now owns two sidebars. Frappe orders them by name, so `Admission` stays the module's
+  own sidebar: Admission workspaces and the Admission Dashboard still open there. The CLAT
+  DocTypes and `clat-admission-dashboard` are listed only in the CLAT sidebar, so they open in it.
+  SLCM Payment Request and Email Template keep their own homes (Fees Management, Email).
+- Known Frappe limit: a Desk "Edit sidebar" customization is one layer per module, so editing it
+  from the CLAT sidebar reads the Admission sidebar's rows. Change the CLAT sidebar in its JSON.
+- Patch `slcm.patches.v2_0.add_clat_sidebar_to_saved_docks` adds the entry after Admission on
+  every saved SLCM dock layer (site or user), the same way as the area patch below.
+- Test: `bench --site <site> run-tests --module slcm.tests.test_clat_dock`.
 
 ## Access
 

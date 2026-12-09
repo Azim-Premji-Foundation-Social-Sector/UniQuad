@@ -2,6 +2,7 @@ import frappe
 import unittest
 from slcm.admission.utils.institution import get_institution_settings, is_multi_campus_enabled
 
+
 class TestInstitutionUtils(unittest.TestCase):
 	def setUp(self):
 		self.settings = frappe.get_single("Institution Settings")
@@ -10,7 +11,7 @@ class TestInstitutionUtils(unittest.TestCase):
 
 	def test_is_multi_campus_enabled(self):
 		self.assertFalse(is_multi_campus_enabled())
-		
+
 		self.settings.enable_multi_campus = 1
 		self.settings.save()
 		self.assertTrue(is_multi_campus_enabled())

@@ -1,0 +1,104 @@
+# CLAT counselling admission (spec/admission/clat_admission.md): lint and security scan of the CLAT
+# code, and the CLAT patch-order test on a fresh Frappe v16 site. Runs for pull requests that touch
+# the feature or patches.txt, and by hand (Actions > CLAT admission > Run workflow).
+name: CLAT admission
+
+on:
+  pull_request:
+    paths:
+      - "slcm/admission/clat/**"
+      - "slcm/admission/doctype/clat_*/**"
+      - "slcm/admission/page/clat_admission_dashboard/**"
+      - "slcm/patches/v2_0/clat_*.py"
+      - "slcm/patches.txt"
+      - "slcm/hooks.py"
+      - ".github/workflows/clat-admission.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clat-admission-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEW_PY: >-
+    slcm/patches/v2_0/clat_returned_for_correction.py
+    slcm/patches/v2_0/clat_class_xii_and_accommodation.py
+    slcm/admission/doctype/clat_admission_candidate/test_clat_patches.py
+
+jobs:
+  lint:
+    name: Lint and Frappe rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Ruff
+        run: |
+          pip install ruff==0.8.1
+          ruff check $NEW_PY
+          ruff format --check $NEW_PY
+      - name: Semgrep (Frappe rules)
+        run: |
+          pip install semgrep
+          git clone --depth 1 https://github.com/frappe/semgrep-rules.git /tmp/frappe-semgrep-rules
+          semgrep scan --error --config /tmp/frappe-semgrep-rules/rules $NEW_PY
+
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=2s --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client unixodbc-dev
+      - name: Bench
+        run: |
+          pip install frappe-bench
+          bench init --skip-redis-config-generation --skip-assets --frappe-branch version-16 --python "$(which python)" ~/frappe-bench
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+      - name: Apps and site
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench get-app --skip-assets --branch version-16 payments https://github.com/frappe/payments
+          bench get-app --skip-assets slcm $GITHUB_WORKSPACE
+          bench setup requirements --dev
+          bench new-site --db-root-password root --admin-password admin --mariadb-user-host-login-scope='%' test_site
+          bench --site test_site install-app payments slcm
+          bench --site test_site set-config allow_tests true
+        env:
+          CI: "Yes"
+      - name: CLAT patch-order test
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench --site test_site run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_patches

@@ -40,6 +40,13 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [Parent Portal — Vue app, settings, API and installable app (PWA)](portal/parent_portal.md)
 - [Faculty Portal — Vue app, settings, API and installable app (PWA)](portal/faculty_portal.md)
 - [Faculty Portal — audit before the Vue rebuild (bugs and gaps)](portal/faculty_portal_audit.md)
+- [Student Portal — Vue app, settings, API and installable app (PWA)](portal/student_portal.md)
+  - [Home: Dashboard, Announcements, Timetable, Profile, Documents](portal/student_portal_home.md)
+  - [Academics: Courses, Attendance, Enrollment, Leave](portal/student_portal_academics.md)
+  - [Examinations: Exam Timetable, Assessments, Grades, Re-Exam, Grade Appeal](portal/student_portal_exams.md)
+  - [Fees: Fees & Payments, Fee Certificate, Transcripts](portal/student_portal_fees.md)
+  - [Services: Helpdesk, Hostel, Venue Booking, Placements](portal/student_portal_services.md)
+- [Student Portal — audit before the Vue rebuild (bugs and gaps)](portal/student_portal_audit.md)
 
 ## Notifications
 - [Portal notifications — push and in-app for the Parent, Faculty and Student portals](notifications/portal_notifications.md)

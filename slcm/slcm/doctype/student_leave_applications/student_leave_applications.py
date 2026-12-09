@@ -12,6 +12,14 @@ class StudentLeaveApplications(Document):
 			self.submitted_on = today()
 		if not self.status:
 			self.status = "Pending"
+		# A request from someone who can't review leave (a student: create + read only, through
+		# the portal or REST) always starts Pending, never pre-approved or pre-reviewed.
+		if not frappe.has_permission(self.doctype, "write"):
+			self.status = "Pending"
+			self.reviewed_by = None
+			self.reviewed_on = None
+			self.admin_remarks = None
+			self.submitted_on = today()
 
 	def on_update(self):
 		if self.status in ("Approved", "Rejected") and not self.reviewed_on:
@@ -37,7 +45,7 @@ class StudentLeaveApplications(Document):
 			]
 			if self.admin_remarks:
 				content_lines.append(
-					f"<p><strong>Remarks:</strong> {self.admin_remarks}</p>"
+					f"<p><strong>Remarks:</strong> {frappe.utils.escape_html(self.admin_remarks)}</p>"
 				)
 			content = "".join(content_lines)
 

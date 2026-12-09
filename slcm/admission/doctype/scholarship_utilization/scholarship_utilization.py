@@ -3,15 +3,16 @@ from frappe.model.document import Document
 from frappe.model.naming import make_autoname
 from frappe.utils import now_datetime
 
+
 class ScholarshipUtilization(Document):
 	def autoname(self):
 		if not self.admission_cycle:
 			frappe.throw(frappe._("Admission Cycle is mandatory for naming"))
-		
+
 		cycle_code = frappe.db.get_value("Admission Cycle", self.admission_cycle, "cycle_code")
 		if not cycle_code:
 			frappe.throw(frappe._("Cycle Code not found in Admission Cycle {0}").format(self.admission_cycle))
-		
+
 		# Naming Series: SU-{CYCLE}-.#####
 		self.name = make_autoname(f"SU-{cycle_code}-.#####")
 

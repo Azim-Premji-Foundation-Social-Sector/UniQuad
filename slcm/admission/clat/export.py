@@ -30,7 +30,7 @@ COLUMNS = [
 	("Date", "interview_date"),
 	("Slot", "interview_time"),
 	("Meeting Link", "meeting_link"),
-	("Teams Meeting ID", "meeting_id"),
+	("Meeting ID", "meeting_id"),
 	("Passcode", "meeting_passcode"),
 	("Person", "verifier"),
 	("Document Verification Status", "document_verification_status"),

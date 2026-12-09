@@ -24,9 +24,7 @@ def execute(filters: dict | None = None):
 	]
 
 	message = (
-		_("Allocated student counts grouped by test centre.")
-		if data
-		else _("No allocated students found.")
+		_("Allocated student counts grouped by test centre.") if data else _("No allocated students found.")
 	)
 
 	chart = get_chart_data(data)

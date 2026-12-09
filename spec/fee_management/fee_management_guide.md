@@ -545,6 +545,7 @@ Sheets mirror the office spreadsheets. Header labels equal field labels, so Data
 
 - A Fee Payment / Concession sheet with a blank mandatory cell is rejected when attached (it is not defaulted to today / Cash).
 - **Upload History** (Student Fee Management): lists each fee Data Import with what it created and how much is still active. **Delete upload** reverses every active record through its own cancel logic, all or nothing. Reversed records stay as Cancelled / Reversed.
+- **Download failed rows** (Upload History, download icon): for an upload with failed rows (State *Error* or *Partial Success*), downloads a CSV of just those rows as uploaded plus an **Import Error** column with the reason. Fix the rows and import the file again; Data Import ignores the extra column. Needs read access on Data Import (the button is hidden otherwise); API `slcm.slcm.fee.bulk_history.download_failed_rows` (POST).
 
 ---
 

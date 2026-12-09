@@ -16,6 +16,14 @@
   {
    "added": 0,
    "hidden": 0,
+   "icon": "scale",
+   "link_to": "CLAT Admission",
+   "link_type": "Sidebar",
+   "title": "CLAT Admission"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
    "icon": "monitor-up",
    "link_to": "PACE",
    "link_type": "Sidebar",
@@ -86,7 +94,7 @@
    "title": "Master"
   }
  ],
- "modified": "2026-12-01 12:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "name": "slcm",
  "owner": "Administrator",

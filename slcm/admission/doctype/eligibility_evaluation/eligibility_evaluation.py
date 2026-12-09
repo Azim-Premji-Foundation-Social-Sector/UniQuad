@@ -28,7 +28,7 @@ _STATUS_INTERVIEW_ONLY = ["Interview Excempted", "Interview Exempted"]
 
 def _resolve_applicant_status(candidates):
 	"""Return the first candidate that exists in Applicant Status, or None."""
-	for name in (candidates if isinstance(candidates, (list, tuple)) else [candidates]):
+	for name in candidates if isinstance(candidates, (list, tuple)) else [candidates]:
 		if name and frappe.db.exists("Applicant Status", name):
 			return name
 	return None
@@ -61,8 +61,9 @@ def update_applicant_status_from_evaluations(campus, academic_year, admission_cy
 	if not all([campus, academic_year, admission_cycle, program_level]):
 		frappe.throw("Campus, Academic Year, Admission Cycle, and Program Level are required.")
 
-	
-	prog_field = "level_of_study" if frappe.get_meta("Programme").has_field("level_of_study") else "program_level"
+	prog_field = (
+		"level_of_study" if frappe.get_meta("Programme").has_field("level_of_study") else "program_level"
+	)
 	programs = frappe.get_all(
 		"Programme",
 		filters={prog_field: program_level},
@@ -116,9 +117,7 @@ def update_applicant_status_from_evaluations(campus, academic_year, admission_cy
 		if not new_status:
 			continue
 
-		frappe.db.set_value(
-			"Applicant", applicant_name, "status", new_status, update_modified=True
-		)
+		frappe.db.set_value("Applicant", applicant_name, "status", new_status, update_modified=True)
 		frappe.clear_document_cache("Applicant", applicant_name)
 		updated += 1
 

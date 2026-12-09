@@ -67,6 +67,7 @@ def bulk_download_receipts_by_filter(admission_cycle, status=None):
 
 # ── Background worker ─────────────────────────────────────────────────────────
 
+
 def bulk_download_worker(names, user=None):
 	"""
 	Runs inside a background Frappe worker (Redis queue).
@@ -116,9 +117,7 @@ def bulk_download_worker(names, user=None):
 					)
 
 			except Exception as e:
-				frappe.logger().error(
-					f"Bulk Receipt Download: Failed to process {name}: {str(e)}"
-				)
+				frappe.logger().error(f"Bulk Receipt Download: Failed to process {name}: {str(e)}")
 
 	# ── Publish final result ───────────────────────────────────────────────
 	if files_added == 0:
@@ -160,6 +159,7 @@ def bulk_download_worker(names, user=None):
 
 # ── PDF helper ────────────────────────────────────────────────────────────────
 
+
 def _rewrite_urls_for_worker(html, port):
 	"""
 	wkhtmltopdf runs inside a background worker that cannot resolve the
@@ -181,14 +181,14 @@ def _rewrite_urls_for_worker(html, port):
 	# 2. Rewrite href="/..." and src="/..." (bare absolute paths)
 	html = re.sub(
 		r'(href|src)=(["\'])(/[^"\'>\s]+)\2',
-		lambda m: f'{m.group(1)}={m.group(2)}{local_base}{m.group(3)}{m.group(2)}',
+		lambda m: f"{m.group(1)}={m.group(2)}{local_base}{m.group(3)}{m.group(2)}",
 		html,
 	)
 
 	# 3. Rewrite url('/...') or url("/...") in inline styles
 	html = re.sub(
 		r'url\((["\']?)(/[^"\')\s]+)\1\)',
-		lambda m: f'url({m.group(1)}{local_base}{m.group(2)}{m.group(1)})',
+		lambda m: f"url({m.group(1)}{local_base}{m.group(2)}{m.group(1)})",
 		html,
 	)
 
@@ -216,11 +216,11 @@ def get_pdf_for_refund_request(refund_request_name):
 
 		# Step 3 – convert HTML → PDF with graceful error handling
 		pdf_options = {
-			"load-error-handling":       "ignore",
+			"load-error-handling": "ignore",
 			"load-media-error-handling": "ignore",
-			"disable-javascript":        "",
-			"no-stop-slow-scripts":      "",
-			"quiet":                     "",
+			"disable-javascript": "",
+			"no-stop-slow-scripts": "",
+			"quiet": "",
 		}
 
 		pdf_content = get_pdf(html, pdf_options)

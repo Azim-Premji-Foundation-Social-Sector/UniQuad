@@ -2,7 +2,7 @@
 
 {% block meta_block %}
 <meta name="robots" content="noindex, nofollow">
-{# the page URL carries the candidate's personal token: never send it to other sites #}
+{# a password-reset link carries a one-time token: never send the URL to other sites #}
 <meta name="referrer" content="no-referrer">
 {% endblock %}
 
@@ -15,7 +15,7 @@
 			<div class="ca-uni">{{ university_name }}</div>
 			<div class="ca-sub">CLAT Admission &middot; Online Verification</div>
 		</div>
-		{% if admissions_email %}<a class="ca-help" href="mailto:{{ admissions_email }}">{{ admissions_email }}</a>{% endif %}
+		<div class="ca-top-right" id="ca-top-right">{% if admissions_email %}<a class="ca-help" href="mailto:{{ admissions_email }}">{{ admissions_email }}</a>{% endif %}</div>
 	</div>
 </header>
 {% endblock %}
@@ -60,7 +60,7 @@ h3{font-size:15px;margin:18px 0 8px;font-weight:600}
 .ca-alert.info{background:var(--ca-tint);border-color:var(--ca-tint-border)}
 label{display:block;font-size:13px;font-weight:500;margin-bottom:4px}
 label .req{color:var(--ca-bad)}
-input[type=text],input[type=email],input[type=date],input[type=number],select,textarea{width:100%;padding:9px 10px;border:1px solid var(--ca-border);
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=number],select,textarea{width:100%;padding:9px 10px;border:1px solid var(--ca-border);
 border-radius:8px;font:inherit;background:#fff}
 input:disabled,select:disabled,textarea:disabled{background:#f4f2f0;color:#555}
 textarea{min-height:64px}
@@ -90,7 +90,11 @@ table.ca-fee tr.total td{font-weight:700;border-bottom:0}
 .ca-err{color:var(--ca-primary);font-size:12px;font-weight:600;margin-top:4px}
 /* layout: sidebar (candidate, process bar, menu) + content */
 .ca-layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:start;margin-top:20px}
-.ca-side{display:flex;flex-direction:column;gap:12px}
+.ca-side{display:flex;flex-direction:column;gap:16px}
+/* the sidebar stays in view only when it fits the window (no scroll area of its own, so the
+   mouse wheel always scrolls the page); see fitSidebar() */
+@media (min-width:861px){.ca-side.is-pinned{position:sticky;top:16px}}
+.ca-main .ca-card{margin:0 0 16px}
 .ca-side .ca-card{margin:0;padding:16px}
 .ca-main{min-width:0}
 .ca-main .ca-card:first-child{margin-top:0}
@@ -99,8 +103,6 @@ table.ca-fee tr.total td{font-weight:700;border-bottom:0}
 font-family:Merriweather,serif;font-weight:700;flex:none}
 .ca-profile-name{font-family:Merriweather,serif;font-weight:700;font-size:16px;color:var(--ca-primary-dark)}
 .ca-profile-kv{display:grid;gap:8px}
-.ca-status-pill{margin-top:12px;display:inline-block;font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;
-background:var(--ca-tint);color:var(--ca-primary);border:1px solid var(--ca-tint-border)}
 .ca-side-title{font-size:12px;font-weight:600;color:var(--ca-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:10px}
 .ca-vsteps{list-style:none;margin:0;padding:0}
 .ca-vsteps li{position:relative;display:flex;gap:12px;padding:0 0 16px}
@@ -134,7 +136,9 @@ font-size:14px;color:var(--ca-text);padding:10px 12px;border-radius:8px;cursor:p
 .ca-tab.active{border-bottom-color:var(--ca-primary)}
 }
 .ca-panel{padding-top:2px}
-.ca-next{display:flex;justify-content:flex-end;margin:4px 0 16px}
+.ca-next{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:4px 0 16px}
+.ca-next .ca-btn.sec:first-child{margin-right:auto}
+@media (max-width:520px){.ca-back-to{display:none}.ca-next{flex-wrap:nowrap}.ca-next .ca-btn{padding:10px 14px}}
 /* read-only form: label + value instead of greyed inputs */
 .ca-ro{padding:8px 0;border-bottom:1px dashed var(--ca-border);min-width:0}
 .ca-ro .ca-ro-label{display:block;font-size:12px;font-weight:500;color:var(--ca-muted);margin-bottom:3px}
@@ -153,11 +157,67 @@ a.ca-btn{text-decoration:none}
 .ca-grid>*,.ca-doc>*,.ca-row>*{min-width:0}
 .ca-kv,.ca-muted,.ca-doc-name,.ca-alert{overflow-wrap:anywhere}
 @media (max-width:640px){.ca-row{grid-template-columns:1fr 1fr}.ca-doc{grid-template-columns:1fr}}
+/* login */
+.ca-auth{max-width:440px;margin:48px auto 0}
+.ca-auth .ca-card{padding:28px 28px 24px}
+.ca-auth h2{font-size:20px;margin-bottom:4px}
+.ca-auth-sub{color:var(--ca-muted);font-size:13.5px;margin:0 0 18px}
+.ca-admit-shown{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f7f3f1;border:1px solid var(--ca-border);
+border-radius:8px;padding:10px 12px;margin-bottom:14px}
+.ca-admit-shown small{display:block;font-size:11.5px;color:var(--ca-muted)}
+.ca-admit-shown b{font-size:15px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.ca-field{margin-bottom:14px}
+.ca-section-note{margin:-4px 0 10px}
+/* read-only form */
+.ca-ro-section{padding:14px 0;border-top:1px solid var(--ca-border)}
+.ca-ro-section:first-of-type{border-top:0;padding-top:4px}
+.ca-ro-section h3{margin:0 0 10px;font-size:14.5px;color:var(--ca-primary-dark)}
+.ca-ro-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:2px 32px;margin:0}
+@media (max-width:640px){.ca-ro-list{grid-template-columns:minmax(0,1fr)}}
+.ca-ro-item{display:grid;grid-template-columns:minmax(110px,44%) minmax(0,1fr);gap:12px;padding:7px 0;border-bottom:1px dashed var(--ca-border);align-items:baseline}
+.ca-ro-item dt{font-size:12.5px;font-weight:500;color:var(--ca-muted);margin:0}
+.ca-ro-item dd{margin:0;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.ca-ro-empty{margin:8px 0 0;font-size:12.5px;color:var(--ca-muted)}
+.ca-ro-empty span{font-weight:600}
+.ca-table-wrap{overflow-x:auto}
+.ca-attempts{width:100%;border-collapse:collapse;font-size:13.5px}
+.ca-attempts th{text-align:left;font-weight:600;color:var(--ca-muted);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--ca-border)}
+.ca-attempts td{padding:8px;border-bottom:1px solid var(--ca-border);vertical-align:top}
+.ca-attempts td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
+.ca-vstep-link{border:0;background:none;padding:0;font:inherit;text-align:left;cursor:pointer;color:inherit}
+.ca-vstep-link:hover b{color:var(--ca-primary);text-decoration:underline;text-underline-offset:3px}
+.ca-vstep-link:focus-visible{outline:2px solid var(--ca-primary);outline-offset:2px;border-radius:4px}
+.ca-vsteps li.has-iv small{color:var(--ca-primary);font-weight:600}
+.ca-iv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;margin:8px 0 6px}
+.ca-iv-when{background:var(--ca-tint);border:1px solid var(--ca-tint-border);border-radius:10px;padding:16px 18px}
+.ca-iv-date{font-size:18px;font-weight:700;color:var(--ca-primary-dark)}
+.ca-iv-time{font-size:16px;margin:4px 0}
+.ca-iv-meet{border:1px solid var(--ca-border);border-radius:10px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.ca-iv-row{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;align-items:baseline;width:100%}
+.ca-iv-row span{color:var(--ca-muted);font-size:13px}
+.ca-iv-row b{overflow-wrap:anywhere}
+.ca-iv-list{margin:4px 0 0;padding-left:20px}
+.ca-bring{columns:2;column-gap:32px}
+.ca-bring li{break-inside:avoid;margin-bottom:4px}
+@media (max-width:640px){.ca-bring{columns:1}}
+@media (max-width:640px){.ca-iv{grid-template-columns:minmax(0,1fr)}}
+.ca-dob{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:8px}
+.ca-field small{display:block;color:var(--ca-muted);font-size:12px;margin-top:4px}
+.ca-auth .ca-btn{width:100%;padding:12px}
+.ca-auth-links{display:flex;justify-content:space-between;gap:10px;margin-top:14px;font-size:13px}
+.ca-link{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--ca-primary);text-decoration:underline;cursor:pointer}
+.ca-auth-msg{border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:14px;background:var(--ca-tint);border:1px solid var(--ca-tint-border);color:var(--ca-primary-dark)}
+.ca-auth-msg.bad{background:#fdf2f4;border-color:var(--ca-primary)}
+.ca-auth-note{font-size:12.5px;color:var(--ca-muted);margin-top:18px;padding-top:14px;border-top:1px solid var(--ca-border)}
+.ca-logout{background:none;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.ca-logout:hover{background:rgba(255,255,255,.12)}
+.ca-top-right{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+@media (max-width:520px){.ca-auth{margin-top:20px}.ca-auth .ca-card{padding:20px 18px}}
 </style>
 {% endblock %}
 
 {% block content %}
-<main class="ca-wrap" id="ca-app"><div class="ca-loading">Loading your admission record...</div></main>
+<main class="ca-wrap" id="ca-app"><div class="ca-loading">Loading...</div></main>
 {% endblock %}
 
 {% block script %}
@@ -166,7 +226,16 @@ a.ca-btn{text-decoration:none}
 	"use strict";
 	const API = "/api/method/slcm.admission.clat.portal.";
 	const CSRF = "{{ csrf_token or '' }}";
-	const token = new URLSearchParams(window.location.search).get("token") || "";
+	const ADMISSIONS_EMAIL = {{ (admissions_email or "") | tojson }};
+	const SESSION_KEY = "clat_portal_session";
+	const AUTH_METHODS = ["check_admit_card", "login", "first_login", "request_password_reset", "reset_password", "logout"];
+	// the session token lives only in this browser tab (closing the tab logs out)
+	let token = "";
+	try { token = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) { /* storage blocked */ }
+	const params = new URLSearchParams(window.location.search);
+	const resetToken = params.get("reset") || "";
+	// old mails carried ?token=...: it no longer opens the record. Drop any query from the address bar.
+	if (window.location.search) history.replaceState(null, "", window.location.pathname);
 	const app = document.getElementById("ca-app");
 	let state = null;
 
@@ -215,6 +284,10 @@ a.ca-btn{text-decoration:none}
 		}
 		const res = await fetch(url, opts);
 		const r = await res.json().catch(() => ({}));
+		if (res.status === 403 && !AUTH_METHODS.includes(method)) {
+			sessionEnded(errorText(r));
+			throw new Error(errorText(r));
+		}
 		if (!res.ok) throw new Error(errorText(r));
 		return r.message;
 	}
@@ -244,8 +317,8 @@ a.ca-btn{text-decoration:none}
 				["state", "State", "text", null, 1],
 				["pincode", "PIN code", "text", null, 1],
 				["is_bengaluru_resident", "Does your CLAT Admit Card show a Bengaluru address?", "select", YN, 1],
-				["hostel_required", "Do you require hostel accommodation?", "select", YN, 1],
-			]],
+				["hostel_required", "Do you want to opt for University allotted Accommodation?", "select", YN, 1],
+			], "The Housing Fee is part of the University Fee only if you opt for accommodation. Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation."],
 			["Parents and local guardian", [
 				["father_name", "Father's name", "text"], ["father_mobile", "Father's mobile", "text"],
 				["father_email", "Father's email", "email"], ["father_occupation", "Father's occupation", "text"],
@@ -253,25 +326,27 @@ a.ca-btn{text-decoration:none}
 				["mother_email", "Mother's email", "email"], ["mother_occupation", "Mother's occupation", "text"],
 				["guardian_name", "Local guardian's name", "text"], ["guardian_mobile", "Local guardian's mobile", "text"],
 				["guardian_email", "Local guardian's email", "email"], ["guardian_address", "Local guardian's address with PIN", "textarea"],
-			]],
+			], "Fill in at least one of father, mother or local guardian, with name and mobile number."],
 			["Education", [
 				["class_x_board", "Class X board", "text", null, 1],
 				["class_x_year", "Class X year of passing", "number", null, 1],
 				["class_x_percentage", "Class X %", "number"],
-				["class_xii_status", "Class XII", "select", ["", "Passed", ...(pg ? [] : ["Appearing (Declaration)"])], 1],
+				["class_xii_status", "Class XII", "select", ["Passed", ...(pg ? [] : ["Appearing (Declaration)"])], 1],
 				["class_xii_school", "Class XII school", "text"],
 				["class_xii_city", "Class XII city", "text"],
 				["class_xii_board", "Class XII board", "text"],
 				["class_xii_year", "Class XII year of passing", "number"],
 				["class_xii_percentage", "Class XII %", "number"],
 			]],
-			pg ? ["LLB", [
-				["llb_status", "LLB", "select", ["", "Completed", "Awaiting Result (Undertaking)"], 1],
-				["llb_college", "LLB college / university", "text", null, 1],
+			pg ? ["Law degree (LL.B.)", [
+				["llb_degree", "Law undergraduate degree", "select", ["", "LL.B. (3-year)", "Integrated LL.B. (5-year, e.g. B.A., LL.B.)"], 1],
+				["llb_college", "College", "text", null, 1],
+				["llb_university", "University", "text", null, 1],
 				["llb_city", "City", "text"],
 				["llb_year", "Year of completion", "number", null, 1],
-				["llb_percentage", "LLB %", "number"],
-			]] : null,
+				["llb_percentage", "LLB % / CGPA", "number", null, 1],
+				["llb_certificate_type", "Which degree certificate will you upload?", "select", ["", "Degree Certificate", "Provisional Degree Certificate"], 1],
+			], "LL.M. admission requires a completed law undergraduate degree. Upload the degree certificate, or the provisional degree certificate if the degree certificate is not issued yet, with your transcript."] : null,
 			["Fees and financial aid", [
 				["applied_pm_vidyalaxmi", "Have you applied for an education loan under the PM Vidyalaxmi Scheme?", "select", YN],
 				["financial_aid_status", "Have you applied for University financial aid?", "select", ["", "Not Applied", "Applied"]],
@@ -299,15 +374,20 @@ a.ca-btn{text-decoration:none}
 	function tabList(s, p) {
 		const req = s.documents.filter((d) => d.is_mandatory);
 		const up = req.filter((d) => d.uploaded).length;
-		const toFix = s.documents.filter((d) => d.sent_back && !(d.uploaded && d.verification_status !== "Deficient")).length;
+		const toFix = s.documents.filter((d) => d.sent_back && !(d.uploaded && d.verification_status !== "Returned for Correction")).length;
 		return [
 			{ key: "overview", label: "Overview", body: () => overviewPanel(s, p) },
 			{ key: "form", label: "Application Form", badge: p.form_submitted_on ? "✓" : null, body: () => formCard(s, p) },
 			{ key: "documents", label: "Documents", badge: s.corrections_only ? (toFix ? `${toFix} to fix` : "✓") : `${up}/${req.length}`,
 				attention: s.corrections_only && toFix > 0, body: () => docsCard(s) },
-			s.editable ? { key: "submit", label: s.corrections_only ? "Submit Corrections" : "Submit", body: () => submitCard(s, p) } : null,
+			s.editable ? { key: "submit", label: s.corrections_only ? "Submit Corrected Documents" : "Submit", body: () => submitCard(s, p) } : null,
+			s.interview || ["Allotted", "Form Sent", "Form Submitted", "Returned for Correction"].includes(p.status)
+				? { key: "interview", label: "Interview", badge: s.interview ? fmtShort(s.interview.date) : null,
+					attention: !!s.interview, body: () => interviewCard(s) } : null,
 			s.fee ? { key: "fee", label: "Fee", badge: s.fee.status === "Paid" ? "Paid" : s.fee.can_pay ? "Due" : null,
 				attention: s.fee.can_pay, body: () => feeCard(s) } : null,
+			s.reporting ? { key: "reporting", label: "Reporting", badge: s.reporting.reported_on ? "✓" : s.reporting.date ? fmtShort(s.reporting.date) : null,
+				attention: !s.reporting.reported_on && !!s.reporting.date, body: () => reportingCard(s) } : null,
 			s.xii_upload_open ? { key: "xii", label: "Class XII", badge: s.xii_uploaded ? "✓" : "Due", attention: !s.xii_uploaded,
 				body: () => xiiCard(s) } : null,
 			{ key: "help", label: "Help", body: () => helpCard(s) },
@@ -338,6 +418,13 @@ a.ca-btn{text-decoration:none}
 			onclick: () => { showTab(key); window.scrollTo({ top: 0, behavior: "smooth" }); } }, label));
 	}
 
+	// pin the sidebar while it fits in the window; otherwise it scrolls with the page
+	function fitSidebar() {
+		const side = app.querySelector(".ca-side");
+		if (side) side.classList.toggle("is-pinned", side.offsetHeight + 32 <= window.innerHeight);
+	}
+	window.addEventListener("resize", () => { clearTimeout(fitSidebar.t); fitSidebar.t = setTimeout(fitSidebar, 120); });
+
 	function render() {
 		const s = state, p = s.profile;
 		const tabs = tabList(s, p);
@@ -346,11 +433,24 @@ a.ca-btn{text-decoration:none}
 			class: "ca-tab" + (t.attention ? " attention" : ""), type: "button", role: "tab", "data-tab": t.key,
 			onclick: () => showTab(t.key),
 		}, t.label, t.badge ? h("span", { class: "ca-badge" }, t.badge) : null)));
-		const panels = tabs.map((t) => h("div", { class: "ca-panel", role: "tabpanel", "data-tab": t.key }, t.body()));
+		const panels = tabs.map((t, i) => {
+			const panel = h("div", { class: "ca-panel", role: "tabpanel", "data-tab": t.key }, t.body());
+			if (i > 0) {
+				// Back to the previous step, on the same row as the step's Next button (if it has one)
+				const prev = tabs[i - 1];
+				const back = h("button", { class: "ca-btn sec", type: "button",
+					onclick: () => { showTab(prev.key); window.scrollTo({ top: 0, behavior: "smooth" }); } },
+					"← Back", h("span", { class: "ca-back-to" }, ": " + prev.label));
+				const row = panel.querySelector(":scope > .ca-next, :scope > div > .ca-next") || panel.appendChild(h("div", { class: "ca-next" }));
+				row.prepend(back);
+			}
+			return panel;
+		});
 		// sidebar (candidate, process bar, menu) + content
 		app.replaceChildren(h("div", { class: "ca-layout" },
-			h("aside", { class: "ca-side" }, profileCard(p), nav, processBar(s, p)),
+			h("aside", { class: "ca-side" }, profileCard(p), nav, processBar(s, p, new Set(tabs.map((t) => t.key)))),
 			h("main", { class: "ca-main" }, ...panels)));
+		fitSidebar();
 		showTab(activeTab);
 	}
 
@@ -363,32 +463,41 @@ a.ca-btn{text-decoration:none}
 					h("div", { class: "ca-muted" }, p.programme_name))),
 			h("div", { class: "ca-profile-kv" },
 				kv("CLAT Admit Card", p.admit_card_number), kv("CLAT Rank", p.clat_rank || "-"),
-				kv("Allotted Category", p.allotted_category || "-")),
-			h("div", { class: "ca-status-pill" }, p.status));
+				kv("Allotted Seat", p.seat_reservation || p.allotted_category || "-")));
 	}
 
 	// Vertical process bar: done steps ticked, the current one highlighted, with the dates that matter.
-	function processBar(s, p) {
+	function processBar(s, p, tabKeys) {
 		const at = {
-			"Allotted": 0, "Form Sent": 0, "Form Submitted": 1, "Interview Scheduled": 1, "Documents Deficient": 1,
+			"Allotted": 0, "Form Sent": 0, "Form Submitted": 1, "Interview Scheduled": 1, "Returned for Correction": 1,
 			"Provisionally Accepted": 2, "Fee Pending": 3, "Fee Paid": 4, "Admission Confirmed": 5, "Enrolled": 5,
 		}[p.status];
 		if (at === undefined) return null;
 		const r = s.round;
 		const steps = [
 			["Application form", p.form_submitted_on ? `Submitted ${fmtDate(p.form_submitted_on)}` : r.form_deadline ? `By ${fmtDT(r.form_deadline)}` : "Fill and upload"],
-			["Document verification", s.interview ? `Interview ${fmtDate(s.interview.date)}` : p.status === "Documents Deficient" ? "Corrections needed" : "Online interview"],
-			["Provisionally accepted", "Documents verified"],
-			["University Fee", s.fee && s.fee.status === "Paid" ? "Paid" : r.fee_deadline ? `By ${fmtDT(r.fee_deadline)}` : "Payment"],
-			["Reporting", r.reporting_date ? fmtDate(r.reporting_date) : "On campus"],
+			["Online interview", s.interview
+				? `${s.interview.status === "Rescheduled" ? "Rescheduled: " : ""}${fmtShort(s.interview.date)} · ${interviewTime(s.interview)}`
+				: p.status === "Returned for Correction" ? "Returned for correction"
+				: p.form_submitted_on ? "Slot will be emailed to you" : "Scheduled after you submit the form", "interview"],
+			["Documents verified", "Provisional acceptance"],
+			["University Fee", s.fee && s.fee.status === "Paid" ? "Paid" : r.fee_deadline ? `By ${fmtDT(r.fee_deadline)}` : "Payment", s.fee ? "fee" : null],
+			["Reporting", s.reporting && s.reporting.reported_on ? `Reported ${fmtDate(s.reporting.reported_on)}` : r.reporting_date ? fmtDate(r.reporting_date) : "On campus", s.reporting ? "reporting" : null],
 		];
 		return h("section", { class: "ca-card ca-process" },
 			h("div", { class: "ca-side-title" }, "Admission progress"),
-			h("ol", { class: "ca-vsteps" }, steps.map(([label, note], i) => {
+			h("ol", { class: "ca-vsteps" }, steps.map(([label, note, tab], i) => {
+				if (tab && tabKeys && !tabKeys.has(tab)) tab = null;   // only a link when the tab is shown
 				const state_ = i < at ? "done" : i === at ? "now" : "todo";
-				return h("li", { class: state_ },
-					h("span", { class: "ca-vdot", "aria-hidden": "true" }, i < at ? "✓" : String(i + 1)),
-					h("div", {}, h("b", {}, label), h("small", {}, note)));
+				// a finished step shows its outcome, not the "what happens next" hint
+				if (i < at && i > 0 && label !== "University Fee") note = { "Online interview": "Completed", "Documents verified": "Provisionally accepted" }[label] || "Done";
+				// a step with its own tab (the interview) opens it
+				const text = tab
+					? h("button", { type: "button", class: "ca-vstep-link", onclick: () => { showTab(tab); window.scrollTo({ top: 0, behavior: "smooth" }); } },
+						h("b", {}, label), h("small", {}, note))
+					: h("div", {}, h("b", {}, label), h("small", {}, note));
+				return h("li", { class: state_ + (tab === "interview" && s.interview ? " has-iv" : "") },
+					h("span", { class: "ca-vdot", "aria-hidden": "true" }, i < at ? "✓" : String(i + 1)), text);
 			})));
 	}
 
@@ -405,7 +514,7 @@ a.ca-btn{text-decoration:none}
 	function header(s, p) {
 		const order = ["Form", "Verification", "Accepted", "Fee", "Reporting"];
 		const at = {
-			"Allotted": 0, "Form Sent": 0, "Form Submitted": 1, "Interview Scheduled": 1, "Documents Deficient": 1,
+			"Allotted": 0, "Form Sent": 0, "Form Submitted": 1, "Interview Scheduled": 1, "Returned for Correction": 1,
 			"Provisionally Accepted": 2, "Fee Pending": 3, "Fee Paid": 4, "Admission Confirmed": 5, "Enrolled": 5,
 		}[p.status];
 		return h("section", { class: "ca-card" },
@@ -429,16 +538,17 @@ a.ca-btn{text-decoration:none}
 		if (s.deficiency) {
 			out.push(h("div", { class: "ca-alert warn" }, h("b", {}, "Action needed: documents"),
 				h("div", { style: "white-space:pre-wrap;margin-top:6px" }, s.deficiency),
-				h("div", { class: "ca-muted", style: "margin-top:6px" }, "Upload a corrected copy of each of these in the Documents tab, then use Submit corrections.")));
+				s.correction_deadline ? h("div", { style: "margin-top:6px" }, h("b", {}, "Important deadline: "), `upload the corrected documents by ${fmtDT(s.correction_deadline)}.`) : null,
+				h("div", { class: "ca-muted", style: "margin-top:6px" }, "Upload a corrected copy of each of these in the Documents tab, then use Submit Corrected Documents.")));
 		}
 		if (s.interview) {
 			const i = s.interview;
 			out.push(h("div", { class: "ca-alert info" },
 				h("b", {}, "Online verification interview"),
 				h("div", { class: "ca-grid", style: "margin-top:8px" },
-					kv("Date", fmtDate(i.date)), kv("Time slot", i.time), kv("Meeting ID", i.meeting_id || "-"), kv("Passcode", i.passcode || "-")),
-				i.meeting_link && /^https:\/\//.test(i.meeting_link)
-					? h("div", { style: "margin-top:10px" }, h("a", { class: "ca-btn", href: i.meeting_link, target: "_blank", rel: "noopener noreferrer" }, "Join Microsoft Teams meeting"))
+					kv("Date", fmtDate(i.date)), kv("Time", interviewTime(i)), kv("Meeting ID", i.meeting_id || "-"), kv("Passcode", i.passcode || "-")),
+				safeLink(i.meeting_link)
+					? h("div", { style: "margin-top:10px" }, h("a", { class: "ca-btn", href: i.meeting_link, target: "_blank", rel: "noopener noreferrer" }, `Join ${i.platform} meeting`))
 					: null,
 				h("div", { class: "ca-muted", style: "margin-top:8px" }, "Join at your slot with the originals of all uploaded documents and wait in the waiting room.")));
 		}
@@ -466,6 +576,26 @@ a.ca-btn{text-decoration:none}
 		return h("div", {}, out);
 	}
 
+	// submitted / closed form: a compact label | value list; empty optional fields on one line
+	function readOnlySection(title, fields, c) {
+		const shown = (type, v) => {
+			if (type === "number" && !v) return "";
+			if (type === "date" && v) return fmtDate(v);
+			return String(v ?? "").trim();
+		};
+		const filled = [], empty = [];
+		fields.forEach(([f, label, type]) => {
+			const v = shown(type, c[f]);
+			(v ? filled : empty).push([label, v]);
+		});
+		return h("div", { class: "ca-ro-section" },
+			h("h3", {}, title),
+			filled.length ? h("dl", { class: "ca-ro-list" }, filled.map(([label, v]) => h("div", { class: "ca-ro-item" }, h("dt", {}, label), h("dd", {}, v))))
+				: null,
+			empty.length ? h("p", { class: "ca-ro-empty" }, h("span", {}, filled.length ? "Not filled: " : "Nothing filled in this section."),
+				filled.length ? empty.map(([label]) => label).join(" · ") : null) : null);
+	}
+
 	function input(f, label, type, options, req, value, disabled) {
 		if (disabled) {
 			// submitted / closed: show the answer as text (easier to read than a greyed box)
@@ -478,7 +608,7 @@ a.ca-btn{text-decoration:none}
 		let el;
 		if (type === "select") {
 			el = h("select", attrs, (options || []).map((o) => h("option", { value: o }, o || "Select...")));
-			el.value = value || "";
+			el.value = value || (options || [])[0] || "";
 		} else if (type === "textarea") {
 			el = h("textarea", attrs);
 			el.value = value || "";
@@ -490,12 +620,32 @@ a.ca-btn{text-decoration:none}
 		return h("div", {}, h("label", { for: "f_" + f }, label, req ? h("span", { class: "req" }, " *") : null), el);
 	}
 
+	const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];
+	async function refreshDocuments() {
+		try {
+			const y = window.scrollY;
+			state = await call("save_form", { token, data: collect(), submit: 0 });
+			render();
+			window.scrollTo(0, y);
+			toast("Saved. The Documents list now matches your answer.");
+		} catch (e) { toast(e.message); }
+	}
 	function formCard(s, p) {
 		// correction mode: the details are locked, only the documents sent back can change
 		const ed = s.editable && !s.corrections_only, c = s.candidate;
-		const sections = schema(p).map(([title, fields]) => h("div", {},
-			h("h3", {}, title),
-			h("div", { class: "ca-grid" }, fields.map(([f, label, type, opts, req]) => input(f, label, type, opts, req, c[f], !ed)))));
+		const sections = schema(p).map(([title, fields, note]) => ed
+			? h("div", {},
+				h("h3", {}, title), note ? h("p", { class: "ca-muted ca-section-note" }, note) : null,
+				h("div", { class: "ca-grid" }, fields.map(([f, label, type, opts, req]) => input(f, label, type, opts, req, c[f], false))))
+			: readOnlySection(title, fields, c));
+		// answers that decide the required documents: save at once so the Documents list follows
+		// (Class XII Appearing -> Declaration and Signed Undertaking instead of the marksheet)
+		if (ed) {
+			DOC_DRIVERS.forEach((f) => sections.forEach((sec) => {
+				const el = sec.querySelector("#f_" + f);
+				if (el) el.addEventListener("change", refreshDocuments);
+			}));
+		}
 
 		let school = null;
 		if (p.is_karnataka_student) {
@@ -520,8 +670,10 @@ a.ca-btn{text-decoration:none}
 			"Your details are already submitted and cannot be changed now. Only the documents sent back are open below.")
 			: null;
 
-		return h("div", {}, h("section", { class: "ca-card" }, h("h2", {}, "Application form"), sections, school, actions),
+		const card = h("div", {}, h("section", { class: "ca-card" }, h("h2", {}, "Application form"), sections, school, actions),
 			ed ? nextButton("documents", "Next: Documents →") : null);
+		if (ed) bindFieldRules(card);
+		return card;
 	}
 
 	// Last step on the page: declarations and Submit, after the documents.
@@ -555,18 +707,18 @@ a.ca-btn{text-decoration:none}
 				h("button", {
 					class: "ca-btn", type: "button", disabled: !ready, onclick: () => save(1),
 					title: ready ? "" : "Upload all required documents first",
-				}, p.status === "Documents Deficient" ? "Submit corrections" : "Submit form")));
+				}, p.status === "Returned for Correction" ? "Submit Corrected Documents" : "Submit form")));
 	}
 
 	// Correction mode: progress over the documents sent back; Submit corrections once all are replaced.
 	function correctionsCard(s) {
 		const sent = s.documents.filter((d) => d.sent_back);
-		const fixed = sent.filter((d) => d.uploaded && d.verification_status !== "Deficient");
-		const left = sent.filter((d) => !(d.uploaded && d.verification_status !== "Deficient")).map((d) => d.document_type);
+		const fixed = sent.filter((d) => d.uploaded && d.verification_status !== "Returned for Correction");
+		const left = sent.filter((d) => !(d.uploaded && d.verification_status !== "Returned for Correction")).map((d) => d.document_type);
 		const ready = left.length === 0;
 		const pct = sent.length ? Math.round((100 * fixed.length) / sent.length) : 100;
 		return h("section", { class: "ca-card" },
-			h("h2", {}, "Submit corrections"),
+			h("h2", {}, "Submit Corrected Documents"),
 			h("div", { class: "ca-progress" },
 				h("div", { class: "ca-progress-text" }, `${fixed.length} of ${sent.length} documents corrected`),
 				h("span", { class: "ca-progress-bar" }, h("i", { style: `width:${pct}%` }))),
@@ -575,7 +727,7 @@ a.ca-btn{text-decoration:none}
 				h("button", {
 					class: "ca-btn", type: "button", disabled: !ready, onclick: () => save(1),
 					title: ready ? "" : "Re-upload every document sent back first",
-				}, "Submit corrections")));
+				}, "Submit Corrected Documents")));
 	}
 
 	function collect() {
@@ -612,6 +764,83 @@ a.ca-btn{text-decoration:none}
 	}
 
 	// Same rules as portal.py _validate_submission, checked here so each problem shows at its field.
+	// Field formats, the same as slcm/admission/clat/form_rules.py (the server checks them again).
+	const THIS_YEAR = new Date().getFullYear();
+	const mobileRule = { inputmode: "numeric", maxlength: 13, keep: /[^\d+ ]/g,
+		check: (v) => { let d = v.replace(/\D/g, ""); if (d.length === 12 && d.startsWith("91")) d = d.slice(2); else if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+			return /^[6-9]\d{9}$/.test(d) ? "" : "Enter a 10-digit mobile number starting with 6, 7, 8 or 9"; } };
+	const nameRule = { maxlength: 100, check: (v) => /^[A-Za-z][A-Za-z .'-]{0,99}$/.test(v.trim()) ? "" : "Use letters only (spaces, . ' and - are allowed)" };
+	const emailRule = { inputmode: "email", maxlength: 140, check: (v) => /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(v.trim()) ? "" : "Enter a valid email address" };
+	const yearRule = { inputmode: "numeric", maxlength: 4, keep: /\D/g,
+		check: (v) => /^\d{4}$/.test(v) && +v >= 1950 && +v <= THIS_YEAR ? "" : `Enter a 4-digit year, not later than ${THIS_YEAR}` };
+	const percentRule = { inputmode: "decimal", check: (v) => v !== "" && !isNaN(v) && +v >= 0 && +v <= 100 ? "" : "Enter a number from 0 to 100" };
+	const ID_RULES = {
+		"Aadhaar Card": [/^[2-9]\d{11}$/, "12 digits, not starting with 0 or 1", 12, true],
+		"PAN Card (with photo)": [/^[A-Z]{5}\d{4}[A-Z]$/, "like ABCDE1234F", 10],
+		"Passport": [/^[A-Z]\d{7}$/, "one letter and 7 digits, like A1234567", 8],
+		"Voter ID": [/^[A-Z]{3}\d{7}$/, "3 letters and 7 digits, like ABC1234567", 10],
+		"Driving Licence": [/^[A-Z0-9]{10,16}$/, "10 to 16 letters and digits", 16],
+		"Ration Card": [/^[A-Z0-9]{6,20}$/, "6 to 20 letters and digits", 20],
+	};
+	const FIELD_RULES = {
+		pincode: { inputmode: "numeric", maxlength: 6, keep: /\D/g, check: (v) => /^[1-9]\d{5}$/.test(v) ? "" : "Enter the 6-digit PIN code" },
+		mobile: mobileRule, father_mobile: mobileRule, mother_mobile: mobileRule, guardian_mobile: mobileRule,
+		alternate_mobile: { ...mobileRule, check: (v) => mobileRule.check(v)
+			|| (v.replace(/\D/g, "").slice(-10) === (document.getElementById("f_mobile") || {}).value?.replace(/\D/g, "").slice(-10) ? "Must be different from the mobile number" : "") },
+		father_email: emailRule, mother_email: emailRule, guardian_email: emailRule,
+		father_name: nameRule, mother_name: nameRule, guardian_name: nameRule, city: nameRule, district: nameRule,
+		state: nameRule, nationality: nameRule, religion: nameRule, class_xii_city: nameRule, llb_city: nameRule,
+		id_proof_number: { maxlength: 20, upper: true, check: (v) => {
+			const type = (document.getElementById("f_id_proof_type") || {}).value;
+			const rule = ID_RULES[type];
+			const clean = v.toUpperCase().replace(/[\s-]/g, "");
+			return !rule || rule[0].test(clean) ? "" : `For ${type}: ${rule[1]}`;
+		} },
+		date_of_birth: { check: (v) => { const d = new Date(v + "T00:00:00"); return !isNaN(d) && d.getFullYear() >= 1950 && d < new Date() ? "" : "Enter a valid date of birth"; } },
+		class_x_year: yearRule, llb_year: yearRule,
+		class_xii_year: { ...yearRule, check: (v) => yearRule.check(v)
+			|| (+v <= +((document.getElementById("f_class_x_year") || {}).value || 0) ? "Must be after the Class X year" : "") },
+		class_x_percentage: percentRule, class_xii_percentage: percentRule,
+		llb_percentage: { ...percentRule, check: (v) => percentRule.check(v) ? "Enter the % (0-100) or CGPA (0-10)" : "" },
+		address: { maxlength: 300 }, guardian_address: { maxlength: 300 },
+	};
+	function fieldError(f) {
+		const el = document.getElementById("f_" + f), rule = FIELD_RULES[f];
+		if (!el || !rule || !rule.check) return "";
+		const v = String(el.value || "").trim();
+		return v ? rule.check(v) : "";
+	}
+	// show / clear one field's message
+	function showFieldError(f) {
+		const el = document.getElementById("f_" + f);
+		if (!el) return "";
+		const box = el.closest("div");
+		box.querySelectorAll(".ca-err").forEach((e) => e.remove());
+		box.classList.remove("ca-invalid");
+		const msg = fieldError(f);
+		if (msg) flag(el, msg);
+		return msg;
+	}
+	function bindFieldRules(root) {
+		Object.entries(FIELD_RULES).forEach(([f, rule]) => {
+			const el = root.querySelector("#f_" + f);
+			if (!el || el.disabled) return;
+			if (rule.inputmode) el.setAttribute("inputmode", rule.inputmode);
+			if (rule.maxlength) el.setAttribute("maxlength", rule.maxlength);
+			el.addEventListener("input", () => {
+				if (rule.keep) { const v = el.value.replace(rule.keep, ""); if (v !== el.value) el.value = v; }
+				if (rule.upper) el.value = el.value.toUpperCase();
+				if (el.closest(".ca-invalid")) showFieldError(f);   // clear the message once it is right
+			});
+			el.addEventListener("blur", () => showFieldError(f));
+		});
+		const idType = root.querySelector("#f_id_proof_type");
+		if (idType) idType.addEventListener("change", () => {
+			const r = ID_RULES[idType.value], num = root.querySelector("#f_id_proof_number");
+			if (num) { num.setAttribute("maxlength", r ? r[2] + 4 : 20); num.setAttribute("inputmode", r && r[3] ? "numeric" : "text"); if (num.value) showFieldError("id_proof_number"); }
+		});
+	}
+
 	function validateForm() {
 		document.querySelectorAll(".ca-err").forEach((e) => e.remove());
 		document.querySelectorAll(".ca-invalid").forEach((e) => e.classList.remove("ca-invalid"));
@@ -621,11 +850,22 @@ a.ca-btn{text-decoration:none}
 		schema(p).forEach(([, fields]) => fields.forEach(([f, label, , , req]) => {
 			if (req && !val(f)) bad.push(flag(document.getElementById("f_" + f), "Required"));
 		}));
+		if (p.programme_level === "PG" && Number(val("llb_year")) > new Date().getFullYear()) {
+			bad.push(flag(document.getElementById("f_llb_year"), "LL.M. admission needs a completed law degree"));
+		}
+		Object.keys(FIELD_RULES).forEach((f) => { const msg = fieldError(f); if (msg) bad.push(flag(document.getElementById("f_" + f), msg)); });
 		if (val("class_xii_status") === "Passed" && !val("class_xii_board")) {
 			bad.push(flag(document.getElementById("f_class_xii_board"), "Required when Class XII is Passed"));
 		}
-		if (!val("father_name") && !val("mother_name") && !val("guardian_name")) {
-			bad.push(flag(document.getElementById("f_father_name"), "Enter at least one parent's or the local guardian's name"));
+		const people = ["father", "mother", "guardian"];
+		if (!people.some((w) => val(w + "_name") && val(w + "_mobile"))) {
+			// point at the first person who is half filled, else at the father's name
+			const half = people.find((w) => val(w + "_name") || val(w + "_mobile"));
+			const field = half ? (val(half + "_name") ? half + "_mobile" : half + "_name") : "father_name";
+			bad.push(flag(document.getElementById("f_" + field), "Fill in the name and mobile of at least one of father, mother or local guardian"));
+		}
+		if (val("is_bengaluru_resident") === "Yes" && val("hostel_required") === "Yes") {
+			bad.push(flag(document.getElementById("f_hostel_required"), "Bengaluru residents are not given University accommodation: choose No"));
 		}
 		if (p.is_karnataka_student) {
 			const rows = [...document.querySelectorAll("#ca-school .ca-row")];
@@ -670,7 +910,7 @@ a.ca-btn{text-decoration:none}
 
 	function docStatusChip(d) {
 		if (d.verification_status === "Verified") return h("span", { class: "ca-chip ok" }, "Verified");
-		if (d.verification_status === "Deficient") return h("span", { class: "ca-chip bad" }, "Needs correction");
+		if (d.verification_status === "Returned for Correction") return h("span", { class: "ca-chip bad" }, "Returned for correction");
 		if (d.uploaded) return h("span", { class: "ca-chip" }, "Uploaded");
 		return d.is_mandatory ? h("span", { class: "ca-chip warn" }, "Required") : h("span", { class: "ca-chip" }, "Optional");
 	}
@@ -707,7 +947,7 @@ a.ca-btn{text-decoration:none}
 			h("div", { class: "ca-muted", style: "margin-bottom:8px" },
 				`Clear scans or photos, ${s.upload.types.join(", ").toUpperCase()}, up to ${s.upload.max_mb} MB each.`),
 			list),
-			s.editable ? nextButton("submit", s.corrections_only ? "Next: Submit corrections →" : "Next: Submit →") : null);
+			s.editable ? nextButton("submit", s.corrections_only ? "Next: Submit Corrected Documents →" : "Next: Submit →") : null);
 	}
 
 	function upload(docType, file) {
@@ -733,7 +973,10 @@ a.ca-btn{text-decoration:none}
 
 	function feeCard(s) {
 		const f = s.fee;
-		const rows = [["Total Fee", money(f.total_fee)], ["Less: Counselling Registration Fee", "- " + money(f.less_counselling_fee)],
+		const rows = [["Total Fee", money(f.total_fee)],
+			["University Accommodation", f.accommodation === "Yes" && f.housing_fee ? "Opted (Housing Fee " + money(f.housing_fee) + " included)"
+				: f.accommodation === "No" ? "Not opted (no Housing Fee)" : "Not chosen yet (answer it on the Application Form)"],
+			["Less: Counselling Registration Fee", "- " + money(f.less_counselling_fee)],
 			["Less: Confirmation Fee", "- " + money(f.less_confirmation_fee)]];
 		let action;
 		if (f.status === "Paid") {
@@ -750,6 +993,108 @@ a.ca-btn{text-decoration:none}
 			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay whether or not they applied for financial aid; aid is reimbursed later.`) : null,
 			action);
 	}
+
+	function loadRazorpay() {
+		return new Promise((resolve, reject) => {
+			if (window.Razorpay) return resolve();
+			const sc = document.createElement("script");
+			sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+			sc.onload = resolve; sc.onerror = () => reject(new Error("Could not load the payment window. Check your connection."));
+			document.head.append(sc);
+		});
+	}
+
+	let payNotice = null;   // the outcome of the last checkout, shown on the Fee tab
+	async function pay() {
+		try {
+			const [order] = await Promise.all([call("create_fee_order", { token }), loadRazorpay()]);
+			if (order.already_paid) { await load(true); return; }
+			const rzp = new window.Razorpay({
+				key: order.key_id, order_id: order.order_id, amount: order.amount, currency: order.currency,
+				name: "{{ short_name }}", description: order.description,
+				prefill: { name: order.name, email: order.email, contact: order.contact },
+				theme: { color: "#920C24" },
+				handler: async (resp) => {
+					try {
+						toast("Confirming payment...");
+						const r = await call("verify_fee_payment", { token, ...resp });
+						payNotice = r.status === "success" ? null
+							: { kind: "warn", text: r.message || "Your payment is being confirmed. Use 'Check payment status' in a minute." };
+					} catch (e) { payNotice = { kind: "bad", text: e.message }; }
+					await load(true);
+					activeTab = "fee"; render();
+				},
+				modal: {
+					ondismiss: async () => {
+						// closed without finishing: the attempt may still complete at the bank
+						payNotice = { kind: "warn", text: "The payment window was closed. If money was taken from your account, use 'Check payment status'; otherwise try again." };
+						await load(true); activeTab = "fee"; render();
+					},
+				},
+			});
+			rzp.on("payment.failed", (r) => {
+				payNotice = { kind: "bad", text: "Payment failed: " + ((r.error && r.error.description) || "please try again.") + " No money is taken for a failed payment; you can try again." };
+			});
+			rzp.open();
+		} catch (e) { alert(e.message); }
+	}
+	async function checkPayment() {
+		try {
+			toast("Checking with the bank...");
+			state = await call("check_fee_payment", { token });
+			payNotice = state.fee && state.fee.status === "Paid" ? null
+				: { kind: "warn", text: "No completed payment yet. If money was taken from your account, it is usually confirmed within 15 minutes; it will then show here and you will get an email." };
+			activeTab = "fee"; render();
+		} catch (e) { toast(e.message); }
+	}
+	function feeCard(s) {
+		const f = s.fee;
+		const rows = [["Total Fee", money(f.total_fee)],
+			["University Accommodation", f.accommodation === "Yes" && f.housing_fee ? "Opted (Housing Fee " + money(f.housing_fee) + " included)"
+				: f.accommodation === "No" ? "Not opted (no Housing Fee)" : "Not chosen yet (answer it on the Application Form)"],
+			["Less: Counselling Registration Fee", "- " + money(f.less_counselling_fee)],
+			["Less: Confirmation Fee", "- " + money(f.less_confirmation_fee)]];
+		const attempts = f.attempts || [];
+		const pending = attempts.find((a) => a.status === "Pending");
+		let action;
+		if (f.status === "Paid") {
+			action = h("div", { class: "ca-alert ok" },
+				h("b", {}, `Paid ${money(f.paid_amount)} on ${fmtDT(f.paid_on)}`),
+				h("div", {}, "Reference: " + (f.reference || "-")),
+				f.receipt ? h("div", { style: "margin-top:10px" }, h("a", { class: "ca-btn", href: API + "download_receipt?" + new URLSearchParams({ token }) }, "Download fee receipt (PDF)")) : null);
+		} else if (f.can_pay) {
+			action = h("div", { class: "ca-actions" },
+				h("button", { class: "ca-btn", type: "button", onclick: pay }, pending || attempts.length ? `Pay ${money(f.net_fee_payable)} again` : `Pay ${money(f.net_fee_payable)}`),
+				pending ? h("button", { class: "ca-btn sec", type: "button", onclick: checkPayment }, "Check payment status") : null);
+		} else if (!f.stage_open) {
+			action = h("div", { class: "ca-alert info" }, h("b", {}, "When can I pay? "), f.reason || "Payment opens later in the process.",
+				h("div", { class: "ca-muted", style: "margin-top:6px" }, "You will pay on this tab with the Pay button; the amount above can change until then (for example with your accommodation choice)."));
+		} else {
+			action = h("div", { class: "ca-alert warn" }, f.reason || "Payment is not open.",
+				pending ? h("div", { style: "margin-top:8px" }, h("button", { class: "ca-btn sec ca-btn-sm", type: "button", onclick: checkPayment }, "Check payment status")) : null);
+		}
+		const notice = payNotice && f.status !== "Paid" ? h("div", { class: "ca-alert " + payNotice.kind, role: "alert" }, payNotice.text) : null;
+		const label = { Paid: "ok", Failed: "bad", Pending: "warn", Cancelled: "" };
+		const history = attempts.length ? h("div", {},
+			h("h3", {}, "Payment attempts"),
+			h("div", { class: "ca-table-wrap" }, h("table", { class: "ca-attempts" },
+				h("tr", {}, h("th", {}, "Date"), h("th", {}, "Amount"), h("th", {}, "Status"), h("th", {}, "Payment ID")),
+				attempts.map((a) => h("tr", {},
+					h("td", {}, fmtDT(a.on)), h("td", {}, money(a.amount)),
+					h("td", {}, h("span", { class: "ca-chip " + (label[a.status] || "") }, a.status === "Pending" ? "Not completed" : a.status),
+						a.message ? h("div", { class: "ca-muted" }, a.message) : null),
+					h("td", {}, a.payment_id || "-"))))),
+			h("p", { class: "ca-muted" }, "Only a Paid attempt is charged. Money taken for an attempt that is not completed is confirmed or returned by the bank.")) : null;
+		return h("section", { class: "ca-card" }, h("h2", {}, "University Fee"),
+			f.stage_open ? null : h("p", { class: "ca-muted" }, "Your fee as per the round's fee table:"),
+			notice,
+			h("table", { class: "ca-fee" },
+				rows.map(([k, v]) => h("tr", {}, h("td", {}, k), h("td", {}, v))),
+				h("tr", { class: "total" }, h("td", {}, "Net Fee Payable"), h("td", {}, money(f.net_fee_payable)))),
+			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay whether or not they applied for financial aid; aid is reimbursed later.`) : null,
+			action, history);
+	}
+
 
 	function loadRazorpay() {
 		return new Promise((resolve, reject) => {
@@ -792,6 +1137,81 @@ a.ca-btn{text-decoration:none}
 			uploadButton("__class_xii_final__", s.xii_uploaded ? "Replace marksheet" : "Upload marksheet"));
 	}
 
+	// a meeting link is shown as a link only when it is a plain https URL (it is pasted by the office)
+	const safeLink = (u) => typeof u === "string" && /^https:\/\/[^\s<>"']+$/.test(u);
+	const fmtShort = (d) => d ? new Date(String(d) + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "";
+	const to12 = (t) => {
+		if (!t) return "";
+		const [hh, mm] = t.split(":").map(Number);
+		return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;
+	};
+	const interviewTime = (i) => i.start && i.end ? `${to12(i.start)} – ${to12(i.end)}` : (i.time || "-");
+
+	function interviewCard(s) {
+		const i = s.interview;
+		if (!i) {
+			return h("section", { class: "ca-card" }, h("h2", {}, "Online verification interview"),
+				h("p", {}, state.profile.form_submitted_on
+					? "Your interview has not been scheduled yet. You will receive the date, time and meeting link by email, and they will appear here."
+					: "Your online verification interview is scheduled after you submit the application form with all documents. The date, time and meeting link will then be emailed to you and shown here."),
+				h("p", { class: "ca-muted" }, "Please check your spam folder if the mail does not reach your inbox."));
+		}
+		const status = i.status === "Rescheduled" ? h("span", { class: "ca-chip warn" }, "Rescheduled") : null;
+		const copy = (text, label) => text ? h("button", { class: "ca-link", type: "button",
+			onclick: () => navigator.clipboard && navigator.clipboard.writeText(text).then(() => toast(`${label} copied.`)) }, "Copy") : null;
+		return h("section", { class: "ca-card" },
+			h("h2", {}, "Online verification interview ", status),
+			h("div", { class: "ca-iv" },
+				h("div", { class: "ca-iv-when" },
+					h("div", { class: "ca-iv-date" }, fmtDate(i.date)),
+					h("div", { class: "ca-iv-time" }, interviewTime(i)),
+					h("div", { class: "ca-muted" }, `on ${i.platform}`)),
+				h("div", { class: "ca-iv-meet" },
+					h("div", { class: "ca-iv-row" }, h("span", {}, "Meeting ID"), h("b", {}, i.meeting_id || "-"), copy(i.meeting_id, "Meeting ID")),
+					h("div", { class: "ca-iv-row" }, h("span", {}, "Passcode"), h("b", {}, i.passcode || "-"), copy(i.passcode, "Passcode")),
+					safeLink(i.meeting_link)
+						? h("a", { class: "ca-btn", href: i.meeting_link, target: "_blank", rel: "noopener noreferrer" }, `Join ${i.platform} meeting`)
+						: h("div", { class: "ca-muted" }, "The meeting link will be shared by email."))),
+			h("h3", {}, "Before the interview"),
+			h("ul", { class: "ca-iv-list" },
+				h("li", {}, "Join at your slot and wait in the waiting room until you are admitted."),
+				h("li", {}, "Keep the originals of all the documents you uploaded ready for verification."),
+				h("li", {}, "The verification takes about five minutes, but stay available online for the whole slot."),
+				h("li", {}, "Use the name on your CLAT Admit Card when you join.")));
+	}
+
+	function reportingCard(s) {
+		const r = s.reporting;
+		if (r.reported_on) {
+			return h("section", { class: "ca-card" }, h("h2", {}, "Reporting Day"),
+				h("div", { class: "ca-alert ok" },
+					h("b", {}, `Admission confirmed. You reported on ${fmtDate(r.reported_on)}.`),
+					r.parent ? h("div", {}, `Accompanied by ${r.parent}${r.relation ? ` (${r.relation})` : ""}.`) : null,
+					r.student ? h("div", {}, "Student ID: ", h("b", {}, r.student)) : null),
+				r.xii_pending ? h("div", { class: "ca-alert warn" }, "Your Class XII marksheet is still due: upload it on the Class XII tab by the deadline.") : null,
+				r.orientation ? h("p", {}, `Orientation begins on ${fmtDate(r.orientation)}. The detailed schedule will be notified separately.`) : null);
+		}
+		const tick = (t) => h("li", {}, t);
+		return h("section", { class: "ca-card" }, h("h2", {}, "Reporting Day"),
+			h("div", { class: "ca-iv" },
+				h("div", { class: "ca-iv-when" },
+					h("div", { class: "ca-iv-date" }, r.date ? fmtDate(r.date) : "Date to be announced"),
+					h("div", { class: "ca-iv-time" }, r.venue || ""),
+					h("div", { class: "ca-muted" }, "Verification of original documents and admission registration")),
+				h("div", { class: "ca-iv-meet" },
+					h("div", { class: "ca-iv-row" }, h("span", {}, "Come with"), h("b", {}, "at least one parent (or your guardian)")),
+					h("div", { class: "ca-iv-row" }, h("span", {}, "Accommodation"), h("b", {}, r.accommodation)),
+					r.orientation ? h("div", { class: "ca-iv-row" }, h("span", {}, "Orientation"), h("b", {}, fmtDate(r.orientation))) : null)),
+			h("h3", {}, "Bring the originals of"),
+			h("ul", { class: "ca-iv-list ca-bring" }, (r.bring.length ? r.bring : ["All the documents you uploaded"]).map(tick)),
+			h("h3", {}, "Also bring"),
+			h("ul", { class: "ca-iv-list" },
+				tick("One set of self-attested copies of all the documents above"),
+				tick("A government photo ID of the parent or guardian accompanying you"),
+				r.xii_pending ? tick("Your Class XII marksheet, if the results are out (it is due by the Class XII deadline)") : null),
+			h("p", { class: "ca-muted" }, "Your admission becomes final only after the originals are verified on this day. Any discrepancy may lead to cancellation of the provisional admission."));
+	}
+
 	function helpCard(s) {
 		const L = s.links;
 		const link = (url, text) => url && /^https?:\/\//.test(url) ? h("li", {}, h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text)) : null;
@@ -806,17 +1226,217 @@ a.ca-btn{text-decoration:none}
 		try {
 			state = await call("get_portal_data", { token }, "GET");
 			render();
+			restoreDraft();
 		} catch (e) {
+			if (!token) return;   // the session ended: the login screen is already showing
 			if (!silent) app.replaceChildren(h("div", { class: "ca-card" }, h("h2", {}, "We could not open your admission record"), h("p", {}, e.message)));
 			else alert(e.message);
 		}
 	}
 
-	if (!token) {
-		app.replaceChildren(h("div", { class: "ca-card" }, h("h2", {}, "Link incomplete"),
-			h("p", {}, "Please open the personal link from your admission email.")));
-	} else {
+	// ---------------------------------------------------------------- login
+	function setSession(t) {
+		token = t || "";
+		try { if (token) sessionStorage.setItem(SESSION_KEY, token); else sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* storage blocked */ }
+		const $right = document.getElementById("ca-top-right");
+		const old = document.getElementById("ca-logout");
+		if (old) old.remove();
+		if (token && $right) $right.append(h("button", { id: "ca-logout", class: "ca-logout", type: "button", onclick: logout }, "Log out"));
+	}
+	// what the candidate typed survives a session that ends mid-form (kept only in this browser tab)
+	const DRAFT_KEY = "clat_portal_draft";
+	function stashDraft() {
+		try {
+			if (!state || !state.editable || state.corrections_only || !document.getElementById("f_gender")) return;
+			sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ admit: state.profile.admit_card_number, data: collect() }));
+		} catch (e) { /* storage blocked or nothing to keep */ }
+	}
+	function restoreDraft() {
+		let draft = null;
+		try { draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null"); sessionStorage.removeItem(DRAFT_KEY); } catch (e) { return; }
+		if (!draft || !state || !state.editable || draft.admit !== state.profile.admit_card_number) return;
+		let n = 0;
+		for (const [f, v] of Object.entries(draft.data || {})) {
+			const el = document.getElementById("f_" + f);
+			if (!el || f === "schooling") continue;
+			if (el.type === "checkbox") { if (el.checked !== !!v) { el.checked = !!v; n++; } }
+			else if (String(el.value) !== String(v ?? "")) { el.value = v ?? ""; n++; }
+		}
+		if (n) {
+			showTab("form");
+			toast("We put back what you had typed. Click Save draft to keep it.");
+		}
+	}
+	function sessionEnded(message) {
+		stashDraft();
+		setSession("");
+		state = null;
+		authView("admit", message || "Your session has ended. Please log in again.");
+	}
+	async function logout() {
+		const t = token;
+		setSession("");
+		state = null;
+		try { await call("logout", { token: t }); } catch (e) { /* already gone */ }
+		authView("admit", "You have logged out.", true);
+	}
+	function field(label, attrs, hint) {
+		const id = "ca-f-" + attrs.name;
+		return h("div", { class: "ca-field" }, h("label", { for: id }, label),
+			h("input", Object.assign({ id, required: true }, attrs)), hint ? h("small", {}, hint) : null);
+	}
+	function showPasswords(form) {
+		return h("label", { class: "ca-check" }, h("input", { type: "checkbox", onchange: (e) => {
+			form.querySelectorAll("input[data-pw]").forEach((i) => { i.type = e.target.checked ? "text" : "password"; });
+		} }), "Show password");
+	}
+	const PW_HINT = "At least 8 characters, with letters and numbers.";
+	function newPasswordFields() {
+		return [field("New password", { name: "new_password", type: "password", autocomplete: "new-password", minlength: 8, maxlength: 128, "data-pw": 1 }, PW_HINT),
+			field("Confirm new password", { name: "confirm", type: "password", autocomplete: "new-password", minlength: 8, maxlength: 128, "data-pw": 1 })];
+	}
+	// Date of birth as Day / Month / Year dropdowns: the browser date picker opens on today's month
+	// and makes candidates scroll back years (Firefox especially).
+	const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+	function dobField() {
+		const top = new Date().getFullYear() - 15;
+		const opts = (ph, items) => [h("option", { value: "" }, ph), ...items.map(([v, l]) => h("option", { value: v }, l))];
+		const pad = (n) => String(n).padStart(2, "0");
+		return h("div", { class: "ca-field" },
+			h("label", { id: "ca-dob-label" }, "Date of birth"),
+			h("div", { class: "ca-dob", role: "group", "aria-labelledby": "ca-dob-label" },
+				h("select", { name: "dob_d", required: true, "aria-label": "Day", autocomplete: "bday-day" },
+					opts("Day", Array.from({ length: 31 }, (_x, i) => [pad(i + 1), String(i + 1)]))),
+				h("select", { name: "dob_m", required: true, "aria-label": "Month", autocomplete: "bday-month" },
+					opts("Month", MONTHS.map((m, i) => [pad(i + 1), m]))),
+				h("select", { name: "dob_y", required: true, "aria-label": "Year", autocomplete: "bday-year" },
+					opts("Year", Array.from({ length: top - 1950 + 1 }, (_x, i) => [String(top - i), String(top - i)])))),
+			h("small", {}, "As given in your CLAT application."));
+	}
+	function readDob(v) {
+		if (!v.dob_d || !v.dob_m || !v.dob_y) return "";
+		const iso = `${v.dob_y}-${v.dob_m}-${v.dob_d}`;
+		const d = new Date(iso + "T00:00:00");
+		// 31 February etc.: the Date object rolls over to another month
+		return d.getMonth() + 1 === Number(v.dob_m) ? iso : null;
+	}
+	function checkNewPassword(v) {
+		if (v.new_password !== v.confirm) return "The two passwords do not match.";
+		if (v.new_password.length < 8 || !/[A-Za-z]/.test(v.new_password) || !/[0-9]/.test(v.new_password)) return "Use at least 8 characters, with letters and numbers.";
+		return "";
+	}
+
+	// Step 1 asks only the admit card; the server says what comes next:
+	//   password (a password is set) | first (first visit: date of birth + new password).
+	// Other views: forgot (mail a reset link) | reset (new password from the mailed link).
+	let currentAdmit = "";
+	function authView(mode, message, ok) {
+		const msg = message ? h("div", { class: "ca-auth-msg" + (ok ? "" : " bad"), role: "alert" }, message) : null;
+		const form = h("form", {});
+		const submit = h("button", { class: "ca-btn", type: "submit" },
+			{ admit: "Continue", password: "Log in", first: "Set password and continue", forgot: "Send reset link", reset: "Set new password" }[mode]);
+		const admitField = () => field("CLAT Admit Card Number", { name: "admit_card_number", type: "text", autocomplete: "username",
+			inputmode: "numeric", maxlength: 30, value: currentAdmit });
+		// the admit card already entered, with a way back to change it
+		const admitShown = () => h("div", { class: "ca-admit-shown" },
+			h("div", {}, h("small", {}, "CLAT Admit Card Number"), h("b", {}, currentAdmit)),
+			h("button", { type: "button", class: "ca-link", onclick: () => authView("admit") }, "Change"));
+		let title, sub, body, links = null;
+		if (mode === "admit") {
+			title = "Candidate login";
+			sub = "Enter your CLAT Admit Card Number to continue.";
+			body = [admitField()];
+		} else if (mode === "password") {
+			title = "Welcome back";
+			sub = "Enter the password you set for the CLAT Admission portal.";
+			body = [admitShown(), field("Password", { name: "password", type: "password", autocomplete: "current-password", maxlength: 128, "data-pw": 1 }), showPasswords(form)];
+			links = h("div", { class: "ca-auth-links" }, h("span", {}),
+				h("button", { type: "button", class: "ca-link", onclick: () => authView("forgot") }, "Forgot password?"));
+		} else if (mode === "first") {
+			title = "Set up your login";
+			sub = "This is your first visit. Confirm the date of birth in your CLAT application, then choose a password for next time.";
+			body = [admitShown(), dobField(), ...newPasswordFields(), showPasswords(form)];
+		} else if (mode === "forgot") {
+			title = "Forgot password";
+			sub = "We will send a link to set a new password to the email registered with CLAT.";
+			body = [admitField()];
+			links = h("div", { class: "ca-auth-links" }, h("button", { type: "button", class: "ca-link", onclick: () => authView("admit") }, "Back to log in"));
+		} else {
+			title = "Set a new password";
+			sub = "Choose a new password for the CLAT Admission portal.";
+			body = [...newPasswordFields(), showPasswords(form)];
+		}
+		form.append(...body, submit);
+		form.addEventListener("submit", async (e) => {
+			e.preventDefault();
+			const v = Object.fromEntries(new FormData(form).entries());
+			if (v.admit_card_number !== undefined) v.admit_card_number = String(v.admit_card_number).trim();
+			if (mode === "first") {
+				v.date_of_birth = readDob(v);
+				const err = v.date_of_birth === "" ? "Please select your date of birth."
+					: v.date_of_birth === null ? "That date does not exist. Please check the day and month." : "";
+				if (err) {
+					authView(mode, err);
+					restore(v);
+					return;
+				}
+			}
+			if (mode === "first" || mode === "reset") {
+				const err = checkNewPassword(v);
+				if (err) {
+					authView(mode, err);
+					restore(v);
+					return;
+				}
+			}
+			submit.disabled = true;
+			try {
+				if (mode === "admit") {
+					currentAdmit = v.admit_card_number;
+					const r = await call("check_admit_card", { admit_card_number: currentAdmit });
+					return authView(r.next === "password" ? "password" : "first");
+				}
+				if (mode === "forgot") {
+					currentAdmit = v.admit_card_number;
+					const reply = await call("request_password_reset", { admit_card_number: currentAdmit });
+					return authView("admit", reply, true);
+				}
+				const r = mode === "password" ? await call("login", { admit_card_number: currentAdmit, password: v.password })
+					: mode === "first" ? await call("first_login", { admit_card_number: currentAdmit, date_of_birth: v.date_of_birth, new_password: v.new_password })
+					: await call("reset_password", { reset_token: resetToken, new_password: v.new_password });
+				setSession(r.token);
+				app.replaceChildren(h("div", { class: "ca-loading" }, "Loading your admission record..."));
+				load(false);
+			} catch (err) {
+				// a password was set meanwhile (e.g. in another tab): ask for it instead
+				const next = mode === "first" && /already set a password/.test(err.message) ? "password" : mode;
+				authView(next, err.message);
+				restore(v);
+			}
+		});
+		// keep the date of birth when the view is redrawn with a message (never passwords)
+		function restore(v) {
+			for (const k of ["dob_d", "dob_m", "dob_y"]) {
+				const el = app.querySelector(`select[name="${k}"]`);
+				if (el && v[k]) el.value = v[k];
+			}
+		}
+		const note = h("div", { class: "ca-auth-note" }, "Use the email registered with CLAT for all messages. Need help? Write to the Admissions Office",
+			ADMISSIONS_EMAIL ? [" at ", h("a", { href: "mailto:" + ADMISSIONS_EMAIL }, ADMISSIONS_EMAIL)] : "", ".");
+		app.replaceChildren(h("div", { class: "ca-auth" }, h("section", { class: "ca-card" },
+			h("h2", {}, title), h("p", { class: "ca-auth-sub" }, sub), msg, form, links, note)));
+		const first = app.querySelector("input:not([type=checkbox])");
+		if (first) first.focus();
+	}
+
+	if (resetToken) {
+		setSession("");
+		authView("reset");
+	} else if (token) {
+		setSession(token);
 		load(false);
+	} else {
+		authView("admit");
 	}
 })();
 </script>
