@@ -76,6 +76,11 @@ function add_stage_buttons(frm) {
 			confirm_mail(__("Send the admission form mail with the candidate's personal link?"), (send_mail) =>
 				run(frm, "action_send_form", { send_mail }, __("Admission form sent"))), stage);
 	}
+	if (s === "Form Sent") {
+		frm.add_custom_button(__("Send Form Reminder"), () =>
+			frappe.confirm(__("Send the reminder to fill the admission form?"), () =>
+				run(frm, "action_send_form_reminder", {}, __("Form reminder sent"))), stage);
+	}
 	if (["Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"].includes(s)) {
 		frm.add_custom_button(frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
 			() => schedule_interview_dialog(frm), stage);

@@ -9,7 +9,7 @@ const CLAT_LIST_COLORS = {
 };
 // same keys as MAIL_TYPES in slcm/admission/clat/__init__.py, in the order of the CLAT Admission Settings mail templates
 const CLAT_MAIL_TYPES = [
-	["form", __("Admission Form")], ["interview", __("Interview Schedule")], ["deficiency", __("Returned for Correction")],
+	["form", __("Admission Form")], ["form_reminder", __("Form Reminder")], ["interview", __("Interview Schedule")], ["deficiency", __("Returned for Correction")],
 	["form_received", __("Application Form Received")], ["corrections_received", __("Corrected Documents Received")],
 	["acceptance", __("Provisional Acceptance")], ["fee", __("University Fee Payment")], ["fee_reminder", __("Fee Reminder")],
 	["fee_received", __("Fee Received")], ["cancellation", __("Admission Cancelled")], ["reporting", __("Reporting Day")],
@@ -32,6 +32,7 @@ frappe.listview_settings["CLAT Admission Candidate"] = {
 		const actions = [
 			{ label: __("Import Allotment List…"), run: () => import_allotment_dialog(listview) },
 			{ action: "send_form", label: __("Send Admission Form") },
+			{ action: "send_form_reminder", label: __("Send Form Reminder") },
 			{ label: __("Assign Verifiers…"), run: () => assign_verifiers_dialog(listview) },
 			{ action: "schedule_interview", label: __("Schedule Interview (same slot)…"), dialog: schedule_fields },
 			{ action: "send_interview_mail", label: __("Resend Interview Mail") },

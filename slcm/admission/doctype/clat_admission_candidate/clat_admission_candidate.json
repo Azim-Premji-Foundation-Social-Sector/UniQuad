@@ -176,6 +176,7 @@
   "cancelled_on",
   "mails_tab",
   "form_mail_sent_on",
+  "form_reminder_sent_on",
   "form_received_mail_sent_on",
   "interview_mail_sent_on",
   "deficiency_mail_sent_on",
@@ -1184,6 +1185,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "form_reminder_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Form reminder",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "form_received_mail_sent_on",
    "fieldtype": "Datetime",
    "label": "Form received mail",
@@ -1277,7 +1285,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

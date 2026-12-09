@@ -32,6 +32,7 @@ const CAD_SECTIONS = [
 ];
 const CAD_ACTION = {
 	send_form: { label: __('Send forms'), confirm: __('Send the admission form mail to every Allotted candidate of this round?') },
+	await_form: { label: __('Send reminders'), confirm: __('Send the form reminder to every candidate of this round who has not submitted the admission form yet?') },
 	assign_slots: { label: __('Assign slots'), confirm: __('Place candidates without an interview into this round\'s slots (rank order) and send the interview mail?') },
 	send_fee_link: { label: __('Send fee links'), confirm: __('Send the fee payment link to every Provisionally Accepted candidate of this round?') },
 	send_reporting_mail: { label: __('Send mails'), confirm: __('Send the reporting day mail to every candidate who has paid and has not had it yet?') },

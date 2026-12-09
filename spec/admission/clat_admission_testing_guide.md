@@ -66,6 +66,13 @@ Round → **Stage Actions → Send Admission Forms**.
 - [ ] Email Queue / inbox: subject "CLAT 2027: Provisional Allotment to B.A., LL.B. (Hons.) Programme at NLSIU", personal link, upload deadline as "1400 hours, …", notification PDF attached.
 - [ ] Candidate → **Mails → Preview / Resend a Mail** shows the same mail.
 
+**Form reminder (2027 draft "Reminder to fill the details"):**
+
+- [ ] Round → *Waiting for the form* → **Send Reminders** (or the dashboard's *Waiting for form* card, or a Form Sent candidate → **Actions → Send Form Reminder**). Only **Form Sent** candidates get it; the *Form reminder* time is filled.
+- [ ] Mail subject "Reminder – Mandatory Information Submission on Admission Portal", deadline as "1400 hours on January 08, 2027", login button.
+- [ ] A candidate who already submitted: **Send Form Reminder** is not offered, and the bulk action reports "Not allowed".
+- [ ] Edit the text in **Settings → Mail Templates → Form Reminder Mail**, save, and preview again: the new text is used.
+
 ## 5. Candidate portal (Stage 2)
 
 Open the link from the mail (or the candidate's **Portal → Open Portal**) in a private window, as a guest.
@@ -177,6 +184,7 @@ Use `bench --site <site> execute slcm.admission.clat.scheduler.daily` instead of
 |---|---|
 | Any action with nothing ticked | "Select candidates" message |
 | Send Admission Form | Form mails queued |
+| Send Form Reminder | Reminder queued for Form Sent candidates; others "Not allowed" |
 | Schedule Interview (same slot)… | All ticked get that date/slot/Teams link and the interview mail |
 | Ask for Documents (correction mail)… | Text empty: each candidate gets their own list of returned/missing documents |
 | Mark Consortium Confirmation Fee Paid… | Ticked with the date |
@@ -193,7 +201,13 @@ More than 20 candidates run in the background and you get a notification with an
 ```
 bench --site <site> set-config allow_tests true
 bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate
+bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_mail_drafts
 ```
+
+`test_clat_mail_drafts` (8 tests) renders every mail for a BA LLB and an LLM candidate (no leftover
+Jinja, no "None"), checks the 2027 draft wording, the Form Reminder stage guard, permission and
+round step, the public-only notification link, and that the dec09 patch updates defaults, keeps
+office edits and can run twice.
 
 18 tests cover: import header mapping and re-import, duplicates, fee groups and net amount, bad tokens,
 portal edit limits, fake PDFs, reserved-category uploads, the deadline lock, the Karnataka 7-year rule,

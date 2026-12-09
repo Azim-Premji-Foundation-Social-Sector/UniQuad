@@ -312,7 +312,8 @@ class CLATAdmissionRound(Document):
 		self.check_permission("write")
 		from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import bulk_action
 
-		filters = (STAGE_ACTIONS.get(action) or {}).get("filters") if action in BULK_STAGE_ACTIONS else None
+		spec = (STAGE_ACTIONS.get(action) or {}) if action in BULK_STAGE_ACTIONS else {}
+		filters = spec.get("filters")
 		if filters is None:
 			frappe.throw(_("Unknown action {0}").format(action))
 		names = frappe.get_list(
@@ -320,7 +321,7 @@ class CLATAdmissionRound(Document):
 		)
 		if not names:
 			return {"done": 0, "failed": [], "message": _("No candidate is at this stage.")}
-		return bulk_action(names, action)
+		return bulk_action(names, spec.get("action", action))
 
 	# ------------------------------------------------------------------ master sheet
 	@frappe.whitelist()
@@ -365,6 +366,9 @@ STAGE_ACTIONS = {
 		"title": "Waiting for the form",
 		"hint": "Form mail sent; the candidate has not submitted",
 		"filters": {"status": "Form Sent"},
+		"button": "Send Reminders",
+		# the candidate bulk action this step runs (default: the step key itself)
+		"action": "send_form_reminder",
 	},
 	"assign_slots": {
 		"title": "Assign interview slots",
@@ -417,7 +421,7 @@ STAGE_ACTIONS = {
 		"button": "Create Students",
 	},
 }
-BULK_STAGE_ACTIONS = ("send_form", "send_fee_link", "send_reporting_mail", "create_student")
+BULK_STAGE_ACTIONS = ("send_form", "await_form", "send_fee_link", "send_reporting_mail", "create_student")
 
 
 @frappe.whitelist(methods=["POST"])

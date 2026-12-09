@@ -35,6 +35,8 @@ LLB_AWAITING = "Awaiting Result (Undertaking)"
 # Where each stage action may start from.
 ALLOWED_FROM = {
 	"send_form": ("Allotted", "Form Sent"),
+	# a reminder only makes sense while the form is still unsubmitted
+	"send_form_reminder": ("Form Sent",),
 	"schedule_interview": ("Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"),
 	"record_verification": ("Form Submitted", "Interview Scheduled", "Returned for Correction"),
 	# asking for missing / wrong documents is possible before submission too (the office checks uploads early)
@@ -286,6 +288,12 @@ class CLATAdmissionCandidate(Document):
 			self.status = "Form Sent"
 		self.save_as_system()
 		mailer.maybe_send(self, "form", send_mail)
+
+	def send_form_reminder(self):
+		"""Remind a candidate who has the form mail but has not submitted (an explicit office action,
+		so it always sends, whatever 'Send automatically' says)."""
+		self._expect("send_form_reminder")
+		mailer.send_mail(self, "form_reminder")
 
 	def submit_form(self):
 		"""Candidate submitted the application form from the portal."""
@@ -669,6 +677,11 @@ class CLATAdmissionCandidate(Document):
 		self.check_permission("write")
 		self.send_form(send_mail=cint(send_mail))
 
+	@frappe.whitelist(methods=["POST"])
+	def action_send_form_reminder(self):
+		self.check_permission("write")
+		self.send_form_reminder()
+
 	@frappe.whitelist()
 	def action_schedule_interview(
 		self,
@@ -834,6 +847,7 @@ def _bulk_resend(d, p):
 # Each bulk action gets the candidate and the (validated) parameters from the list dialog.
 BULK_ACTIONS = {
 	"send_form": lambda d, p: d.send_form(),
+	"send_form_reminder": lambda d, p: d.send_form_reminder(),
 	"schedule_interview": lambda d, p: d.schedule_interview(
 		p.get("interview_date"),
 		p.get("interview_time"),
@@ -877,6 +891,7 @@ BULK_PARAMS = {
 }
 BULK_LABELS = {
 	"send_form": "Send Admission Form",
+	"send_form_reminder": "Send Form Reminder",
 	"schedule_interview": "Schedule Interview",
 	"send_interview_mail": "Resend Interview Mail",
 	"request_documents": "Ask for Documents",

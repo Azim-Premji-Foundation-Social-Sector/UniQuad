@@ -239,6 +239,15 @@ def upgrade_links_to_buttons():
 # Message (BA LLB / LLM), the interview cover mail, the Provisional Verification letter and
 # the Payment Gateway mail. Mails with no draft use the same voice. Every portal link is the login
 # page: the candidate logs in with the admit card (LOGIN_BOX / LOGIN_HINT).
+# Closing of the 2027 acknowledgement drafts: contact line, then the office block with mail | website.
+CONTACT_US = (
+	'<p>{lead} <a href="mailto:{{ settings.admissions_email }}">{{ settings.admissions_email }}</a>.</p>\n'
+)
+SIGN_OFFICE = (
+	"<p>{greeting}<br>Admissions Office<br>{{ settings.university_name }}, Bengaluru<br>"
+	'<a href="mailto:{{ settings.admissions_email }}">{{ settings.admissions_email }}</a> | '
+	'<a href="https://www.nls.ac.in">www.nls.ac.in</a></p>\n'
+)
 SIGN_PLAIN = "<p>{{ (settings.signature or 'Admissions Office').replace('\\n', '<br>') }}</p>"
 HELP = "<p>In case of any difficulty, you can email {{ settings.admissions_email }}.</p>"
 
@@ -274,54 +283,70 @@ ACCOMMODATION_UG = """<p>All outstation candidates selected for the B.A., LL.B. 
 ACCOMMODATION_PG = """<p>Outstation students admitted into the LL.M. programme shall be provided with off-campus accommodation only if accommodation is available. The process of application for accommodation shall be notified later after the completion of the first round of counselling. Candidates whose CLAT {{ round.clat_year }} Admit Card shows a Bengaluru address will be treated as Bengaluru residents, and they will not be given any residential accommodation. Accommodation may be provided to students who have benchmark locomotive disabilities.</p>"""
 
 
-def _acceptance(notification, qualifying):
+def _acceptance(notification, qualifying, consortium, deadline_tail):
+	"""The 2027 "Provisional Verification of documents" drafts (BA LLB / LLM).
+
+	notification: the notification's title; consortium: how the draft names the Consortium in the
+	conditions; deadline_tail: Jinja for the fee deadline after the notification (BA LLB
+	" [1700 hours, March 15, 2027]", LLM " \u2013 1700 hours, March 15, 2027.")."""
 	return (
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
 <p>This is to inform you that you have been provisionally accepted for admission to the {{ programme_name }} Programme at {{ settings.university_name }} in furtherance of the CLAT {{ round.clat_year }} Admissions Counselling Process after provisional verification of documents through an online process.</p>
 {% if round.confirmation_fee_deadline %}<p>You are directed to pay the confirmation fee on the CLAT Consortium of NLUs Portal within the deadline stipulated by CLAT Consortium of NLUs: <b>{{ fmt_on(round.confirmation_fee_deadline) }}</b>.</p>{% endif %}
-<p>The payment of the University Fee shall be enabled{% if round.fee_opens_on %} by evening of {{ fmt_date(round.fee_opens_on) }}{% endif %}. A separate email shall be sent to you with the link for payment of fees. You are required to pay the fees within the deadline stipulated in the {{ settings.university_short_name }} """
+<p><b>The payment of the University Fee shall be enabled{% if round.fee_opens_on %} by evening of {{ fmt_date(round.fee_opens_on) }}{% endif %}. A separate email shall be sent to you with the link for payment of fees. You are required to pay the fees</b> within the deadline stipulated in the {{ settings.university_short_name }} """
 		+ notification
-		+ """{% if round.fee_deadline %} [{{ fmt_datetime(round.fee_deadline) }}]{% endif %}.</p>
+		+ "{% if round.notification_date %}, dated {{ fmt_date(round.notification_date) }}{% endif %}"
+		+ "{% if round.fee_deadline %}"
+		+ deadline_tail
+		+ "{% else %}.{% endif %}"
+		+ """</p>
 <p>This admission is provisional and is subject to</p>
-<ol>
-<li>Payment of Confirmation Fees to CLAT Consortium of NLUs{% if round.confirmation_fee_deadline %} by {{ fmt_on(round.confirmation_fee_deadline) }}{% endif %}</li>
-<li>Payment of full fees to the University{% if round.fee_deadline %} by {{ fmt_datetime(round.fee_deadline) }}{% endif %}.</li>
+<ul>
+<li>Payment of Confirmation Fees to """
+		+ consortium
+		+ """{% if round.confirmation_fee_deadline %} <b>by {{ fmt_on(round.confirmation_fee_deadline) }}</b>{% endif %}</li>
+<li>Payment of full fees to the University{% if round.fee_deadline %} by <b>{{ fmt_datetime(round.fee_deadline) }}.</b>{% else %}.{% endif %}</li>
 <li>Verification of original documents during admission registration and onboarding; and</li>
 <li>Attainment of the stipulated minimum percentage of marks in the qualifying examination ["""
 		+ qualifying
 		+ """].</li>
-</ol>
+</ul>
 <p>In the event of any discrepancy in the documents or information provided by you, {{ settings.university_short_name }} reserves the right to cancel this provisional admission and take appropriate action.</p>
 """
 		+ SIGN_PLAIN
 	)
 
 
-def _fee(deadline, qualifying):
-	"""deadline: the Jinja expression for the fee deadline text (UG adds the 12-hour time)."""
+def _fee(deadline, freeze_deadline, qualifying):
+	"""The 2027 "University fees email" drafts (BA LLB / LLM).
+
+	deadline: Jinja for the fee deadline (BA LLB "1700 hours (5 pm), March 15, 2027", LLM
+	"1700 hours, March 15, 2027"); freeze_deadline: the same, date first, for the Freeze Option line."""
 	return (
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
 <p>Congratulations!</p>
 <p>As communicated to you, you have been provisionally accepted for admission to the {{ programme_name }} Programme at {{ settings.university_name }} in furtherance of the CLAT {{ round.clat_year }} Admissions Counselling Process after provisional verification of documents through an online process.</p>
-<p>Pursuant to the {{ settings.university_short_name }} Admission Notification and the instructions issued by the CLAT Consortium of NLUs, you are required to pay the university fees before <b>"""
+<p>Pursuant to the {{ settings.university_short_name }} Admission Notification and the instructions issued by the CLAT Consortium of NLUs, you are required to pay the university <b>fees</b> before <b>"""
 		+ deadline
-		+ """</b> through this payment gateway:</p>"""
+		+ """ through this payment gateway:</b></p>"""
 		+ button("Pay the University Fee")
 		+ LOGIN_HINT
 		+ """
-<p>All candidates who select the Freeze Option during the counselling process must pay the University Fee on or before {{ fmt_date(round.fee_deadline) }}, {{ fmt_time(round.fee_deadline) }}, regardless of whether they have applied for financial aid or not. Failure to pay the fees by the due date (i.e., {{ fmt_date(round.fee_deadline) }}) will result in the cancellation of provisional admission.</p>
+<p><b>All candidates who select the Freeze Option during the counselling process must pay the University Fee on or before """
+		+ freeze_deadline
+		+ """,</b> <u>regardless of whether they have applied for financial aid or not</u>. Failure to pay the fees by the due date (i.e., {{ fmt_date(round.fee_deadline) }}) will result in the cancellation of provisional admission.</p>
 <p>It is reiterated that your admission to the {{ programme_name }} Programme is provisional and is subject to</p>
-<ol>
-<li>Payment of fees to the University by """
+<ul>
+<li>Payment of fees to the University by <b>"""
 		+ deadline
-		+ """.</li>
+		+ """.</b></li>
 <li>Verification of original documents during admission registration and onboarding; and</li>
 <li>Attainment of the stipulated minimum percentage of marks in the qualifying examination ["""
 		+ qualifying
 		+ """].</li>
-</ol>
+</ul>
 <p>In case of any discrepancy in documents or any other information by you, {{ settings.university_short_name }} reserves the right to cancel the admission and take appropriate action.</p>
 """
 		+ SIGN_PLAIN
@@ -339,22 +364,39 @@ TEMPLATES = {
 		"CLAT {{ round.clat_year }}: Provisional Allotment to LL.M. Programme at {{ settings.university_short_name }}",
 		_form("LL.M.", " Please find below the Link to the Application Form.", ACCOMMODATION_PG),
 	),
+	"tpl_form_reminder": (
+		"CLAT - Form Reminder",
+		"Reminder \u2013 Mandatory Information Submission on Admission Portal",
+		# wording: the 2027 Admissions Office draft "Reminder to fill the details"
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is a reminder regarding your provisional allotment to the {{ settings.university_name }} ({{ settings.university_short_name }}), Bengaluru.</p>
+<p>If you have not yet submitted the mandatory details on the admission portal, please log in immediately to complete your details and upload all necessary supporting documents. Completing this step is essential to proceed with the next process.</p>
+"""
+		+ button("Log in and Complete Your Form")
+		+ LOGIN_HINT
+		+ """
+<p>Please submit your information and upload the required documents {% if round.form_deadline %}before <b>{{ fmt_on(round.form_deadline) }}</b>{% else %}at the earliest{% endif %}.</p>
+<p>For questions regarding the counseling and verification process, you may refer to the {% if settings.faq_url %}<a href="{{ settings.faq_url }}">FAQs</a>{% else %}FAQs{% endif %} or contact <a href="mailto:{{ settings.admissions_email }}">{{ settings.admissions_email }}</a>.</p>
+<p>Best regards,<br>Admissions Office<br>{{ settings.university_name }}, Bengaluru</p>
+""",
+	),
 	"tpl_interview": (
 		"CLAT - Interview Schedule",
 		"CLAT {{ round.clat_year }}: Online Document Verification Interview{{ ' - ' ~ fmt_date(doc.interview_date) if doc.interview_date }}",
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
 <p>This is with reference to your provisional selection to {{ settings.university_name }} ({{ settings.university_short_name }}) against the {{ round.allotment_list }} Allotment List of CLAT {{ round.clat_year }} published by CLAT Consortium of NLUs.</p>
-<p>In furtherance of the Admission Notification published on the {{ settings.university_short_name }} Website, you are hereby informed that your interview on {{ settings.meeting_platform or 'Zoom' }} is scheduled for <b>{{ fmt_date(doc.interview_date) }}</b>.</p>
+<p>In furtherance of the {% if notification_url %}<a href="{{ notification_url }}">Admission Notification</a>{% else %}Admission Notification{% endif %} published on the {{ settings.university_short_name }} Website, you are hereby informed that your interview on {{ settings.meeting_platform or 'Zoom' }} is scheduled for <b>{{ fmt_date(doc.interview_date) }}</b>.</p>
 <p>Please find below the {{ settings.meeting_platform or 'Zoom' }} meeting details:</p>
-<p>Meeting link: {% if doc.meeting_link %}<a href="{{ doc.meeting_link }}">{{ doc.meeting_link }}</a>{% else %}will be shared separately{% endif %}<br>
-Meeting ID: {{ doc.meeting_id or '-' }}<br>
-Passcode: {{ doc.meeting_passcode or '-' }}<br>
-Time Slot: <b>{{ doc.interview_time or '-' }}</b></p>
+<p><b>Meeting link:</b> {% if doc.meeting_link %}<a href="{{ doc.meeting_link }}">{{ doc.meeting_link }}</a>{% else %}will be shared separately{% endif %}<br>
+<b>Meeting ID:</b> {{ doc.meeting_id or '-' }}<br>
+<b>Passcode:</b> {{ doc.meeting_passcode or '-' }}<br>
+<b>Time Slot:</b> {{ doc.interview_time or '-' }}</p>
 {% if doc.meeting_link %}"""
 		+ button("Join the Meeting", "{{ doc.meeting_link }}")
 		+ """{% endif %}
-<p>You are required to join the meeting room at the notified slot and wait in the waiting room. Though each interview may not take longer than 5 minutes, you may be required to be online for the duration of the slot notified.</p>
+<p>You are required to join the {{ settings.meeting_platform or 'Zoom' }} meeting room at the notified slot and wait in the waiting room. <b><u>Though each interview may not take longer than 5 minutes, you may be required to be online for the duration of the slot notified.</u></b></p>
 <p>Please note that you would have received an email with the link to the Application Form. Please check the spam folder if the above mail is not in the inbox of your email account.</p>
 <p>Please follow the instructions provided therein and in the Admission Notification to complete the process of uploading required documents before the scheduled interview. The Application Form is on the admission portal: <a href="{{ portal_link }}">{{ portal_link }}</a></p>
 """
@@ -371,12 +413,12 @@ Time Slot: <b>{{ doc.interview_time or '-' }}</b></p>
 <p>During the online document verification process, certain uploaded documents were found to require correction before your application can proceed further. Please re-upload clear and valid copies of the following document(s):</p>
 <ul>{% for line in (doc.deficiency_details or '').split('\\n') %}{% set item = line.strip().lstrip('-*').strip() %}{% if item %}<li>{{ item | e }}</li>{% endif %}{% endfor %}</ul>
 <p><b>Steps for Re-uploading Documents</b></p>
-<ol>
+<ul>
 <li>Log in to the Admissions Portal using your registered credentials (your CLAT Admit Card Number <b>{{ doc.admit_card_number }}</b> and your portal password): <a href="{{ portal_link }}">{{ portal_link }}</a></li>
 <li>Navigate to the Documents section of your application form.</li>
 <li>Replace the flagged file(s) with clear, high-resolution scanned original copies meeting the specified criteria.</li>
 <li>Review your submission carefully and click <b>Submit Corrected Documents</b>.</li>
-</ol>
+</ul>
 """
 		+ button("Go to the Admissions Portal")
 		+ """
@@ -392,23 +434,39 @@ Time Slot: <b>{{ doc.interview_time or '-' }}</b></p>
 		_acceptance(
 			"Notification on Admission to First Year of the B.A., LL.B. (Hons.) Programme",
 			"Class XII or equivalent examination",
+			"CLAT Consortium of NLUs",
+			" <b>[{{ fmt_datetime(round.fee_deadline) }}]</b>",
 		),
 	),
 	"tpl_acceptance_pg": (
 		"CLAT - Provisional Acceptance (LLM)",
 		"Provisional Verification of Documents for Admission into the LL.M. Programme",
-		_acceptance("Notification on Admission to LLM Programme", "LLB or equivalent examination"),
+		_acceptance(
+			"Notification on Admission to LLM Programme",
+			"LLB or equivalent examination",
+			"Consortium of NLUs",
+			" \u2013 <b>{{ fmt_datetime(round.fee_deadline) }}.</b>",
+		),
 	),
 	"tpl_fee_ug": (
 		"CLAT - University Fee Payment (BA LLB)",
 		"CLAT {{ round.clat_year }}: Payment of University Fee - B.A., LL.B. (Hons.)",
-		_fee("{{ fmt_datetime_ampm(round.fee_deadline) }}", "Class XII or equivalent examination"),
+		_fee(
+			"{{ fmt_datetime_ampm(round.fee_deadline) }}",
+			"{{ fmt_date_time_ampm(round.fee_deadline) }}",
+			"Class XII or equivalent examination",
+		),
 	),
 	"tpl_fee_pg": (
 		"CLAT - University Fee Payment (LLM)",
 		"CLAT {{ round.clat_year }}: Payment of University Fee - LL.M.",
 		# the LLM draft repeats "[Class XII ...]" from the BA LLB mail; LLM admission rests on the LLB
-		_fee("{{ fmt_datetime(round.fee_deadline) }}", "LLB or equivalent examination"),
+		# (the LLM acceptance draft says "[LLB or equivalent examination]")
+		_fee(
+			"{{ fmt_datetime(round.fee_deadline) }}",
+			"{{ fmt_date(round.fee_deadline) }}, {{ fmt_time(round.fee_deadline) }}",
+			"LLB or equivalent examination",
+		),
 	),
 	"tpl_fee_reminder": (
 		"CLAT - Fee Payment Reminder",
@@ -459,28 +517,52 @@ Time Slot: <b>{{ doc.interview_time or '-' }}</b></p>
 	),
 	"tpl_form_received": (
 		"CLAT - Form Received",
-		"CLAT {{ round.clat_year }}: Application form received",
+		"CLAT {{ round.clat_year }}: Confirmation of Application Details & Document Submission \u2013 {{ settings.university_short_name }}",
+		# wording: the 2027 Admissions Office draft "Docs submission acknowledgement"
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
-<p>This is to acknowledge the receipt of your {{ settings.university_short_name }} Application Form and documents for the {{ programme_name }} Programme{% if doc.form_submitted_on %} on <b>{{ fmt_datetime(doc.form_submitted_on) }}</b>{% endif %}.</p>
-<p>Your documents will now be verified. You will receive a separate email with your scheduled interview slot for the online document verification, along with a {{ settings.meeting_platform or 'Zoom' }} meeting link. Please have the original copies of all documents submitted on the portal ready for verification.</p>
+<p>Thank you for completing your mandatory information and uploading your supporting documents on the {{ settings.university_name }} ({{ settings.university_short_name }}) Admissions Portal. We have successfully received your information for the Provisional admission to the {{ '5-year ' if doc.programme_level != 'PG' }}{{ programme_name }} programme.</p>
+<p>What Happens Next?</p>
+<ul>
+<li><b>Document Scrutiny:</b> Our admissions team is currently reviewing your uploaded documents.</li>
+<li><b>Online Verification Schedule:</b> Once your documents are verified, you will receive a separate email containing your scheduled Online interview slot along with the meeting details and access link.</li>
+<li><b>Document Corrections (If Applicable):</b> If any of your uploaded files are unclear or require resubmission, you will be notified via the admissions portal and an email to your registered mail ID with instructions on how to re-upload them on the portal.</li>
+</ul>
+<p>Note:</p>
+<ul>
+<li>Regularly check your admissions portal or your registered email inbox (including the spam/junk folder) for updates regarding your online verification slot.</li>
+<li>Ensure you have original physical copies of all uploaded documents ready during your scheduled online interview.</li>
+</ul>
 """
 		+ button("View Your Application")
 		+ LOGIN_HINT
-		+ SIGN,
+		+ CONTACT_US.replace(
+			"{lead}", "If you face any issues or have questions, please feel free to reach out to us at"
+		)
+		+ SIGN_OFFICE.replace("{greeting}", "Regards,"),
 	),
 	"tpl_corrections_received": (
 		"CLAT - Corrections Received",
-		"CLAT {{ round.clat_year }}: Corrected documents received",
+		"CLAT {{ round.clat_year }}: Acknowledgement of Corrected Document Submission \u2013 {{ settings.university_short_name }}",
+		# wording: the 2027 Admissions Office draft "Receipt of Corrected Documents". The interview line is
+		# for candidates still waiting for a slot; one already interviewed is told the result follows.
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
-<p>This is to acknowledge the receipt of your corrected documents for the {{ programme_name }} Programme:</p>
-{% if corrected_documents %}<ul>{% for d in corrected_documents %}<li>{{ d | e }}</li>{% endfor %}</ul>{% endif %}
-<p>The Admissions Office will verify them and write to you. You do not need to do anything else for now.</p>
+<p>Thank you for re-uploading your corrected document(s) on the {{ settings.university_name }} ({{ settings.university_short_name }}) Admissions Portal. We have successfully received your updated submission for your CLAT {{ round.clat_year }} provisional admission application.</p>
+<p>Our admissions team will verify your re-uploaded files{% if not doc.interview_date %} and after successful verification, you will receive an email containing your scheduled online interview slot along with the {{ settings.meeting_platform or 'Zoom' }} meeting link and access details{% else %} and you will be informed of the outcome by email{% endif %}. If any file remains unclear or requires additional clarification, you will be notified via the admissions portal and an email to your registered address.</p>
+<p>Note:</p>
+<ul>
+<li>Check your admissions portal account and registered email inbox (including spam/junk folders) regularly for updates regarding your verification status{{ ' and interview schedule' if not doc.interview_date }}.</li>
+<li>Ensure you have the original physical copies of all uploaded documents ready and accessible{{ ' during your scheduled online interview' if not doc.interview_date }}.</li>
+</ul>
 """
 		+ button("View Your Application")
 		+ LOGIN_HINT
-		+ SIGN,
+		+ CONTACT_US.replace(
+			"{lead}",
+			"If you encounter any issues or have questions regarding the verification process, please feel free to contact us at",
+		)
+		+ SIGN_OFFICE.replace("{greeting}", "Sincerely,"),
 	),
 	"tpl_xii_reminder": (
 		"CLAT - Class XII Marksheet Reminder",
