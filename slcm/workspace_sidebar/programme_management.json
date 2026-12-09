@@ -252,8 +252,8 @@
    "indent": 0,
    "keep_closed": 0,
    "label": "Time Table",
-   "link_to": "Time Table",
-   "link_type": "DocType",
+   "link_to": "timetable",
+   "link_type": "Page",
    "navigate_to_tab": null,
    "route_options": null,
    "show_arrow": 0,
@@ -278,7 +278,7 @@
    "url": null
   }
  ],
- "modified": "2026-11-04 12:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "module": "SLCM",
  "name": "Programme Management",
  "standard": 0,
