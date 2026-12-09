@@ -92,6 +92,7 @@ function calc_fee_row(frm, cdt, cdn) {
 
 const STEP_CONFIRM = {
 	send_form: __("Send the admission form mail to every Allotted candidate?"),
+	await_form: __("Send the form reminder to every candidate who has not submitted the admission form yet?"),
 	send_fee_link: __("Send the fee payment link to every Provisionally Accepted candidate?"),
 	send_reporting_mail: __("Send the reporting day mail to every candidate who has paid and has not had it yet?"),
 	create_student: __("Create Student Master records for every Admission Confirmed candidate?"),

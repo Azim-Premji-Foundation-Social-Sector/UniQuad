@@ -57,6 +57,7 @@
   "tpl_stage1",
   "tpl_form_ug",
   "tpl_form_pg",
+  "tpl_form_reminder",
   "cb_tpl1",
   "tpl_interview",
   "tpl_deficiency",
@@ -377,6 +378,13 @@
    "options": "Email Template"
   },
   {
+   "fieldname": "tpl_form_reminder",
+   "fieldtype": "Link",
+   "label": "Form Reminder Mail",
+   "options": "Email Template",
+   "description": "Sent from Send Form Reminder to candidates who have not submitted the form."
+  },
+  {
    "fieldname": "cb_tpl1",
    "fieldtype": "Column Break"
   },
@@ -480,7 +488,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

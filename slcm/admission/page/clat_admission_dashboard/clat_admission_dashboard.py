@@ -368,7 +368,7 @@ BOARD = [
 # Needs action, in process order: (card key, round stage action run from the page or None)
 ACTIONS = [
 	("form_not_sent", "send_form"),
-	("form_waiting", None),
+	("form_waiting", "await_form"),
 	("iv_unslotted", "assign_slots"),
 	("iv_due", None),
 	("deficient", None),
@@ -783,6 +783,7 @@ def get_timeline(name: str):
 	)
 	add(doc.confirmation_fee_paid_on, "fee", "Consortium Confirmation Fee paid", tone="good")
 	add(doc.form_mail_sent_on, "mail", "Admission form mail sent")
+	add(doc.form_reminder_sent_on, "mail", "Form reminder sent")
 	add(doc.form_submitted_on, "form", "Admission form submitted", tone="good")
 	add(doc.form_received_mail_sent_on, "mail", "Form received mail sent")
 	add(doc.interview_mail_sent_on, "mail", "Interview mail sent", doc.interview_time)
