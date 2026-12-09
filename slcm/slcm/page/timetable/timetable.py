@@ -28,7 +28,10 @@ def get_bootstrap() -> dict:
 	_check_access()
 	assets = get_entry_assets(BUNDLE_ENTRY)
 	if not assets:
-		frappe.throw(_("Time Table page assets are not built. Run `bench build --app slcm`."), title=_("Assets missing"))
+		frappe.throw(
+			_("Time Table page assets are not built. Run `bench build --app slcm`."),
+			title=_("Assets missing"),
+		)
 	years, terms = _years_and_terms()
 	return {
 		"assets": assets,
@@ -79,8 +82,23 @@ def get_sessions(filters: str | dict) -> list[dict]:
 	rows = frappe.get_list(
 		"Time Table",
 		filters=list_filters,
-		fields=["name", "title", "class_name", "based_on", "course", "section", "programme", "schedule_date",
-			"from_time", "to_time", "venue", "instructor", "is_cancelled", "session_status", "parent_schedule"],
+		fields=[
+			"name",
+			"title",
+			"class_name",
+			"based_on",
+			"course",
+			"section",
+			"programme",
+			"schedule_date",
+			"from_time",
+			"to_time",
+			"venue",
+			"instructor",
+			"is_cancelled",
+			"session_status",
+			"parent_schedule",
+		],
 		order_by="schedule_date asc, from_time asc",
 		limit_page_length=0,
 	)
@@ -92,7 +110,11 @@ def get_sessions(filters: str | dict) -> list[dict]:
 	if wanted is not None:
 		rows = [r for r in rows if wanted & ({r.class_name} | set(combined.get(r.name, [])))]
 	if f.faculty:
-		rows = [r for r in rows if str(f.faculty) in faculty.get(r.name, []) or str(r.instructor or "") == str(f.faculty)]
+		rows = [
+			r
+			for r in rows
+			if str(f.faculty) in faculty.get(r.name, []) or str(r.instructor or "") == str(f.faculty)
+		]
 	return _events(rows, combined, faculty)
 
 
@@ -109,8 +131,16 @@ def get_calendar_days(academic_term: str) -> list[dict]:
 		fields=["name", "name1", "entry_type", "start_date", "end_date"],
 		order_by="start_date asc",
 	)
-	return [{"name": r.name, "title": r.name1, "type": r.entry_type,
-		"start_date": str(r.start_date), "end_date": str(r.end_date or r.start_date)} for r in rows]
+	return [
+		{
+			"name": r.name,
+			"title": r.name1,
+			"type": r.entry_type,
+			"start_date": str(r.start_date),
+			"end_date": str(r.end_date or r.start_date),
+		}
+		for r in rows
+	]
 
 
 # ---------------------------------------------------------------- helpers
@@ -134,13 +164,29 @@ def _years_and_terms():
 		order_by="term_start_date asc",
 	)
 	today = getdate()
-	current_term = next((t.name for t in terms if t.term_start_date and t.term_end_date
-		and getdate(t.term_start_date) <= today <= getdate(t.term_end_date)), None)
+	current_term = next(
+		(
+			t.name
+			for t in terms
+			if t.term_start_date
+			and t.term_end_date
+			and getdate(t.term_start_date) <= today <= getdate(t.term_end_date)
+		),
+		None,
+	)
 	return (
 		[{"value": y.name, "label": y.name, "current": bool(y.is_current_year)} for y in years],
-		[{"value": t.name, "label": t.term_name or t.name, "academic_year": t.academic_year,
-			"start_date": str(t.term_start_date or ""), "end_date": str(t.term_end_date or ""),
-			"current": t.name == current_term} for t in terms],
+		[
+			{
+				"value": t.name,
+				"label": t.term_name or t.name,
+				"academic_year": t.academic_year,
+				"start_date": str(t.term_start_date or ""),
+				"end_date": str(t.term_end_date or ""),
+				"current": t.name == current_term,
+			}
+			for t in terms
+		],
 	)
 
 
@@ -148,7 +194,16 @@ def _term_classes(academic_term):
 	return frappe.get_list(
 		"Classes",
 		filters={"academic_term": academic_term},
-		fields=["name", "programme", "year_no", "section", "group_name", "course", "course_name", "class_type"],
+		fields=[
+			"name",
+			"programme",
+			"year_no",
+			"section",
+			"group_name",
+			"course",
+			"course_name",
+			"class_type",
+		],
 		limit_page_length=0,
 	)
 
@@ -166,8 +221,12 @@ def _matching_classes(f):
 def _child_values(doctype, parents, field):
 	"""{parent: [value, ...]} of a Time Table child table."""
 	out = {}
-	for row in frappe.get_all(doctype, filters={"parenttype": "Time Table", "parent": ["in", parents]},
-			fields=["parent", field], order_by="idx asc"):
+	for row in frappe.get_all(
+		doctype,
+		filters={"parenttype": "Time Table", "parent": ["in", parents]},
+		fields=["parent", field],
+		order_by="idx asc",
+	):
 		if row.get(field):
 			out.setdefault(row.parent, []).append(str(row.get(field)))
 	return out
@@ -175,34 +234,53 @@ def _child_values(doctype, parents, field):
 
 def _events(rows, combined, faculty):
 	names = [r.name for r in rows] or [""]
-	marked = set(frappe.get_all("Attendance Session",
-		filters={"class_schedule": ["in", names], "attendance_marked": 1}, pluck="class_schedule"))
-	courses = {c.name: c.course_name for c in frappe.get_all("Course",
-		filters={"name": ["in", list({r.course for r in rows if r.course}) or [""]]}, fields=["name", "course_name"])}
-	people = {str(p.name): " ".join(x for x in (p.first_name, p.last_name) if x) for p in frappe.get_all(
-		"Faculty", filters={"name": ["in", list({x for v in faculty.values() for x in v}) or [""]]},
-		fields=["name", "first_name", "last_name"])}
+	marked = set(
+		frappe.get_all(
+			"Attendance Session",
+			filters={"class_schedule": ["in", names], "attendance_marked": 1},
+			pluck="class_schedule",
+		)
+	)
+	courses = {
+		c.name: c.course_name
+		for c in frappe.get_all(
+			"Course",
+			filters={"name": ["in", list({r.course for r in rows if r.course}) or [""]]},
+			fields=["name", "course_name"],
+		)
+	}
+	people = {
+		str(p.name): " ".join(x for x in (p.first_name, p.last_name) if x)
+		for p in frappe.get_all(
+			"Faculty",
+			filters={"name": ["in", list({x for v in faculty.values() for x in v}) or [""]]},
+			fields=["name", "first_name", "last_name"],
+		)
+	}
 	today = getdate()
-	return [{
-		"name": r.name,
-		"title": r.title or courses.get(r.course) or r.course or r.name,
-		"course": r.course,
-		"course_name": courses.get(r.course) or r.course,
-		"class_name": r.class_name or (combined.get(r.name) or [None])[0],
-		"classes": combined.get(r.name) or ([r.class_name] if r.class_name else []),
-		"combined": r.based_on == COMBINED,
-		"programme": r.programme,
-		"section": r.section,
-		"date": str(r.schedule_date),
-		"from_time": _hhmm(r.from_time),
-		"to_time": _hhmm(r.to_time),
-		"venue": r.venue,
-		"faculty": [people.get(x, x) for x in faculty.get(r.name, [])],
-		"status": "Cancelled" if r.is_cancelled else (r.session_status or "Scheduled"),
-		"cancelled": bool(r.is_cancelled),
-		"attendance_marked": r.name in marked,
-		"is_past": getdate(r.schedule_date) < today,
-	} for r in rows]
+	return [
+		{
+			"name": r.name,
+			"title": r.title or courses.get(r.course) or r.course or r.name,
+			"course": r.course,
+			"course_name": courses.get(r.course) or r.course,
+			"class_name": r.class_name or (combined.get(r.name) or [None])[0],
+			"classes": combined.get(r.name) or ([r.class_name] if r.class_name else []),
+			"combined": r.based_on == COMBINED,
+			"programme": r.programme,
+			"section": r.section,
+			"date": str(r.schedule_date),
+			"from_time": _hhmm(r.from_time),
+			"to_time": _hhmm(r.to_time),
+			"venue": r.venue,
+			"faculty": [people.get(x, x) for x in faculty.get(r.name, [])],
+			"status": "Cancelled" if r.is_cancelled else (r.session_status or "Scheduled"),
+			"cancelled": bool(r.is_cancelled),
+			"attendance_marked": r.name in marked,
+			"is_past": getdate(r.schedule_date) < today,
+		}
+		for r in rows
+	]
 
 
 def _hhmm(value):
@@ -215,4 +293,6 @@ def _options(pairs):
 	for value, label in pairs:
 		if value and value not in seen:
 			seen[value] = label or value
-	return sorted(({"value": v, "label": lbl} for v, lbl in seen.items()), key=lambda o: str(o["label"]).lower())
+	return sorted(
+		({"value": v, "label": lbl} for v, lbl in seen.items()), key=lambda o: str(o["label"]).lower()
+	)

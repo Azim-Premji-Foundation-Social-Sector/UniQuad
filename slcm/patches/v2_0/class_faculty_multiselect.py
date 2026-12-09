@@ -27,18 +27,32 @@ def copy_old_faculty():
 	for r in rows:
 		if r.name in listed or not frappe.db.exists("Faculty", r.faculty):
 			continue
-		frappe.get_doc({
-			"doctype": "Class Faculty", "parent": r.name, "parenttype": "Classes", "parentfield": "faculty",
-			"idx": 1, "faculty": r.faculty, "creation": now, "modified": now,
-			"faculty_name": frappe.db.get_value("Faculty", r.faculty, "first_name"),
-		}).db_insert()
+		frappe.get_doc(
+			{
+				"doctype": "Class Faculty",
+				"parent": r.name,
+				"parenttype": "Classes",
+				"parentfield": "faculty",
+				"idx": 1,
+				"faculty": r.faculty,
+				"creation": now,
+				"modified": now,
+				"faculty_name": frappe.db.get_value("Faculty", r.faculty, "first_name"),
+			}
+		).db_insert()
 
 
 def refresh_faculty_names():
 	by_class = {}
-	for r in frappe.get_all("Class Faculty", filters={"parenttype": "Classes"},
-			fields=["parent", "faculty"], order_by="idx asc"):
+	for r in frappe.get_all(
+		"Class Faculty", filters={"parenttype": "Classes"}, fields=["parent", "faculty"], order_by="idx asc"
+	):
 		by_class.setdefault(r.parent, []).append(r.faculty)
 	for name in frappe.get_all("Classes", pluck="name"):
-		frappe.db.set_value("Classes", name, "faculty_name", faculty_display_names(by_class.get(name, [])),
-			update_modified=False)
+		frappe.db.set_value(
+			"Classes",
+			name,
+			"faculty_name",
+			faculty_display_names(by_class.get(name, [])),
+			update_modified=False,
+		)
