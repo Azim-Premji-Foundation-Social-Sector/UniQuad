@@ -41,6 +41,21 @@ class TestCLATMailDrafts(IntegrationTestCase):
 					"program_status": "Active",
 				}
 			).insert(ignore_permissions=True, ignore_mandatory=True)
+		# a fresh site (CI) has no outgoing Email Account, and frappe.sendmail refuses to queue without one;
+		# Frappe skips the SMTP check in tests, and nothing is sent from a test run
+		if not frappe.db.exists("Email Account", {"default_outgoing": 1, "enable_outgoing": 1}):
+			frappe.get_doc(
+				{
+					"doctype": "Email Account",
+					"email_account_name": "_Test CLAT Outgoing",
+					"email_id": "clat-outgoing@example.com",
+					"enable_outgoing": 1,
+					"default_outgoing": 1,
+					"smtp_server": "smtp.example.com",
+					"smtp_port": 587,
+					"password": "password",
+				}
+			).insert(ignore_permissions=True)
 		cls._auto_send = frappe.db.get_single_value("CLAT Admission Settings", "auto_send_mails")
 
 	@classmethod
