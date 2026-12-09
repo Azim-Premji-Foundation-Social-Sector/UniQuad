@@ -134,6 +134,8 @@
   "overdue_notice_offset",
   "col_break_overdue",
   "overdue_notice_template",
+  "notifications_section",
+  "email_portal_notifications",
   "tab_advanced",
   "login_security_section",
   "enable_google_login",
@@ -971,6 +973,18 @@
    "options": "Email Template"
   },
   {
+   "fieldname": "notifications_section",
+   "fieldtype": "Section Break",
+   "label": "Notifications"
+  },
+  {
+   "default": "1",
+   "description": "Also send each portal notification (announcements, payments, absences, approvals...) to the user's email, with a link that opens it in the portal. Fee reminders and RFID alerts already send their own emails, so they are not emailed twice. In-app and push notifications are not affected.",
+   "fieldname": "email_portal_notifications",
+   "fieldtype": "Check",
+   "label": "Email portal notifications"
+  },
+  {
    "fieldname": "tab_advanced",
    "fieldtype": "Tab Break",
    "label": "Advanced"
@@ -1010,7 +1024,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-09-28 11:59:11.546509",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Student Portal Settings",

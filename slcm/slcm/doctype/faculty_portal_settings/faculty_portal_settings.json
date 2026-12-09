@@ -124,6 +124,8 @@
   "allow_dashboard_customization",
   "allow_font_size_override",
   "allow_language_preference",
+  "notifications_section",
+  "email_portal_notifications",
   "tab_advanced",
   "html_advanced_note",
   "login_security_section",
@@ -959,6 +961,18 @@
    "label": "Allow Language Preference"
   },
   {
+   "fieldname": "notifications_section",
+   "fieldtype": "Section Break",
+   "label": "Notifications"
+  },
+  {
+   "default": "1",
+   "description": "Also send each portal notification (announcements, payments, absences, approvals...) to the user's email, with a link that opens it in the portal. Fee reminders and RFID alerts already send their own emails, so they are not emailed twice. In-app and push notifications are not affected.",
+   "fieldname": "email_portal_notifications",
+   "fieldtype": "Check",
+   "label": "Email portal notifications"
+  },
+  {
    "fieldname": "tab_advanced",
    "fieldtype": "Tab Break",
    "label": "Advanced"
@@ -1024,7 +1038,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-10-06 13:57:31.470526",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Faculty Portal Settings",

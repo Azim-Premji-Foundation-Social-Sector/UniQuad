@@ -15,6 +15,7 @@ Business event (doc event / scheduler / Portal Push Message)
       → Notification Log per user  (history, unread count, bell; realtime "slcm_notifications")
       → Web Push to the user's active devices for that portal (Portal Push Subscription)
       → Portal Push Delivery Log per device (Sent / Retry / Failed / Expired)
+      → email per person, when the portal's settings have "Email portal notifications" on
   → browser push service (Google FCM, Mozilla, Microsoft, Apple)
   → the portal's service worker shows the notification; a tap opens the page inside that portal
 ```
@@ -56,8 +57,22 @@ Turning push off never removes anything from the notification history.
 | Announcements | **Portal Push Message** (submittable): title, message, portal, category, priority, page it opens, audience, schedule, delivery counts |
 | Settings | **Portal Notification Settings** (Single): push on/off, VAPID keys, contact address, max pushes per person per hour (default 30; beyond that, in-app only) |
 
-Notification Log rows for portal categories never trigger Frappe's own "new notification" email
-(`notification_skip_email_types` in hooks.py).
+### Email
+
+Each portal's settings (**Parent / Faculty / Student Portal Settings › Notifications › Email
+portal notifications**, on by default) decides whether its notifications are also emailed. The
+email goes to the user's email address and has the title, the message and a link that opens the
+page in that portal (and marks the notification read). It is sent by the same background job
+(`slcm.notifications.service.email_logs`) and queued in Email Queue like any other email.
+
+- **Fee Reminder** and **Campus Entry and Exit** are never emailed from here: the fee reminder job
+  and the RFID alert already send their own emails, so that would be a second copy.
+- Frappe's own "new notification" email stays off for portal categories
+  (`notification_skip_email_types` in hooks.py): it links to the Desk form, which portal users
+  can't open, and can't follow a per-portal switch.
+- Turning email off changes nothing else: the bell, history and push work the same.
+- Existing sites: the patch `enable_portal_notification_emails` turns the switch on where it was
+  never saved (a new Check on a Single otherwise reads as off).
 
 ## Categories and the events that send them
 
@@ -139,6 +154,11 @@ Push needs HTTPS (localhost is allowed for development).
 
 ## Setup and deployment
 
+0. **Frappe v16.52 or later** (`bench version`): portal categories are Notification Types, and
+   the `notification_skip_email_types` hook stops Frappe's own email for them; both arrived in
+   v16.52. Don't use newer-only Frappe APIs here: the per-user limit on `register_subscription`
+   and `send_test` is our own (`_per_user_limit`), because `rate_limit(user_based=True)` only
+   exists from v16.61 and broke every method of the API on older sites.
 1. `pywebpush` is in `pyproject.toml`: `bench setup requirements` (Frappe Cloud installs it on deploy).
 2. `bench --site <site> migrate`: creates the DocTypes, the Notification Log fields and indexes,
    the categories and, the first time, a VAPID key pair (Portal Notification Settings).

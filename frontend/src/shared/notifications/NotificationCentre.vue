@@ -34,21 +34,21 @@
 		</div>
 
 		<div class="flex flex-wrap gap-2">
-			<label class="flex min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-4 border border-outline-gray-2 bg-surface-white px-2.5 focus-within:ring-2 focus-within:ring-outline-gray-3">
+			<label class="flex min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-4 border border-outline-gray-2 bg-surface-base px-2.5 focus-within:ring-2 focus-within:ring-outline-gray-3">
 				<span class="lucide-search size-4 text-ink-gray-4" aria-hidden="true" />
 				<span class="sr-only">Search notifications</span>
 				<input v-model="search" type="search" placeholder="Search notifications" class="h-8 min-w-0 flex-1 border-0 bg-transparent p-0 text-sm focus:ring-0" autocomplete="off" />
 			</label>
 			<label class="min-w-0 flex-[0_1_14rem]">
 				<span class="sr-only">Category</span>
-				<select v-model="category" class="h-9 w-full rounded-4 border border-outline-gray-2 bg-surface-white text-sm">
+				<select v-model="category" class="h-9 w-full rounded-4 border border-outline-gray-2 bg-surface-base text-sm">
 					<option value="">All categories</option>
 					<option v-for="c in categories" :key="c.name" :value="c.name">{{ c.name }}</option>
 				</select>
 			</label>
 			<label class="min-w-0 flex-[0_1_10rem]">
 				<span class="sr-only">Date</span>
-				<select v-model="since" class="h-9 w-full rounded-4 border border-outline-gray-2 bg-surface-white text-sm">
+				<select v-model="since" class="h-9 w-full rounded-4 border border-outline-gray-2 bg-surface-base text-sm">
 					<option value="">Any time</option>
 					<option value="today">Today</option>
 					<option value="7">Last 7 days</option>
@@ -72,7 +72,7 @@
 		<template v-else>
 			<section v-for="g in groups" :key="g.label" class="flex flex-col gap-2">
 				<h2 class="text-2xs font-semibold uppercase tracking-wider text-ink-gray-5">{{ g.label }}</h2>
-				<ul class="overflow-hidden rounded-6 border border-outline-gray-2 bg-surface-white">
+				<ul class="overflow-hidden rounded-6 border border-outline-gray-2 bg-surface-base">
 					<NotificationRow v-for="item in g.items" :key="item.name" :item="item" @open="openItem" @toggle-read="toggleRead" @dismiss="dismiss" />
 				</ul>
 			</section>
