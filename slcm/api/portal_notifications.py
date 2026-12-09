@@ -11,12 +11,12 @@ Users don't choose categories: the institution decides what is sent (Portal Noti
 Category). A user can only turn push on or off per device and remove their devices.
 """
 
+import functools
 import json
 import re
 
 import frappe
 from frappe import _
-from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, cint, getdate, nowdate, strip_html
 
 from slcm.notifications.constants import PORTAL_KEYS, PORTAL_LABELS
@@ -36,6 +36,36 @@ FEED_FIELDS = [
 
 
 # ── Access ──────────────────────────────────────────────────────────────────
+
+
+def _per_user_limit(limit: int, seconds: int):
+	"""At most `limit` calls per signed-in user per `seconds` window, for each method.
+
+	Not frappe.rate_limiter.rate_limit(user_based=True): that argument only exists from Frappe
+	v16.61, and on older sites the decorator fails at import, which breaks every method here.
+	"""
+
+	def decorator(fn):
+		counter = f"{fn.__module__}.{fn.__qualname__}"
+
+		@functools.wraps(fn)
+		def wrapper(*args, **kwargs):
+			if frappe.request:
+				user = frappe.session.user
+				key = frappe.cache.make_key(f"slcm_rl:{counter}:{user}:{seconds}")
+				count = frappe.cache.incrby(key, 1)
+				if count == 1:
+					frappe.cache.expire(key, seconds)
+				if count > limit:
+					frappe.throw(
+						_("Too many requests. Please try again in a few minutes."),
+						frappe.RateLimitExceededError,
+					)
+			return fn(*args, **kwargs)
+
+		return wrapper
+
+	return decorator
 
 
 def _portal(portal: str) -> str:
@@ -273,7 +303,7 @@ def _device_from_ua(ua: str) -> tuple[str, str]:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=30, seconds=3600, user_based=True)
+@_per_user_limit(limit=30, seconds=3600)
 def register_subscription(portal: str, subscription: str, installed: int = 0) -> dict:
 	"""Save this browser's push subscription for the signed-in user.
 
@@ -377,7 +407,7 @@ def get_devices(portal: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=5, seconds=600, user_based=True)
+@_per_user_limit(limit=5, seconds=600)
 def send_test(portal: str, endpoint: str) -> str:
 	"""Send a test notification to this browser. Returns Sent / Retry / Failed / Expired."""
 	from slcm.notifications.webpush import send_test as push_test

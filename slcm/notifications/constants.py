@@ -14,6 +14,17 @@ PORTAL_KEYS = tuple(PORTAL_LABELS)
 
 PRIORITIES = ("Normal", "Important", "Urgent")
 
+# Each portal's settings Single: its "Email portal notifications" switch (email_portal_notifications)
+PORTAL_SETTINGS = {
+	"parent": "Parent Portal Settings",
+	"faculty": "Faculty Portal Settings",
+	"student": "Student Portal Settings",
+}
+
+# Categories whose source already sends its own email (fee reminder templates, the RFID alert):
+# the notification email would be a second copy, so these never email from here.
+EMAILED_ELSEWHERE = frozenset({"Fee Reminder", "Campus Entry and Exit"})
+
 # name (also the Notification Type name), portals, lucide icon, default priority, description
 CATEGORIES = [
 	("Student Absent", ("parent",), "user-x", "Important", "A ward was marked absent in a class."),

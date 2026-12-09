@@ -143,3 +143,4 @@ slcm.patches.v2_0.clat_mails_office_drafts_dec08
 slcm.patches.v2_0.clat_mails_office_drafts_dec09
 slcm.patches.v2_0.add_clat_sidebar_to_saved_docks
 slcm.patches.v2_0.app_fee_exclude_gateway_charge
+slcm.patches.v2_0.enable_portal_notification_emails
