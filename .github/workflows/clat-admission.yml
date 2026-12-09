@@ -27,6 +27,8 @@ env:
     slcm/patches/v2_0/clat_returned_for_correction.py
     slcm/patches/v2_0/clat_class_xii_and_accommodation.py
     slcm/admission/doctype/clat_admission_candidate/test_clat_patches.py
+    slcm/patches/v2_0/clat_mails_office_drafts_dec09.py
+    slcm/admission/doctype/clat_admission_candidate/test_clat_mail_drafts.py
 
 jobs:
   lint:
@@ -102,3 +104,7 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_patches
+      - name: CLAT mail templates (2027 drafts, form reminder)
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench --site test_site run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_mail_drafts

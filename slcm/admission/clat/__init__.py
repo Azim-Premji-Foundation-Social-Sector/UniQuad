@@ -30,6 +30,11 @@ MAIL_TYPES = {
 		"template": ("tpl_form_ug", "tpl_form_pg"),
 		"stamp": "form_mail_sent_on",
 	},
+	"form_reminder": {
+		"label": "Form Reminder",
+		"template": "tpl_form_reminder",
+		"stamp": "form_reminder_sent_on",
+	},
 	"interview": {
 		"label": "Interview Schedule",
 		"template": "tpl_interview",

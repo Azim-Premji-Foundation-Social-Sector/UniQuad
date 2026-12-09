@@ -14,7 +14,7 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 |---|---|---|---|
 | 0. Preparation | AAD / Finance | Create a **CLAT Admission Round**: D-dates, fee table, Teams slots, notification PDF. Check **CLAT Admission Settings** | — |
 | 1. Form released (D) | AAD | **Import Allotment List** (Consortium CSV / XLSX), then **Send Admission Forms** | Allotted → Form Sent |
-| 2. Form and upload (by D+1 14:00) | Candidate | Portal link from the mail: form, Karnataka schooling, documents, declarations, **Submit** | Form Submitted |
+| 2. Form and upload (by D+1 14:00) | Candidate | Portal link from the mail: form, Karnataka schooling, documents, declarations, **Submit**. The office can chase late candidates with **Send Form Reminder** (candidate form, list) or **Send Reminders** on the round's *Waiting for the form* step / the dashboard | Form Submitted |
 | 3. Online verification (D+1 to D+3) | AAD | **Assign Interview Slots** (rank order, slot capacity) sends the Teams mail. The verifier works through the checklist on the Verification tab, then **Record Verification** | Interview Scheduled |
 | Decision: documents in order? | Verifier | Yes → acceptance mail. No → correction mail; the portal reopens for corrections. Reject → cancellation mail | Provisionally Accepted / Returned for Correction / Rejected |
 | 4. Provisional acceptance (by D+8) | AAD | The acceptance mail goes out with the Record Verification step | Provisionally Accepted |
@@ -121,12 +121,48 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
 
 ## Mails
 
-Thirteen Email Templates are created on migrate. Their text comes from the office's drafts
-(Welcome BA LLB / LLM, Teams interview, provisional verification UG / LLM, payment gateway
-UG / LLM), plus returned for correction, fee reminder, fee received, cancellation, reporting day and
-Class XII reminder. Edit them under **Mail Templates**. Jinja context: `doc` (candidate),
-`round`, `settings`, `portal_link`, `programme_name`, `fee_details_url`, `fmt_date()`,
-`fmt_datetime()` ("1400 hours, January 08, 2026"), `fmt_money()`, and `days_left` for reminders.
+Sixteen Email Templates are created on migrate, one per stage. The office edits them any time under
+**CLAT Admission Settings → Mail Templates** (each field links an Email Template; open it, change the
+text, save). Saved edits are never overwritten by later releases: a patch only replaces a template
+that is still on the previous default, and lists the ones it skipped in the migrate log.
+
+Wording follows the Admissions Office's 2027 drafts (*Draft Email Templates for CLAT Admissions*,
+one tab per stage):
+
+| Draft tab | Template | Sent when |
+|---|---|---|
+| BA LLB Welcome email | CLAT - Admission Form (BA LLB) | Send Admission Form |
+| LLM Welcome Email | CLAT - Admission Form (LLM) | Send Admission Form |
+| Reminder to fill the details | CLAT - Form Reminder | Send Form Reminder / Send Reminders (Form Sent only) |
+| Docs submission acknowledgement | CLAT - Form Received | Candidate submits the form |
+| Document Returned for correction | CLAT - Returned for Correction | Return for Correction / Record Verification → No |
+| Receipt of Corrected Documents | CLAT - Corrections Received | Candidate submits corrections |
+| Online Interview | CLAT - Interview Schedule | Schedule Interview / Assign Interview Slots |
+| Provisional Verification of documents (BA LLB / LLM) | CLAT - Provisional Acceptance (BA LLB) / (LLM) | Record Verification → Yes |
+| University fees email (BA LLB / LLM) | CLAT - University Fee Payment (BA LLB) / (LLM) | Send Fee Payment Link |
+
+The fee reminder, fee received, cancellation, reporting day and Class XII reminder have no 2027
+draft and keep the earlier wording. Deliberate differences from the drafts:
+
+- Portal buttons and the login hint (Admit Card Number + password) are added wherever a draft
+  says "log in" / "admissions portal"; the payment "gateway: ____" is the Pay button.
+- Correction mail: the step says "Documents section" (the portal tab's name), not "Document
+  Verification section".
+- Corrections Received: a candidate already interviewed is told the outcome follows by email
+  instead of being promised an interview slot.
+- "Microsoft Teams" in the drafts is *Interview Meeting Platform* in Settings (set it to Microsoft
+  Teams).
+- The interview mail links "Admission Notification" only when the round's PDF is a public file.
+- "dated December 22, 2025" in the acceptance mail is the round's *Admission Notification date*.
+- LLM University fees mail: the draft's last condition says "[Class XII or equivalent
+  examination]" (copied from the BA LLB mail); the template says "[LLB or equivalent
+  examination]", as the LLM acceptance draft does. The draft's stray "]" after the deadline is left out.
+
+Jinja context: `doc` (candidate), `round`, `settings`, `portal_link`, `programme_name`,
+`fee_details_url`, `financial_aid_form_url`, `notification_url`, `fmt_date()`, `fmt_datetime()`
+("1400 hours, January 08, 2026"), `fmt_on()` ("1300 hours on January 15, 2027"), `fmt_time()`,
+`fmt_datetime_ampm()` ("1700 hours (5 pm), March 15, 2027"), `fmt_date_time_ampm()`
+("March 15, 2027, 1700 hours (5 pm)"), `fmt_money()`, and `days_left` for reminders.
 
 - *Send automatically* (Settings) sends each stage mail with its action. Every dialog also has
   a *Send mail* tick.
@@ -203,6 +239,9 @@ link-only portal before). The mails link to this login page; the link alone open
    fails the Select check. `test_clat_patches` runs both in `patches.txt` order on such a
    candidate; the *CLAT admission* workflow runs it on every pull request that touches
    `patches.txt` or the CLAT code.
+   `clat_mails_office_drafts_dec09` (2026-12-09) brings saved templates up to the 2027 drafts
+   (fingerprint check: office edits are kept and listed in the log), creates "CLAT - Form
+   Reminder" and links it in Settings. Safe to run again (`test_clat_mail_drafts`).
    Default mail subjects in `clat/defaults.py` must stay within 140 characters: a fresh site's
    Email Template subject column is 140 wide until the 500-length property setter reaches the
    table, and `apply_defaults()` fails there otherwise (`test_subjects_fit_a_fresh_site`).

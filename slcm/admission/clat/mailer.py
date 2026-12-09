@@ -4,7 +4,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import fmt_money, format_date, format_datetime, get_datetime, now_datetime
+from frappe.utils import fmt_money, format_date, format_datetime, get_datetime, get_url, now_datetime
 
 from slcm.admission.clat import MAIL_TYPES, ROUND, get_settings, portal_url
 
@@ -15,13 +15,39 @@ def _template_name(mail_type: str, programme_level: str) -> str | None:
 	return get_settings().get(field)
 
 
+def _clock(dt) -> str:
+	hour = dt.hour % 12 or 12
+	return (
+		f"{dt:%H%M} hours ({hour}{dt.strftime(':%M') if dt.minute else ''} {'am' if dt.hour < 12 else 'pm'})"
+	)
+
+
 def _fmt_datetime_ampm(d) -> str:
+	"""1700 hours (5 pm), March 15, 2027"""
 	if not d:
 		return ""
 	dt = get_datetime(d)
-	hour = dt.hour % 12 or 12
-	clock = f"{hour}{dt.strftime(':%M') if dt.minute else ''} {'am' if dt.hour < 12 else 'pm'}"
-	return f"{dt:%H%M} hours ({clock}), {format_date(dt, 'MMMM dd, yyyy')}"
+	return f"{_clock(dt)}, {format_date(dt, 'MMMM dd, yyyy')}"
+
+
+def _fmt_date_time_ampm(d) -> str:
+	"""March 15, 2027, 1700 hours (5 pm)"""
+	if not d:
+		return ""
+	dt = get_datetime(d)
+	return f"{format_date(dt, 'MMMM dd, yyyy')}, {_clock(dt)}"
+
+
+def _public_notification_url(file_url: str | None) -> str:
+	"""Absolute link to the round's Admission Notification, only when the file is public: a private
+	file needs a desk login, so a candidate could not open the link."""
+	if not file_url or file_url.startswith("/private/"):
+		return ""
+	if not file_url.startswith(("http://", "https://")) and frappe.db.get_value(
+		"File", {"file_url": file_url}, "is_private"
+	):
+		return ""
+	return get_url(file_url)
 
 
 def build_context(candidate, extra: dict | None = None) -> dict:
@@ -40,6 +66,7 @@ def build_context(candidate, extra: dict | None = None) -> dict:
 		"fee_details_url": settings.fee_details_url_pg
 		if candidate.programme_level == "PG"
 		else settings.fee_details_url_ug,
+		"notification_url": _public_notification_url(round_doc.notification),
 		# the office's style: "January 08, 2026" and "1400 hours, January 08, 2026"
 		"fmt_date": lambda d: format_date(d, "MMMM dd, yyyy") if d else "",
 		"fmt_datetime": lambda d: format_datetime(d, "HHmm 'hours,' MMMM dd, yyyy") if d else "",
@@ -48,6 +75,7 @@ def build_context(candidate, extra: dict | None = None) -> dict:
 		"fmt_on": lambda d: format_datetime(d, "HHmm 'hours on' MMMM dd, yyyy") if d else "",
 		"fmt_time": lambda d: format_datetime(d, "HHmm 'hours'") if d else "",
 		"fmt_datetime_ampm": _fmt_datetime_ampm,
+		"fmt_date_time_ampm": _fmt_date_time_ampm,
 	}
 	ctx.update(extra or {})
 	return ctx
