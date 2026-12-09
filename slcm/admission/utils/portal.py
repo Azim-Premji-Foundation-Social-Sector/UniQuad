@@ -565,7 +565,6 @@ NLSAT_PORTAL_FIELDS = (
 	"enable_documents_sidebar_menu",
 	"document_upload_note",
 	"enable_sample_question_paper_sidebar_menu",
-	"sample_question_paper",
 	"enable_announcements_sidebar_menu",
 )
 INTL_FIELD_PREFIX = "intl_"
@@ -603,12 +602,12 @@ def portal_fieldname(fieldname, portal_type=None):
 
 def get_portal_sidebar_pages(portal_type=None):
 	"""Sidebar pages (Documents, Sample Question Papers, Announcements) of the NLSAT portal:
-	whether each is switched on, and the text-editor content of the first two."""
+	whether each is switched on, and the Documents text-editor content. Sample question
+	papers live on each Programme (see sample_question_papers.py)."""
 	pages = frappe._dict(
 		documents=0,
 		document_content="",
 		sample_questions=0,
-		sample_question_content="",
 		announcements=0,
 	)
 	try:
@@ -622,7 +621,6 @@ def get_portal_sidebar_pages(portal_type=None):
 	pages.documents = cint(pv("enable_documents_sidebar_menu"))
 	pages.document_content = pv("document_upload_note") or ""
 	pages.sample_questions = cint(pv("enable_sample_question_paper_sidebar_menu"))
-	pages.sample_question_content = pv("sample_question_paper") or ""
 	pages.announcements = cint(pv("enable_announcements_sidebar_menu"))
 	return pages
 
