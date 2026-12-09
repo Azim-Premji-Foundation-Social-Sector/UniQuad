@@ -219,6 +219,15 @@ link-only portal before). The mails link to this login page; the link alone open
 - All portal methods are Guest, resolve the candidate only from the session, and are rate-limited
   per IP. Only the candidate's own form fields can change. Allotment data and the University's
   decisions, such as financial aid approval, cannot.
+- **CLAT data is locked on the form** (2026-12-09). Gender, date of birth, mobile and alternate
+  mobile that came from the Consortium list are shown greyed out ("From your CLAT record") and
+  `save_form` ignores them. The hidden candidate field **Consortium Fields** records which ones
+  the list gave: set when the candidate is created (import or by hand) and when a re-import fills
+  a field. A field the list left empty stays the candidate's to fill. The office corrects CLAT
+  data on the desk form; a field the office empties becomes editable on the portal again.
+  The patch `clat_lock_consortium_fields` fills Consortium Fields for candidates imported before
+  this (a filled field counts as the Consortium's unless the Version log shows the candidate,
+  as Guest, filled it from empty).
 - Uploads are limited by type and size and checked by content (PDF / JPEG / PNG signatures,
   plus Frappe's own PDF check), and stored as private files.
 - The page sets `<meta name="referrer" content="no-referrer">` (a reset link carries a one-time
