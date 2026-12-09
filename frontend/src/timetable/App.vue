@@ -50,12 +50,20 @@
 
 		<!-- Results -->
 		<section v-else class="flex flex-col gap-3" aria-label="Sessions">
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-p-sm text-ink-gray-6">
-				<span><b class="text-ink-gray-9">{{ sessionList.length }}</b> {{ sessionList.length === 1 ? "session" : "sessions" }}</span>
-				<span v-if="cancelledCount">{{ cancelledCount }} cancelled</span>
-				<span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-surface-amber-3" aria-hidden="true" />Cancelled</span>
-				<span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-surface-pink-3" aria-hidden="true" />Holiday or event</span>
-				<span class="ml-auto hidden sm:inline">Click a session for details · right-click for actions</span>
+			<!-- Summary on the left, legend and hint on the right -->
+			<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-1 text-p-sm text-ink-gray-6">
+				<div class="flex items-center gap-3">
+					<span><b class="text-ink-gray-9">{{ sessionList.length }}</b> {{ sessionList.length === 1 ? "session" : "sessions" }}</span>
+					<template v-if="cancelledCount">
+						<span class="h-3 w-px bg-outline-gray-2" aria-hidden="true" />
+						<span>{{ cancelledCount }} cancelled</span>
+					</template>
+				</div>
+				<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+					<span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-surface-amber-3" aria-hidden="true" />Cancelled</span>
+					<span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-surface-pink-3" aria-hidden="true" />Holiday or event</span>
+					<span class="text-ink-gray-5 max-lg:hidden">Click a session for details · right-click for actions</span>
+				</div>
 			</div>
 			<div v-if="stale" class="flex items-center gap-2 rounded-md bg-surface-gray-2 px-3 py-2 text-p-sm text-ink-gray-7" role="status">
 				<span class="lucide-info size-4 shrink-0" aria-hidden="true" />
@@ -64,7 +72,8 @@
 			<div v-if="!sessionList.length && !searching" class="rounded-md bg-surface-gray-2 px-3 py-2 text-p-sm text-ink-gray-7" role="status">
 				No sessions match these filters in {{ termLabel(applied.academic_term) }}.
 			</div>
-			<div class="h-[calc(100vh-150px)] min-h-[560px] overflow-hidden rounded-lg border border-outline-gray-2 bg-surface-white">
+			<!-- The Calendar draws its toolbar with no padding of its own -->
+			<div class="h-[calc(100vh-150px)] min-h-[560px] overflow-hidden rounded-lg border border-outline-gray-2 bg-surface-white px-4 pb-2 pt-4 sm:px-5 sm:pt-5">
 				<SessionCalendar ref="calendar" :events="events" :sessions="sessionMap" :can="boot.can" @action="onAction" />
 			</div>
 		</section>
