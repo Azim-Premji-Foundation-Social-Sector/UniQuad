@@ -341,7 +341,7 @@ TEMPLATES = {
 	),
 	"tpl_interview": (
 		"CLAT - Interview Schedule",
-		"CLAT {{ round.clat_year }}: Online Document Verification Interview{% if doc.interview_date %} - {{ fmt_date(doc.interview_date) }}{% endif %}",
+		"CLAT {{ round.clat_year }}: Online Document Verification Interview{{ ' - ' ~ fmt_date(doc.interview_date) if doc.interview_date }}",
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
 <p>This is with reference to your provisional selection to {{ settings.university_name }} ({{ settings.university_short_name }}) against the {{ round.allotment_list }} Allotment List of CLAT {{ round.clat_year }} published by CLAT Consortium of NLUs.</p>
@@ -447,7 +447,7 @@ Time Slot: <b>{{ doc.interview_time or '-' }}</b></p>
 	),
 	"tpl_reporting": (
 		"CLAT - Reporting Day",
-		"CLAT {{ round.clat_year }}: Reporting for admission registration{% if round.reporting_date %} on {{ fmt_date(round.reporting_date) }}{% endif %}",
+		"CLAT {{ round.clat_year }}: Reporting for admission registration{{ ' on ' ~ fmt_date(round.reporting_date) if round.reporting_date }}",
 		"""
 <p>Dear {{ doc.candidate_name | e }},</p>
 <p>Welcome to {{ settings.university_short_name }}! You are required to report at <b>{{ round.reporting_venue or settings.university_name }}</b>{% if round.reporting_date %} on <b>{{ fmt_date(round.reporting_date) }}</b>{% endif %} with at least one parent for the verification of original documents and completion of admission-related processes. Your admission becomes final only after this verification.</p>
