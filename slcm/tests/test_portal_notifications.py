@@ -331,7 +331,19 @@ class TestPortalNotifications(IntegrationTestCase):
 		self.assertEqual(len(self.logs(PARENT)), 3)
 		frappe.db.set_single_value(PORTAL_SETTINGS["parent"], "email_portal_notifications", 1)
 
-		# Really queued (not mocked)
+		# Really queued (not mocked): needs an outgoing Email Account, which a fresh CI site lacks
+		if not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
+			frappe.get_doc(
+				{
+					"doctype": "Email Account",
+					"email_account_name": "NT Outgoing",
+					"email_id": "nt-outgoing@example.com",
+					"enable_outgoing": 1,
+					"default_outgoing": 1,
+					"smtp_server": "smtp.example.com",
+					"no_smtp_authentication": 1,
+				}
+			).insert(ignore_permissions=True)
 		notify("parent", "Payment Confirmation", [PARENT], "Paid", path="fees", event_key="t-mail-4")
 		name = frappe.db.get_value("Notification Log", {"for_user": PARENT, "slcm_event_key": "t-mail-4"})
 		self.assertTrue(
