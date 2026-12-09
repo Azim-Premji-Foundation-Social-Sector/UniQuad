@@ -97,8 +97,10 @@ def faculty_users(faculty: list[str] | None = None, departments: list[str] | Non
 
 
 def class_faculty_users(class_name: str) -> list[str]:
-	faculty = frappe.db.get_value("Classes", class_name, "faculty")
-	return faculty_users([faculty]) if faculty else []
+	from slcm.slcm.doctype.classes.class_faculty import class_faculty
+
+	faculty = class_faculty(class_name)
+	return faculty_users(faculty) if faculty else []
 
 
 # ── Filter ──────────────────────────────────────────────────────────────────

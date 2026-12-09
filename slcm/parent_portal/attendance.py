@@ -11,6 +11,7 @@ import frappe
 from frappe.utils import flt, getdate
 
 from slcm.parent_portal.common import attendance_band, attendance_stats, fmt_time
+from slcm.slcm.doctype.classes.class_faculty import with_class_faculty
 from slcm.slcm.utils.parent_portal import get_parent_context
 
 
@@ -53,11 +54,13 @@ def get_context(context, ward=None):
 	if class_names:
 		classes = {
 			c.name: c
-			for c in frappe.get_all(
-				"Classes",
-				filters={"name": ["in", class_names]},
-				fields=["name", "course_name", "faculty", "faculty_name", "academic_term"],
-				ignore_permissions=True,
+			for c in with_class_faculty(
+				frappe.get_all(
+					"Classes",
+					filters={"name": ["in", class_names]},
+					fields=["name", "course_name", "faculty_name", "academic_term"],
+					ignore_permissions=True,
+				)
 			)
 		}
 

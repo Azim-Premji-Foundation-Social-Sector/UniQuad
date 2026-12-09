@@ -93,6 +93,16 @@ def faculty_by_class(class_names: list[str]) -> dict[str, list[str]]:
 	return result
 
 
+def with_class_faculty(rows: list) -> list:
+	"""Set row.faculty to each class's first faculty ID (rows of Classes, keyed by name),
+	for callers that read one faculty per class. Classes.faculty is a child table, so it
+	cannot be selected as a column."""
+	by_class = faculty_by_class([r.name for r in rows])
+	for r in rows:
+		r.faculty = (by_class.get(r.name) or [None])[0]
+	return rows
+
+
 def faculty_display_names(faculty_ids: list[str]) -> str:
 	"""'First Last, First Last' for the given faculty, in that order."""
 	if not faculty_ids:

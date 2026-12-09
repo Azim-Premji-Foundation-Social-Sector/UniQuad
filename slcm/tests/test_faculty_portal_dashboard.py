@@ -27,6 +27,7 @@ from frappe.utils import add_days, today
 
 from slcm.api import faculty_portal as api
 from slcm.slcm.doctype.time_table import google_calendar_sync as gcal
+from slcm.tests.class_faculty_utils import clear_faculty_classes, set_class_faculty
 
 USER = "fp-dash-test@example.com"
 # Sessions made by a test, removed in tearDown (IntegrationTestCase rolls back per class only)
@@ -70,8 +71,8 @@ class TestFacultyPortalDashboard(IntegrationTestCase):
 		# Only this class is the test faculty member's
 		frappe.db.set_value("Faculty", {"user_id": USER}, "user_id", None)
 		frappe.db.set_value("Faculty", self.faculty, "user_id", USER)
-		frappe.db.sql("UPDATE `tabClasses` SET faculty = NULL WHERE faculty = %s", self.faculty)
-		frappe.db.set_value("Classes", self.mine, "faculty", self.faculty)
+		clear_faculty_classes(self.faculty)
+		set_class_faculty(self.mine, self.faculty)
 		self.other = classes[1] if len(classes) > 1 else None
 		frappe.set_user(USER)
 

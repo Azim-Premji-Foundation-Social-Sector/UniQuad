@@ -212,7 +212,7 @@ def get_session_students(session_name: str) -> dict:
         for m in frappe.get_all(
             "Student Master",
             filters={"name": ["in", [r.student for r in roster] or [""]]},
-            fields=["name", "first_name", "last_name", "registration_id", "passport_size_photo"],
+            fields=["name", "first_name", "registration_id", "passport_size_photo"],
             ignore_permissions=True,  # students of this (owned) session only
         )
     }
@@ -234,7 +234,7 @@ def get_session_students(session_name: str) -> dict:
     students = []
     for row in roster:
         m = masters.get(row.student) or frappe._dict()
-        full_name = " ".join(n for n in (m.get("first_name"), m.get("last_name")) if n)
+        full_name = m.get("first_name") or ""
         att = att_by_student.get(row.student)
         stu_cls = sc_map.get(row.student) or session.get("class_name")
         students.append({
@@ -517,8 +517,7 @@ def save_condonation_recommendation(doc_name: str, recommendation: str, remarks:
         frappe.throw(_("Remarks can be at most 1000 characters."))
 
     doc = frappe.get_doc("Student Attendance Condonation", doc_name)
-    owner = frappe.db.get_value("Classes", doc.class_name, "faculty") if doc.class_name else None
-    if owner is None or str(owner) != str(faculty_name):
+    if not is_class_faculty(doc.class_name, str(faculty_name or "")):
         frappe.throw(_("You can only recommend requests of your own classes."), frappe.PermissionError)
     if doc.docstatus == 2 or doc.final_status != "Pending":
         frappe.throw(_("This request has already been decided."))
@@ -913,7 +912,7 @@ def drilldown_students() -> dict:
 
     raw = frappe.db.sql(
         """
-        SELECT se.student, sm.first_name, sm.last_name, sm.registration_id, sm.gender,
+        SELECT se.student, sm.first_name, sm.registration_id, sm.gender,
                sm.passport_size_photo,
                COALESCE(NULLIF(ces.section, ''), sm.section) AS student_section,
                pm.program_name, ces.parent AS class_name
@@ -922,7 +921,7 @@ def drilldown_students() -> dict:
         LEFT JOIN `tabStudent Master` sm ON sm.name = se.student
         LEFT JOIN `tabProgramme` pm ON pm.name = se.program
         WHERE ces.parenttype = 'Classes' AND ces.parent IN %(classes)s AND ces.status = 'Enrolled'
-        ORDER BY sm.first_name, sm.last_name
+        ORDER BY sm.first_name
         """,
         {"classes": tuple(labels)},
         as_dict=True,
@@ -934,7 +933,7 @@ def drilldown_students() -> dict:
         if not row:
             row = by_student[r.student] = {
                 "student_id": r.registration_id or r.student,
-                "student_name": " ".join(n for n in (r.first_name, r.last_name) if n) or r.student,
+                "student_name": r.first_name or r.student,
                 "student_image": r.passport_size_photo or "",
                 "gender": r.gender or "—",
                 "program": r.program_name or "—",

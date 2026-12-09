@@ -16,6 +16,7 @@ Fixes against the old page:
 import frappe
 from frappe.utils import add_days, flt, formatdate, getdate, today
 
+from slcm.slcm.doctype.classes.class_faculty import with_class_faculty
 from slcm.slcm.doctype.student_enrollment.student_enrollment import get_current_log
 from slcm.student_portal.boot import _ordinal_year
 
@@ -97,11 +98,13 @@ def _classes_info(names) -> dict:
 	names = [n for n in set(names) if n]
 	if not names:
 		return {}
-	rows = frappe.get_all(
-		"Classes",
-		filters={"name": ["in", names]},
-		fields=["name", "course_name", "faculty", "faculty_name", "credit", "academic_term"],
-		ignore_permissions=True,
+	rows = with_class_faculty(
+		frappe.get_all(
+			"Classes",
+			filters={"name": ["in", names]},
+			fields=["name", "course_name", "faculty_name", "credit", "academic_term"],
+			ignore_permissions=True,
+		)
 	)
 	return {r.name: r for r in rows}
 
