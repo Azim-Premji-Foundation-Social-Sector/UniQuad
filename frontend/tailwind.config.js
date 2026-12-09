@@ -11,6 +11,8 @@ export default {
 		`${frappeUI}/charts/**/*.{vue,js,ts}`,
 		`${frappeUI}/composables/**/*.{vue,js,ts}`,
 		`${frappeUI}/utils/**/*.{vue,js,ts}`,
+		// Calendar (Time Table page) ships from frappe-ui/experimental
+		"./node_modules/frappe-ui/experimental/Calendar/**/*.{vue,js,ts}",
 	],
 	// The app is mounted inside desk. Utilities only apply under `.slcm-fui`
 	// (the page root and the overlay portal), and win over desk's own rules.

@@ -195,8 +195,16 @@ slcm.class_time_table.open_edit_from_form = (frm) => {
 	const { name, class_name, combined_classes } = frm.doc;
 	const target_class = class_name || (combined_classes && combined_classes[0] && combined_classes[0].class_name);
 	if (!target_class) return;
-	ctt_load_info(target_class).then((info) => {
-		slcm.class_time_table.open_edit(frm, info, name, () => ctt_after_form_change(frm, name, target_class));
+	slcm.class_time_table.edit_session(name, target_class, () => ctt_after_form_change(frm, name, target_class), frm);
+};
+
+/** The Edit dialog for one session, opened from anywhere (Time Table form, the
+ * Time Table page). class_name: the session's class, or the first of a
+ * combined session's classes. frm is optional: edit mode does not use it. */
+slcm.class_time_table.edit_session = (time_table, class_name, on_saved, frm = null) => {
+	ctt_inject_css();
+	ctt_load_info(class_name).then((info) => {
+		slcm.class_time_table.open_edit(frm, info, time_table, on_saved);
 	});
 };
 
@@ -905,32 +913,8 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		});
 	}
 
-	/** What Delete will do: each session and whether it goes or stays. */
 	delete_confirm_html(check, future) {
-		const rows = check.rows.map((r) => `<tr>
-			<td class="ctt-nowrap">${ctt_esc(r.date_fmt)}</td>
-			<td class="ctt-nowrap">${ctt_esc(r.time)}</td>
-			<td>${ctt_esc(r.venue)}</td>
-			<td><span class="ctt-badge ${r.status === "kept" ? "" : "bad"}">${r.status === "kept" ? __("Kept") : __("Delete")}</span></td>
-			<td>${ctt_esc(r.note)}</td>
-		</tr>`).join("");
-		const head = future
-			? __("<b>{0}</b> session(s) from this one will be deleted, with their attendance sessions and calendar events.", [check.delete])
-				+ (check.keep ? " " + __("{0} session(s) with attendance taken are kept.", [check.keep]) : "")
-			: __("This session will be deleted, with its attendance session and calendar event.");
-		const left = check.remaining
-			? __("{0} session(s) of the series remain.", [check.remaining])
-			: __("No session of this series remains.");
-		const warn = check.warnings.length
-			? `<div class="ctt-banner warn">${check.warnings.map(ctt_esc).join("<br>")}</div>` : "";
-		return `<div class="ctt-dialog">
-			<div class="ctt-banner bad">${head} ${left}</div>${warn}
-			<div class="ctt-table-wrap" style="max-height:300px"><table class="ctt-table">
-				<thead><tr><th>${__("Date")}</th><th>${__("Time")}</th><th>${__("Venue")}</th><th>${__("Action")}</th><th>${__("Note")}</th></tr></thead>
-				<tbody>${rows}</tbody>
-			</table></div>
-			<div class="ctt-muted" style="margin-top:8px">${__("This cannot be undone. Delete these sessions?")}</div>
-		</div>`;
+		return ctt_delete_confirm_html(check, future);
 	}
 
 	/** The Class Participation weeks outside the new schedule, in a table, with
@@ -1384,6 +1368,169 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 	}
 };
 
+/** What Delete will do: each session and whether it goes or stays. */
+function ctt_delete_confirm_html(check, future) {
+	const rows = check.rows.map((r) => `<tr>
+		<td class="ctt-nowrap">${ctt_esc(r.date_fmt)}</td>
+		<td class="ctt-nowrap">${ctt_esc(r.time)}</td>
+		<td>${ctt_esc(r.venue)}</td>
+		<td><span class="ctt-badge ${r.status === "kept" ? "" : "bad"}">${r.status === "kept" ? __("Kept") : __("Delete")}</span></td>
+		<td>${ctt_esc(r.note)}</td>
+	</tr>`).join("");
+	const head = future
+		? __("<b>{0}</b> session(s) from this one will be deleted, with their attendance sessions and calendar events.", [check.delete])
+			+ (check.keep ? " " + __("{0} session(s) with attendance taken are kept.", [check.keep]) : "")
+		: __("This session will be deleted, with its attendance session and calendar event.");
+	const left = check.remaining
+		? __("{0} session(s) of the series remain.", [check.remaining])
+		: __("No session of this series remains.");
+	const warn = check.warnings.length
+		? `<div class="ctt-banner warn">${check.warnings.map(ctt_esc).join("<br>")}</div>` : "";
+	return `<div class="ctt-dialog">
+		<div class="ctt-banner bad">${head} ${left}</div>${warn}
+		<div class="ctt-table-wrap" style="max-height:300px"><table class="ctt-table">
+			<thead><tr><th>${__("Date")}</th><th>${__("Time")}</th><th>${__("Venue")}</th><th>${__("Action")}</th><th>${__("Note")}</th></tr></thead>
+			<tbody>${rows}</tbody>
+		</table></div>
+		<div class="ctt-muted" style="margin-top:8px">${__("This cannot be undone. Delete these sessions?")}</div>
+	</div>`;
+}
+
+/* ======================= One session: delete, swap ======================= */
+
+/** Delete this one session, after the same dry run and confirmation as the Edit
+ * dialog's Delete. on_done runs once it is gone. */
+slcm.class_time_table.delete_session = (time_table, on_done) => {
+	ctt_inject_css();
+	const args = { time_table, scope: "this" };
+	frappe.call({ method: CTT_METHOD + "check_class_time_table_delete", args, freeze: true,
+		freeze_message: __("Checking the session...") }).then(({ message: check }) => {
+		if (!check) return;
+		if (check.errors.length) {
+			frappe.msgprint({ title: __("Cannot Delete"), message: check.errors.join("<br>"), indicator: "orange" });
+			return;
+		}
+		frappe.confirm(ctt_delete_confirm_html(check, false), () => {
+			frappe.call({ method: CTT_METHOD + "delete_class_time_table", args, freeze: true,
+				freeze_message: __("Deleting the session...") }).then(({ message: m }) => {
+				if (!m) return;
+				frappe.show_alert({ message: __("{0} session(s) deleted.", [m.delete]), indicator: "green" }, 6);
+				on_done && on_done();
+			});
+		});
+	});
+};
+
+/** Swap this session's date, time and venue with another course's session of
+ * the same students (same day or later). info: name, title, date_fmt,
+ * from_time, to_time, venue. host: a dialog to show the loading card in
+ * (else the screen is frozen). on_done runs once swapped. */
+slcm.class_time_table.swap_session = (info, on_done, host = null) => {
+	ctt_inject_css();
+	const load = () => frappe.call({ method: CTT_METHOD + "get_swap_candidates", args: { time_table: info.name }, freeze: !host });
+	const loaded = host
+		? slcm.dialog.run_busy(host, __("Finding sessions to swap with..."), load, { note: false })
+		: load().then((r) => r.message);
+	// null: the request failed (an empty list still opens the picker)
+	loaded.then((rows) => rows && ctt_swap_picker(info, rows, on_done));
+};
+
+function ctt_swap_picker(info, rows, on_done) {
+	let picked = null;
+	let search = "";
+	const d = new frappe.ui.Dialog({
+		title: __("Swap Session"),
+		size: "extra-large",
+		fields: [{ fieldtype: "HTML", fieldname: "body" }],
+		primary_action_label: __("Next"),
+		primary_action: () => {
+			if (!picked) {
+				frappe.msgprint(__("Select the session to swap with."));
+				return;
+			}
+			ctt_confirm_swap(info, picked, d, on_done);
+		},
+	});
+	d.$wrapper.addClass("ctt-dialog");
+	const $b = d.fields_dict.body.$wrapper;
+	$b.html(`
+		<div class="ctt-banner ok">${__("This session")}: <b>${ctt_esc(info.title)}</b> · ${ctt_esc(info.date_fmt)},
+			${ctt_time(info.from_time)} – ${ctt_time(info.to_time)}${info.venue ? `, ${ctt_esc(info.venue)}` : ""}</div>
+		<div class="ctt-muted" style="margin-bottom:8px">${__("Pick another course's session for the same students, on the same day or later. The two sessions exchange their date, time and venue; each keeps its own faculty.")}</div>
+		<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">
+			<input type="text" class="form-control ctt-swap-search" style="max-width:280px" placeholder="${__("Search course, faculty, venue or date")}">
+			<span class="ctt-muted ctt-swap-count"></span>
+		</div>
+		<div class="ctt-table-wrap" style="max-height:50vh"><table class="ctt-table">
+			<thead><tr><th></th><th>${__("Date")}</th><th>${__("Time")}</th><th>${__("Course")}</th><th>${__("Faculty")}</th><th>${__("Venue")}</th></tr></thead>
+			<tbody class="ctt-swap-body"></tbody>
+		</table></div>`);
+	const render = () => {
+		const q = search.trim().toLowerCase();
+		const list = rows.filter((r) => !q || [r.title, r.faculty, r.venue, r.date_fmt, r.class_name]
+			.some((x) => (x || "").toLowerCase().includes(q)));
+		$b.find(".ctt-swap-count").text(__("{0} of {1} session(s)", [list.length, rows.length]));
+		$b.find(".ctt-swap-body").html(list.length ? list.map((r) => `<tr class="ctt-swap-row" data-name="${ctt_esc(r.name)}" style="cursor:pointer">
+			<td><input type="radio" name="ctt-swap-pick" ${picked && picked.name === r.name ? "checked" : ""}></td>
+			<td class="ctt-nowrap">${ctt_esc(r.date_fmt)}</td>
+			<td class="ctt-nowrap">${ctt_time(r.from_time)} – ${ctt_time(r.to_time)}</td>
+			<td>${ctt_esc(r.title)}<div class="ctt-muted">${ctt_esc(r.class_name)}</div></td>
+			<td>${ctt_esc(r.faculty)}</td>
+			<td>${ctt_esc(r.venue)}</td>
+		</tr>`).join("") : `<tr><td colspan="6" class="ctt-empty">${rows.length
+			? __("No session matches the search.")
+			: __("No other course of these students has an upcoming session to swap with.")}</td></tr>`);
+	};
+	$b.on("input", ".ctt-swap-search", (e) => {
+		search = e.target.value;
+		render();
+	});
+	$b.on("click", ".ctt-swap-row", (e) => {
+		picked = rows.find((r) => r.name === $(e.currentTarget).attr("data-name"));
+		render();
+	});
+	render();
+	d.show();
+}
+
+function ctt_confirm_swap(info, picked, picker, on_done) {
+	slcm.dialog.run_busy(picker, __("Checking venue, faculty and holidays..."), () => frappe.call({
+		method: CTT_METHOD + "check_swap",
+		args: { time_table: info.name, other: picked.name },
+	}), { note: false }).then((m) => {
+		if (!m) return;
+		if (m.errors.length) {
+			frappe.msgprint({ title: __("Cannot Swap"), message: m.errors.map(ctt_esc).join("<br>"), indicator: "red" });
+			return;
+		}
+		const rows = m.moves.map((mv) => `<tr>
+			<td><b>${ctt_esc(mv.title)}</b><div class="ctt-muted">${ctt_esc(mv.class_name)}</div></td>
+			<td>${ctt_esc(mv.before)}</td>
+			<td><b>${ctt_esc(mv.after)}</b></td>
+		</tr>`).join("");
+		const warn = m.warnings.length
+			? `<div class="ctt-banner warn">${m.warnings.map(ctt_esc).join("<br>")}<br>${__("The session is still swapped; kindly confirm the faculty's availability.")}</div>` : "";
+		frappe.confirm(`<div class="ctt-dialog">
+			${warn}
+			<div class="ctt-table-wrap"><table class="ctt-table">
+				<thead><tr><th>${__("Session")}</th><th>${__("Now")}</th><th>${__("After Swap")}</th></tr></thead>
+				<tbody>${rows}</tbody>
+			</table></div>
+			<div class="ctt-muted" style="margin-top:8px">${__("Swap these two sessions? Their attendance sessions move with them, and the change is logged on both classes.")}</div>
+		</div>`, () => {
+			slcm.dialog.run_busy(picker, __("Swapping the sessions..."), () => frappe.call({
+				method: CTT_METHOD + "swap_class_sessions",
+				args: { time_table: info.name, other: picked.name },
+			})).then((done) => {
+				if (!done) return;
+				picker.hide();
+				frappe.show_alert({ message: __("Sessions swapped."), indicator: "green" }, 6);
+				on_done && on_done();
+			});
+		});
+	});
+}
+
 /* ======================= View Time Table (calendar) ======================= */
 
 slcm.class_time_table.CalendarView = class CalendarView {
@@ -1573,106 +1720,7 @@ slcm.class_time_table.CalendarView = class CalendarView {
 	/** Swap this session's date, time and venue with another course's session
 	 * of the same students (same day or later). */
 	swap_session(info) {
-		slcm.dialog.run_busy(this.d, __("Finding sessions to swap with..."),
-			() => frappe.call({ method: CTT_METHOD + "get_swap_candidates", args: { time_table: info.name } }),
-			{ note: false },
-		).then((rows) => {
-			// null: the request failed (an empty list still opens the picker)
-			if (!rows) return;
-			let picked = null;
-			let search = "";
-			const d = new frappe.ui.Dialog({
-				title: __("Swap Session"),
-				size: "extra-large",
-				fields: [{ fieldtype: "HTML", fieldname: "body" }],
-				primary_action_label: __("Next"),
-				primary_action: () => {
-					if (!picked) {
-						frappe.msgprint(__("Select the session to swap with."));
-						return;
-					}
-					this.confirm_swap(info, picked, d);
-				},
-			});
-			d.$wrapper.addClass("ctt-dialog");
-			const $b = d.fields_dict.body.$wrapper;
-			$b.html(`
-				<div class="ctt-banner ok">${__("This session")}: <b>${ctt_esc(info.title)}</b> · ${ctt_esc(info.date_fmt)},
-					${ctt_time(info.from_time)} – ${ctt_time(info.to_time)}${info.venue ? `, ${ctt_esc(info.venue)}` : ""}</div>
-				<div class="ctt-muted" style="margin-bottom:8px">${__("Pick another course's session for the same students, on the same day or later. The two sessions exchange their date, time and venue; each keeps its own faculty.")}</div>
-				<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">
-					<input type="text" class="form-control ctt-swap-search" style="max-width:280px" placeholder="${__("Search course, faculty, venue or date")}">
-					<span class="ctt-muted ctt-swap-count"></span>
-				</div>
-				<div class="ctt-table-wrap" style="max-height:50vh"><table class="ctt-table">
-					<thead><tr><th></th><th>${__("Date")}</th><th>${__("Time")}</th><th>${__("Course")}</th><th>${__("Faculty")}</th><th>${__("Venue")}</th></tr></thead>
-					<tbody class="ctt-swap-body"></tbody>
-				</table></div>`);
-			const render = () => {
-				const q = search.trim().toLowerCase();
-				const list = rows.filter((r) => !q || [r.title, r.faculty, r.venue, r.date_fmt, r.class_name]
-					.some((x) => (x || "").toLowerCase().includes(q)));
-				$b.find(".ctt-swap-count").text(__("{0} of {1} session(s)", [list.length, rows.length]));
-				$b.find(".ctt-swap-body").html(list.length ? list.map((r) => `<tr class="ctt-swap-row" data-name="${ctt_esc(r.name)}" style="cursor:pointer">
-					<td><input type="radio" name="ctt-swap-pick" ${picked && picked.name === r.name ? "checked" : ""}></td>
-					<td class="ctt-nowrap">${ctt_esc(r.date_fmt)}</td>
-					<td class="ctt-nowrap">${ctt_time(r.from_time)} – ${ctt_time(r.to_time)}</td>
-					<td>${ctt_esc(r.title)}<div class="ctt-muted">${ctt_esc(r.class_name)}</div></td>
-					<td>${ctt_esc(r.faculty)}</td>
-					<td>${ctt_esc(r.venue)}</td>
-				</tr>`).join("") : `<tr><td colspan="6" class="ctt-empty">${rows.length
-					? __("No session matches the search.")
-					: __("No other course of these students has an upcoming session to swap with.")}</td></tr>`);
-			};
-			$b.on("input", ".ctt-swap-search", (e) => {
-				search = e.target.value;
-				render();
-			});
-			$b.on("click", ".ctt-swap-row", (e) => {
-				picked = rows.find((r) => r.name === $(e.currentTarget).attr("data-name"));
-				render();
-			});
-			render();
-			d.show();
-		});
-	}
-
-	confirm_swap(info, picked, picker) {
-		slcm.dialog.run_busy(picker, __("Checking venue, faculty and holidays..."), () => frappe.call({
-			method: CTT_METHOD + "check_swap",
-			args: { time_table: info.name, other: picked.name },
-		}), { note: false }).then((m) => {
-			if (!m) return;
-			if (m.errors.length) {
-				frappe.msgprint({ title: __("Cannot Swap"), message: m.errors.map(ctt_esc).join("<br>"), indicator: "red" });
-				return;
-			}
-			const rows = m.moves.map((mv) => `<tr>
-				<td><b>${ctt_esc(mv.title)}</b><div class="ctt-muted">${ctt_esc(mv.class_name)}</div></td>
-				<td>${ctt_esc(mv.before)}</td>
-				<td><b>${ctt_esc(mv.after)}</b></td>
-			</tr>`).join("");
-			const warn = m.warnings.length
-				? `<div class="ctt-banner warn">${m.warnings.map(ctt_esc).join("<br>")}<br>${__("The session is still swapped; kindly confirm the faculty's availability.")}</div>` : "";
-			frappe.confirm(`<div class="ctt-dialog">
-				${warn}
-				<div class="ctt-table-wrap"><table class="ctt-table">
-					<thead><tr><th>${__("Session")}</th><th>${__("Now")}</th><th>${__("After Swap")}</th></tr></thead>
-					<tbody>${rows}</tbody>
-				</table></div>
-				<div class="ctt-muted" style="margin-top:8px">${__("Swap these two sessions? Their attendance sessions move with them, and the change is logged on both classes.")}</div>
-			</div>`, () => {
-				slcm.dialog.run_busy(picker, __("Swapping the sessions..."), () => frappe.call({
-					method: CTT_METHOD + "swap_class_sessions",
-					args: { time_table: info.name, other: picked.name },
-				})).then((done) => {
-					if (!done) return;
-					picker.hide();
-					frappe.show_alert({ message: __("Sessions swapped."), indicator: "green" }, 6);
-					this.show_calendar();
-				});
-			});
-		});
+		slcm.class_time_table.swap_session(info, () => this.show_calendar(), this.d);
 	}
 
 	show_calendar() {

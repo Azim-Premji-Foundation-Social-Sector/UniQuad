@@ -109,8 +109,10 @@ doctype_list_js = {
     "Student Master": "public/js/enrollment_wizard.js",
     # Create Class → Courses table (with faculty) and Add / Remove Students
     "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
-    # Combine Class dialog, and the slot editor / week preview it shares with Bulk Time Table
+    # Bulk Time Table and Combine Class dialogs (also loaded by the Time Table page),
+    # and the slot editor / week preview they share
     "Classes": [
+        "public/js/bulk_time_table_dialog.js",
         "public/js/combine_class_dialog.js",
         "public/js/slot_schedule_editor.js",
         "public/js/timetable_week_preview.js",

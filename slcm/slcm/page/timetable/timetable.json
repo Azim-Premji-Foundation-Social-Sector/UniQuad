@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2026-12-08 17:14:48.917739",
+ "modified": "2026-12-09 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "timetable",
@@ -12,7 +12,19 @@
  "page_name": "timetable",
  "roles": [
   {
+   "role": "System Manager"
+  },
+  {
+   "role": "Academics User"
+  },
+  {
    "role": "AAD"
+  },
+  {
+   "role": "AAD Staff"
+  },
+  {
+   "role": "NLSIU Admin"
   }
  ],
  "script": null,
@@ -20,6 +32,6 @@
  "standard": "Yes",
  "style": null,
  "system_page": 0,
- "title": "TimeTable",
+ "title": "Time Table",
  "type": ""
 }
