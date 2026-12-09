@@ -62,12 +62,15 @@ def get_student_attendance_records(
 			ORDER BY sgs.idx
 		""", (office_hours_group,), as_dict=True)
 	else:
-		class_name = None
-		if based_on == "Time Table" and class_schedule:
-			class_name = frappe.db.get_value("Time Table", class_schedule, "class_name")
+		from slcm.slcm.doctype.time_table.combined_class import combined_roster, session_class_names
 
-		# A class-based entry: exactly that class's students.
-		student_list = _get_enrolled_students(class_name)
+		class_names = session_class_names(time_table=class_schedule) if (based_on == "Time Table" and class_schedule) else []
+		if len(class_names) > 1:
+			student_list = combined_roster(class_names)
+		elif class_names:
+			student_list = _get_enrolled_students(class_names[0])
+		else:
+			student_list = []
 
 	if not student_list:
 		return []

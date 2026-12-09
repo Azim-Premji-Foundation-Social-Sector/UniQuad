@@ -9,6 +9,7 @@ Attendance Summary lookups are batched.
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
 
+from slcm.slcm.doctype.classes.class_faculty import with_class_faculty
 from slcm.slcm.doctype.student_enrollment.student_enrollment import get_current_logs, get_log
 
 
@@ -233,11 +234,13 @@ def _active_courses(student, active, hist_rows, course_map):
 	if co_names:
 		co_map = {
 			co.name: co
-			for co in frappe.get_all(
-				"Classes",
-				filters={"name": ["in", co_names]},
-				fields=["name", "course_name", "faculty", "faculty_name", "credit", "academic_term"],
-				ignore_permissions=True,
+			for co in with_class_faculty(
+				frappe.get_all(
+					"Classes",
+					filters={"name": ["in", co_names]},
+					fields=["name", "course_name", "faculty_name", "credit", "academic_term"],
+					ignore_permissions=True,
+				)
 			)
 		}
 	fac_ids = {co.faculty for co in co_map.values() if co.faculty} | {r.faculty for r in rows if r.faculty}

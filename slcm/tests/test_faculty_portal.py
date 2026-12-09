@@ -29,6 +29,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
 from slcm.api import faculty_portal as api
+from slcm.slcm.doctype.classes.class_faculty import class_faculty
 
 USER = "fp-unit-faculty@example.com"
 
@@ -37,7 +38,9 @@ class TestFacultyPortal(IntegrationTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		rows = frappe.db.sql(
-			"""SELECT c.faculty, c.name FROM tabClasses c WHERE IFNULL(c.faculty, '') != '' ORDER BY c.name""",
+			"""SELECT cf.faculty, c.name FROM tabClasses c
+			JOIN `tabClass Faculty` cf ON cf.parent = c.name AND cf.parenttype = 'Classes' AND cf.idx = 1
+			ORDER BY c.name""",
 			as_dict=True,
 		)
 		mine = [r for r in rows if r.faculty == rows[0].faculty] if rows else []
@@ -123,7 +126,7 @@ class TestFacultyPortal(IntegrationTestCase):
 	def test_announcement_targeting_and_bell(self):
 		frappe.set_user("Administrator")
 		dept = frappe.db.get_value("Faculty", self.faculty, "department")
-		other_faculty = frappe.db.get_value("Classes", self.other_class, "faculty")
+		other_faculty = (class_faculty(self.other_class) or [None])[0]
 
 		def make(title, priority="Normal", audience="All Faculty", expiry=None, **child):
 			doc = frappe.get_doc({

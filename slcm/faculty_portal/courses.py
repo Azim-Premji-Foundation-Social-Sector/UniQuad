@@ -6,6 +6,7 @@ student list in the page."""
 import frappe
 from frappe.utils import formatdate, get_datetime, getdate, now_datetime
 
+from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, is_class_faculty
 from slcm.utils.faculty_portal import fmt_time
 
 NOT_HELD = ("Cancelled", "Postponed")
@@ -16,7 +17,7 @@ def my_courses(faculty_name):
 
 	classes = frappe.get_all(
 		"Classes",
-		filters={"faculty": faculty_name},
+		filters={"name": ["in", faculty_class_names(faculty_name) or [""]]},
 		fields=["name", "course", "course_name", "class_type", "section", "group_name", "academic_term",
 				"academic_year", "credit", "programme"],
 		order_by="academic_year desc, academic_term asc, course_name asc",
@@ -143,8 +144,7 @@ def _next_sessions(names):
 
 def class_students(faculty_name, class_name):
 	"""Enrolled students of one of the faculty member's classes."""
-	owner = frappe.db.get_value("Classes", class_name, "faculty")
-	if owner is None or str(owner) != str(faculty_name):
+	if not is_class_faculty(class_name, str(faculty_name or "")):
 		frappe.throw(frappe._("You are not the faculty of this class."), frappe.PermissionError)
 	rows = frappe.db.sql(
 		"""SELECT DISTINCT se.student AS student_id, se.student_name, sm.registration_id

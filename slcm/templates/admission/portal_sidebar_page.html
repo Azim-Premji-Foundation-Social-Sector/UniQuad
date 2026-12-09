@@ -4,9 +4,10 @@
     sidebar_active  — sidebar key of this page
     title           — page heading
     page_subtitle   — one line under the heading
-    page_content    — Text Editor HTML from Applicant Portal Config (Documents / Sample Questions)
+    page_content    — Text Editor HTML from Applicant Portal Config (Documents)
     hide_sidebar    — optional; true renders the page without the sidebar (logged-out visitors)
-  Override {% block pp_body %} for pages that render their own content (Announcements), and
+  Override {% block pp_body %} for pages that render their own content (Announcements,
+  Sample Questions), and
   {% block pp_header %} to replace the heading (announcement detail).
   Colours and fonts come from Applicant Portal Config, like the other portal pages.
 #}
@@ -74,6 +75,9 @@
 
   /* ── Text Editor content ─────────────────────────────────── */
   .pp-rte { color: var(--text-1); font-size: var(--font-size-body, 14px); line-height: 1.7; max-width: 920px; }
+  /* applicant_portal.css forces an !important body size on every p/div/span/a. Inside editor
+     content let them inherit instead, so headings and the editor's own sizes (see extra_js) show. */
+  .pp-rte :is(p, div, span, a, strong, b, em, i, u, s, sub, sup, code) { font-size: inherit !important; }
   .pp-rte > :first-child { margin-top: 0; }
   .pp-rte > :last-child { margin-bottom: 0; }
   .pp-rte h1, .pp-rte h2, .pp-rte h3, .pp-rte h4 {
@@ -165,6 +169,11 @@
     wrap.className = 'pp-table';
     t.parentNode.insertBefore(wrap, t);
     wrap.appendChild(t);
+  });
+  // Font sizes picked in the Text Editor are inline styles, which lose to the portal's
+  // !important sizes; mark them !important so the content looks as it did in the editor
+  document.querySelectorAll('.pp-rte [style*="font-size"]').forEach(function (el) {
+    el.style.setProperty('font-size', el.style.getPropertyValue('font-size'), 'important');
   });
   // Links (e.g. question paper files) open in a new tab so the applicant keeps this page
   document.querySelectorAll('.pp-rte a[href]').forEach(function (a) {

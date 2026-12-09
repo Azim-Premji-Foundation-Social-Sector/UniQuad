@@ -22,7 +22,7 @@
  "is_hidden": 0,
  "label": "Programme Management",
  "links": [],
- "modified": "2026-11-30 10:50:39.948125",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Programme Management",
  "name": "Programme Management",
@@ -116,10 +116,9 @@
   },
   {
    "color": "Orange",
-   "doc_view": "List",
    "label": "Time Table",
-   "link_to": "Time Table",
-   "type": "DocType"
+   "link_to": "timetable",
+   "type": "Page"
   },
   {
    "color": "Orange",

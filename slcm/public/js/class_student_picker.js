@@ -78,6 +78,12 @@ slcm.class_students.pick = (opts) =>
 			secondary_action: () => show_step(step - 1),
 			on_hide: () => !applied && resolve(null),
 		});
+		// Esc goes back a step; on the first step it closes
+		slcm.dialog.back_on_escape(d, () => {
+			if (step === 0) return false;
+			show_step(step - 1);
+			return true;
+		});
 		d.set_values({
 			programme: opts.programme || "",
 			academic_year: opts.academic_year || "",
@@ -176,25 +182,24 @@ slcm.class_students.pick = (opts) =>
 
 		/* ---------------- 1. Add Students ---------------- */
 
-		function find() {
+		// Frappe's freeze is drawn behind the dialog; run_busy shows over it
+		async function find() {
 			const v = d.get_values(true);
-			frappe.call({
+			const message = await slcm.dialog.run_busy(d, __("Finding students..."), () => frappe.call({
 				method: "slcm.slcm.doctype.classes.classes.get_enrollment_students",
 				args: { programme: v.programme, academic_year: v.academic_year, year_no: v.year_no, section: v.section },
-				freeze: true,
-				freeze_message: __("Finding students..."),
-			}).then(({ message }) => {
-				found.clear();
-				picked.clear();
-				(message || []).forEach((s) => found.set(s.name, {
-					student_enrollment: s.name, student_name: s.student_name, section: s.section,
-					program: s.program, year_no: s.year_no,
-				}));
-				const n_new = [...found.keys()].filter((n) => !in_class.has(n)).length;
-				frappe.show_alert({ message: __("{0} student(s) found, {1} not in the class.", [found.size, n_new]),
-					indicator: n_new ? "green" : "orange" });
-				render_step1();
-			});
+			}), { note: false });
+			if (!message) return;
+			found.clear();
+			picked.clear();
+			message.forEach((s) => found.set(s.name, {
+				student_enrollment: s.name, student_name: s.student_name, section: s.section,
+				program: s.program, year_no: s.year_no,
+			}));
+			const n_new = [...found.keys()].filter((n) => !in_class.has(n)).length;
+			frappe.show_alert({ message: __("{0} student(s) found, {1} not in the class.", [found.size, n_new]),
+				indicator: n_new ? "green" : "orange" });
+			render_step1();
 		}
 
 		function visible_found() {

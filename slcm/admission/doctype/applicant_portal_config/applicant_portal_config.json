@@ -97,7 +97,6 @@
   "document_upload_note",
   "sample_question_paper_page_section",
   "enable_sample_question_paper_sidebar_menu",
-  "sample_question_paper",
   "announcements_page_section",
   "enable_announcements_sidebar_menu",
   "nlsat_account_emails_section",
@@ -132,7 +131,6 @@
   "intl_document_upload_note",
   "intl_sample_question_paper_page_section",
   "intl_enable_sample_question_paper_sidebar_menu",
-  "intl_sample_question_paper",
   "intl_announcements_page_section",
   "intl_enable_announcements_sidebar_menu",
   "intl_account_emails_section",
@@ -972,18 +970,10 @@
   },
   {
    "default": "0",
-   "description": "Shows Sample Question Papers in the applicant sidebar of this portal. When off, the menu and the page are hidden.",
+   "description": "Shows Sample Question Papers in the applicant sidebar of this portal. When off, the menu and the page are hidden. The papers themselves are added on each Programme (Admissions tab).",
    "fieldname": "enable_sample_question_paper_sidebar_menu",
    "fieldtype": "Check",
    "label": "Enable Sample Question Paper Sidebar Menu"
-  },
-  {
-   "depends_on": "eval:doc.enable_sample_question_paper_sidebar_menu",
-   "description": "Shown on the applicant's Sample Question Papers page exactly as written. To add a paper: upload the file, copy its link, select the paper's name here and click the Link button.",
-   "fieldname": "sample_question_paper",
-   "fieldtype": "Text Editor",
-   "label": "Sample Question Paper",
-   "mandatory_depends_on": "eval:doc.enable_sample_question_paper_sidebar_menu"
   },
   {
    "fieldname": "announcements_page_section",
@@ -1024,18 +1014,10 @@
   },
   {
    "default": "0",
-   "description": "Shows Sample Question Papers in the applicant sidebar of this portal. When off, the menu and the page are hidden.",
+   "description": "Shows Sample Question Papers in the applicant sidebar of this portal. When off, the menu and the page are hidden. The papers themselves are added on each Programme (Admissions tab).",
    "fieldname": "intl_enable_sample_question_paper_sidebar_menu",
    "fieldtype": "Check",
    "label": "Enable Sample Question Paper Sidebar Menu"
-  },
-  {
-   "depends_on": "eval:doc.intl_enable_sample_question_paper_sidebar_menu",
-   "description": "Shown on the applicant's Sample Question Papers page exactly as written. To add a paper: upload the file, copy its link, select the paper's name here and click the Link button.",
-   "fieldname": "intl_sample_question_paper",
-   "fieldtype": "Text Editor",
-   "label": "Sample Question Paper",
-   "mandatory_depends_on": "eval:doc.intl_enable_sample_question_paper_sidebar_menu"
   },
   {
    "fieldname": "intl_announcements_page_section",
@@ -1120,7 +1102,7 @@
  "link_display_mode": "Search",
  "links": [],
  "make_attachments_public": 1,
- "modified": "2026-11-26 11:06:44.679215",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "Applicant Portal Config",

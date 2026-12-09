@@ -45,6 +45,8 @@ from slcm.api import portal_notifications as api
 from slcm.notifications import events, tasks
 from slcm.notifications.routes import build_link, safe_link
 from slcm.notifications.service import clear_category_cache, notify
+from slcm.slcm.doctype.classes.class_faculty import faculty_class_names
+from slcm.tests.class_faculty_utils import set_class_faculty
 
 PARENT = "nt-parent@example.com"
 OTHER_PARENT = "nt-other-parent@example.com"
@@ -676,11 +678,9 @@ class TestPortalNotifications(IntegrationTestCase):
 		events.on_student_announcement(future)
 		self.assertEqual(len(self.logs(STUDENT, type="Announcement")), 1)
 
-		cls = frappe.db.get_value("Classes", {"faculty": self.faculty}, "name") or frappe.db.get_value(
-			"Classes", {}, "name"
-		)
+		cls = (faculty_class_names(self.faculty) or [None])[0] or frappe.db.get_value("Classes", {}, "name")
 		if cls:
-			frappe.db.set_value("Classes", cls, "faculty", self.faculty)
+			set_class_faculty(cls, self.faculty)
 			cdn = frappe.get_doc(
 				{
 					"doctype": "Student Attendance Condonation",

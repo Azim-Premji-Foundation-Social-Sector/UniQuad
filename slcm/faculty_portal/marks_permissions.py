@@ -49,7 +49,9 @@ def query_conditions(user=None):
 		return ""
 	return (
 		"exists (select 1 from `tabClasses` fpc"
-		f" where fpc.faculty = {frappe.db.escape(faculty)}"
+		" join `tabClass Faculty` fpcf on fpcf.parent = fpc.name"
+		" and fpcf.parenttype = 'Classes' and fpcf.parentfield = 'faculty'"
+		f" where fpcf.faculty = {frappe.db.escape(faculty)}"
 		" and fpc.course = `tabStudent Course Marks`.course"
 		" and ifnull(fpc.academic_term, '') = ifnull(`tabStudent Course Marks`.academic_term, ''))"
 	)
@@ -62,8 +64,11 @@ def has_permission(doc, ptype=None, user=None):
 		return True
 	return bool(
 		frappe.db.sql(
-			"""select 1 from `tabClasses` where faculty = %s and course = %s
-			and ifnull(academic_term, '') = %s limit 1""",
+			"""select 1 from `tabClasses` c
+			join `tabClass Faculty` cf on cf.parent = c.name
+				and cf.parenttype = 'Classes' and cf.parentfield = 'faculty'
+			where cf.faculty = %s and c.course = %s
+			and ifnull(c.academic_term, '') = %s limit 1""",
 			(faculty, doc.course, doc.academic_term or ""),
 		)
 	)

@@ -10,6 +10,7 @@
   "section",
   "class_schedule",
   "class_name",
+  "combined_classes",
   "office_hours_group",
   "course",
   "column_break_basic",
@@ -52,7 +53,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Based On",
-   "options": "Class\nTime Table\nOffice Hours"
+   "options": "Class\nCombined Class\nTime Table\nOffice Hours"
   },
   {
    "fieldname": "section",
@@ -76,6 +77,15 @@
    "options": "Classes",
    "read_only": 1,
    "search_index": 1
+  },
+  {
+   "depends_on": "eval:doc.based_on=='Combined Class'",
+   "description": "Classes included in this combined session. Students from all listed classes form the roster.",
+   "fieldname": "combined_classes",
+   "fieldtype": "Table",
+   "label": "Combined Classes",
+   "options": "Time Table Combined Class",
+   "read_only": 1
   },
   {
    "depends_on": "eval:doc.based_on=='Office Hours'",
@@ -293,7 +303,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-16 12:00:00.000000",
+ "modified": "2026-12-08 12:45:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Attendance Session",

@@ -60,8 +60,12 @@ def build_event_fields(doc):
 
 
 def sync_time_table_to_google_calendar(doc, method=None, raise_error=False):
-	"""Create/update a linked Event so this Time Table entry pushes to Google
-	Calendar via Frappe's existing Event -> Google Calendar sync hooks."""
+	"""Time Table hook: push this entry to Google Calendar.
+
+	The push is an HTTP call to Google for every session. Done inside the save
+	request, editing a series made dozens of them in a row; Google then
+	throttled or stalled and the edit hung. So the request only queues the
+	name, and a background job pushes after the commit (push_time_tables)."""
 	if not (doc.schedule_date and doc.from_time and doc.to_time):
 		return
 	# A cancelled session's event was removed when it was cancelled
@@ -74,6 +78,17 @@ def sync_time_table_to_google_calendar(doc, method=None, raise_error=False):
 	if method == "on_update" and doc.flags.in_insert:
 		return
 
+	if not get_active_google_calendar_account():
+		return
+	if raise_error or frappe.flags.in_google_calendar_job:
+		push_to_google_calendar(doc, raise_error)
+	else:
+		_queue_after_commit("push", doc.name)
+
+
+def push_to_google_calendar(doc, raise_error=False):
+	"""Create/update a linked Event so this Time Table entry pushes to Google
+	Calendar via Frappe's existing Event -> Google Calendar sync hooks."""
 	account = get_active_google_calendar_account()
 	if not account:
 		return
@@ -255,16 +270,17 @@ def _get_faculty_for_session_user(write=False):
 def _get_faculty_upcoming_schedule_names(faculty_name):
 	"""Upcoming Time Table entries the faculty teaches — as instructor or via
 	a Class assigned to them."""
-	classes = frappe.get_all(
-		"Classes", filters={"faculty": faculty_name}, pluck="name", ignore_permissions=True
-	)
+	from slcm.slcm.doctype.classes.class_faculty import faculty_class_names
+	from slcm.slcm.doctype.time_table.session_faculty import faculty_session_filter
+
+	classes = faculty_class_names(faculty_name)
 
 	today = str(frappe.utils.getdate())
 	base_filters = [["schedule_date", ">=", today], ["docstatus", "<", 2]]
 	schedule_names = set(
 		frappe.get_all(
 			"Time Table",
-			filters=base_filters + [["instructor", "=", faculty_name]],
+			filters=base_filters + [faculty_session_filter(faculty_name)],
 			pluck="name",
 			limit_page_length=0,
 			ignore_permissions=True,
@@ -324,13 +340,71 @@ def sync_faculty_calendar(email: str, schedule_names: str | list | None = None) 
 
 def delete_linked_google_event(doc, method=None):
 	"""Remove the linked Event (and its Google Calendar entry) when the Time
-	Table entry is deleted."""
+	Table entry is deleted or cancelled. Like the push, the Google call runs in
+	the background job after the commit."""
 	if not doc.linked_google_event or not frappe.db.exists("Event", doc.linked_google_event):
 		return
+	if frappe.flags.in_google_calendar_job:
+		_delete_event(doc.linked_google_event)
+	else:
+		_queue_after_commit("delete", doc.linked_google_event)
 
+
+def push_time_tables(push=None, delete=None):
+	"""Background job: push Time Table entries and delete Events, one commit
+	each, so one Google failure does not undo the rest."""
+	frappe.flags.in_google_calendar_job = True
 	try:
-		frappe.delete_doc("Event", doc.linked_google_event, ignore_permissions=True, force=True)
+		for event in delete or []:
+			_delete_event(event)
+			frappe.db.commit()
+		for name in push or []:
+			if not frappe.db.exists("Time Table", name):
+				continue
+			doc = frappe.get_doc("Time Table", name)
+			if doc.is_cancelled:
+				continue
+			push_to_google_calendar(doc)
+			frappe.db.commit()
+	finally:
+		frappe.flags.in_google_calendar_job = False
+
+
+def _queue_after_commit(kind, name):
+	"""Collect names for one push_time_tables job, enqueued once the request
+	commits (nothing is pushed for a save that is rolled back)."""
+	pending = frappe.flags.tt_gcal_pending
+	if pending is None:
+		pending = frappe.flags.tt_gcal_pending = {"push": [], "delete": []}
+		frappe.db.after_commit.add(_enqueue_pending)
+		frappe.db.after_rollback.add(_drop_pending)
+	if name not in pending[kind]:
+		pending[kind].append(name)
+
+
+def _enqueue_pending():
+	pending = frappe.flags.tt_gcal_pending or {}
+	frappe.flags.tt_gcal_pending = None
+	if pending.get("push") or pending.get("delete"):
+		frappe.enqueue(
+			"slcm.slcm.doctype.time_table.google_calendar_sync.push_time_tables",
+			queue="long",
+			push=pending.get("push"),
+			delete=pending.get("delete"),
+		)
+
+
+def _drop_pending():
+	frappe.flags.tt_gcal_pending = None
+
+
+def _delete_event(event):
+	if not frappe.db.exists("Event", event):
+		return
+	try:
+		frappe.delete_doc("Event", event, ignore_permissions=True, force=True)
 	except Exception:
+		frappe.db.rollback()
 		frappe.log_error(
 			message=frappe.get_traceback(), title="Time Table Google Calendar Event Deletion Failed"
 		)

@@ -1632,7 +1632,7 @@
   "link_to": null,
   "link_type": null,
   "links": [],
-  "modified": "2026-11-30 10:50:39.948125",
+  "modified": "2026-12-09 12:00:00.000000",
   "module": "Programme Management",
   "name": "Programme Management",
   "number_cards": [
@@ -1788,16 +1788,16 @@
    },
    {
     "color": "Orange",
-    "doc_view": "List",
+    "doc_view": "",
     "format": null,
     "icon": null,
     "kanban_board": null,
     "label": "Time Table",
-    "link_to": "Time Table",
+    "link_to": "timetable",
     "report_ref_doctype": null,
     "restrict_to_domain": null,
     "stats_filter": null,
-    "type": "DocType",
+    "type": "Page",
     "url": null
    },
    {

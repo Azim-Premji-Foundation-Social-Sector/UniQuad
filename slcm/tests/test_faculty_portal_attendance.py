@@ -32,6 +32,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 
 from slcm.api import faculty_portal as api
+from slcm.tests.class_faculty_utils import set_class_faculty
 
 USER = "fp-att-test@example.com"
 OTHER = "fp-att-other@example.com"
@@ -62,7 +63,8 @@ class TestFacultyPortalAttendance(IntegrationTestCase):
 		self.faculty, self.other_faculty = (str(f) for f in faculties)
 		for fac, email in ((self.faculty, _user(USER)), (self.other_faculty, _user(OTHER))):
 			frappe.db.set_value("Faculty", fac, "user_id", email)
-		frappe.db.set_value("Classes", self.class_name, {"faculty": self.faculty, "academic_year": years[0]})
+		frappe.db.set_value("Classes", self.class_name, "academic_year", years[0])
+		set_class_faculty(self.class_name, self.faculty)
 		# The session's instructor may open it too (A11): make it the class's faculty member
 		frappe.db.set_value("Attendance Session", self.session, "instructor", self.faculty)
 		frappe.db.set_single_value("Faculty Portal Settings", "enable_attendance_marking", 1)

@@ -120,22 +120,27 @@ class AttendanceSession(Document):
 		if self.flags.skip_auto_attendance:
 			return
 
+		from slcm.slcm.doctype.time_table.combined_class import session_class_names, student_class_map
+
 		students = self.get_enrolled_students()
-		
+		class_names = session_class_names(self)
+		sc_map = student_class_map(class_names) if len(class_names) > 1 or self.based_on == "Combined Class" else {}
+		default_class = self.get_class_name()
+
 		for student_id in students:
 			# Check if record already exists to avoid duplicates
 			exists = frappe.db.exists("Student Attendance", {
 				"student": student_id,
 				"attendance_session": self.name
 			})
-			
+
 			if not exists:
 				doc = frappe.get_doc({
 					"doctype": "Student Attendance",
 					"student": student_id,
 					"attendance_session": self.name,
 					"class_schedule": self.class_schedule,
-					"class_name": self.get_class_name(),
+					"class_name": sc_map.get(student_id) or default_class,
 					"course": self.course,
 					"attendance_date": self.session_date,
 					"date": self.session_date,
@@ -145,7 +150,7 @@ class AttendanceSession(Document):
 					"hours_counted": self.duration_hours or 1.0,
 				})
 				doc.insert(ignore_permissions=True)
-				
+
 		self.update_attendance_summary()
 
 	def get_oh_group(self):
@@ -177,8 +182,8 @@ class AttendanceSession(Document):
 
 	def get_enrolled_students(self):
 		"""Expected roster: the OH Student Group's students for an Office Hour
-		session (OH attendance is kept separate from the class roster), else
-		the Class's students."""
+		session (OH attendance is kept separate from the class roster), all
+		combined classes' students for Combined Class, else the Class's students."""
 		if self.session_type == "Office Hour":
 			group = self.get_oh_group()
 			if group and frappe.db.exists("Student Group", group):
@@ -190,10 +195,22 @@ class AttendanceSession(Document):
 				)
 			return []
 
+		from slcm.slcm.doctype.classes.classes import get_class_students
+		from slcm.slcm.doctype.time_table.combined_class import session_class_names
+
+		class_names = session_class_names(self)
+		if len(class_names) > 1 or self.based_on == "Combined Class":
+			seen = set()
+			out = []
+			for cname in class_names:
+				for s in get_class_students(cname):
+					if s.student and s.student not in seen:
+						seen.add(s.student)
+						out.append(s.student)
+			return out
+
 		class_name = self.get_class_name()
 		if class_name:
-			from slcm.slcm.doctype.classes.classes import get_class_students
-
 			return [s.student for s in get_class_students(class_name)]
 
 		return []
@@ -209,9 +226,19 @@ class AttendanceSession(Document):
 		
 	def trigger_calculations(self):
 		"""Recalculate attendance for all students in this session"""
+		from slcm.slcm.doctype.time_table.combined_class import session_class_names, student_class_map
+
 		students = [row.student for row in (self.students or []) if row.student]
 		if not students:
 			students = self.get_enrolled_students()
+		class_names = session_class_names(self)
+		if len(class_names) > 1 or self.based_on == "Combined Class":
+			sc_map = student_class_map(class_names)
+			for student_id in students:
+				target_class = sc_map.get(student_id)
+				if target_class:
+					calculate_student_attendance(student_id, target_class)
+			return
 		class_name = self.get_class_name()
 		if class_name:
 			for student_id in students:

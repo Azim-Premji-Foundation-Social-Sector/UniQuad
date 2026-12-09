@@ -9,7 +9,7 @@ DEFAULTS = {
 	"regular_application_fee_component": "Application Fee",
 	"regular_application_fee_ledger": "Application Fee  - Regular Programmes",
 	"regular_bank_account": "UBI Bank General 520101045114133",
-	"regular_department": "AAD",
+	"regular_department": "ACADEMICS - TEACHING",
 	"pace_application_fee_component": "",
 	"pace_application_fee_ledger": "Application Fee - PACE Programmes",
 	"pace_bank_account": "UBI Bank PACE 520101045120011",

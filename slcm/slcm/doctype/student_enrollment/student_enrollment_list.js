@@ -157,19 +157,6 @@ function add_promotion_buttons(listview) {
  * programme / year / section via "Find Students".
  *****************************************************/
 function open_create_class_dialog(listview) {
-	const course_fields = [
-		{ fieldname: "course", fieldtype: "Link", options: "Course", label: __("Course"), in_list_view: 1, reqd: 1, columns: 4,
-			get_query: () => ({ filters: { status: "Active" } }),
-			// Picking a course brings its type and credit; faculty is chosen by hand.
-			// Not `this.doc`: the grid shares this handler across rows, bound to the
-			// row that first made its control, so every row is checked instead.
-			onchange: () => fill_course_details(),
-		},
-		{ fieldname: "course_name", fieldtype: "Data", label: __("Course Name"), read_only: 1 },
-		{ fieldname: "course_type", fieldtype: "Data", label: __("Course Type"), in_list_view: 1, read_only: 1, columns: 2 },
-		{ fieldname: "credit", fieldtype: "Int", label: __("Credit"), in_list_view: 1, read_only: 1, columns: 1 },
-		{ fieldname: "faculty", fieldtype: "Link", options: "Faculty", label: __("Faculty"), in_list_view: 1, columns: 3 },
-	];
 	const student_fields = [
 		{ fieldname: "student_enrollment", fieldtype: "Link", options: "Student Enrollment", label: __("Student ID"), in_list_view: 1, read_only: 1, columns: 2 },
 		{ fieldname: "student_name", fieldtype: "Data", label: __("Name"), in_list_view: 1, read_only: 1, columns: 3 },
@@ -178,31 +165,6 @@ function open_create_class_dialog(listview) {
 		{ fieldname: "year_no", fieldtype: "Int", label: __("Year"), in_list_view: 1, read_only: 1, columns: 1 },
 	];
 	const is_group = () => dialog.get_value("class_type") === "Group";
-
-	// Course Name / Type / Credit for every row whose course changed since they were filled
-	const course_cache = {};
-	function fill_course_details() {
-		const grid = dialog.fields_dict.courses.grid;
-		const all = grid.get_data() || [];
-		const cleared = all.filter((r) => !r.course && r._details_for);
-		cleared.forEach((r) => Object.assign(r, { course_name: "", course_type: "", credit: null, _details_for: null }));
-		const rows = all.filter((r) => r.course && r._details_for !== r.course);
-		if (!rows.length) {
-			if (cleared.length) grid.refresh();
-			return;
-		}
-		Promise.all([...new Set(rows.map((r) => r.course))].map((course) => course_cache[course]
-			? Promise.resolve()
-			: frappe.db.get_value("Course", course, ["course_name", "course_type", "credit_value"])
-				.then(({ message: c }) => (course_cache[course] = c || {}))
-		)).then(() => {
-			rows.forEach((r) => {
-				const c = course_cache[r.course] || {};
-				Object.assign(r, { course_name: c.course_name, course_type: c.course_type, credit: c.credit_value, _details_for: r.course });
-			});
-			grid.refresh();
-		});
-	}
 
 	const dialog = new frappe.ui.Dialog({
 		title: __("Create Class"),
@@ -241,8 +203,9 @@ function open_create_class_dialog(listview) {
 			},
 
 			{ fieldname: "sb_courses", fieldtype: "Section Break", label: __("Courses"),
-				description: __("Add the courses to create a class for, one class per course. Course type and credit come from the course; pick the faculty for each.") },
-			{ fieldname: "courses", fieldtype: "Table", label: __("Courses"), in_place_edit: 1, data: [], fields: course_fields },
+				description: __("One class is created for each course. Course type and credit come from the course. Add one or more faculty to each class; each of them can teach it and mark attendance.") },
+			// slcm.class_courses.Table (public/js/class_course_table.js)
+			{ fieldname: "courses_html", fieldtype: "HTML" },
 
 			{ fieldname: "sb_students", fieldtype: "Section Break", label: __("Students"),
 				description: __("Every student listed is added to each class. Use Add / Remove Students to add students of any year or take students out.") },
@@ -261,9 +224,7 @@ function open_create_class_dialog(listview) {
 		],
 		primary_action_label: __("Create Class"),
 		primary_action(values) {
-			const courses = (values.courses || [])
-				.filter((r) => r.course)
-				.map((r) => ({ course: r.course, faculty: r.faculty, credit: r.credit }));
+			const courses = course_table.get_values();
 			const students = (values.students || []).map((r) => r.student_enrollment).filter(Boolean);
 			if (!courses.length) {
 				frappe.msgprint(__("Add at least one course to create a class for."));
@@ -312,6 +273,8 @@ function open_create_class_dialog(listview) {
 			});
 		},
 	});
+
+	const course_table = new slcm.class_courses.Table(dialog.fields_dict.courses_html.$wrapper);
 
 	function set_table(fieldname, rows) {
 		const field = dialog.fields_dict[fieldname];

@@ -300,7 +300,9 @@ def _session_faculty(doc):
 	if doc.instructor:
 		return doc.instructor
 	if doc.class_name:
-		return frappe.db.get_value("Classes", doc.class_name, "faculty")
+		from slcm.slcm.doctype.classes.class_faculty import first_class_faculty
+
+		return first_class_faculty(doc.class_name)
 	return None
 
 
