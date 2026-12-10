@@ -299,6 +299,57 @@ class TestPortalNotifications(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			notify("parent", "No Such Category", [PARENT], "x")
 
+	def test_email_per_portal_switch(self):
+		from unittest.mock import patch
+
+		from slcm.notifications.constants import PORTAL_SETTINGS
+
+		def send(category, key, title="Fees <b>paid</b>: A < B & C"):
+			with patch("frappe.sendmail") as sendmail:
+				notify("parent", category, [PARENT], title, "Term 1", path="fees", event_key=key)
+			return sendmail.call_args_list
+
+		frappe.db.set_single_value(PORTAL_SETTINGS["parent"], "email_portal_notifications", 1)
+		calls = send("Payment Confirmation", "t-mail-1")
+		self.assertEqual(len(calls), 1)
+		mail = calls[0].kwargs
+		log = self.logs(PARENT)[0]
+		self.assertEqual(mail["recipients"], [frappe.db.get_value("User", PARENT, "email")])
+		self.assertEqual((mail["reference_doctype"], mail["reference_name"]), ("Notification Log", log.name))
+		# Opens the page in the Parent Portal and marks the notification read
+		self.assertIn(f"/parent-portal/fees?n={log.name}", mail["message"])
+		# Tags stripped, the rest escaped: never raw HTML from the notification text
+		self.assertIn("Fees paid: A &lt; B &amp; C", mail["message"])
+		self.assertNotIn("<b>", mail["message"])
+
+		# Fee reminders already email from the fee scheduler: no second copy
+		self.assertEqual(send("Fee Reminder", "t-mail-2"), [])
+
+		# Switched off for the Parent Portal: in-app only
+		frappe.db.set_single_value(PORTAL_SETTINGS["parent"], "email_portal_notifications", 0)
+		self.assertEqual(send("Payment Confirmation", "t-mail-3"), [])
+		self.assertEqual(len(self.logs(PARENT)), 3)
+		frappe.db.set_single_value(PORTAL_SETTINGS["parent"], "email_portal_notifications", 1)
+
+		# Really queued (not mocked): needs an outgoing Email Account, which a fresh CI site lacks
+		if not frappe.db.exists("Email Account", {"enable_outgoing": 1, "default_outgoing": 1}):
+			frappe.get_doc(
+				{
+					"doctype": "Email Account",
+					"email_account_name": "NT Outgoing",
+					"email_id": "nt-outgoing@example.com",
+					"enable_outgoing": 1,
+					"default_outgoing": 1,
+					"smtp_server": "smtp.example.com",
+					"no_smtp_authentication": 1,
+				}
+			).insert(ignore_permissions=True)
+		notify("parent", "Payment Confirmation", [PARENT], "Paid", path="fees", event_key="t-mail-4")
+		name = frappe.db.get_value("Notification Log", {"for_user": PARENT, "slcm_event_key": "t-mail-4"})
+		self.assertTrue(
+			frappe.db.exists("Email Queue", {"reference_doctype": "Notification Log", "reference_name": name})
+		)
+
 	# N4
 	def test_feed_is_own_only(self):
 		notify("parent", "Announcement", [PARENT], "For me", "hello", event_key="t-n4a")
@@ -736,3 +787,49 @@ class TestPortalNotifications(IntegrationTestCase):
 		self.assertIn("addEventListener('push'", source)
 		manifest = build_manifest()
 		self.assertEqual((manifest["scope"], manifest["start_url"]), ("/student", "/student-portal"))
+
+
+class TestPortalNotificationsCompat(IntegrationTestCase):
+	"""The API must import and work on any Frappe v16 the app supports, not only the newest."""
+
+	def test_imports_without_user_based_rate_limit(self):
+		# Frappe before v16.61: rate_limit() has no user_based argument. Using it made the whole
+		# module fail to import ("Failed to get method ... unexpected keyword argument").
+		import importlib
+		from unittest.mock import patch
+
+		import frappe.rate_limiter
+
+		def old_rate_limit(key=None, limit=5, seconds=86400, methods="ALL", ip_based=True):
+			return lambda fn: fn
+
+		try:
+			with patch.object(frappe.rate_limiter, "rate_limit", old_rate_limit):
+				importlib.reload(api)
+		finally:
+			importlib.reload(api)
+
+	def test_per_user_limit(self):
+		from unittest.mock import patch
+
+		calls = []
+
+		@api._per_user_limit(limit=2, seconds=60)
+		def endpoint():
+			calls.append(frappe.session.user)
+			return True
+
+		frappe.cache.delete_keys("slcm_rl:")
+		with patch.object(frappe.local, "request", object(), create=True):
+			self.assertTrue(endpoint())
+			self.assertTrue(endpoint())
+			with self.assertRaises(frappe.RateLimitExceededError):
+				endpoint()
+			# Another user has their own allowance
+			frappe.set_user("Guest")
+			try:
+				self.assertTrue(endpoint())
+			finally:
+				frappe.set_user("Administrator")
+		frappe.cache.delete_keys("slcm_rl:")
+		self.assertEqual(len(calls), 3)

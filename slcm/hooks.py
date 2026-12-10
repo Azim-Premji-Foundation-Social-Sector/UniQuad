@@ -790,9 +790,10 @@ default_log_clearing_doctypes = {
     "Portal Push Delivery Log": 30,
 }
 
-# Portal notification categories never send Frappe's own "new notification" email: email
-# reminders already exist where they're needed, and portal users have no Notification Settings
-# (Frappe treats that as "email everything").
+# Portal notification categories never send Frappe's own "new notification" email: it links to
+# the Desk form, which portal users can't open. slcm emails them itself, with a link into the
+# portal, when the portal's settings have "Email portal notifications" on
+# (slcm.notifications.service.email_logs).
 from slcm.notifications.constants import CATEGORY_NAMES as _PORTAL_CATEGORIES
 
 notification_skip_email_types = list(_PORTAL_CATEGORIES)

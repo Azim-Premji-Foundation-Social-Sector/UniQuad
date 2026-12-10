@@ -8,6 +8,7 @@ on:
     paths:
       - "slcm/notifications/**"
       - "slcm/api/portal_notifications.py"
+      - "slcm/patches/v2_0/enable_portal_notification_emails.py"
       - "slcm/portal_pwa/**"
       - "slcm/slcm/doctype/portal_*/**"
       - "slcm/tests/test_portal_notifications.py"
@@ -30,6 +31,7 @@ env:
   NEW_PY: >-
     slcm/notifications
     slcm/api/portal_notifications.py
+    slcm/patches/v2_0/enable_portal_notification_emails.py
     slcm/portal_pwa
     slcm/slcm/doctype/portal_notification_category
     slcm/slcm/doctype/portal_notification_settings

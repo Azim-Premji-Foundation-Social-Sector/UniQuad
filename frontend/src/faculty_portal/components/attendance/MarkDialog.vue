@@ -2,7 +2,7 @@
 	<!-- Student Attendance Tool: mark one session (and its Class / OH participation). -->
 	<Dialog :open="m.state.open" size="5xl" bare @update:open="(v) => !v && $emit('request-close')">
 		<div class="flex max-h-[92vh] flex-col bg-surface-elevation-1 text-ink-gray-8 sm:max-h-[88vh]">
-			<header class="flex items-start gap-3 border-b border-fp-border px-4 py-3.5 sm:px-6">
+			<header class="flex shrink-0 items-start gap-3 border-b border-fp-border px-4 py-3.5 sm:px-6">
 				<span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-4 bg-fp-accent-soft text-fp-accent">
 					<span class="lucide-user-check size-5" aria-hidden="true" />
 				</span>
@@ -21,13 +21,14 @@
 			</header>
 
 			<!-- Other sessions of this class on the same day -->
-			<nav v-if="siblings.length > 1" class="flex gap-2 overflow-x-auto border-b border-fp-border px-4 py-2 sm:px-6" aria-label="Sessions this day">
+			<!-- shrink-0: in the height-capped column, overflow-x-auto let flex squash this strip and clip the chips -->
+			<nav v-if="siblings.length > 1" class="flex shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden border-b border-fp-border bg-surface-gray-1 px-4 py-3 sm:px-6" aria-label="Sessions this day">
 				<button
 					v-for="s in siblings"
 					:key="s.name"
 					type="button"
-					class="flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs-semibold"
-					:class="s.name === row?.name ? 'border-fp-accent bg-fp-accent text-fp-on-accent' : 'border-fp-border text-ink-gray-7 hover:bg-surface-gray-1'"
+					class="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs-semibold leading-none"
+					:class="s.name === row?.name ? 'border-fp-accent bg-fp-accent text-fp-on-accent' : 'border-fp-border bg-surface-elevation-1 text-ink-gray-7 hover:bg-surface-gray-2'"
 					:aria-current="s.name === row?.name ? 'true' : undefined"
 					@click="$emit('switch', s)"
 				>

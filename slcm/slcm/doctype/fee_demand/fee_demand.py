@@ -23,10 +23,12 @@ class FeeDemand(Document):
 	# unchanged since the due was saved is not re-validated. A new due, or a changed source, is still checked.
 	_SOURCE_LINK_FIELDS = ("trigger_ref_doctype", "trigger_ref_name")
 
-	def get_invalid_links(self, is_submittable=False):
+	def get_invalid_links(self, *args, **kwargs):
+		# Forward every argument: newer Frappe calls this with extra keywords (e.g. `prefetched=`), and a fixed
+		# signature here broke every Fee Demand insert/save on those versions.
 		# the base check blanks an invalid link on the document, so read the values before it runs
 		current = {f: self.get(f) for f in self._SOURCE_LINK_FIELDS}
-		invalid_links, cancelled_links = super().get_invalid_links(is_submittable=is_submittable)
+		invalid_links, cancelled_links = super().get_invalid_links(*args, **kwargs)
 		if self.is_new() or not any(link[0] in self._SOURCE_LINK_FIELDS for link in invalid_links):
 			return invalid_links, cancelled_links
 		saved = frappe.db.get_value("Fee Demand", self.name, list(self._SOURCE_LINK_FIELDS), as_dict=True) or {}

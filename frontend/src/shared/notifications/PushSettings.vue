@@ -3,7 +3,7 @@
 	     the institution decides what is sent. No overlays, so it also works embedded in the
 	     server-rendered Student Portal page. -->
 	<div class="flex flex-col gap-4">
-		<section class="rounded-6 border border-outline-gray-2 bg-surface-white p-4 sm:p-5">
+		<section class="rounded-6 border border-outline-gray-2 bg-surface-base p-4 sm:p-5">
 			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div class="min-w-0">
 					<h2 class="text-base font-semibold text-ink-gray-9">Push notifications on this device</h2>
@@ -42,7 +42,7 @@
 					Turn on
 				</button>
 				<template v-if="state === 'on'">
-					<button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-4 border border-outline-gray-2 bg-surface-white px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-1 disabled:opacity-60" :disabled="working" @click="test">
+					<button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-4 border border-outline-gray-2 bg-surface-base px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-1 disabled:opacity-60" :disabled="working" @click="test">
 						<span class="lucide-send size-4" aria-hidden="true" />Send a test notification
 					</button>
 					<button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-4 px-3 text-sm font-medium text-ink-gray-6 hover:bg-surface-gray-1 disabled:opacity-60" :disabled="working" @click="turnOff">
@@ -53,7 +53,7 @@
 			<p v-if="message" class="mt-3 text-p-sm" :class="messageTone === 'error' ? 'text-ink-red-4' : 'text-ink-gray-7'" role="status">{{ message }}</p>
 		</section>
 
-		<section class="rounded-6 border border-outline-gray-2 bg-surface-white p-4 sm:p-5">
+		<section class="rounded-6 border border-outline-gray-2 bg-surface-base p-4 sm:p-5">
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<h2 class="text-base font-semibold text-ink-gray-9">Your devices</h2>
 				<span class="text-xs text-ink-gray-5">{{ devices.length }} with push on</span>

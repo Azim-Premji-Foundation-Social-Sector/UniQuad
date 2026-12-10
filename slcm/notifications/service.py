@@ -2,7 +2,8 @@
 
 	Business event -> notify() -> (after the event's transaction commits) background job ->
 	Notification Log per user (history, unread count, realtime) -> Web Push to that user's
-	devices for the portal -> Portal Push Delivery Log
+	devices for the portal -> Portal Push Delivery Log -> email, when the portal's settings
+	have "Email portal notifications" on
 
 - Nothing runs inside the business transaction: notify() only queues, and a rolled-back
   transaction queues nothing. A failing notification never breaks the event that caused it.
@@ -16,10 +17,12 @@ from frappe.utils import cint, strip_html
 
 from slcm.notifications.constants import (
 	CATEGORY_NAMES,
+	EMAILED_ELSEWHERE,
 	MAX_MESSAGE,
 	MAX_TITLE,
 	PORTAL_KEYS,
 	PORTAL_LABELS,
+	PORTAL_SETTINGS,
 	PRIORITIES,
 )
 from slcm.notifications.routes import build_link
@@ -212,6 +215,10 @@ def deliver(payload: dict, users: list[str]):
 			webpush.push_logs(created, categories)
 		except Exception:
 			frappe.log_error(title="Portal notification: push failed")
+		try:
+			email_logs(created, payload)
+		except Exception:
+			frappe.log_error(title="Portal notification: email failed")
 		if not frappe.in_test:
 			frappe.db.commit()  # nosemgrep
 
@@ -219,6 +226,56 @@ def deliver(payload: dict, users: list[str]):
 		from slcm.slcm.doctype.portal_push_message.portal_push_message import update_stats
 
 		update_stats(payload["push_message"])
+
+
+def email_enabled(portal: str, category: str) -> bool:
+	"""The portal's settings switch ("Email portal notifications", on by default)."""
+	if category in EMAILED_ELSEWHERE:
+		return False
+	return bool(cint(frappe.db.get_single_value(PORTAL_SETTINGS[portal], "email_portal_notifications")))
+
+
+def email_logs(logs: list, payload: dict):
+	"""One email per new notification, to the user's email, linking to the page in the portal.
+
+	Frappe's own "new notification" email stays off for portal categories (hooks.py
+	notification_skip_email_types): it links to the Desk form, which portal users can't open,
+	and it can't follow a per-portal switch.
+	"""
+	from frappe.utils import escape_html, get_url
+
+	from slcm.notifications.routes import with_notification_id
+
+	if not logs or not email_enabled(payload["portal"], payload["category"]):
+		return
+	emails = dict(
+		frappe.get_all(
+			"User",
+			filters={"name": ["in", [d.for_user for d in logs]], "enabled": 1},
+			fields=["name", "email"],
+			as_list=True,
+		)
+	)
+	portal = _("{0} Portal").format(_(PORTAL_LABELS[payload["portal"]]))
+	title = escape_html(payload["title"])
+	message = escape_html(payload["message"] or "").replace("\n", "<br>")
+	for log in logs:
+		recipient = emails.get(log.for_user)
+		if not recipient:
+			continue
+		url = escape_html(get_url(with_notification_id(log.link, log.name)))
+		frappe.sendmail(
+			recipients=[recipient],
+			subject=payload["title"],
+			message=(
+				f"<p><strong>{title}</strong></p>"
+				+ (f"<p>{message}</p>" if message else "")
+				+ f'<p><a href="{url}">{escape_html(_("Open in the {0}").format(portal))}</a></p>'
+			),
+			header=[portal, "blue"],
+			reference_doctype="Notification Log",
+			reference_name=log.name,
+		)
 
 
 def publish_change(user: str, portal: str):
