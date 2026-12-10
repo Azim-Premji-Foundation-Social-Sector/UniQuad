@@ -6,20 +6,22 @@ login pages). Three tabs:
   staff            office users -> the desk (/desk). Username + password and the
                    stock Frappe options in System Settings (email link) plus
                    Google when a Google Social Login Key is enabled.
-  faculty-student  Google only. Each group is switched on/off by
-                   "Enable Google Login" in Faculty / Student Portal Settings.
+  faculty-student  Google SSO and/or username + password. Each group is switched
+                   on/off by "Enable Google Login" and "Enable Username/Password
+                   Login" in Faculty / Student Portal Settings.
   parent           username + password, plus Google when Parent Portal
                    Settings allows it.
 
 Rules enforced on the server (the page only mirrors them). Tests:
 slcm/tests/test_login_page.py.
 
-  * `enforce_password_login_policy` (on_login hook): faculty and students can
-    not sign in with a password; they must use Google (staff are exempt). On
-    /login, accounts with no staff/faculty/student/parent record are refused,
-    and an account signing in on a tab that isn't its own is refused and the
-    page moves to its own tab. The applicant login pages are exempt from the
-    Google-only rule (applicants who became students).
+  * `enforce_password_login_policy` (on_login hook): faculty and students may
+    sign in with a password only when "Enable Username/Password Login" is
+    enabled in their Portal Settings (staff are exempt). On /login, accounts
+    with no staff/faculty/student/parent record are refused, and an account
+    signing in on a tab that isn't its own is refused and the page moves to
+    its own tab. The applicant login pages are exempt from this rule
+    (applicants who became students).
   * `enforce_google_login` (on_session_creation hook): Google sign-ins are
     checked against the portal settings (switched on, allowed domain) and
     linked to their Faculty / Student Master record. /login then checks the
@@ -129,6 +131,14 @@ def get_error_message(code: str) -> str:
 		)
 	if code == "use_google":
 		return _("Faculty and students sign in with their institutional Google account, here on the Faculty & Student tab.")
+	if code == "faculty_use_google":
+		return _("Faculty must sign in with their institutional Google account. Password sign-in is disabled for faculty.")
+	if code == "student_use_google":
+		return _("Students must sign in with their institutional Google account. Password sign-in is disabled for students.")
+	if code == "faculty_use_password":
+		return _("Single sign-on (Google) is disabled for faculty. Please sign in using your email or username and password.")
+	if code == "student_use_password":
+		return _("Single sign-on (Google) is disabled for students. Please sign in using your email or username and password.")
 	return _("Sign-in didn't complete. Please try again.")
 
 
@@ -177,6 +187,12 @@ def get_student_for(user: str):
 
 def google_enabled(group: str) -> bool:
 	return bool(frappe.db.get_single_value(SETTINGS[group], "enable_google_login"))
+
+
+def password_login_enabled(group: str) -> bool:
+	if group not in ("faculty", "student"):
+		return True
+	return bool(frappe.db.get_single_value(SETTINGS[group], "enable_password_login"))
 
 
 def _allowed_domain(group: str) -> str:
@@ -248,6 +264,8 @@ def get_page_config(tab: str, redirect_to: str, error_code: str) -> dict:
 	password = not frappe.get_system_settings("disable_user_pass_login")
 	google_ready = _google_provider_ready()
 	faculty_on, student_on = google_enabled("faculty"), google_enabled("student")
+	faculty_pw = password and password_login_enabled("faculty")
+	student_pw = password and password_login_enabled("student")
 
 	return {
 		"brand": {
@@ -266,8 +284,22 @@ def get_page_config(tab: str, redirect_to: str, error_code: str) -> dict:
 			TAB_FACULTY_STUDENT: {
 				"faculty": faculty_on,
 				"student": student_on,
+				"faculty_google": google_ready and faculty_on,
+				"student_google": google_ready and student_on,
+				"faculty_password": faculty_pw,
+				"student_password": student_pw,
+				"password": faculty_pw or student_pw,
 				"google": google_ready and (faculty_on or student_on),
-				"domains": sorted({d for d in (_allowed_domain("faculty"), _allowed_domain("student")) if d}),
+				"domains": sorted(
+					{
+						d
+						for enabled, d in (
+							(faculty_on, _allowed_domain("faculty")),
+							(student_on, _allowed_domain("student")),
+						)
+						if enabled and d
+					}
+				),
 			},
 			TAB_PARENT: {
 				"password": password,
@@ -376,15 +408,27 @@ def enforce_password_login_policy(login_manager=None):
 		_refuse("no_account", tab)
 
 	if not kinds["staff"]:
-		for group in ("faculty", "student"):
-			if kinds[group]:
-				code = "use_google" if google_enabled(group) else f"{group}_disabled"
-				_refuse(code, TAB_FACULTY_STUDENT)
+		fs_groups = [group for group in ("faculty", "student") if kinds[group]]
+		if fs_groups and not any(password_login_enabled(group) for group in fs_groups):
+			primary = fs_groups[0]
+			if not google_enabled(primary):
+				_refuse(f"{primary}_disabled", TAB_FACULTY_STUDENT)
+			other = "student" if primary == "faculty" else "faculty"
+			code = f"{primary}_use_google" if password_login_enabled(other) else "use_google"
+			_refuse(code, TAB_FACULTY_STUDENT)
 
 	if tab:
 		problem = check_tab(kinds, tab)
 		if problem:
 			_refuse(*problem)
+
+	if tab == TAB_FACULTY_STUDENT:
+		for group, getter in (("faculty", get_faculty_for), ("student", get_student_for)):
+			if kinds[group] and password_login_enabled(group):
+				record = getter(user)
+				if record:
+					_link_account(user, group, record)
+					break
 
 
 def check_google_sign_in_tab(user: str, tab: str) -> tuple[str, str] | None:
@@ -432,7 +476,14 @@ def enforce_google_login(login_manager=None):
 			continue
 		problem = None
 		if not google_enabled(group):
-			problem = f"{group}_disabled"
+			if (
+				group in ("faculty", "student")
+				and password_login_enabled(group)
+				and not frappe.get_system_settings("disable_user_pass_login")
+			):
+				problem = f"{group}_use_password"
+			else:
+				problem = f"{group}_disabled"
 		else:
 			domain = _allowed_domain(group)
 			if domain and user.split("@")[-1].lower() != domain:

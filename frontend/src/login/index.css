@@ -6,15 +6,16 @@
 .slcm-fui {
 	--login-brand: #920c24;
 	--login-font: "Merriweather", Georgia, serif;
+	-webkit-font-smoothing: antialiased;
 }
 
 /* The card: frosted white panel, softly rounded, with a light shadow. */
 .slcm-fui .login-card {
-	background-color: rgba(255, 255, 255, 0.94);
-	border: 1px solid rgba(255, 255, 255, 0.7);
-	border-radius: 12px;
-	box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.3);
-	backdrop-filter: blur(4px);
+	background-color: rgba(255, 255, 255, 0.95);
+	border: 1px solid rgba(255, 255, 255, 0.78);
+	border-radius: 14px;
+	box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.28);
+	backdrop-filter: blur(6px);
 }
 
 /* Tighter tab padding so all three full-width tabs show their whole label. */
@@ -44,6 +45,13 @@
 }
 .slcm-fui .login-brand-button:hover:not(:disabled) {
 	filter: brightness(0.92);
+}
+
+.slcm-fui .login-link:focus-visible,
+.slcm-fui .login-brand-button:focus-visible {
+	outline: 2px solid var(--login-brand);
+	outline-offset: 2px;
+	border-radius: 4px;
 }
 
 /* Install popup on /parent (shared/InstallPrompt.vue): brand-coloured buttons */

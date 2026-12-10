@@ -5,15 +5,23 @@
 @tailwind components;
 @tailwind utilities;
 
-/* NLSIU maroon, for the one primary action and the selected states only. */
 .slcm-fui {
-	--tt-brand: #8a1c2b;
-	--tt-brand-hover: #74151f;
 	color: var(--ink-gray-8);
 	-webkit-font-smoothing: antialiased;
 }
 
-[data-theme="dark"] .slcm-fui {
-	--tt-brand: #a3293a;
-	--tt-brand-hover: #b83446;
+/* Keep portalled popovers, selects, and comboboxes above Frappe Desk's sidebar (z-index: 1020)
+   and below Desk dialogs/modals (z-index: 1050). */
+.slcm-fui-portal [data-reka-popper-content-wrapper] {
+	z-index: 1030 !important;
+}
+
+/* Override Desk/Bootstrap global label and checkbox margins so frappe-ui <Checkbox> aligns cleanly. */
+.slcm-timetable label {
+	margin-bottom: 0;
+}
+
+.slcm-timetable input[type="checkbox"] {
+	margin: 0 !important;
+	flex-shrink: 0;
 }

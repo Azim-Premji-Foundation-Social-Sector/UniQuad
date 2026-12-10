@@ -1,67 +1,93 @@
 <template>
-	<div class="flex min-h-screen items-center justify-center px-4 py-4" style="font-family: var(--login-font)">
-		<main
-			class="w-full max-w-[500px] login-card px-6 py-6 sm:px-8"
-		>
+	<div class="flex min-h-screen items-center justify-center px-4 py-6" style="font-family: var(--login-font)">
+		<main class="w-full max-w-[500px] login-card px-5 py-6 sm:px-8 sm:py-7">
 			<!-- Brand: logo + institution name (Student Portal Settings), left-aligned with the form, two lines -->
-			<div class="mb-4 flex items-center gap-4">
-				<img v-if="brand.logo" :src="brand.logo" :alt="brand.title" class="h-16 w-auto shrink-0 object-contain" />
+			<div class="mb-5 flex items-center gap-4">
+				<img v-if="brand.logo" :src="brand.logo" :alt="brand.title" class="h-14 w-auto shrink-0 object-contain sm:h-16" />
 				<span v-else class="lucide-graduation-cap size-12 shrink-0 text-[var(--login-brand)]" aria-hidden="true" />
 				<!-- One line per span: the name breaks evenly at its middle -->
-				<div class="min-w-0 text-[1.6rem] leading-tight text-[var(--login-brand)] max-sm:text-[1.3rem]">
+				<div class="min-w-0 text-[1.45rem] leading-tight text-[var(--login-brand)] sm:text-[1.6rem]">
 					<span v-for="(line, i) in titleLines" :key="i" class="block whitespace-nowrap max-sm:whitespace-normal">{{
 						line
 					}}</span>
 				</div>
 			</div>
 
-			<h1 class="text-center text-xl text-ink-gray-9">Sign in</h1>
-			<p class="mb-4 mt-1 text-center text-sm text-ink-gray-6">{{ subtitles[tab] }}</p>
+			<h1 class="text-center text-xl font-semibold text-ink-gray-9">Sign in</h1>
+			<p class="mb-4 mt-1 text-center text-sm text-ink-gray-6">{{ subtitle }}</p>
 
 			<!-- Full width, lined up with the fields below; stacked on phones -->
 			<TabButtons v-model="tab" :options="tabOptions" :vertical="narrow" fluid class="login-tabs mb-5 w-full" />
 
-			<Alert
-				v-if="pageError"
-				class="mb-5"
-				theme="red"
-				title="Couldn't sign you in"
-				:description="pageError"
-				dismissible
-				@dismiss="pageError = ''"
-			/>
-
 			<!-- Staff: password and/or Google -->
-			<section v-if="tab === 'staff'">
+			<section v-if="tab === 'staff'" aria-label="Staff sign-in">
 				<PasswordSignIn
 					v-if="tabs.staff.password"
+					key="staff"
+					ref="passwordForm"
 					tab="staff"
 					:redirect-to="redirectTo"
+					:external-error="pageError"
+					@clear-external-error="pageError = ''"
+					@message-change="formHasMessage = $event"
 					@wrong-tab="moveToTab"
 				/>
 				<Divider v-if="tabs.staff.password && tabs.staff.google" />
-				<GoogleButton v-if="tabs.staff.google" tab="staff" :redirect-to="redirectTo" />
+				<GoogleButton
+					v-if="tabs.staff.google"
+					tab="staff"
+					:redirect-to="redirectTo"
+					@start="onGoogleStart"
+					@error="onGoogleError"
+				/>
 				<Alert
-					v-if="!tabs.staff.password && !tabs.staff.google"
+					v-if="!tabs.staff.password && !tabs.staff.google && !pageError"
 					theme="amber"
 					title="Not available"
 					description="Staff sign-in is not available right now. Please contact the IT office."
 				/>
 			</section>
 
-			<!-- Faculty & Student: Google only -->
-			<section v-else-if="tab === 'faculty-student'" class="space-y-4">
-				<template v-if="tabs['faculty-student'].google">
-					<p class="text-center text-sm text-ink-gray-7">
-						Please sign in with your institutional Google account<span v-if="domains">
-							(<b class="font-semibold">{{ domains }}</b>)</span
-						>.
-					</p>
-					<GoogleButton tab="faculty-student" :redirect-to="redirectTo" />
-					<Alert v-if="partlyDisabled" theme="amber" title="Please note" :description="partlyDisabled" />
+			<!-- Faculty & Student: password (when enabled in portal settings) and/or Google -->
+			<section v-else-if="tab === 'faculty-student'" class="space-y-4" aria-label="Faculty and Student sign-in">
+				<template v-if="fs.password || fs.google">
+					<PasswordSignIn
+						v-if="fs.password"
+						key="faculty-student"
+						ref="passwordForm"
+						tab="faculty-student"
+						:redirect-to="redirectTo"
+						:external-error="pageError"
+						@clear-external-error="pageError = ''"
+						@message-change="formHasMessage = $event"
+						@wrong-tab="moveToTab"
+					/>
+					<Divider v-if="fs.password && fs.google" />
+					<div v-if="fs.google" class="space-y-2.5">
+						<p v-if="!fs.password" class="text-center text-sm text-ink-gray-7">
+							Please sign in with your institutional Google account<span v-if="domains">
+								(<b class="font-semibold">{{ domains }}</b>)</span
+							>.
+						</p>
+						<GoogleButton
+							tab="faculty-student"
+							:redirect-to="redirectTo"
+							@start="onGoogleStart"
+							@error="onGoogleError"
+						/>
+						<p v-if="fs.password && domains" class="text-center text-xs text-ink-gray-5">
+							Institutional Google accounts: <span class="font-medium text-ink-gray-7">{{ domains }}</span>
+						</p>
+					</div>
+					<Alert
+						v-if="facultyStudentNote && !pageError && !formHasMessage"
+						theme="amber"
+						title="Please note"
+						:description="facultyStudentNote"
+					/>
 				</template>
 				<Alert
-					v-else
+					v-else-if="!pageError"
 					theme="amber"
 					title="Sign-in disabled"
 					description="Faculty and student sign-in is currently disabled. Please contact the administration office if you need access."
@@ -69,26 +95,49 @@
 			</section>
 
 			<!-- Parent & Guardian: password and/or Google -->
-			<section v-else>
+			<section v-else aria-label="Parent and Guardian sign-in">
 				<PasswordSignIn
 					v-if="tabs.parent.password"
+					key="parent"
+					ref="passwordForm"
 					tab="parent"
 					:redirect-to="redirectTo"
+					:external-error="pageError"
+					@clear-external-error="pageError = ''"
+					@message-change="formHasMessage = $event"
 					@wrong-tab="moveToTab"
 				/>
 				<Divider v-if="tabs.parent.password && tabs.parent.google" />
-				<GoogleButton v-if="tabs.parent.google" tab="parent" :redirect-to="redirectTo" />
+				<GoogleButton
+					v-if="tabs.parent.google"
+					tab="parent"
+					:redirect-to="redirectTo"
+					@start="onGoogleStart"
+					@error="onGoogleError"
+				/>
 				<Alert
-					v-if="!tabs.parent.password && !tabs.parent.google"
+					v-if="!tabs.parent.password && !tabs.parent.google && !pageError"
 					theme="amber"
 					title="Not available"
 					description="Parent sign-in is not available right now. Please contact the administration office."
 				/>
 			</section>
 
-			<p class="mt-5 flex items-center justify-center gap-1 text-center text-xs text-[var(--login-brand)]">
-				<span class="lucide-info size-3.5" aria-hidden="true" />
-				Cookies must be enabled in your browser to sign in.
+			<!-- Fallback slot when the active tab has no password form -->
+			<Alert
+				v-if="!hasPasswordSignIn && pageError"
+				class="mt-4"
+				theme="red"
+				title="Couldn't sign you in"
+				:description="pageError"
+				role="alert"
+				dismissible
+				@dismiss="pageError = ''"
+			/>
+
+			<p class="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-[var(--login-brand)]">
+				<span class="lucide-info size-3.5 shrink-0" aria-hidden="true" />
+				<span>Cookies must be enabled in your browser to sign in.</span>
 			</p>
 		</main>
 		<!-- /parent and /faculty (the Parent / Faculty Portal apps' sign-in pages): offer to install the app -->
@@ -97,7 +146,7 @@
 </template>
 
 <script setup>
-import { computed, h, nextTick, ref, watch } from "vue";
+import { computed, h, nextTick, onUnmounted, ref, watch } from "vue";
 import { Alert, TabButtons } from "frappe-ui";
 import GoogleButton from "./components/GoogleButton.vue";
 import PasswordSignIn from "./components/PasswordSignIn.vue";
@@ -136,6 +185,14 @@ const titleLines = (() => {
 
 const tab = ref(props.config.tab);
 const pageError = ref(props.config.error || "");
+const formHasMessage = ref(false);
+const passwordForm = ref(null);
+const fs = computed(() => tabs["faculty-student"]);
+const hasPasswordSignIn = computed(() => {
+	if (tab.value === "staff") return Boolean(tabs.staff.password);
+	if (tab.value === "faculty-student") return Boolean(fs.value.password);
+	return Boolean(tabs.parent.password);
+});
 
 const tabOptions = [
 	{ value: "staff", label: "Staff", iconLeft: "lucide-briefcase" },
@@ -146,21 +203,67 @@ const tabOptions = [
 // Three labels don't fit side by side on a phone.
 const phoneQuery = window.matchMedia("(max-width: 520px)");
 const narrow = ref(phoneQuery.matches);
-phoneQuery.addEventListener("change", (e) => (narrow.value = e.matches));
+const onMediaChange = (e) => (narrow.value = e.matches);
+phoneQuery.addEventListener("change", onMediaChange);
+onUnmounted(() => phoneQuery.removeEventListener("change", onMediaChange));
 
-const subtitles = {
-	staff: "Sign in to the staff workspace.",
-	"faculty-student": "Faculty and students sign in with Google.",
-	parent: "Sign in to follow your ward's attendance, results and fees.",
-};
+function methodText(pw, google) {
+	if (pw && google) return "credentials or Google";
+	if (pw) return "email or username and password";
+	if (google) return "Google";
+	return "";
+}
 
-const domains = computed(() => tabs["faculty-student"].domains.map((d) => "@" + d).join(", "));
+const subtitle = computed(() => {
+	if (tab.value === "staff") return "Sign in to the staff workspace.";
+	if (tab.value === "parent") return "Sign in to follow your ward's attendance, results and fees.";
+	const {
+		google,
+		faculty,
+		student,
+		faculty_google: fGoog = google && faculty,
+		student_google: sGoog = google && student,
+		faculty_password: fPw,
+		student_password: sPw,
+	} = fs.value;
+	const fMethod = methodText(fPw, fGoog);
+	const sMethod = methodText(sPw, sGoog);
+	if (!fMethod && !sMethod) return "Faculty and student sign-in is currently unavailable.";
+	if (fMethod && sMethod) {
+		if (fMethod === sMethod) {
+			return fPw && fGoog
+				? "Sign in with your account credentials or Google."
+				: fPw
+					? "Sign in with your email or username and password."
+					: "Faculty and students sign in with Google.";
+		}
+		return `Faculty sign in with ${fMethod}. Students sign in with ${sMethod}.`;
+	}
+	return fMethod ? `Faculty sign in with ${fMethod}.` : `Students sign in with ${sMethod}.`;
+});
 
-// One of the two groups switched off in its portal settings: say so up front.
-const partlyDisabled = computed(() => {
-	const fs = tabs["faculty-student"];
-	if (!fs.faculty) return "Faculty sign-in is currently disabled. Students can still sign in.";
-	if (!fs.student) return "Student sign-in is currently disabled. Faculty can still sign in.";
+const domains = computed(() => fs.value.domains.map((d) => "@" + d).join(", "));
+
+// Explain partial availability when one of the two groups has sign-in completely disabled.
+const facultyStudentNote = computed(() => {
+	const {
+		faculty,
+		student,
+		google,
+		faculty_google: fGoog = google && faculty,
+		student_google: sGoog = google && student,
+		faculty_password: fPw,
+		student_password: sPw,
+	} = fs.value;
+	const facultyCanSignIn = Boolean(fGoog || fPw);
+	const studentCanSignIn = Boolean(sGoog || sPw);
+
+	if (!facultyCanSignIn && studentCanSignIn) {
+		return "Faculty sign-in is currently disabled. Students can still sign in.";
+	}
+	if (!studentCanSignIn && facultyCanSignIn) {
+		return "Student sign-in is currently disabled. Faculty can still sign in.";
+	}
 	return "";
 });
 
@@ -179,6 +282,16 @@ if (startUrl.searchParams.get("tab") !== tab.value) {
 	window.history.replaceState(null, "", startUrl.pathname + "?" + startUrl.searchParams);
 }
 
+function onGoogleStart() {
+	pageError.value = "";
+	passwordForm.value?.clearMessage?.();
+}
+
+function onGoogleError(message) {
+	passwordForm.value?.clearMessage?.();
+	pageError.value = message;
+}
+
 // The server refused a sign-in made on the wrong tab: open the account's own
 // tab and show why there (after the tab watcher below has cleared old errors).
 async function moveToTab({ tab: target, message }) {
@@ -189,6 +302,7 @@ async function moveToTab({ tab: target, message }) {
 
 watch(tab, (value) => {
 	pageError.value = "";
+	formHasMessage.value = false;
 	const url = new URL(window.location.href);
 	url.searchParams.set("tab", value);
 	url.searchParams.delete("error");
