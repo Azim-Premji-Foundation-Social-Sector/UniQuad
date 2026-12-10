@@ -37,6 +37,7 @@
   "email",
   "mobile",
   "alternate_mobile",
+  "consortium_fields",
   "portal_section",
   "portal_link",
   "portal_password_set_on",
@@ -394,6 +395,15 @@
    "fieldtype": "Data",
    "label": "Alternate Mobile",
    "options": "Phone"
+  },
+  {
+   "description": "Set by the allotment import: these fields came from the Consortium and are locked on the candidate portal.",
+   "fieldname": "consortium_fields",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Consortium Fields",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "collapsible": 1,
@@ -1285,7 +1295,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-09 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

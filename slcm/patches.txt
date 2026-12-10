@@ -145,6 +145,7 @@ slcm.patches.v2_0.clat_interview_meeting_platform
 slcm.patches.v2_0.clat_mails_office_drafts_dec08
 slcm.patches.v2_0.clat_mails_office_drafts_dec09
 slcm.patches.v2_0.add_clat_sidebar_to_saved_docks
+slcm.patches.v2_0.clat_lock_consortium_fields
 slcm.patches.v2_0.app_fee_exclude_gateway_charge
 slcm.patches.v2_0.time_table_faculty_multiselect
 slcm.patches.v2_0.zoho_journal_regular_department_academics

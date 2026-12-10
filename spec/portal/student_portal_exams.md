@@ -78,7 +78,8 @@ once (`reportPaymentReturn`) and drops `payment_ref`.
 Student Portal Settings `menu_exam_schedule` (both exam pages), `menu_results`, `menu_grade_appeal`,
 `enable_re_exam_menu`, `enable_counter_payment_re_exam`, `enable_improvement_exam_menu` (improvement button and
 server gate), `enable_counter_payment_improvement` (Pay at counter for a fee-bearing improvement exam), grade
-colour bands; Examination Settings `max_cgpa_for_improvement`, `appeal_window_days`, `revaluation_fee_per_paper`.
+colour bands (each band's label lists the grades it colours, e.g. "O / A+ / A / S"; a grade in no
+label is drawn grey, so the NLSIU scale needs **O** in the excellent label); Examination Settings `max_cgpa_for_improvement`, `appeal_window_days`, `revaluation_fee_per_paper`.
 
 ## Bugs fixed
 

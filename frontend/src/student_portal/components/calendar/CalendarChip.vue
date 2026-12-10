@@ -12,8 +12,10 @@
 			<span v-if="block" class="shrink-0 font-semibold tabular-nums" :style="{ color: itemColor(item) }">{{ timeLabel(item) }}</span>
 			<span v-else-if="!item.all_day && item.start_time" class="shrink-0 tabular-nums text-ink-gray-6 max-xl:hidden">{{ fmt(item.start_time) }}</span>
 			<span class="min-w-0" :class="block && wide ? 'flex flex-col' : 'contents'">
-				<span class="truncate font-semibold">{{ item.title }}</span>
-				<span v-if="block && item.venue" class="flex min-w-0 items-center gap-1 truncate text-ink-gray-6">
+				<!-- shrink-0: in a short block the lines must not be squeezed into each other; the
+				     button clips what does not fit (details stay in the tooltip / dialog) -->
+				<span class="w-full shrink-0 truncate font-semibold">{{ item.title }}</span>
+				<span v-if="block && item.venue && !(short && !wide)" class="flex w-full min-w-0 shrink-0 items-center gap-1 truncate text-ink-gray-6">
 					<span class="lucide-map-pin size-3 shrink-0" aria-hidden="true" />{{ item.venue }}
 				</span>
 			</span>
@@ -47,6 +49,8 @@ const props = defineProps({
 	block: { type: Boolean, default: false },
 	// Day view: time beside the title instead of above it
 	wide: { type: Boolean, default: false },
+	// block too short for time, title and venue stacked (under ~1 h): the venue is left out
+	short: { type: Boolean, default: false },
 });
 defineEmits(["select"]);
 

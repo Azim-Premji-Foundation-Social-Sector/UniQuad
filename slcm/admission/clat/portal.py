@@ -26,13 +26,14 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 from frappe.utils.password import check_password, remove_encrypted_password, update_password
 
-from slcm.admission.clat import CANDIDATE, ROUND, get_settings
+from slcm.admission.clat import CANDIDATE, ROUND, consortium_locked_fields, get_settings
 
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{30,64}$")
 XII_APPEARING = "Appearing (Declaration)"
 
 # Fields the candidate may fill. Allotment data from the Consortium (name, admit card, rank,
-# category, email) and every office field stay read-only.
+# category, email) and every office field stay read-only; so do the form fields the Consortium
+# list gave (gender, date of birth, mobiles: consortium_locked_fields).
 FORM_FIELDS = (
 	"gender",
 	"date_of_birth",
@@ -403,6 +404,8 @@ def get_portal_data(token: str):
 	can_pay, pay_reason = payment_window(c)
 	data = {
 		"candidate": {f: c.get(f) for f in FORM_FIELDS},
+		# given by the Consortium: shown greyed out, not editable (save_form ignores them)
+		"locked_fields": consortium_locked_fields(c),
 		"profile": {
 			"candidate_name": c.candidate_name,
 			"admit_card_number": c.admit_card_number,
@@ -545,7 +548,8 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 			c.submit_form()
 		return get_portal_data(token)
 
-	values = {f: data.get(f) for f in FORM_FIELDS if f in data}
+	locked = consortium_locked_fields(c)
+	values = {f: data.get(f) for f in FORM_FIELDS if f in data and f not in locked}
 	from slcm.admission.clat.form_rules import clean_and_validate
 
 	values = clean_and_validate(values, c)  # field formats (PIN code, mobiles, ID number, years, …)

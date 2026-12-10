@@ -108,8 +108,13 @@ def build(student: str) -> dict:
 		# Hostel
 		"is_hosteller": bool(s.is_hosteller),
 		"hostel": s.get("hostel") or "",
-		"hostel_room": s.hostel_room or "",
-		"hostel_bed": s.hostel_bed or "",
+		# the room / bed numbers, as on the Hostel page (the links are record names like "<Hostel>-RM-001")
+		"hostel_room": cstr(frappe.db.get_value("Hostel Room", s.hostel_room, "room_number") or s.hostel_room)
+		if s.hostel_room
+		else "",
+		"hostel_bed": cstr(frappe.db.get_value("Hostel Bed", s.hostel_bed, "bed_no") or s.hostel_bed)
+		if s.hostel_bed
+		else "",
 		"meal_plan": s.get("meal_plan") or "",
 	}
 

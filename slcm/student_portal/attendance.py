@@ -10,6 +10,7 @@ import frappe
 from frappe.utils import flt
 
 from slcm.parent_portal.attendance import get_month as _attendance_month
+from slcm.slcm.doctype.classes.class_faculty import with_class_faculty
 from slcm.student_portal.boot import get_settings
 
 
@@ -122,19 +123,21 @@ def _courses(student, th):
 	if class_ids:
 		classes = {
 			c.name: c
-			for c in frappe.get_all(
-				"Classes",
-				filters={"name": ["in", class_ids]},
-				fields=[
-					"name",
-					"course_name",
-					"faculty",
-					"faculty_name",
-					"academic_term",
-					"course",
-					"credit",
-				],
-				ignore_permissions=True,
+			# Classes.faculty is a child table: with_class_faculty sets each row's first faculty
+			for c in with_class_faculty(
+				frappe.get_all(
+					"Classes",
+					filters={"name": ["in", class_ids]},
+					fields=[
+						"name",
+						"course_name",
+						"faculty_name",
+						"academic_term",
+						"course",
+						"credit",
+					],
+					ignore_permissions=True,
+				)
 			)
 		}
 

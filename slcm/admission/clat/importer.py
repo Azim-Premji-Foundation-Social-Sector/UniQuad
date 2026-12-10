@@ -14,7 +14,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate
 
-from slcm.admission.clat import CANDIDATE
+from slcm.admission.clat import CANDIDATE, mark_consortium_fields
 
 ALIASES = {
 	"admit_card_number": [
@@ -311,6 +311,7 @@ def _import_rows(round_name, parsed, update_existing=True, notify_user=None):
 					continue
 				doc = frappe.get_doc(CANDIDATE, existing)
 				doc.update(values)
+				mark_consortium_fields(doc, values)  # locked on the candidate portal
 				doc.flags.ignore_permissions = True  # importer permission checked by the caller
 				doc.save()
 				result["updated"] += 1

@@ -63,6 +63,8 @@ label .req{color:var(--ca-bad)}
 input[type=text],input[type=email],input[type=password],input[type=date],input[type=number],select,textarea{width:100%;padding:9px 10px;border:1px solid var(--ca-border);
 border-radius:8px;font:inherit;background:#fff}
 input:disabled,select:disabled,textarea:disabled{background:#f4f2f0;color:#555}
+input.ca-locked,select.ca-locked{cursor:not-allowed;opacity:1;-webkit-text-fill-color:#555}
+.ca-locked-hint{display:block;font-size:12px;color:var(--ca-muted);margin-top:3px}
 textarea{min-height:64px}
 .ca-check{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:14px}
 .ca-check input{margin-top:3px}
@@ -596,7 +598,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				filled.length ? empty.map(([label]) => label).join(" · ") : null) : null);
 	}
 
-	function input(f, label, type, options, req, value, disabled) {
+	// locked: given by the Consortium (CLAT allotment list): shown greyed out, never sent back
+	function input(f, label, type, options, req, value, disabled, locked) {
 		if (disabled) {
 			// submitted / closed: show the answer as text (easier to read than a greyed box)
 			const shown = type === "number" && !value ? "" : (value ?? "");
@@ -604,7 +607,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			return h("div", { class: "ca-ro" }, h("span", { class: "ca-ro-label" }, label),
 				h("div", { class: "ca-ro-value" + (text ? "" : " empty") }, text || "—"));
 		}
-		const attrs = { id: "f_" + f, name: f, disabled };
+		const attrs = { id: "f_" + f, name: f, disabled: !!locked, class: locked ? "ca-locked" : null,
+			title: locked ? "From your CLAT record. Write to the admissions office to correct it." : null };
 		let el;
 		if (type === "select") {
 			el = h("select", attrs, (options || []).map((o) => h("option", { value: o }, o || "Select...")));
@@ -617,7 +621,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			const shown = type === "number" && !value ? "" : (value ?? "");
 			el = h("input", { ...attrs, type, value: shown, step: type === "number" ? "any" : null });
 		}
-		return h("div", {}, h("label", { for: "f_" + f }, label, req ? h("span", { class: "req" }, " *") : null), el);
+		return h("div", {}, h("label", { for: "f_" + f }, label, req && !locked ? h("span", { class: "req" }, " *") : null), el,
+			locked ? h("small", { class: "ca-locked-hint" }, "From your CLAT record") : null);
 	}
 
 	const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];
@@ -633,10 +638,13 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 	function formCard(s, p) {
 		// correction mode: the details are locked, only the documents sent back can change
 		const ed = s.editable && !s.corrections_only, c = s.candidate;
+		const locked = new Set(s.locked_fields || []);
 		const sections = schema(p).map(([title, fields, note]) => ed
 			? h("div", {},
 				h("h3", {}, title), note ? h("p", { class: "ca-muted ca-section-note" }, note) : null,
-				h("div", { class: "ca-grid" }, fields.map(([f, label, type, opts, req]) => input(f, label, type, opts, req, c[f], false))))
+				title === "Personal details" && locked.size ? h("p", { class: "ca-muted ca-section-note" },
+					"Greyed-out details come from your CLAT record and cannot be changed here. If any of them is wrong, write to the admissions office.") : null,
+				h("div", { class: "ca-grid" }, fields.map(([f, label, type, opts, req]) => input(f, label, type, opts, req, c[f], false, locked.has(f)))))
 			: readOnlySection(title, fields, c));
 		// answers that decide the required documents: save at once so the Documents list follows
 		// (Class XII Appearing -> Declaration and Signed Undertaking instead of the marksheet)
@@ -734,7 +742,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const data = {};
 		schema(state.profile).forEach(([, fields]) => fields.forEach(([f]) => {
 			const el = document.getElementById("f_" + f);
-			if (el) data[f] = el.value;
+			if (el && !el.disabled) data[f] = el.value;   // locked (CLAT) fields are not sent
 		}));
 		DECLARATIONS.forEach(([f]) => {
 			const el = document.getElementById("f_" + f);
@@ -806,7 +814,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 	};
 	function fieldError(f) {
 		const el = document.getElementById("f_" + f), rule = FIELD_RULES[f];
-		if (!el || !rule || !rule.check) return "";
+		if (!el || el.disabled || !rule || !rule.check) return "";   // locked (CLAT) fields: the candidate cannot fix them
 		const v = String(el.value || "").trim();
 		return v ? rule.check(v) : "";
 	}
@@ -1258,7 +1266,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		let n = 0;
 		for (const [f, v] of Object.entries(draft.data || {})) {
 			const el = document.getElementById("f_" + f);
-			if (!el || f === "schooling") continue;
+			if (!el || el.disabled || f === "schooling") continue;
 			if (el.type === "checkbox") { if (el.checked !== !!v) { el.checked = !!v; n++; } }
 			else if (String(el.value) !== String(v ?? "")) { el.value = v ?? ""; n++; }
 		}

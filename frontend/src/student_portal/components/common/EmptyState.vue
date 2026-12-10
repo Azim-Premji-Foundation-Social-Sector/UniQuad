@@ -1,5 +1,5 @@
 <template>
-	<div class="flex flex-col items-center justify-center gap-2.5 text-center" :class="compact ? 'px-4 py-8' : 'px-3 py-14'">
+	<div class="flex flex-col items-center justify-center gap-2.5 text-center" :class="compact ? 'px-4 py-6' : 'px-3 py-14'">
 		<div class="rounded-full bg-surface-gray-2 p-3" :class="ok ? 'text-sp-success' : 'text-ink-gray-5'">
 			<span :class="[icon, 'block size-6']" aria-hidden="true" />
 		</div>

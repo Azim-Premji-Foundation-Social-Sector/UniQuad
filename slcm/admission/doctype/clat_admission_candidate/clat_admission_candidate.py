@@ -16,6 +16,7 @@ from frappe.utils import cint, flt, get_datetime, get_time, getdate, now_datetim
 
 from slcm.admission.clat import (
 	CLOSED_STATUSES,
+	CONSORTIUM_FORM_FIELDS,
 	FINAL_STATUSES,
 	MAIL_TYPES,
 	ROUND,
@@ -23,6 +24,7 @@ from slcm.admission.clat import (
 	fee_category_group,
 	get_settings,
 	mailer,
+	mark_consortium_fields,
 	parse_verifiers,
 	portal_url,
 	seat_reservation,
@@ -94,6 +96,8 @@ class CLATAdmissionCandidate(Document):
 	def before_insert(self):
 		if not self.portal_token:
 			self.portal_token = secrets.token_urlsafe(32)
+		# candidates are created only from the Consortium list (import or office): what it gives is locked on the portal
+		mark_consortium_fields(self, CONSORTIUM_FORM_FIELDS)
 
 	def validate(self):
 		if not self.is_new():

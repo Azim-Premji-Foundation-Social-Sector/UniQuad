@@ -179,6 +179,26 @@ class TestStudentPortalHome(IntegrationTestCase):
 		self.assertNotIn("SP-HOME-AS-OFF", names)
 		self.assertEqual(d["upcoming_sessions"][names.index("SP-HOME-AS-MINE")]["from_time"], "9:00 AM")
 
+	def test_todays_classes_not_capped(self):
+		"""Regression: today's classes stopped at 6, so the dashboard's "View all N classes" count
+		was wrong on busy days. Every class today comes back, in time order."""
+		mine = "SP-HOME-CLS-DAY"
+		if not frappe.db.exists("Classes", mine):
+			_raw("Classes", mine, course_name=mine)
+		_raw("Attendance Summary", "SP-HOME-ASU-DAY", student=self.student, class_name=mine)
+		for h in range(8, 16):
+			_raw(
+				"Time Table",
+				f"SP-HOME-TT-{h}",
+				class_name=mine,
+				schedule_date=today(),
+				from_time=f"{h:02d}:00:00",
+				to_time=f"{h:02d}:50:00",
+			)
+		d = dashboard.build(self.student, {"show_today_classes": 1})
+		got = [c["name"] for c in d["todays_classes"] if c["name"].startswith("SP-HOME-TT-")]
+		self.assertEqual(got, [f"SP-HOME-TT-{h}" for h in range(8, 16)])
+
 	def test_fmt_time(self):
 		from datetime import timedelta
 
@@ -274,6 +294,16 @@ class TestStudentPortalHome(IntegrationTestCase):
 		self.assertEqual(d["bank"]["prefill"], {})
 		self.assertIn("Father", d["relations"])
 		self.assertEqual(d["profile"]["login_email"], STUDENT_USER)
+
+	def test_profile_hostel_room_number(self):
+		"""Regression: the Hostel card showed the room's record name ("<Hostel>-RM-001") instead of
+		its room number ("RM-001", as on the Hostel page)."""
+		room = frappe.db.get_value("Hostel Room", {}, ["name", "room_number"], as_dict=True)
+		if not room or room.name == room.room_number:
+			self.skipTest("needs a Hostel Room")
+		frappe.db.set_value("Student Master", self.student, {"is_hosteller": 1, "hostel_room": room.name})
+		frappe.set_user(STUDENT_USER)
+		self.assertEqual(api.get_profile()["profile"]["hostel_room"], room.room_number)
 
 	def test_add_guardian_and_list(self):
 		"""Regression: guardians never showed (the query asked for fields Student Parent lacks), and

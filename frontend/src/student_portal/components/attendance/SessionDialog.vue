@@ -4,7 +4,7 @@
 		<div v-if="item" class="space-y-3">
 			<div>
 				<div class="text-base-semibold text-ink-gray-9">{{ item.group.course_name || item.kind }}</div>
-				<div class="text-sm text-ink-gray-5">{{ item.kind }} · {{ item.group.title }} · {{ item.session.slot_label }}</div>
+				<div class="text-sm text-ink-gray-5">{{ item.kind === "OH" ? "Office Hours" : item.kind }} · {{ item.group.title }} · {{ item.session.slot_label }}</div>
 			</div>
 			<dl class="divide-y divide-sp-border rounded-5 border border-sp-border">
 				<div v-for="row in rows" :key="row.label" class="flex items-center gap-3 px-3 py-2.5">

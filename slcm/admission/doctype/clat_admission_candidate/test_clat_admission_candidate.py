@@ -508,6 +508,97 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			portal.save_form(tok, {"alternate_mobile": "9845012345"}, 0)  # same as the mobile
 
+	def test_portal_consortium_fields_locked(self):
+		"""What the Consortium list gives (gender, DOB, mobiles) is greyed out and cannot be changed."""
+		parsed = [
+			(
+				2,
+				{
+					"admit_card_number": "900000108",
+					"candidate_name": "Locked Candidate",
+					"email": "clat900000108@example.com",
+					"gender": "Female",
+					"date_of_birth": "2007-05-04",
+					"mobile": "9000000108",
+				},
+			)
+		]
+		_import_rows(self.round.name, parsed)
+		cand = frappe.get_doc(
+			CANDIDATE, {"admission_round": self.round.name, "admit_card_number": "900000108"}
+		)
+		cand.send_form()
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		data = portal.get_portal_data(tok)
+		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile"])
+
+		# locked fields are ignored; the alternate mobile (not in the list) is the candidate's to fill
+		data = portal.save_form(
+			tok,
+			{
+				"gender": "Male",
+				"date_of_birth": "2001-01-01",
+				"mobile": "9811111111",
+				"alternate_mobile": "9822222222",
+				"city": "Pune",
+			},
+			0,
+		)
+		c = data["candidate"]
+		self.assertEqual(
+			(c["gender"], str(c["date_of_birth"]), c["mobile"], c["alternate_mobile"], c["city"]),
+			("Female", "2007-05-04", "9000000108", "9822222222", "Pune"),
+		)
+		# filled by the candidate: stays editable
+		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile"])
+		data = portal.save_form(tok, {"alternate_mobile": "9833333333"}, 0)
+		self.assertEqual(data["candidate"]["alternate_mobile"], "9833333333")
+		# the alternate mobile is still checked against the (locked) mobile
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(tok, {"alternate_mobile": "9000000108"}, 0)
+
+		# a re-import that gives the alternate mobile locks it too
+		frappe.set_user("Administrator")
+		parsed[0][1]["alternate_mobile"] = "9100000108"
+		_import_rows(self.round.name, parsed)
+		frappe.set_user("Guest")
+		data = portal.get_portal_data(tok)
+		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile", "alternate_mobile"])
+		self.assertEqual(data["candidate"]["alternate_mobile"], "9100000108")
+
+		# the office can still correct the data; a field it empties becomes the candidate's to fill
+		frappe.set_user("Administrator")
+		cand.reload()
+		cand.mobile = ""
+		cand.save()
+		frappe.set_user("Guest")
+		self.assertNotIn("mobile", portal.get_portal_data(tok)["locked_fields"])
+
+	def test_patch_backfills_consortium_fields(self):
+		from slcm.patches.v2_0 import clat_lock_consortium_fields
+
+		cand = make_candidate(self.round.name, "900000109", gender="Male", mobile="9000000109")
+		cand.send_form()
+		frappe.set_user("Guest")
+		portal.save_form(_tok(cand), {"alternate_mobile": "9100000109"}, 0)  # the candidate's own entry
+		frappe.set_user("Administrator")
+		# Frappe keeps no Version in tests: write the one the portal save leaves on a site
+		version = frappe.get_doc(
+			{
+				"doctype": "Version",
+				"ref_doctype": CANDIDATE,
+				"docname": cand.name,
+				"data": frappe.as_json({"changed": [["alternate_mobile", None, "9100000109"]]}),
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("Version", version.name, "owner", "Guest")
+		frappe.db.set_value(CANDIDATE, cand.name, "consortium_fields", None)  # imported before the lock
+		clat_lock_consortium_fields.execute()
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "consortium_fields"), "gender\nmobile")
+		clat_lock_consortium_fields.execute()  # safe to run again
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "consortium_fields"), "gender\nmobile")
+
 	def test_portal_old_link_token_no_longer_opens(self):
 		cand = make_candidate(self.round.name, "900000102")
 		frappe.set_user("Guest")
