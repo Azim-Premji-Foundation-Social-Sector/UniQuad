@@ -19,14 +19,12 @@
 					<ClassesPanel
 						v-if="panels.show_today_classes"
 						:today="data.todays_classes || []"
-						:week="data.week_classes || []"
-						:sessions="data.upcoming_sessions || []"
 						:timetable-on="!!menu.timetable"
 					/>
 					<CourseInsights v-if="panels.show_course_insights" :items="data.courses || []" :settings="settings" :courses-on="!!menu.courses" />
 				</div>
 				<!-- My Calendar: shared with the Timetable page -->
-				<StudentCalendar class="min-w-0" prefs-key="spd-cal-prefs-fill" default-view="day" />
+				<StudentCalendar class="min-w-0 xl:sticky xl:top-[calc(var(--sp-nav-h)+1rem)]" prefs-key="spd-cal-prefs-fill" default-view="day" />
 			</div>
 
 			<div v-if="panels.show_enrollment_info || panels.show_fee_summary" class="grid items-start gap-4 lg:grid-cols-2">

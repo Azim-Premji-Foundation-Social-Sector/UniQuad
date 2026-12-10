@@ -12,12 +12,6 @@ export function percent(value, digits = 1) {
 	return Number.isFinite(n) ? `${Number(n.toFixed(digits))}%` : "—";
 }
 
-/** 3 → "03" (counts shown as two digits, as on the old portal) */
-export function twoDigits(value) {
-	if (value === null || value === undefined) return "—";
-	return String(value).padStart(2, "0");
-}
-
 /** "Good morning" / "Good afternoon" / "Good evening" for the viewer's local time */
 export function greeting(date = new Date()) {
 	const h = date.getHours();

@@ -6,10 +6,10 @@
 
 		<template v-else-if="data">
 			<section class="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4" aria-label="Attendance summary">
-				<KpiTile label="Ongoing courses" icon="lucide-book-open" :value="twoDigits(data.stats.total)" sub="With attendance records" />
+				<KpiTile label="Ongoing courses" icon="lucide-book-open" :value="String(data.stats.total ?? 0)" sub="With attendance records" />
 				<KpiTile label="Average" icon="lucide-chart-column" :value="percent(data.stats.avg)" :empty="data.stats.avg == null" sub="Across courses with classes held" />
-				<KpiTile :label="`Below ${threshold}%`" icon="lucide-triangle-alert" :value="twoDigits(data.stats.below)" :tone="data.stats.below ? 'danger' : ''" sub="Courses to watch" />
-				<KpiTile label="Exam eligible" icon="lucide-shield-check" :value="twoDigits(data.stats.eligible)" :sub="`of ${data.stats.total} courses`" />
+				<KpiTile :label="`Below ${threshold}%`" icon="lucide-triangle-alert" :value="String(data.stats.below ?? 0)" :tone="data.stats.below ? 'danger' : ''" sub="Courses to watch" />
+				<KpiTile label="Exam eligible" icon="lucide-shield-check" :value="String(data.stats.eligible ?? 0)" :sub="`of ${data.stats.total} courses`" />
 			</section>
 
 			<div v-if="data.stats.below > 0" class="sp-card flex items-start gap-2.5 border-sp-danger px-4 py-3 text-sm font-semibold text-sp-danger" role="alert">
@@ -42,11 +42,11 @@
 			<ParticipationTab
 				v-else-if="tab === 'oh'"
 				kind="OH"
-				title="OH"
+				title="Office Hours"
 				:groups="data.oh"
 				empty-icon="lucide-clock"
-				empty-title="No OH yet"
-				empty-description="OH sessions scheduled for your OH group will appear here."
+				empty-title="No Office Hours yet"
+				empty-description="Office Hours sessions for your group will appear here."
 				@view="(v) => (viewing = v)"
 			/>
 			<ParticipationTab
@@ -82,7 +82,7 @@ import ParticipationTab from "../components/attendance/ParticipationTab.vue";
 import SessionDialog from "../components/attendance/SessionDialog.vue";
 import { academicsApi } from "../services/academics";
 import { session } from "../stores/session";
-import { percent, plural, twoDigits } from "../utils/format";
+import { percent, plural } from "../utils/format";
 
 const page = academicsApi.attendance();
 const data = computed(() => page.data);
@@ -91,7 +91,7 @@ const threshold = computed(() => Math.round(Number(data.value?.thresholds?.good 
 // Tabs, deep-linkable: /student-portal/attendance?tab=oh | cp
 const TABS = [
 	{ value: "overview", label: "Overview", iconLeft: "lucide-calendar-check" },
-	{ value: "oh", label: "OH", iconLeft: "lucide-clock" },
+	{ value: "oh", label: "Office Hours", iconLeft: "lucide-clock" },
 	{ value: "cp", label: "Class Participation", iconLeft: "lucide-users" },
 ];
 const route = useRoute();

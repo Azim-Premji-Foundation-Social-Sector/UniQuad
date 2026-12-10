@@ -388,7 +388,7 @@ def _schedule(student, summaries, now) -> dict:
 			"to_time": fmt_time(r.to_time),
 			"venue": r.venue or "",
 		}
-		if is_today and len(todays) < 6:
+		if is_today:
 			todays.append(row)
 		if len(week_out) < 8:
 			week_out.append(row)

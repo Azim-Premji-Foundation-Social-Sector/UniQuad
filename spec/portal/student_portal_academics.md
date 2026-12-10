@@ -30,13 +30,14 @@ name: the student is always the signed-in user's own.
   Two queries for all courses (the old page ran two per course and read every Course and Faculty row).
 
 ## Attendance (`/student-portal/attendance`, `?tab=oh|cp`)
-- KPIs: ongoing courses, average, below the admin's "good" threshold, exam eligible; alert line when
-  any course is below.
+- KPIs: ongoing courses, average, below the admin's "good" threshold, exam eligible (plain counts,
+  no zero padding, matching the dashboard); alert line when any course is below.
 - Tabs (deep-linkable with `?tab=`): **Overview** — a box per Attendance Summary (term, course, code,
   credits, band label from Student Portal Settings, %, credited hours / class hours, bar with the
-  minimum marker, minimum, shortfall, OH and condoned hours, exam eligibility) and the month calendar
+  minimum marker, minimum, shortfall, Office Hours and condoned hours, exam eligibility) and the month calendar
   (any month; day dialog with holiday, session count, hours, present / absent, each session's
-  status, time, venue, RFID in / out; upcoming OH sessions show as Scheduled). **OH** and **Class
+  status, time, venue, RFID in / out; upcoming OH sessions show as Scheduled). **Office Hours** (tab
+  key `oh`; the label is spelled out everywhere the student sees it) and **Class
   Participation** — course / week filters, a collapsible card per group with attended / participated
   counts and a row per session (date, slot, time, venue, faculty, attendance, participation, View
   dialog). Marks are never shown.

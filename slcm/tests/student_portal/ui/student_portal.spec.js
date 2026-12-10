@@ -229,6 +229,33 @@ test.describe("Signed-in student", () => {
 		await expect(page).toHaveURL(new RegExp(`${P}$`));
 	});
 
+	test("dashboard Today's Classes: today only, 3 from the current class, link to the Timetable", async ({ page }) => {
+		// Six classes today (served in place of the real list); the clock sits in the 2 PM class
+		const at = (h) => ({ name: `E2E-TT-${h}`, course_name: `E2E Course ${h}`, from_time: `${h > 12 ? h - 12 : h}:00 ${h >= 12 ? "PM" : "AM"}`, to_time: `${h > 12 ? h - 12 : h}:50 ${h >= 12 ? "PM" : "AM"}`, venue: "Room 1", faculty: "" });
+		const d = new Date();
+		await page.clock.setFixedTime(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 14, 10));
+		await page.route(/get_dashboard/, async (route) => {
+			const res = await route.fetch();
+			const body = await res.json();
+			const data = body.data || body.message;
+			data.panels.show_today_classes = 1;
+			data.todays_classes = [9, 10, 11, 14, 15, 16].map(at);
+			await route.fulfill({ response: res, json: body });
+		});
+		await page.goto(P);
+		await settled(page);
+		const panel = page.locator("section", { has: page.getByRole("heading", { name: "Today's Classes" }) });
+		await expect(panel).toContainText("6 classes · 3 left");
+		await expect(panel.locator("li")).toHaveCount(3);
+		await expect(panel.locator("li").nth(0)).toContainText("E2E Course 14");
+		await expect(panel.locator("li").nth(0)).toContainText("Now");
+		await expect(panel.locator("li").nth(1)).toContainText("Next");
+		await expect(panel).not.toContainText("This week");
+		await expect(panel).not.toContainText("Upcoming attendance sessions");
+		await panel.getByText("View all 6 classes in Timetable").click();
+		await expect(page).toHaveURL(new RegExp(`${P}/timetable$`));
+	});
+
 	test("sign out asks first", async ({ page }) => {
 		await page.goto(P);
 		await settled(page);

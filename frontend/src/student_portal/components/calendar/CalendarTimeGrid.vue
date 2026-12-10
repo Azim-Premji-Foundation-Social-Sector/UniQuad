@@ -45,7 +45,7 @@
 						class="absolute p-px"
 						:style="{ top: `${b.top}px`, height: `${b.height}px`, left: `${(b.col / b.cols) * 100}%`, width: `${100 / b.cols}%` }"
 					>
-						<CalendarChip :item="b.item" block :wide="days.length === 1 && b.cols === 1" @select="(i) => $emit('select', i)" />
+						<CalendarChip :item="b.item" block :wide="days.length === 1 && b.cols === 1" :short="b.height < 50" @select="(i) => $emit('select', i)" />
 					</div>
 					<div v-if="d.iso === cal.today.value" class="pointer-events-none absolute inset-x-0 z-[1] h-0.5 bg-sp-danger" :style="{ top: `${nowTop}px` }" aria-hidden="true" />
 				</div>

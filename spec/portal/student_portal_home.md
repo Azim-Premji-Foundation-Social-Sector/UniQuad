@@ -51,7 +51,13 @@ e-mail addresses).
   exam eligibility (`show_course_insights`, bands from the attendance thresholds).
 - Quick Actions (`show_quick_actions`): Attendance, Grades, Course Materials, Fees — only pages
   that are on.
-- Today's Sessions (`show_today_classes`): today's classes, rest of the week, next attendance sessions.
+- Today's Classes (`show_today_classes`): today's classes only. The header shows the count and how many are
+  left; up to 3 rows, starting at the class running now (badge **Now**, highlighted) or the next one
+  (**Next**); finished ones show **Done** and are dimmed (re-checked every minute). More than 3 →
+  "View all N classes in Timetable" (or "Show N more" in place when the Timetable page is off). The
+  week list and upcoming attendance sessions were removed from the panel (the calendar beside it and
+  the Timetable cover them); `week_classes` / `upcoming_sessions` stay in the API response.
+  On wide screens the My Calendar card stays in view (sticky) while the left column scrolls.
 - Course Insights (`show_course_insights`): up to 6 current courses with faculty, credits, attendance.
 - My Calendar (shared component; Day on phones, remembered view/layers in `spd-cal-prefs-fill`).
 - Enrollment (`show_enrollment_info`) and Fee Summary (`show_fee_summary`, last 3 invoices).
@@ -92,6 +98,7 @@ Transcript") with PDF download; My Uploaded Documents when `show_uploaded_docume
 | Bug | Fix | Test |
 |---|---|---|
 | Upcoming attendance sessions read site-wide (limit 10) and asked for fields Attendance Session doesn't have → always empty | query by the student's classes, real fields, not Cancelled/Conducted | `test_upcoming_sessions_only_own_classes` |
+| Today's classes capped at 6, so "View all N" under-counted busy days | every class today returned (the week query is still capped at 40) | `test_todays_classes_not_capped`, e2e `dashboard Today's Classes` |
 | Guardians never listed (query asked Student Parent for `middle_name`/`last_name`) and Add Guardian dropped the last name | query real fields; full name stored in `first_name` | `test_add_guardian_and_list` |
 | `add_guardian` (audit S1) accepted GET, no validation, re-saved the whole Student Master | POST only; relation from the field's options; e-mail/phone format; not the student's own e-mail; no duplicate e-mail; max 6; row inserted alone; a comment on the Student Master records each addition | `test_add_guardian_validation`, `test_http_methods` |
 | Announcement preview turned `&lt;…&gt;` into live HTML (audit M2) | text blocks, no `v-html` | `test_announcement_body_is_text` |
