@@ -711,14 +711,18 @@ class TestCLATAdmission(IntegrationTestCase):
 		ka, pwd = "Karnataka Study Certificate", "Disability Certificate / UDID Card"
 		cases = [
 			# own category, allotted, horizontal code -> seat label, certificates asked
-			("OBC", "General", "GC-KA*", "General · Karnataka Student", {ka}),  # OBC on a General KA seat
-			("General", "EWS", "EWS-KA*", "EWS · Karnataka Student", {ews, ka}),  # General on an EWS KA seat
-			("SC", "SC", "SC-KA", "SC · Karnataka Student", {caste, ka}),
-			("ST", "ST", "PWD", "ST · PwD", {caste, pwd}),
-			("OBC", "OBC", "W", "OBC · Women", {caste}),
-			("General", "KA-Students", "", "General · Karnataka Student", {ka}),
-			("ST", "", "ST-KA*", "ST · Karnataka Student", {caste, ka}),  # no allotted category: code prefix
-			("General", "General", "W", "General · Women", set()),
+			("OBC", "General", "GC-KA*", "General-Karnataka", {ka}),  # OBC on a General KA seat
+			("General", "EWS", "EWS-KA*", "EWS-Karnataka", {ews, ka}),  # General on an EWS KA seat
+			("SC", "SC", "SC-KA", "SC-Karnataka", {caste, ka}),
+			("ST", "ST", "PWD", "PWD-ST", {caste, pwd}),
+			("OBC", "OBC", "W", "OBC-Women", {caste}),
+			("General", "KA-Students", "", "General-Karnataka", {ka}),
+			("ST", "", "ST-KA*", "ST-Karnataka", {caste, ka}),  # no allotted category: code prefix
+			("General", "General", "W", "General-Women", set()),
+			("General", "General", "PWD-KA*", "PWD-General-Karnataka", {ka, pwd}),
+			("SC", "SC", "PWD*-SC-KA", "PWD-SC-Karnataka", {caste, ka, pwd}),
+			("General", "General", "PWD-W", "PWD-General-Women", {pwd}),
+			("ST", "ST", "W", "ST-Women", {caste}),
 		]
 		for i, (own, allotted, code, label, expected) in enumerate(cases):
 			c = make_candidate(

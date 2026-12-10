@@ -81,7 +81,7 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   plus the horizontal reservations read from the Consortium's Horizontal Category, in any
   combination: `…-KA` = Karnataka Student (e.g. `SC-KA`, `OBC-KA*`, `GC-KA`), `PWD` = PwD, `W` =
   Women. The `*` in codes does not change the reservation. The candidate shows it as **Allotted
-  Seat**, e.g. "SC · Karnataka Student", "ST · PwD", "OBC · Women".
+  Seat**, e.g. "PWD-General-Karnataka", "PWD-SC-Karnataka", "SC-Karnataka", "PWD-General-Women", "ST-Women" (PwD first, then the vertical, then Karnataka / Women; changed 2026-12-10 from "SC · Karnataka Student").
   | Seat | Certificates asked |
   |---|---|
   | SC / ST / OBC seat | Caste Certificate (SC / ST / OBC-NCL) |

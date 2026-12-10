@@ -300,7 +300,7 @@
    "label": "Allotted Seat (Reservation)",
    "read_only": 1,
    "in_standard_filter": 1,
-   "description": "Worked out from the Allotted Category and the Horizontal Category: vertical (General / EWS / OBC / SC / ST) and horizontal (Karnataka Student / PwD / Women). The documents asked for follow this seat."
+   "description": "Worked out from the Allotted Category and the Horizontal Category: PwD, the vertical (General / EWS / OBC / SC / ST), then Karnataka / Women, e.g. PWD-SC-Karnataka, ST-Women. The documents asked for follow this seat."
   },
   {
    "fieldname": "is_pwd",
@@ -1295,7 +1295,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-09 15:00:00.000000",
+ "modified": "2026-12-10 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
