@@ -82,6 +82,16 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   combination: `…-KA` = Karnataka Student (e.g. `SC-KA`, `OBC-KA*`, `GC-KA`), `PWD` = PwD, `W` =
   Women. The `*` in codes does not change the reservation. The candidate shows it as **Allotted
   Seat**, e.g. "PWD-General-Karnataka", "PWD-SC-Karnataka", "SC-Karnataka", "PWD-General-Women", "ST-Women" (PwD first, then the vertical, then Karnataka / Women; changed 2026-12-10 from "SC · Karnataka Student").
+- **Combined codes in either column** (2026-12-10). The import reads every code in the Alloted
+  Category and Horizontal Category cells, wherever it stands, so the Consortium may put a combined
+  seat in either column: `PWD-SC-KA` in Alloted Category gives Allotted Category SC and adds
+  `PWD-KA` to the Horizontal Category; `OBC-KA`, `GC-W`, `PWD-GC` + `KA`, `OBC (NCL)` work the same.
+  A code given in both columns counts once, and re-importing the same list changes nothing. Before
+  this, only the start of the Alloted Category cell was read: `OBC-KA` lost the Karnataka quota and
+  `PWD-SC-KA` fell back to the candidate's own category. When the two columns name different
+  verticals (Alloted `General`, Horizontal `SC-KA`), the Alloted Category decides the seat and the
+  import result lists the row under "Imported, but check against the Consortium list". The master
+  sheet export has an **Allotted Seat** column next to Horizontal Category to cross-check.
   | Seat | Certificates asked |
   |---|---|
   | SC / ST / OBC seat | Caste Certificate (SC / ST / OBC-NCL) |

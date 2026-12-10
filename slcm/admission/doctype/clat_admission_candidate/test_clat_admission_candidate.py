@@ -325,6 +325,59 @@ class TestCLATAdmission(IntegrationTestCase):
 		asha.reload()
 		self.assertEqual((asha.clat_rank, asha.status), (4, "Form Sent"))
 
+	def test_import_combined_horizontal_and_vertical_codes(self):
+		"""A combined seat keeps every part, whichever column the Consortium put each code in."""
+		caste, ews = "Caste Certificate (SC / ST / OBC-NCL)", "EWS Certificate"
+		ka, pwd = "Karnataka Study Certificate", "Disability Certificate / UDID Card"
+		cases = [
+			# own category, Alloted Category, Horizontal Category -> seat, certificates asked
+			("OBC", "PWD-SC-KA", "", "PWD-SC-Karnataka", {caste, ka, pwd}),  # all in the allotted column
+			("General", "OBC-KA", "", "OBC-Karnataka", {caste, ka}),
+			("General", "GC-W", "", "General-Women", set()),
+			("SC", "SC", "PWD*-SC-KA", "PWD-SC-Karnataka", {caste, ka, pwd}),  # all in the horizontal column
+			("General", "PWD-GC", "KA", "PWD-General-Karnataka", {ka, pwd}),  # split over both
+			("General", "EWS-PWD", "PWD*", "PWD-EWS", {ews, pwd}),  # the same code in both: once
+			("ST", "ST", "W", "ST-Women", {caste}),
+			("General", "KA-Students", "GC-KA*", "General-Karnataka", {ka}),
+			("OBC-NCL", "OBC (NCL)", "", "OBC", {caste}),
+		]
+		rows = [
+			["Admit Card Number", "Name", "Email Id", "Category", "Alloted Category", "Horizontal Category"]
+		]
+		rows += [
+			[f"90000030{i}", f"Seat {i}", f"seat{i}@example.com", own, allotted, code]
+			for i, (own, allotted, code, _label, _docs) in enumerate(cases)
+		]
+		header, colmap = map_header(rows)
+		parsed = [(i + 2, parse_row(r, colmap)) for i, r in enumerate(rows[header + 1 :])]
+		result = _import_rows(self.round.name, parsed)
+		self.assertEqual((result["created"], result["errors"], result["warnings"]), (len(cases), [], []))
+		for i, (own, allotted, code, label, expected) in enumerate(cases):
+			c = frappe.get_doc(
+				CANDIDATE, {"admission_round": self.round.name, "admit_card_number": f"90000030{i}"}
+			)
+			asked = {d.document_type for d in c.documents if d.is_mandatory} & {caste, ews, ka, pwd}
+			self.assertEqual((c.seat_reservation, asked), (label, expected), f"{own}/{allotted}/{code}")
+
+		# re-importing the same list changes nothing (the merged horizontal code is not doubled)
+		before = frappe.get_all(
+			CANDIDATE, {"admission_round": self.round.name}, ["name", "horizontal_category"], order_by="name"
+		)
+		self.assertEqual(_import_rows(self.round.name, parsed)["updated"], len(cases))
+		after = frappe.get_all(
+			CANDIDATE, {"admission_round": self.round.name}, ["name", "horizontal_category"], order_by="name"
+		)
+		self.assertEqual(before, after)
+
+		# the two columns naming different categories: imported on the Alloted Category, and flagged
+		rows = [rows[0], ["900000399", "Mismatch", "mm@example.com", "SC", "General", "SC-KA"]]
+		header, colmap = map_header(rows)
+		result = _import_rows(self.round.name, [(2, parse_row(rows[1], colmap))])
+		self.assertEqual((result["created"], len(result["warnings"])), (1, 1))
+		self.assertIn("General", result["warnings"][0]["warning"])
+		c = frappe.get_doc(CANDIDATE, {"admission_round": self.round.name, "admit_card_number": "900000399"})
+		self.assertEqual(c.seat_reservation, "General-Karnataka")
+
 	def test_import_real_xlsx_file(self):
 		from frappe.utils.file_manager import save_file
 
@@ -995,7 +1048,16 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.reload()
 		for d in cand.documents:
 			if d.is_mandatory:
-				self.assertRegex(d.file, r"^/private/files/900000033_[a-z0-9_]+\.pdf$")
+				# identical content is stored once by Frappe, so the name may come from an earlier upload
+				# of the same PDF in this run; what matters is a safe name and this candidate's own File row
+				self.assertRegex(d.file, r"^/private/files/[0-9]+_[a-z0-9_]+\.pdf$")
+				self.assertTrue(
+					frappe.db.exists(
+						"File",
+						{"file_url": d.file, "attached_to_doctype": CANDIDATE, "attached_to_name": cand.name},
+					),
+					d.document_type,
+				)
 
 	def test_form_read_only_after_submit(self):
 		frappe.db.set_single_value("CLAT Admission Settings", "allow_edit_after_submit", 0)
@@ -1012,6 +1074,8 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "portal_open_for_corrections"), 0)
 
 	def test_corrections_only_documents_sent_back(self):
+		# the corrected form is read-only again; editing after submit is a site setting (restored in tearDownClass)
+		frappe.db.set_single_value("CLAT Admission Settings", "allow_edit_after_submit", 0)
 		cand = make_candidate(self.round.name, "900000035")
 		cand.send_form()
 		frappe.set_user("Guest")

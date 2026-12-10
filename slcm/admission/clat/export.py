@@ -24,6 +24,7 @@ COLUMNS = [
 	("Category", "category"),
 	("Alloted Category", "allotted_category"),
 	("Horizontal Category", "horizontal_category"),
+	("Allotted Seat", "seat_reservation"),  # both columns read together, e.g. PWD-SC-Karnataka
 	("Candidate Status (Consortium)", "consortium_status"),
 	("Status", "status"),
 	("Form Submitted On", "form_submitted_on"),
