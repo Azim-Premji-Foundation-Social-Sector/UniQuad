@@ -63,24 +63,55 @@ def _clean_number(v) -> str:
 	return str(v).strip()
 
 
+# Consortium codes, read as separate tokens of a cell: "PWD-SC-KA*" -> PWD, SC, KA
+VERTICAL_CODES = {
+	"GC": "General",
+	"GEN": "General",
+	"GENERAL": "General",
+	"UR": "General",
+	"OBC": "OBC",
+	"EWS": "EWS",
+	"SC": "SC",
+	"ST": "ST",
+}
+HORIZONTAL_CODES = ("PWD", "KA", "W", "WOMEN")
+
+
+def _tokens(v) -> list[str]:
+	return [t for t in re.split(r"[^A-Z]+", str(v or "").upper().replace("*", "")) if t]
+
+
 def _category(v, allotted=False) -> str:
-	s = str(v or "").strip().upper().replace(" ", "")
-	if not s:
-		return ""
-	if allotted and ("KA" in s and ("STUD" in s or s == "KA")):
-		return "KA-Students"
-	for key, val in (
-		("OBC", "OBC"),
-		("EWS", "EWS"),
-		("SC", "SC"),
-		("ST", "ST"),
-		("GEN", "General"),
-		("GC", "General"),
-		("UR", "General"),
-	):
-		if s.startswith(key):
-			return val
-	return ""
+	"""The vertical category in a cell, wherever it stands: "OBC", "OBC-NCL", "PWD-OBC", "SC-KA"."""
+	tokens = _tokens(v)
+	vertical = next((VERTICAL_CODES[t] for t in tokens if t in VERTICAL_CODES), "")
+	if not vertical:
+		# no separators, like "OBCNCL"
+		s = "".join(tokens)
+		vertical = next((val for key, val in VERTICAL_CODES.items() if s.startswith(key)), "")
+		if vertical == "ST" and s.startswith("STUD"):
+			vertical = ""
+	if allotted and not vertical and "KA" in tokens:
+		return "KA-Students"  # Karnataka quota with no vertical named: a General seat (seat_reservation)
+	return vertical
+
+
+def _horizontal(allotted_raw, horizontal_raw) -> str:
+	"""Horizontal Category as in the list, plus the horizontal codes the Consortium put in the
+	Alloted Category column ("PWD-SC-KA", "OBC-KA", "GC-W"), so a combined seat keeps every part.
+	Joined with "-" so the result reads like a Consortium code ("PWD*-KA")."""
+	horizontal = str(horizontal_raw or "").strip()
+	have = set(_tokens(horizontal))
+	if "WOMEN" in have:
+		have.add("W")
+	extra = []
+	for t in _tokens(allotted_raw):
+		t = "W" if t == "WOMEN" else t
+		if t in HORIZONTAL_CODES and t not in have and t not in extra:
+			if t == "KA" and _category(allotted_raw, allotted=True) == "KA-Students":
+				continue  # "KA-Students" already says Karnataka quota
+			extra.append(t)
+	return "-".join([horizontal, *extra]) if horizontal else "-".join(extra)
 
 
 def _gender(v) -> str:
@@ -246,7 +277,7 @@ def parse_row(row: list, colmap: dict) -> dict:
 		"email": str(get("email") or "").strip().lower(),
 		"category": _category(get("category")),
 		"allotted_category": _category(get("allotted_category"), allotted=True),
-		"horizontal_category": str(get("horizontal_category") or "").strip(),
+		"horizontal_category": _horizontal(get("allotted_category"), get("horizontal_category")),
 		"consortium_status": _consortium_status(get("consortium_status")),
 	}
 	rank = get("clat_rank")
@@ -265,6 +296,19 @@ def parse_row(row: list, colmap: dict) -> dict:
 	if conf is not None:
 		out["confirmation_fee_paid"] = conf
 	return {k: v for k, v in out.items() if v not in (None, "")}
+
+
+def _vertical_conflict(values: dict) -> str:
+	"""A row whose Alloted Category and Horizontal Category name different verticals
+	("General" + "SC-KA"): the Alloted Category decides the seat, but the office should check it."""
+	allotted = values.get("allotted_category") or ""
+	seat = "General" if allotted == "KA-Students" else allotted
+	named = {VERTICAL_CODES[t] for t in _tokens(values.get("horizontal_category")) if t in VERTICAL_CODES}
+	if seat and named and named != {seat}:
+		return _(
+			"Alloted Category {0} and Horizontal Category {1} name different categories. The seat is taken as {2}: check it against the Consortium list."
+		).format(allotted, values.get("horizontal_category"), seat)
+	return ""
 
 
 def import_allotment_file(round_doc, file_url: str, update_existing: bool = True):
@@ -293,7 +337,7 @@ def import_allotment_file(round_doc, file_url: str, update_existing: bool = True
 
 
 def _import_rows(round_name, parsed, update_existing=True, notify_user=None):
-	result = {"created": 0, "updated": 0, "skipped": 0, "errors": []}
+	result = {"created": 0, "updated": 0, "skipped": 0, "errors": [], "warnings": []}
 	for row_no, values in parsed:
 		frappe.db.savepoint("clat_import")
 		try:
@@ -325,6 +369,8 @@ def _import_rows(round_name, parsed, update_existing=True, notify_user=None):
 				doc.flags.ignore_permissions = True
 				doc.insert()
 				result["created"] += 1
+			if warning := _vertical_conflict(values):
+				result["warnings"].append({"row": row_no, "warning": warning})
 		except Exception as e:
 			frappe.db.rollback(save_point="clat_import")
 			frappe.clear_last_message()
@@ -338,6 +384,10 @@ def _import_rows(round_name, parsed, update_existing=True, notify_user=None):
 
 		errs = "".join(
 			f"<li>Row {e['row']}: {frappe.utils.escape_html(e['error'])}</li>" for e in result["errors"][:100]
+		)
+		errs += "".join(
+			f"<li>Row {w['row']} (check): {frappe.utils.escape_html(w['warning'])}</li>"
+			for w in result["warnings"][:100]
 		)
 		enqueue_create_notification(
 			[notify_user],

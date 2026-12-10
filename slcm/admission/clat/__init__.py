@@ -159,8 +159,21 @@ def seat_reservation(doc) -> dict:
 	return {
 		"vertical": vertical,
 		"horizontal": horizontal,
-		"label": " · ".join([vertical, *horizontal]),
+		"label": seat_label(vertical, horizontal),
 	}
+
+
+def seat_label(vertical: str, horizontal: list[str]) -> str:
+	"""The seat as the office writes it: PwD first, then the vertical, then Karnataka / Women,
+	e.g. "PWD-General-Karnataka", "PWD-SC-Karnataka", "SC-Karnataka", "PWD-General-Women", "ST-Women"."""
+	parts = ["PWD"] if "PwD" in horizontal else []
+	parts.append(vertical)
+	parts += [
+		short
+		for name, short in (("Karnataka Student", "Karnataka"), ("Women", "Women"))
+		if name in horizontal
+	]
+	return "-".join(parts)
 
 
 def verifier_team(programme_level: str | None) -> list[str]:
