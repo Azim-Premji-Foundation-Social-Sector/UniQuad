@@ -57,8 +57,14 @@ e-mail addresses).
   "View all N classes in Timetable" (or "Show N more" in place when the Timetable page is off). The
   week list and upcoming attendance sessions were removed from the panel (the calendar beside it and
   the Timetable cover them); `week_classes` / `upcoming_sessions` stay in the API response.
-  On wide screens the My Calendar card stays in view (sticky) while the left column scrolls.
-- Course Insights (`show_course_insights`): up to 6 current courses with faculty, credits, attendance.
+- Layout (wide screens, `xl`): Quick Actions + Today's Classes on the left (5/12), My Calendar on the
+  right (7/12). The row is as tall as the left column (at least 38rem); the calendar fills it
+  (`StudentCalendar fill`: the hour grid takes the remaining height) and Today's Classes stretches
+  to it, so both columns end level. Below `xl` the cards stack and the hour grid is 26rem.
+  Course Insights is a full-width row under it; Enrolment and Fee Summary are equal-height.
+- Course Insights (`show_course_insights`): up to 6 current courses with faculty, credits, attendance,
+  one tile each (1 / 2 / 3 across). Hidden when the student has no current courses (the Current
+  Courses tile already says so).
 - My Calendar (shared component; Day on phones, remembered view/layers in `spd-cal-prefs-fill`).
 - Enrollment (`show_enrollment_info`) and Fee Summary (`show_fee_summary`, last 3 invoices).
 - Important Links (Academic Calendar, Student Handbook, Assessment Guidelines): only the ones set
@@ -78,7 +84,9 @@ Course filter (`?course=<Classes>`; only the student's own classes are accepted,
 means all), the shared calendar titled "Schedule" (Week by default, Day on phones;
 `?view=day|week|month` and `?from_date=YYYY-MM-DD` deep links; prefs in `spd-cal-prefs-page`), and
 "Sync to My Calendar" (official / personal e-mail). `?n=` (notification) is marked read and
-removed by the layout.
+removed by the layout. In the Week grid a block shorter than about an hour (`short`, under 50 px) shows
+the time and title only; the venue is in the hover tooltip / tap dialog. Day view and longer blocks
+also show the venue.
 
 ### Profile `/student-portal/profile`
 Hero; Personal, Contact (login e-mail, official, personal, phone, addresses), Academic; Bank
@@ -107,6 +115,8 @@ Transcript") with PDF download; My Uploaded Documents when `show_uploaded_docume
 | Current Courses counted Withdrawn / Dropped rows (audit M9, partly) | those statuses excluded | — |
 | Current term fell back to the site's term (m9); Department "AAD" / Batch "N/A" defaults | show "—" | — |
 | Hostel card said "Resident" for everyone and read a non-existent `hostel_name` (M11) | follows `is_hosteller`; Hostel / room / bed / mess | — |
+| Hostel card showed the room / bed record names ("NLS Boys Hostel-RM-001") instead of the numbers the Hostel page shows ("RM-001") | `room_number` / `bed_no` looked up | `test_profile_hostel_room_number` |
+| Week view: in blocks under an hour the venue line was squeezed on top of the course title (flex children shrank) | lines don't shrink; venue left out of short blocks | browser check (Timetable, Week) |
 | Profile "Raise a Ticket" → 404 (M12) | opens the Helpdesk page | — |
 | Important Links opened `#` when unset (m8) | hidden | — |
 | N+1 Classes / audience queries | batched | — |

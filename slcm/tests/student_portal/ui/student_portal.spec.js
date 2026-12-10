@@ -252,6 +252,11 @@ test.describe("Signed-in student", () => {
 		await expect(panel.locator("li").nth(1)).toContainText("Next");
 		await expect(panel).not.toContainText("This week");
 		await expect(panel).not.toContainText("Upcoming attendance sessions");
+		// Wide screens: the calendar and the left column end level (no empty gap under either)
+		await page.setViewportSize({ width: 1440, height: 900 });
+		const cal = page.locator("section", { has: page.getByRole("heading", { name: "My Calendar" }) });
+		const [l, r] = [await panel.boundingBox(), await cal.boundingBox()];
+		expect(Math.abs(l.y + l.height - (r.y + r.height))).toBeLessThan(2);
 		await panel.getByText("View all 6 classes in Timetable").click();
 		await expect(page).toHaveURL(new RegExp(`${P}/timetable$`));
 	});

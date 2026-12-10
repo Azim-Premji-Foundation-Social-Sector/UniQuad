@@ -25,8 +25,11 @@ Exam Timetable, Leave Request and Notifications.
   header ("6 classes · 3 left"). "View all N classes in Timetable" links to the full list. The "This
   week" and "Upcoming attendance sessions" lists are gone, so the card stays short. The API no
   longer stops at 6 classes, so the count is right on busy days.
-- **Dashboard layout:** on wide screens, My Calendar stays in view while the taller left column
-  scrolls, so the right side has no empty gap.
+- **Dashboard layout (follow-up, same day):** the calendar and Today's Classes now end level on wide
+  screens. The calendar fills the row and the classes card stretches to it, which replaces the
+  earlier sticky calendar that still left a gap. Course Insights moved to a full-width row of tiles
+  and is hidden when there are no courses. Empty states inside cards are tighter (`py-6`). Quick
+  Actions are 2 × 2 on tablets, with no orphan tile. Enrolment and Fee Summary are equal height.
 - **Attendance:** counts show as `0` / `3`, not `00` / `03`, as on the dashboard. "OH" is spelled
   out as **Office Hours** on the tab, the course box and the session dialog.
 - **Copy:** the empty state no longer says "check the week ahead below" after that section was

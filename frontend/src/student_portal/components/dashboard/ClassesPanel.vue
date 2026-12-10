@@ -2,12 +2,12 @@
 	<!-- Today's classes only (Student Portal Settings > Today's Sessions Panel).
 	     Shows up to LIMIT classes from the one running now / next; the rest are one click away
 	     in the Timetable (or expand in place when the Timetable page is switched off). -->
-	<SectionCard title="Today's Classes" icon="lucide-clock" :description="summary">
-		<template v-if="timetableOn && rows.length" #actions>
+	<SectionCard title="Today's Classes" icon="lucide-clock" :description="summary" fill>
+		<template v-if="timetableOn" #actions>
 			<Button variant="ghost" size="sm" icon-right="lucide-chevron-right" label="Timetable" :route="{ name: 'timetable' }" />
 		</template>
 
-		<EmptyState v-if="!rows.length" compact icon="lucide-coffee" title="No classes today" description="Your timetable is clear for today." />
+		<EmptyState v-if="!rows.length" class="flex-1" compact icon="lucide-coffee" title="No classes today" description="Your timetable is clear for today." />
 
 		<template v-else>
 			<ul class="space-y-2">
@@ -34,25 +34,28 @@
 
 			<p v-if="allDone" class="mt-3 text-p-sm text-ink-gray-5">That's all for today.</p>
 
-			<div v-if="hidden > 0" class="mt-3 border-t border-sp-border pt-2.5">
-				<Button
-					v-if="timetableOn"
-					variant="ghost"
-					size="sm"
-					class="w-full"
-					icon-right="lucide-arrow-right"
-					:label="`View all ${rows.length} classes in Timetable`"
-					:route="{ name: 'timetable' }"
-				/>
-				<Button
-					v-else
-					variant="ghost"
-					size="sm"
-					class="w-full"
-					:icon-right="expanded ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-					:label="expanded ? 'Show less' : `Show ${hidden} more`"
-					@click="expanded = !expanded"
-				/>
+			<!-- mt-auto: sits at the bottom when the card is stretched to the calendar's height -->
+			<div v-if="hidden > 0" class="mt-auto pt-3">
+				<div class="border-t border-sp-border pt-2.5">
+					<Button
+						v-if="timetableOn"
+						variant="ghost"
+						size="sm"
+						class="w-full"
+						icon-right="lucide-arrow-right"
+						:label="`View all ${rows.length} classes in Timetable`"
+						:route="{ name: 'timetable' }"
+					/>
+					<Button
+						v-else
+						variant="ghost"
+						size="sm"
+						class="w-full"
+						:icon-right="expanded ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+						:label="expanded ? 'Show less' : `Show ${hidden} more`"
+						@click="expanded = !expanded"
+					/>
+				</div>
 			</div>
 		</template>
 	</SectionCard>

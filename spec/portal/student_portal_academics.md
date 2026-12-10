@@ -80,6 +80,9 @@ name: the student is always the signed-in user's own.
 - The calendar only had the previous, current and next month.
 - Attendance hours were cut to whole numbers; the course code shown was the Course record name.
 - N+1 queries on Courses, Attendance and Enrolment batched.
+- Attendance failed with "Unknown column 'faculty'" (HTTP 500) for any summary linked to a class:
+  `Classes.faculty` became a Table MultiSelect (Class Faculty) and the builder still selected it as a
+  column. It now reads it through `class_faculty.with_class_faculty` (`test_attendance_with_class_linked`).
 
 ## Tests
 `bench --site <site> run-tests --module slcm.tests.student_portal.test_academics` (17 tests: access,

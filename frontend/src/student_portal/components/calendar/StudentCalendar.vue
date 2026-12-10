@@ -2,11 +2,11 @@
 	<!-- My Calendar (Dashboard, Timetable): Class Sessions, University Events and Office Hours
 	     layers, Day / Week / Month (Day on phones). A month day or week header opens that day; an
 	     item shows its details (tooltip on hover, dialog on click / tap). -->
-	<SectionCard :title="title" icon="lucide-calendar-days" flush>
+	<SectionCard :title="title" icon="lucide-calendar-days" flush :fill="fill">
 		<template v-if="$slots.actions" #actions><slot name="actions" /></template>
-		<div class="relative">
+		<div class="relative" :class="fill ? 'flex min-h-0 flex-1 flex-col' : ''">
 			<div v-if="cal.loading.value" class="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-sp-accent" aria-hidden="true" />
-			<div class="sp-card-pad space-y-3">
+			<div class="sp-card-pad space-y-3" :class="fill ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''">
 				<!-- Toolbar -->
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div class="flex min-w-0 items-center gap-1">
@@ -34,7 +34,7 @@
 				</p>
 
 				<CalendarMonth v-if="cal.view.value === 'month'" :cal="cal" @select="open" />
-				<CalendarTimeGrid v-else :cal="cal" :tall="tall" @select="open" />
+				<CalendarTimeGrid v-else :cal="cal" :tall="tall" :fill="fill" @select="open" />
 			</div>
 		</div>
 		<CalendarItemDialog :item="details" @close="details = null" />
@@ -61,6 +61,8 @@ const props = defineProps({
 	// Classes name to limit class / OH sessions to ("" = all)
 	course: { type: String, default: "" },
 	tall: { type: Boolean, default: false },
+	// Wide screens: fill the height the parent gives the card (the hour grid takes the rest)
+	fill: { type: Boolean, default: false },
 });
 
 const VIEW_OPTIONS = [
