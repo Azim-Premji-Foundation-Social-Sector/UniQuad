@@ -34,7 +34,9 @@ def combined_class_ids(rows) -> list[str]:
 	return ids
 
 
-def session_class_names(doc=None, *, time_table: str | None = None, attendance_session: str | None = None) -> list[str]:
+def session_class_names(
+	doc=None, *, time_table: str | None = None, attendance_session: str | None = None
+) -> list[str]:
 	"""Every Classes ID attached to a Time Table or Attendance Session."""
 	if doc is not None:
 		ids = combined_class_ids(doc.get(FIELD))
@@ -98,7 +100,11 @@ def combined_session_names(class_names: list[str]) -> list[str]:
 		return []
 	return frappe.get_all(
 		CHILD,
-		filters={"parenttype": "Attendance Session", "parentfield": FIELD, "class_name": ["in", list(class_names)]},
+		filters={
+			"parenttype": "Attendance Session",
+			"parentfield": FIELD,
+			"class_name": ["in", list(class_names)],
+		},
 		pluck="parent",
 		distinct=True,
 		ignore_permissions=True,
@@ -119,12 +125,16 @@ def faculty_attendance_sessions(
 	from slcm.slcm.doctype.time_table.session_faculty import faculty_session_filter
 
 	comb_sessions = combined_session_names(class_names)
-	tt_names = frappe.get_all(
-		"Time Table",
-		filters=[["docstatus", "<", 2], faculty_session_filter(faculty_name)],
-		pluck="name",
-		ignore_permissions=True,
-	) if faculty_name else []
+	tt_names = (
+		frappe.get_all(
+			"Time Table",
+			filters=[["docstatus", "<", 2], faculty_session_filter(faculty_name)],
+			pluck="name",
+			ignore_permissions=True,
+		)
+		if faculty_name
+		else []
+	)
 
 	or_filters = []
 	if class_names:
@@ -196,7 +206,13 @@ def combined_session_label(rows, fallback: str = "") -> str:
 	classes share a course, else 'Course 1 (Sec A) + Course 2 (Sec B)'."""
 	if not rows:
 		return fallback
-	courses = list(dict.fromkeys((r.get("course_name") or r.get("course") or "") for r in rows if r.get("course_name") or r.get("course")))
+	courses = list(
+		dict.fromkeys(
+			(r.get("course_name") or r.get("course") or "")
+			for r in rows
+			if r.get("course_name") or r.get("course")
+		)
+	)
 	if len(courses) == 1:
 		groups = [r.get("section") or r.get("group_name") or r.get("class_name") for r in rows]
 		groups = [g for g in groups if g]
@@ -279,7 +295,9 @@ def combined_roster(class_names: list[str]) -> list[frappe._dict]:
 	for student_id, entry in by_student.items():
 		entry.student_id = reg_ids.get(student_id) or ""
 
-	return sorted(by_student.values(), key=lambda r: ((r.student_name or "").lower(), r.student_id or r.student))
+	return sorted(
+		by_student.values(), key=lambda r: ((r.student_name or "").lower(), r.student_id or r.student)
+	)
 
 
 def _faculty_details_map(faculty_list: list[str]) -> dict[str, str]:
@@ -291,10 +309,7 @@ def _faculty_details_map(faculty_list: list[str]) -> dict[str, str]:
 		fields=["name", "first_name", "last_name"],
 		ignore_permissions=True,
 	)
-	return {
-		str(f.name): " ".join(p for p in (f.first_name, f.last_name) if p) or str(f.name)
-		for f in rows
-	}
+	return {str(f.name): " ".join(p for p in (f.first_name, f.last_name) if p) or str(f.name) for f in rows}
 
 
 def _parse_class_names(class_names) -> list[str]:
@@ -319,9 +334,9 @@ def _compute_term_window(classes_info: list[dict]) -> dict:
 	if not has_overlap:
 		warning = _("The selected classes have non-overlapping Academic Term dates.")
 	elif len(term_ids) > 1:
-		warning = _("Selected classes span multiple Academic Terms; schedule dates must fit inside the overlapping window ({0} – {1}).").format(
-			formatdate(term_start), formatdate(term_end)
-		)
+		warning = _(
+			"Selected classes span multiple Academic Terms; schedule dates must fit inside the overlapping window ({0} – {1})."  # noqa: RUF001
+		).format(formatdate(term_start), formatdate(term_end))
 
 	holidays = _term_holidays(term_start, term_end) if (term_start and term_end and has_overlap) else []
 	term_name = classes_info[0]["term_name"] if len(term_ids) == 1 and classes_info else ", ".join(term_ids)
@@ -337,7 +352,7 @@ def _compute_term_window(classes_info: list[dict]) -> dict:
 
 
 @frappe.whitelist()
-def get_combine_classes_info(class_names=None):
+def get_combine_classes_info(class_names: str | list | None = None):
 	"""Details of selected classes, their faculty, combined student roster,
 	overlapping term dates, and holidays for the Combine Class dialog."""
 	frappe.has_permission("Time Table", "read", throw=True)
@@ -363,8 +378,16 @@ def get_combine_classes_info(class_names=None):
 			"Classes",
 			filters={"name": ["in", names]},
 			fields=[
-				"name", "class_type", "course", "course_name", "programme",
-				"section", "group_name", "academic_year", "academic_term", "total_students",
+				"name",
+				"class_type",
+				"course",
+				"course_name",
+				"programme",
+				"section",
+				"group_name",
+				"academic_year",
+				"academic_term",
+				"total_students",
 			],
 		)
 	}
@@ -373,21 +396,29 @@ def get_combine_classes_info(class_names=None):
 		frappe.throw(_("Class {0} does not exist.").format(missing[0]))
 
 	term_ids = list({c.academic_term for c in raw_classes.values() if c.academic_term})
-	terms = {
-		t.name: t
-		for t in frappe.get_all(
-			"Academic Term",
-			filters={"name": ["in", term_ids]},
-			fields=["name", "term_name", "term_start_date", "term_end_date"],
-		)
-	} if term_ids else {}
+	terms = (
+		{
+			t.name: t
+			for t in frappe.get_all(
+				"Academic Term",
+				filters={"name": ["in", term_ids]},
+				fields=["name", "term_name", "term_start_date", "term_end_date"],
+			)
+		}
+		if term_ids
+		else {}
+	)
 
 	prog_ids = list({c.programme for c in raw_classes.values() if c.programme})
-	progs = dict(
-		frappe.get_all(
-			"Programme", filters={"name": ["in", prog_ids]}, fields=["name", "program_name"], as_list=True
+	progs = (
+		dict(
+			frappe.get_all(
+				"Programme", filters={"name": ["in", prog_ids]}, fields=["name", "program_name"], as_list=True
+			)
 		)
-	) if prog_ids else {}
+		if prog_ids
+		else {}
+	)
 
 	all_faculty_ids = []
 	faculty_by_cls = {}
@@ -411,25 +442,27 @@ def get_combine_classes_info(class_names=None):
 		c = raw_classes[cname]
 		t = terms.get(c.academic_term) or frappe._dict()
 		facs = faculty_by_cls[cname]
-		classes_info.append({
-			"name": c.name,
-			"class_type": c.class_type,
-			"course": c.course,
-			"course_name": c.course_name or c.course or c.name,
-			"programme": c.programme,
-			"programme_name": progs.get(c.programme) or c.programme or "",
-			"section": c.section or "",
-			"group_name": c.group_name or "",
-			"academic_year": c.academic_year or "",
-			"academic_term": c.academic_term or "",
-			"term_name": t.get("term_name") or c.academic_term or "",
-			"term_start_date": str(t.term_start_date) if t.get("term_start_date") else None,
-			"term_end_date": str(t.term_end_date) if t.get("term_end_date") else None,
-			"faculty": facs,
-			"faculty_items": [{"faculty": f, "faculty_name": faculty_names.get(f, f)} for f in facs],
-			"faculty_display": ", ".join(faculty_names.get(f, f) for f in facs),
-			"student_count": student_counts.get(cname, cint(c.total_students)),
-		})
+		classes_info.append(
+			{
+				"name": c.name,
+				"class_type": c.class_type,
+				"course": c.course,
+				"course_name": c.course_name or c.course or c.name,
+				"programme": c.programme,
+				"programme_name": progs.get(c.programme) or c.programme or "",
+				"section": c.section or "",
+				"group_name": c.group_name or "",
+				"academic_year": c.academic_year or "",
+				"academic_term": c.academic_term or "",
+				"term_name": t.get("term_name") or c.academic_term or "",
+				"term_start_date": str(t.term_start_date) if t.get("term_start_date") else None,
+				"term_end_date": str(t.term_end_date) if t.get("term_end_date") else None,
+				"faculty": facs,
+				"faculty_items": [{"faculty": f, "faculty_name": faculty_names.get(f, f)} for f in facs],
+				"faculty_display": ", ".join(faculty_names.get(f, f) for f in facs),
+				"student_count": student_counts.get(cname, cint(c.total_students)),
+			}
+		)
 
 	term_window = _compute_term_window(classes_info)
 	suggested_title = combined_session_label(classes_info)

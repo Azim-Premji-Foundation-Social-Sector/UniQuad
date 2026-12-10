@@ -25,7 +25,11 @@ from frappe.utils import cint, formatdate, getdate, to_timedelta
 
 from slcm.slcm.doctype.institutional_calendar.institutional_calendar import DEFAULT_WEEKLY_OFF_DAYS
 from slcm.slcm.doctype.time_table.session_faculty import faculty_bookings, faculty_ids
-from slcm.slcm.doctype.time_table.time_table import format_time_12h, publish_bulk_progress, quiet_bulk_operation
+from slcm.slcm.doctype.time_table.time_table import (
+	format_time_12h,
+	publish_bulk_progress,
+	quiet_bulk_operation,
+)
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 REPEATS = ("Never", "Daily", "Weekly", "Monthly")
@@ -60,7 +64,14 @@ def parse_schedule(payload) -> frappe._dict:
 	slots = payload.slots
 	if not slots and payload.from_time:
 		weekday = sched.start_date.strftime("%A")
-		slots = [{"day": weekday, "from_time": payload.from_time, "to_time": payload.to_time, "venue": payload.venue}]
+		slots = [
+			{
+				"day": weekday,
+				"from_time": payload.from_time,
+				"to_time": payload.to_time,
+				"venue": payload.venue,
+			}
+		]
 	sched.slots = _parse_slots(slots or [], sched.repeat)
 	return sched
 
@@ -78,7 +89,9 @@ class SlotSchedule:
 
 	def plan(self) -> dict:
 		self._load()
-		sessions = [self._session(slot, day) for slot in self.sched.slots for day in slot_dates(self.sched, slot)]
+		sessions = [
+			self._session(slot, day) for slot in self.sched.slots for day in slot_dates(self.sched, slot)
+		]
 		sessions.sort(key=lambda s: (s["date"], s["from_time"]))
 		return {"summary": self._summary(sessions), "sessions": sessions}
 
@@ -123,18 +136,20 @@ class SlotSchedule:
 	# ---------------- creation ----------------
 
 	def _new_doc(self, base, s, root):
-		doc = frappe.get_doc({
-			**copy.deepcopy(base),
-			"doctype": "Time Table",
-			"faculty": [{"faculty": f} for f in self.faculty],
-			"instructor": self.faculty[0] if self.faculty else None,
-			"schedule_date": s["date"],
-			"from_time": s["from_time"],
-			"to_time": s["to_time"],
-			"venue": s["venue"] or None,
-			"repeat_frequency": "Never",
-			"parent_schedule": root,
-		})
+		doc = frappe.get_doc(
+			{
+				**copy.deepcopy(base),
+				"doctype": "Time Table",
+				"faculty": [{"faculty": f} for f in self.faculty],
+				"instructor": self.faculty[0] if self.faculty else None,
+				"schedule_date": s["date"],
+				"from_time": s["from_time"],
+				"to_time": s["to_time"],
+				"venue": s["venue"] or None,
+				"repeat_frequency": "Never",
+				"parent_schedule": root,
+			}
+		)
 		doc.flags.allow_non_teaching_day = bool(s["holiday"])
 		return doc
 
@@ -145,14 +160,17 @@ class SlotSchedule:
 		repeat = self.sched.repeat
 		if repeat != "Never" and info.count > 1:
 			frappe.db.set_value(
-				"Time Table", root, {"repeat_frequency": repeat, "repeats_till": info.last}, update_modified=False
+				"Time Table",
+				root,
+				{"repeat_frequency": repeat, "repeats_till": info.last},
+				update_modified=False,
 			)
 		if on_root:
 			on_root(root, info)
 		slot = info.slot
 		details = (
 			f"{info.count} session(s), {repeat if info.count > 1 else 'Once'}, "
-			f"{format_time_12h(slot['from_time'])} – {format_time_12h(slot['to_time'])}"
+			f"{format_time_12h(slot['from_time'])} – {format_time_12h(slot['to_time'])}"  # noqa: RUF001
 			+ (f", {slot['venue']}" if slot["venue"] else "")
 			+ (f", {formatdate(info.first)} to {formatdate(info.last)}" if info.count > 1 else "")
 		)
@@ -193,7 +211,7 @@ class SlotSchedule:
 		ft, tt = slot.from_time, slot.to_time
 		start, end = self.term
 		if start and end and not (start <= day <= end):
-			return SKIPPED, _("Outside the term ({0} – {1})").format(formatdate(start), formatdate(end))
+			return SKIPPED, _("Outside the term ({0} – {1})").format(formatdate(start), formatdate(end))  # noqa: RUF001
 		holiday = self.non_teaching.get(day)
 		if holiday and self.sched.skip_holidays:
 			return SKIPPED, holiday
@@ -201,12 +219,12 @@ class SlotSchedule:
 			return SKIPPED, self.calendar_skip[day]
 		clash = _first_clash(self.by_class.get(day), ft, tt)
 		if clash:
-			return SKIPPED, _("Class already scheduled {0} – {1} ({2})").format(
+			return SKIPPED, _("Class already scheduled {0} – {1} ({2})").format(  # noqa: RUF001
 				format_time_12h(clash.from_time), format_time_12h(clash.to_time), clash.course
 			)
 		clash = slot.venue and _first_clash(self.by_venue.get((slot.venue, day)), ft, tt)
 		if clash:
-			return SKIPPED, _("{0} booked for {1} ({2} – {3})").format(
+			return SKIPPED, _("{0} booked for {1} ({2} – {3})").format(  # noqa: RUF001
 				slot.venue, clash.course, format_time_12h(clash.from_time), format_time_12h(clash.to_time)
 			)
 		return OK, ""
@@ -216,7 +234,11 @@ class SlotSchedule:
 		for fid in self.faculty:
 			busy = _first_clash(self.by_faculty.get((fid, day)), slot.from_time, slot.to_time)
 			if busy:
-				notes.append(_("{0} also teaching {1} at this time").format(self.faculty_names.get(fid, fid), busy.course))
+				notes.append(
+					_("{0} also teaching {1} at this time").format(
+						self.faculty_names.get(fid, fid), busy.course
+					)
+				)
 		return notes
 
 	def _summary(self, sessions):
@@ -228,7 +250,10 @@ class SlotSchedule:
 			"start_date": str(s.start_date),
 			"end_date": str(s.repeats_till),
 			"repeat": s.repeat,
-			"slots": [{"day": x.day, "from_time": x.from_time, "to_time": x.to_time, "venue": x.venue} for x in s.slots],
+			"slots": [
+				{"day": x.day, "from_time": x.from_time, "to_time": x.to_time, "venue": x.venue}
+				for x in s.slots
+			],
 			"max_sessions": MAX_SESSIONS,
 		}
 
@@ -236,7 +261,9 @@ class SlotSchedule:
 
 	def _load(self):
 		"""Everything the checks need for the whole range, fetched once."""
-		from slcm.slcm.doctype.institutional_calendar.institutional_calendar import get_non_teaching_dates_in_range
+		from slcm.slcm.doctype.institutional_calendar.institutional_calendar import (
+			get_non_teaching_dates_in_range,
+		)
 
 		start, end = self.sched.start_date, self.sched.repeats_till
 		self.venues = sorted({s.venue for s in self.sched.slots if s.venue})
@@ -249,9 +276,7 @@ class SlotSchedule:
 
 	def _term_window(self):
 		"""Dates every class can meet on: the overlap of their Academic Terms."""
-		terms = frappe.get_all(
-			"Classes", filters={"name": ["in", self.class_names]}, pluck="academic_term"
-		)
+		terms = frappe.get_all("Classes", filters={"name": ["in", self.class_names]}, pluck="academic_term")
 		rows = frappe.get_all(
 			"Academic Term",
 			filters={"name": ["in", [t for t in terms if t] or [""]]},
@@ -284,10 +309,22 @@ class SlotSchedule:
 		from slcm.slcm.utils.exam_timetable import get_exam_bookings
 
 		live = {"schedule_date": ["between", [start, end]], "docstatus": ["<", 2], "is_cancelled": 0}
-		fields = ["name", "class_name", "venue", "instructor", "schedule_date", "from_time", "to_time", "course"]
+		fields = [
+			"name",
+			"class_name",
+			"venue",
+			"instructor",
+			"schedule_date",
+			"from_time",
+			"to_time",
+			"course",
+		]
 		combined = combined_time_table_names(self.class_names)
-		or_filters = {"class_name": ["in", self.class_names], "venue": ["in", self.venues or [""]],
-			"instructor": ["in", self.faculty or [""]]}
+		or_filters = {
+			"class_name": ["in", self.class_names],
+			"venue": ["in", self.venues or [""]],
+			"instructor": ["in", self.faculty or [""]],
+		}
 		if combined:
 			or_filters["name"] = ["in", combined]
 		existing = frappe.get_all("Time Table", filters=live, or_filters=or_filters, fields=fields)
@@ -313,10 +350,14 @@ class SlotSchedule:
 		for row in faculty_rows:
 			self.by_faculty.setdefault((str(row.faculty), getdate(row.schedule_date)), []).append(row)
 		for exam in exams:
-			self.by_venue.setdefault((exam.venue, getdate(exam.exam_date)), []).append(frappe._dict(
-				name=exam.exam_plan, from_time=exam.start_time, to_time=exam.end_time,
-				course=f"Exam · {names.get(exam.course) or exam.course}",
-			))
+			self.by_venue.setdefault((exam.venue, getdate(exam.exam_date)), []).append(
+				frappe._dict(
+					name=exam.exam_plan,
+					from_time=exam.start_time,
+					to_time=exam.end_time,
+					course=f"Exam · {names.get(exam.course) or exam.course}",
+				)
+			)
 
 
 def slot_dates(sched, slot):
@@ -371,7 +412,11 @@ def _parse_slots(raw, repeat):
 			d.day = None
 		slots.append(frappe._dict(day=d.day, from_time=d.from_time, to_time=d.to_time, venue=d.venue or None))
 	if not slots:
-		frappe.throw(_("Select at least one day of the week.") if repeat == "Weekly" else _("Add at least one time slot."))
+		frappe.throw(
+			_("Select at least one day of the week.")
+			if repeat == "Weekly"
+			else _("Add at least one time slot.")
+		)
 
 	by_day = {}
 	for slot in slots:
@@ -383,10 +428,15 @@ def _parse_slots(raw, repeat):
 			frappe.throw(_("End time must be after Start time for {0}.").format(label))
 		for other in by_day.get(slot.day, []):
 			if _overlaps(slot.from_time, slot.to_time, other.from_time, other.to_time):
-				frappe.throw(_("Time slots {0} – {1} and {2} – {3} on {4} overlap.").format(
-					format_time_12h(other.from_time), format_time_12h(other.to_time),
-					format_time_12h(slot.from_time), format_time_12h(slot.to_time), label,
-				))
+				frappe.throw(
+					_("Time slots {0} – {1} and {2} – {3} on {4} overlap.").format(  # noqa: RUF001
+						format_time_12h(other.from_time),
+						format_time_12h(other.to_time),
+						format_time_12h(slot.from_time),
+						format_time_12h(slot.to_time),
+						label,
+					)
+				)
 		by_day.setdefault(slot.day, []).append(slot)
 	return sorted(slots, key=lambda x: (WEEKDAYS.index(x.day) if x.day else 0, x.from_time))
 
@@ -396,9 +446,9 @@ def _check_count(count):
 		frappe.throw(_("Nothing to create - every session was skipped."), title=_("Nothing to Create"))
 	if count > MAX_SESSIONS:
 		frappe.throw(
-			_("This run would create {0} sessions; the limit is {1}. Shorten the date range or use fewer slots.").format(
-				count, MAX_SESSIONS
-			),
+			_(
+				"This run would create {0} sessions; the limit is {1}. Shorten the date range or use fewer slots."
+			).format(count, MAX_SESSIONS),
 			title=_("Too Many Sessions"),
 		)
 
@@ -418,7 +468,9 @@ def _check_venues(venues):
 def _faculty_names(faculty):
 	if not faculty:
 		return {}
-	rows = frappe.get_all("Faculty", filters={"name": ["in", faculty]}, fields=["name", "first_name", "last_name"])
+	rows = frappe.get_all(
+		"Faculty", filters={"name": ["in", faculty]}, fields=["name", "first_name", "last_name"]
+	)
 	return {str(f.name): " ".join(p for p in (f.first_name, f.last_name) if p) or str(f.name) for f in rows}
 
 

@@ -11,6 +11,7 @@ import datetime
 import frappe
 from frappe.utils import cint, getdate, now_datetime
 
+from slcm.slcm.doctype.classes.class_faculty import with_class_faculty
 from slcm.slcm.doctype.student_enrollment.student_enrollment import get_current_logs
 
 # How far ahead a weekly series is expanded for "next session"
@@ -208,12 +209,14 @@ def _cohort_classes(year_sections):
 		if rows or not (enr.program and enr.academic_year and enr.year_no):
 			continue
 		seen, picked = set(), []
-		for cls in frappe.get_all(
-			"Classes",
-			filters={"programme": enr.program, "academic_year": enr.academic_year, "year_no": enr.year_no},
-			fields=["name", "course_name", "course", "faculty", "credit", "academic_term"],
-			order_by="academic_term asc, name asc",
-			ignore_permissions=True,
+		for cls in with_class_faculty(
+			frappe.get_all(
+				"Classes",
+				filters={"programme": enr.program, "academic_year": enr.academic_year, "year_no": enr.year_no},
+				fields=["name", "course_name", "course", "credit", "academic_term"],
+				order_by="academic_term asc, name asc",
+				ignore_permissions=True,
+			)
 		):
 			if cls.course in seen:
 				continue
@@ -231,11 +234,13 @@ def _classes(names):
 		return {}
 	return {
 		c.name: c
-		for c in frappe.get_all(
-			"Classes",
-			filters={"name": ["in", list(names)]},
-			fields=["name", "course_name", "faculty", "credit"],
-			ignore_permissions=True,
+		for c in with_class_faculty(
+			frappe.get_all(
+				"Classes",
+				filters={"name": ["in", list(names)]},
+				fields=["name", "course_name", "credit"],
+				ignore_permissions=True,
+			)
 		)
 	}
 

@@ -1122,9 +1122,10 @@ class TestTimeTable(ProgrammeManagementTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.time_table_doc(f"{self.p}-NO-CLASS").insert()
 
-	def test_venue_is_mandatory(self):
-		with self.assertRaises(frappe.MandatoryError):
-			self.time_table_doc(self.class_name, venue=None).insert()
+	def test_venue_is_optional(self):
+		# Venue became optional with the Bulk Time Table rework (sessions without a room).
+		doc = self.time_table_doc(self.class_name, venue=None).insert()
+		self.assertFalse(doc.venue)
 
 	def test_to_time_must_be_after_from_time(self):
 		for to_time in ("09:00:00", "08:00:00"):
