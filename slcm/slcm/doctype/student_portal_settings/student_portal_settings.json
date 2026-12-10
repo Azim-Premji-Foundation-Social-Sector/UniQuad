@@ -140,6 +140,8 @@
   "login_security_section",
   "enable_google_login",
   "google_login_allowed_domain",
+  "col_break_login_security",
+  "enable_password_login",
   "advanced_section",
   "custom_css"
  ],
@@ -990,7 +992,7 @@
    "label": "Advanced"
   },
   {
-   "description": "Controls the \"Continue with Google\" option on the student login page",
+   "description": "Controls sign-in options on the student login page",
    "fieldname": "login_security_section",
    "fieldtype": "Section Break",
    "label": "Login & Security"
@@ -1009,6 +1011,17 @@
    "label": "Allowed Google Account Domain"
   },
   {
+   "fieldname": "col_break_login_security",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Allow students to sign in with their email or username and password on the Faculty & Student login tab. If disabled, students must use Google SSO.",
+   "fieldname": "enable_password_login",
+   "fieldtype": "Check",
+   "label": "Enable Username/Password Login for Students"
+  },
+  {
    "description": "Inject raw CSS that is appended after all portal styles. Use this for pixel-perfect adjustments not covered by the settings above.",
    "fieldname": "advanced_section",
    "fieldtype": "Section Break",
@@ -1024,7 +1037,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-10 13:20:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Student Portal Settings",

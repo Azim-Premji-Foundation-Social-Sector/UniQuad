@@ -55,6 +55,9 @@ class LoginRulesTestCase(unittest.TestCase):
 		patcher = patch.object(lp, "google_enabled", return_value=True)
 		self.google_enabled = patcher.start()
 		self.addCleanup(patcher.stop)
+		pw_patcher = patch.object(lp, "password_login_enabled", return_value=False)
+		self.password_login_enabled = pw_patcher.start()
+		self.addCleanup(pw_patcher.stop)
 
 	def tearDown(self):
 		frappe.local.form_dict = self._saved["form_dict"]
@@ -121,6 +124,41 @@ class TestPasswordSignInOnLoginPage(LoginRulesTestCase):
 		self.google_enabled.return_value = False
 		self.assertEqual(
 			self.password_sign_in(kinds("student"), lp.TAB_STAFF), ("student_disabled", lp.TAB_FACULTY_STUDENT)
+		)
+
+	# --- Faculty / Student password login enabled per portal settings ----------
+
+	def test_student_password_login_when_enabled_allowed_on_faculty_student_tab(self):
+		self.password_login_enabled.side_effect = lambda g: g == "student"
+		self.assertIsNone(self.password_sign_in(kinds("student"), lp.TAB_FACULTY_STUDENT))
+
+	def test_student_password_login_when_enabled_refused_on_wrong_tab(self):
+		self.password_login_enabled.side_effect = lambda g: g == "student"
+		self.assertEqual(
+			self.password_sign_in(kinds("student"), lp.TAB_STAFF),
+			("wrong_tab_faculty-student", lp.TAB_FACULTY_STUDENT),
+		)
+
+	def test_student_password_login_blocked_when_only_faculty_enabled(self):
+		self.password_login_enabled.side_effect = lambda g: g == "faculty"
+		self.assertEqual(
+			self.password_sign_in(kinds("student"), lp.TAB_FACULTY_STUDENT),
+			("student_use_google", lp.TAB_FACULTY_STUDENT),
+		)
+		self.assertIsNone(self.password_sign_in(kinds("faculty"), lp.TAB_FACULTY_STUDENT))
+
+	def test_faculty_password_login_blocked_when_only_student_enabled(self):
+		self.password_login_enabled.side_effect = lambda g: g == "student"
+		self.assertEqual(
+			self.password_sign_in(kinds("faculty"), lp.TAB_FACULTY_STUDENT),
+			("faculty_use_google", lp.TAB_FACULTY_STUDENT),
+		)
+
+	def test_no_account_on_faculty_student_tab_refused(self):
+		self.password_login_enabled.return_value = True
+		self.assertEqual(
+			self.password_sign_in(NOBODY, lp.TAB_FACULTY_STUDENT),
+			("no_account", lp.TAB_FACULTY_STUDENT),
 		)
 
 	# --- R2: wrong tab ----------------------------------------------------------
@@ -228,6 +266,10 @@ class TestTabMatching(unittest.TestCase):
 			"wrong_tab_parent",
 			"no_account",
 			"use_google",
+			"faculty_use_google",
+			"student_use_google",
+			"faculty_use_password",
+			"student_use_password",
 			"faculty_disabled",
 			"student_disabled",
 			"parent_disabled",
@@ -274,6 +316,52 @@ class TestGoogleSignInTab(unittest.TestCase):
 	def test_not_a_fresh_google_session_is_not_checked(self):
 		# e.g. a signed-in student opening /login?tab=staff later: just sent home.
 		self.assertIsNone(self.check(kinds("student"), lp.TAB_STAFF))
+
+
+class TestEnforceGoogleLogin(unittest.TestCase):
+	"""When Google SSO is disabled, message reflects whether password login is enabled."""
+
+	def _run_google_check(self, *, faculty=None, student=None, google_on=False, password_on=False):
+		from slcm.utils.auth_routing import AuthRedirect
+
+		def fake_get_single(doctype, field):
+			if field == "enable_google_login":
+				return 1 if google_on else 0
+			if field == "enable_password_login":
+				return 1 if password_on else 0
+			return ""
+
+		with (
+			patch.object(lp, "_is_google_request", return_value=True),
+			patch.object(lp, "is_staff", return_value=False),
+			patch.object(lp, "get_faculty_for", return_value=faculty),
+			patch.object(lp, "get_student_for", return_value=student),
+			patch.object(lp.frappe.db, "get_single_value", side_effect=fake_get_single),
+			patch.object(lp.frappe, "get_system_settings", return_value=0),
+			patch.object(lp.frappe.local, "login_manager", SimpleNamespace(logout=lambda: None), create=True),
+			patch.object(lp.frappe, "set_user"),
+			patch.object(lp.frappe.db, "commit"),
+			patch.object(lp.frappe, "log_error"),
+		):
+			with self.assertRaises(AuthRedirect) as ctx:
+				lp.enforce_google_login(SimpleNamespace(user="u@example.com"))
+			return ctx.exception.location
+
+	def test_faculty_google_off_password_on_prompts_password(self):
+		loc = self._run_google_check(faculty="FAC-1", google_on=False, password_on=True)
+		self.assertIn("error=faculty_use_password", loc)
+
+	def test_faculty_both_off_says_disabled(self):
+		loc = self._run_google_check(faculty="FAC-1", google_on=False, password_on=False)
+		self.assertIn("error=faculty_disabled", loc)
+
+	def test_student_google_off_password_on_prompts_password(self):
+		loc = self._run_google_check(student="STU-1", google_on=False, password_on=True)
+		self.assertIn("error=student_use_password", loc)
+
+	def test_student_both_off_says_disabled(self):
+		loc = self._run_google_check(student="STU-1", google_on=False, password_on=False)
+		self.assertIn("error=student_disabled", loc)
 
 
 class TestLandingPage(unittest.TestCase):
