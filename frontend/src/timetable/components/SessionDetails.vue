@@ -1,30 +1,70 @@
 <template>
 	<!-- A session's card in the calendar's popover: what it is, then the same
 	     actions as the right-click menu, so they can be reached without one. -->
-	<div class="w-80 max-w-[90vw] p-4">
-		<div class="flex items-start justify-between gap-3">
-			<div class="min-w-0">
-				<div class="text-base-semibold text-ink-gray-9">{{ session.course_name || session.title }}</div>
-				<div class="mt-0.5 truncate text-p-sm text-ink-gray-6">{{ classLine }}</div>
+	<div class="w-[21rem] max-w-[calc(100vw-24px)] p-4">
+		<div class="flex items-start justify-between gap-2.5">
+			<div class="min-w-0 flex-1">
+				<div class="flex flex-wrap items-center gap-1.5">
+					<Badge :label="session.status" :theme="statusTheme" variant="subtle" size="sm" />
+					<Badge v-if="session.combined" :label="`Combined · ${session.classes.length}`" theme="gray" variant="outline" size="sm" />
+				</div>
+				<h2 class="mt-2 text-base-semibold leading-snug text-ink-gray-9">
+					{{ session.course_name || session.title }}
+				</h2>
+				<p v-if="classLine" class="mt-0.5 line-clamp-2 text-p-sm text-ink-gray-6">{{ classLine }}</p>
 			</div>
-			<Badge :label="session.status" :theme="statusTheme" variant="subtle" />
+			<Button
+				variant="ghost"
+				size="sm"
+				icon="lucide-x"
+				aria-label="Close session details"
+				title="Close"
+				@click="emit('close')"
+			/>
 		</div>
 
-		<dl class="mt-3 grid grid-cols-[72px_1fr] gap-x-3 gap-y-1.5 text-p-sm">
-			<dt class="text-ink-gray-5">Date</dt>
-			<dd class="text-ink-gray-8">{{ formatDate(session.date) }}</dd>
-			<dt class="text-ink-gray-5">Time</dt>
-			<dd class="text-ink-gray-8">{{ formatTime(session.from_time) }} – {{ formatTime(session.to_time) }}</dd>
-			<dt class="text-ink-gray-5">Venue</dt>
-			<dd :class="session.venue ? 'text-ink-gray-8' : 'text-ink-gray-5'">{{ session.venue || "Not set" }}</dd>
-			<dt class="text-ink-gray-5">Faculty</dt>
-			<dd :class="session.faculty.length ? 'text-ink-gray-8' : 'text-ink-gray-5'">
-				{{ session.faculty.join(", ") || "Not set" }}
-			</dd>
-			<template v-if="session.attendance_marked">
-				<dt class="text-ink-gray-5">Attendance</dt>
-				<dd class="text-ink-gray-8">Marked</dd>
-			</template>
+		<dl class="mt-3.5 space-y-2 border-t border-outline-gray-1 pt-3 text-p-sm">
+			<div class="flex items-start gap-2.5">
+				<dt class="flex w-20 shrink-0 items-center gap-1.5 text-ink-gray-5">
+					<span class="lucide-calendar size-3.5 shrink-0" aria-hidden="true" />
+					<span>Date</span>
+				</dt>
+				<dd class="min-w-0 flex-1 tabular-nums text-ink-gray-9">{{ formatDate(session.date) }}</dd>
+			</div>
+			<div class="flex items-start gap-2.5">
+				<dt class="flex w-20 shrink-0 items-center gap-1.5 text-ink-gray-5">
+					<span class="lucide-clock size-3.5 shrink-0" aria-hidden="true" />
+					<span>Time</span>
+				</dt>
+				<dd class="min-w-0 flex-1 tabular-nums text-ink-gray-9">
+					{{ formatTime(session.from_time) }} – {{ formatTime(session.to_time) }}
+				</dd>
+			</div>
+			<div class="flex items-start gap-2.5">
+				<dt class="flex w-20 shrink-0 items-center gap-1.5 text-ink-gray-5">
+					<span class="lucide-map-pin size-3.5 shrink-0" aria-hidden="true" />
+					<span>Venue</span>
+				</dt>
+				<dd class="min-w-0 flex-1" :class="session.venue ? 'text-ink-gray-9' : 'text-ink-gray-5'">
+					{{ session.venue || "Not set" }}
+				</dd>
+			</div>
+			<div class="flex items-start gap-2.5">
+				<dt class="flex w-20 shrink-0 items-center gap-1.5 text-ink-gray-5">
+					<span class="lucide-users size-3.5 shrink-0" aria-hidden="true" />
+					<span>Faculty</span>
+				</dt>
+				<dd class="min-w-0 flex-1" :class="session.faculty.length ? 'text-ink-gray-9' : 'text-ink-gray-5'">
+					{{ session.faculty.join(", ") || "Not set" }}
+				</dd>
+			</div>
+			<div v-if="session.attendance_marked" class="flex items-start gap-2.5">
+				<dt class="flex w-20 shrink-0 items-center gap-1.5 text-ink-gray-5">
+					<span class="lucide-circle-check size-3.5 shrink-0 text-ink-green-3" aria-hidden="true" />
+					<span>Attendance</span>
+				</dt>
+				<dd class="min-w-0 flex-1 font-medium text-ink-green-3">Marked</dd>
+			</div>
 		</dl>
 
 		<div class="mt-4 flex flex-wrap items-center gap-1.5 border-t border-outline-gray-1 pt-3">
@@ -62,7 +102,7 @@ const props = defineProps({
 	session: { type: Object, required: true },
 	can: { type: Object, required: true },
 });
-const emit = defineEmits(["action"]);
+const emit = defineEmits(["action", "close"]);
 
 const buttons = [
 	{ key: "edit", label: "Edit", icon: "lucide-pencil" },
