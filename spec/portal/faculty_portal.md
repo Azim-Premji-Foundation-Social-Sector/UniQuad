@@ -104,6 +104,10 @@ on the server, so they follow the user to every device. The navbar moon button i
 - **Helpdesk**: the Helpdesk app inside the portal (agents: all tickets, others: their own), following the
   portal's font and dark mode. The Helpdesk's own sidebar is hidden on wide screens only; on phones it
   uses its own phone layout (hiding its "first column" there blanked the page, fixed 2026-12-01).
+  Needs Helpdesk permissions for `slcm_Faculty` in Roles & Permissions, like `slcm_Student` has
+  (HD Ticket, HD View and the other HD DocTypes the student role has, "only if creator"). No code
+  or patch grants them: without them the page shows "Insufficient Permission for HD View" and no
+  tickets (seen on a local copy, 2026-12-11).
 
 - **Attendance**: today's sessions, Completed / Marked / Pending / Upcoming tiles with drill-downs (search,
   sort, CSV), term picker, tabs Attendance / Class Participants / OH / **Condonation**, filters (course,

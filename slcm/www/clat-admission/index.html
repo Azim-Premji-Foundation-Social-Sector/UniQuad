@@ -349,9 +349,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				["llb_percentage", "LLB % / CGPA", "number", null, 1],
 				["llb_certificate_type", "Which degree certificate will you upload?", "select", ["", "Degree Certificate", "Provisional Degree Certificate"], 1],
 			], "LL.M. admission requires a completed law undergraduate degree. Upload the degree certificate, or the provisional degree certificate if the degree certificate is not issued yet, with your transcript."] : null,
-			["Fees and financial aid", [
+			["Fees and education loan", [
 				["applied_pm_vidyalaxmi", "Have you applied for an education loan under the PM Vidyalaxmi Scheme?", "select", YN],
-				["financial_aid_status", "Have you applied for University financial aid?", "select", ["", "Not Applied", "Applied"]],
 				["previous_counselling_fee_details", "Fees paid in previous counselling to another university (if any)", "textarea"],
 			]],
 		].filter(Boolean);
@@ -998,7 +997,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			h("table", { class: "ca-fee" },
 				rows.map(([k, v]) => h("tr", {}, h("td", {}, k), h("td", {}, v))),
 				h("tr", { class: "total" }, h("td", {}, "Net Fee Payable"), h("td", {}, money(f.net_fee_payable)))),
-			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay whether or not they applied for financial aid; aid is reimbursed later.`) : null,
+			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay by this date.`) : null,
 			action);
 	}
 
@@ -1099,7 +1098,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			h("table", { class: "ca-fee" },
 				rows.map(([k, v]) => h("tr", {}, h("td", {}, k), h("td", {}, v))),
 				h("tr", { class: "total" }, h("td", {}, "Net Fee Payable"), h("td", {}, money(f.net_fee_payable)))),
-			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay whether or not they applied for financial aid; aid is reimbursed later.`) : null,
+			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay by this date.`) : null,
 			action, history);
 	}
 
@@ -1225,7 +1224,6 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const link = (url, text) => url && /^https?:\/\//.test(url) ? h("li", {}, h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text)) : null;
 		return h("section", { class: "ca-card" }, h("h2", {}, "Help"),
 			h("ul", {}, link(L.faq_url, "Counselling FAQ"), link(L.fee_details_url, "Fee details"),
-				link(L.financial_aid_policy_url, "Financial Aid Policy"), link(L.financial_aid_form_url, "Financial aid application form"),
 				link(L.pm_vidyalaxmi_url, "PM Vidyalaxmi education loan"),
 				L.admissions_email ? h("li", {}, "Write to ", h("a", { href: "mailto:" + L.admissions_email }, L.admissions_email)) : null));
 	}

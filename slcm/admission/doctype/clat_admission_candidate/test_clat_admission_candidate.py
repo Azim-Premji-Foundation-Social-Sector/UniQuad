@@ -722,6 +722,9 @@ class TestCLATAdmission(IntegrationTestCase):
 		data = portal.get_portal_data(_tok(cand))
 		self.assertTrue(data["editable"])
 		self.assertNotIn("verification_remarks", data["candidate"])
+		# financial aid is handled by the office only: not shown on the portal at all
+		self.assertNotIn("financial_aid_status", data["candidate"])
+		self.assertFalse([k for k in data["links"] if "financial_aid" in k])
 
 		# submitting without documents is refused
 		with self.assertRaises(frappe.ValidationError):
@@ -734,7 +737,7 @@ class TestCLATAdmission(IntegrationTestCase):
 				"candidate_name": "Hacker",
 				"clat_rank": 1,
 				"status": "Fee Paid",
-				"financial_aid_status": "Approved",
+				"financial_aid_status": "Applied",
 			},
 			0,
 		)

@@ -20,7 +20,7 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 | 4. Provisional acceptance (by D+8) | AAD | The acceptance mail goes out with the Record Verification step | Provisionally Accepted |
 | 5. Confirmation Fee (Consortium) | Candidate | Not collected here. Record it with **Confirmation Fee paid to the Consortium** and **Consortium Status** (Freeze / Float / Exit), or re-import the Consortium list | — |
 | 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays by Razorpay on the portal. Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
-| 6A. Financial aid | Candidate / FA committee | The portal asks about PM Vidyalaxmi and University aid. The office records the decision on the Fees tab | — |
+| 6A. Financial aid | FA committee | Handled by the office only: the portal shows no financial aid question or links (2026-12-11). The office records the status and decision on the Fees tab. The portal still asks about the PM Vidyalaxmi loan | — |
 | 7. Reporting Day | AAD | **Send Reporting Day Mails**, then **Mark Reported on Campus** (originals verified, parent present) | Admission Confirmed |
 | Student record | AAD | **Create Student** (or automatically, see Settings) | Enrolled |
 | 9. Class XII compliance (by 30 Sept) | AAD | Annexure-I candidates upload the marksheet on the portal. Reminders are automatic. **Class XII Received / Not Met** | — |
@@ -228,7 +228,8 @@ link-only portal before). The mails link to this login page; the link alone open
   only the portal sets them, so a form saved by staff cannot wipe them).
 - All portal methods are Guest, resolve the candidate only from the session, and are rate-limited
   per IP. Only the candidate's own form fields can change. Allotment data and the University's
-  decisions, such as financial aid approval, cannot.
+  decisions cannot. Financial aid is not on the portal: `save_form` ignores `financial_aid_status`
+  and `get_portal_data` returns neither it nor the financial aid links.
 - **CLAT data is locked on the form** (2026-12-09). Gender, date of birth, mobile and alternate
   mobile that came from the Consortium list are shown greyed out ("From your CLAT record") and
   `save_form` ignores them. The hidden candidate field **Consortium Fields** records which ones
@@ -267,7 +268,7 @@ link-only portal before). The mails link to this login page; the link alone open
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
    new scheduler job is picked up.
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),
-   and the FAQ / fee / financial aid links. Review the templates and the document list.
+   and the FAQ / fee links (the financial aid links are kept for the office but not shown on the portal). Review the templates and the document list.
 4. Razorpay Settings must already be configured, as they are for the existing admission payments.
    Add the site's webhook if it is not set up yet.
 

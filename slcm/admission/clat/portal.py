@@ -80,7 +80,6 @@ FORM_FIELDS = (
 	"llb_certificate_type",
 	"previous_counselling_fee_details",
 	"applied_pm_vidyalaxmi",
-	"financial_aid_status",
 	"decl_information_accurate",
 	"decl_share_information",
 	"decl_receive_communications",
@@ -514,8 +513,6 @@ def get_portal_data(token: str):
 			"admissions_email": s.admissions_email,
 			"faq_url": s.faq_url,
 			"fee_details_url": s.fee_details_url_pg if c.programme_level == "PG" else s.fee_details_url_ug,
-			"financial_aid_policy_url": s.financial_aid_policy_url,
-			"financial_aid_form_url": s.financial_aid_form_url,
 			"pm_vidyalaxmi_url": s.pm_vidyalaxmi_url,
 		},
 		"upload": {
@@ -562,12 +559,6 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 	for f, v in list(values.items()):
 		if isinstance(v, str):
 			values[f] = v.strip()[:500]
-	# the candidate can only say whether they applied; Approved / Rejected is the University's decision
-	if "financial_aid_status" in values and (
-		values["financial_aid_status"] not in ("", "Not Applied", "Applied")
-		or c.financial_aid_status in ("Approved", "Rejected")
-	):
-		values.pop("financial_aid_status")
 	c.update(values)
 
 	if "schooling" in data and c.is_karnataka_student:
