@@ -7,6 +7,12 @@ frappe.listview_settings['Student Course Marks'] = {
 };
 
 function open_marks_import_dialog() {
+    let import_mode = 'standard'; // 'standard' | 'digii'
+    let digii_job_id = null;
+    let digii_poll_timer = null;
+    let digii_rt_handler = null;
+    let digii_file_url = null;
+    let digii_done = false;
     let current_step = 1;
     let import_log = null;
     let missing_student_count = 0;
@@ -43,7 +49,24 @@ function open_marks_import_dialog() {
                         .step-item.active .step-circle { background: #1F272E; color: white; }
                         .step-item.completed .step-circle { background: #28a745; color: white; }
                         .step-item.failed .step-circle { background: #dc3545; color: white; }
+                        .import-mode-tabs { display: inline-flex; gap: 6px; padding: 4px; background: #F4F5F6; border-radius: 8px; margin-bottom: 16px; }
+                        .import-mode-tab { border: 0; background: transparent; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; color: #525252; cursor: pointer; }
+                        .import-mode-tab.active { background: #FFFFFF; color: #171717; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+                        .digii-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+                        .digii-metric { background: #FAFAFA; border: 1px solid #EAEAEA; border-radius: 8px; padding: 10px 12px; }
+                        .digii-metric-label { font-size: 11px; color: #737373; text-transform: uppercase; letter-spacing: 0.04em; }
+                        .digii-metric-val { font-size: 18px; font-weight: 600; color: #171717; font-variant-numeric: tabular-nums; margin-top: 2px; }
+                        .digii-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+                        .digii-ctrl-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; font-weight: 500; border-radius: 6px; border: 1px solid #D4D4D4; background: #FFFFFF; color: #171717; cursor: pointer; flex-shrink: 0; }
+                        .digii-ctrl-btn:hover:not(:disabled) { background: #F5F5F5; }
+                        .digii-ctrl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+                        .digii-ctrl-btn.danger { border-color: #FECACA; color: #B91C1C; }
+                        .digii-ctrl-btn.danger:hover:not(:disabled) { background: #FEF2F2; }
                     </style>
+                    <div class="import-mode-tabs" id="import-mode-tabs">
+                        <button type="button" class="import-mode-tab active" data-mode="standard">Single Exam Plan</button>
+                        <button type="button" class="import-mode-tab" data-mode="digii">Consolidated Digii Sheet (.xlsx)</button>
+                    </div>
                     <div class="import-stepper" id="dialog-stepper">
                         <div class="step-item active" data-step="1"><div class="step-circle">1</div> Upload</div>
                         <div class="step-item disabled" data-step="2"><div class="step-circle">2</div> Preview</div>
@@ -60,7 +83,11 @@ function open_marks_import_dialog() {
         ],
         primary_action_label: __('Next'),
         primary_action: function () {
-            handle_next();
+            if (import_mode === 'digii') {
+                handle_digii_action();
+            } else {
+                handle_next();
+            }
         },
         secondary_action_label: __('Previous'),
         secondary_action: function () {
@@ -76,7 +103,23 @@ function open_marks_import_dialog() {
     });
 
     let original_close = d.hide;
+    function cleanup_digii_listeners() {
+        if (digii_poll_timer) {
+            clearInterval(digii_poll_timer);
+            digii_poll_timer = null;
+        }
+        if (digii_rt_handler) {
+            frappe.realtime.off('digii_import_progress', digii_rt_handler);
+            digii_rt_handler = null;
+        }
+    }
     d.hide = function() {
+        if (import_mode === 'digii') {
+            if (is_importing) return;
+            cleanup_digii_listeners();
+            original_close.call(d);
+            return;
+        }
         if ([1, 2, 3].includes(current_step) && import_log) {
             frappe.confirm('This will discard your uploaded data and validation results. Continue?', function() {
                 frappe.call({
@@ -128,6 +171,270 @@ function open_marks_import_dialog() {
             let target_step = parseInt($(this).attr('data-step'));
             if (target_step < current_step) {
                 render_step(target_step);
+            }
+        });
+    }
+
+    let digii_file_control = null;
+
+    function bind_mode_tabs() {
+        d.wrapper.find('.import-mode-tab').on('click', function () {
+            if (is_importing) return;
+            const mode = $(this).attr('data-mode');
+            if (mode === import_mode) return;
+            import_mode = mode;
+            d.wrapper.find('.import-mode-tab').removeClass('active');
+            $(this).addClass('active');
+            if (mode === 'digii') {
+                d.wrapper.find('#dialog-stepper').hide();
+                render_digii_mode();
+            } else {
+                cleanup_digii_listeners();
+                d.wrapper.find('#dialog-stepper').show();
+                render_step(1);
+            }
+        });
+    }
+
+    function render_digii_mode() {
+        digii_done = false;
+        digii_job_id = null;
+        let container = $(d.fields_dict.step_container.wrapper).find('#step-render-area');
+        container.empty();
+        d.set_primary_action(__('Import'));
+        d.get_primary_btn().prop('disabled', false);
+        d.get_secondary_btn().hide();
+        d.get_close_btn().show();
+
+        let wrapper = $(`
+            <div>
+                <h4 style="margin-bottom: 6px;">Consolidated Digii Marks Import (.xlsx)</h4>
+                <p class="text-muted" style="margin-bottom: 16px;">
+                    Matches students by Registration ID, links existing Courses by Course Code (creating missing ones as Course Name–Course Code),
+                    creates per-term Exam Plans (<code>End Term - &lt;Term&gt;</code>) unpublished, and preserves Regular, Re-Exam, and Improvement grades with SGPA/CGPA.
+                </p>
+                <div id="digii-file-field" style="max-width: 420px;"></div>
+                <div id="digii-progress-area" style="display: none; margin-top: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+                        <span id="digii-status-text" style="font-size: 13px; font-weight: 500; color: #171717;">Queued…</span>
+                        <span id="digii-pct-text" style="font-size: 13px; font-variant-numeric: tabular-nums; color: #525252;">0%</span>
+                    </div>
+                    <div class="progress" style="height: 8px; border-radius: 999px; background: #EAEAEA; overflow: hidden;">
+                        <div id="digii-progress-bar" class="progress-bar" style="width: 0%; background: #171717; transition: width 0.3s ease;"></div>
+                    </div>
+                    <div class="digii-controls" id="digii-controls" style="display: none;">
+                        <button type="button" class="digii-ctrl-btn" id="digii-btn-pause">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                            <span>Pause</span>
+                        </button>
+                        <button type="button" class="digii-ctrl-btn" id="digii-btn-resume" style="display: none;">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                            <span>Resume</span>
+                        </button>
+                        <button type="button" class="digii-ctrl-btn danger" id="digii-btn-stop">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                            <span>Stop</span>
+                        </button>
+                        <button type="button" class="digii-ctrl-btn" id="digii-btn-restart" style="display: none;">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                            <span>Restart</span>
+                        </button>
+                    </div>
+                    <div id="digii-error-box" class="alert alert-danger" style="display: none; margin-top: 12px;"></div>
+                    <div class="digii-metrics">
+                        <div class="digii-metric"><div class="digii-metric-label">Created</div><div class="digii-metric-val" id="digii-m-created">0</div></div>
+                        <div class="digii-metric"><div class="digii-metric-label">Re-Exam</div><div class="digii-metric-val" id="digii-m-reexam">0</div></div>
+                        <div class="digii-metric"><div class="digii-metric-label">Improvement</div><div class="digii-metric-val" id="digii-m-improvement">0</div></div>
+                        <div class="digii-metric"><div class="digii-metric-label">Courses Created</div><div class="digii-metric-val" id="digii-m-courses">0</div></div>
+                        <div class="digii-metric"><div class="digii-metric-label">Exam Plans</div><div class="digii-metric-val" id="digii-m-plans">0</div></div>
+                        <div class="digii-metric"><div class="digii-metric-label">Skipped</div><div class="digii-metric-val" id="digii-m-skipped">0</div></div>
+                    </div>
+                </div>
+            </div>
+        `).appendTo(container);
+
+        digii_file_control = frappe.ui.form.make_control({
+            df: { fieldtype: 'Attach', fieldname: 'digii_file', label: 'Consolidated Excel (.xlsx)', reqd: 1 },
+            parent: wrapper.find('#digii-file-field'),
+            render_input: true
+        });
+        if (digii_file_url) digii_file_control.set_input(digii_file_url);
+
+        const send_ctrl = (endpoint) => {
+            if (!digii_job_id) return;
+            frappe.call({
+                method: `slcm.slcm.doctype.student_course_marks.import_digii_marks.${endpoint}`,
+                args: { job_id: digii_job_id },
+                callback: (r) => {
+                    if (r.message) update_digii_progress(r.message);
+                }
+            });
+        };
+        wrapper.find('#digii-btn-pause').on('click', () => send_ctrl('pause_digii_import'));
+        wrapper.find('#digii-btn-resume').on('click', () => send_ctrl('resume_digii_import'));
+        wrapper.find('#digii-btn-stop').on('click', () => send_ctrl('stop_digii_import'));
+        wrapper.find('#digii-btn-restart').on('click', () => {
+            cleanup_digii_listeners();
+            is_importing = false;
+            digii_done = false;
+            digii_job_id = null;
+            handle_digii_action();
+        });
+    }
+
+    function update_digii_progress(state) {
+        if (!state || state.job_id !== digii_job_id) return;
+        const wrap = d.wrapper;
+        wrap.find('#digii-progress-area').show();
+        wrap.find('#digii-controls').show();
+        const pct = Math.min(100, Math.max(0, Number(state.percent || 0)));
+        wrap.find('#digii-progress-bar').css('width', pct + '%');
+        wrap.find('#digii-pct-text').text(pct + '%');
+
+        const s = state.stats || {};
+        wrap.find('#digii-m-created').text((s.created || 0).toLocaleString());
+        wrap.find('#digii-m-reexam').text((s.reexam || 0).toLocaleString());
+        wrap.find('#digii-m-improvement').text((s.improvement || 0).toLocaleString());
+        wrap.find('#digii-m-courses').text((s.courses_created || 0).toLocaleString());
+        wrap.find('#digii-m-plans').text((s.plans_created || 0).toLocaleString());
+        wrap.find('#digii-m-skipped').text(((s.skipped_existing || 0) + (s.skipped_invalid || 0)).toLocaleString());
+
+        const btnPause = wrap.find('#digii-btn-pause');
+        const btnResume = wrap.find('#digii-btn-resume');
+        const btnStop = wrap.find('#digii-btn-stop');
+        const btnRestart = wrap.find('#digii-btn-restart');
+        btnPause.add(btnResume).add(btnStop).add(btnRestart).prop('disabled', false);
+
+        const totalStr = state.total ? ` (${Number(state.processed || 0).toLocaleString()} / ${Number(state.total).toLocaleString()})` : '';
+        if (state.status === 'queued') {
+            wrap.find('#digii-progress-bar').css('background', '#171717');
+            wrap.find('#digii-status-text').text(__('Queued for background import…'));
+            btnPause.show().prop('disabled', true);
+            btnResume.hide();
+            btnStop.show();
+            btnRestart.hide();
+        } else if (state.status === 'running') {
+            wrap.find('#digii-progress-bar').css('background', '#171717');
+            wrap.find('#digii-status-text').text(__('Importing marks…') + totalStr);
+            btnPause.show();
+            btnResume.hide();
+            btnStop.show();
+            btnRestart.hide();
+        } else if (state.status === 'pausing') {
+            wrap.find('#digii-status-text').text(__('Pausing after current batch…') + totalStr);
+            btnPause.show().prop('disabled', true);
+            btnResume.hide();
+            btnStop.show();
+            btnRestart.hide();
+        } else if (state.status === 'paused') {
+            wrap.find('#digii-progress-bar').css('background', '#d97706');
+            wrap.find('#digii-status-text').text(__('Paused') + totalStr);
+            btnPause.hide();
+            btnResume.show();
+            btnStop.show();
+            btnRestart.hide();
+        } else if (state.status === 'stopping') {
+            wrap.find('#digii-status-text').text(__('Stopping…') + totalStr);
+            btnPause.hide();
+            btnResume.hide();
+            btnStop.show().prop('disabled', true);
+            btnRestart.hide();
+        } else if (state.status === 'stopped') {
+            is_importing = false;
+            cleanup_digii_listeners();
+            wrap.find('#digii-progress-bar').css('background', '#737373');
+            wrap.find('#digii-status-text').text(__('Stopped') + totalStr);
+            btnPause.hide();
+            btnResume.hide();
+            btnStop.hide();
+            btnRestart.show();
+            d.set_primary_action(__('Close'));
+            d.get_primary_btn().prop('disabled', false);
+            d.get_close_btn().show();
+            digii_done = true;
+        } else if (state.status === 'completed') {
+            is_importing = false;
+            digii_done = true;
+            cleanup_digii_listeners();
+            wrap.find('#digii-progress-bar').css({ width: '100%', background: '#16a34a' });
+            wrap.find('#digii-pct-text').text('100%');
+            wrap.find('#digii-status-text').text(__('Import complete'));
+            btnPause.hide();
+            btnResume.hide();
+            btnStop.hide();
+            btnRestart.show();
+            d.set_primary_action(__('Done'));
+            d.get_primary_btn().prop('disabled', false);
+            d.get_close_btn().show();
+        } else if (state.status === 'failed') {
+            is_importing = false;
+            cleanup_digii_listeners();
+            wrap.find('#digii-progress-bar').css('background', '#dc2626');
+            wrap.find('#digii-status-text').text(__('Import failed'));
+            wrap.find('#digii-error-box').text(state.error || __('Unknown error')).show();
+            btnPause.hide();
+            btnResume.hide();
+            btnStop.hide();
+            btnRestart.show();
+            d.set_primary_action(__('Retry'));
+            d.get_primary_btn().prop('disabled', false);
+            d.get_close_btn().show();
+        }
+    }
+
+    function handle_digii_action() {
+        if (digii_done) {
+            original_close.call(d);
+            if (window.cur_list) cur_list.refresh();
+            return;
+        }
+        if (is_importing) return;
+        digii_file_url = digii_file_control ? digii_file_control.get_value() : null;
+        if (!digii_file_url) {
+            frappe.msgprint(__('Please upload the Consolidated Excel (.xlsx) file first.'));
+            return;
+        }
+        is_importing = true;
+        d.get_primary_btn().prop('disabled', true);
+        d.get_close_btn().hide();
+        d.wrapper.find('#digii-error-box').hide();
+        d.wrapper.find('#digii-progress-area').show();
+        d.wrapper.find('#digii-status-text').text(__('Starting background import…'));
+
+        frappe.call({
+            method: 'slcm.slcm.doctype.student_course_marks.import_digii_marks.start_digii_import',
+            args: { file_url: digii_file_url },
+            callback: function (r) {
+                if (!r.message || !r.message.job_id) {
+                    is_importing = false;
+                    d.get_primary_btn().prop('disabled', false);
+                    d.get_close_btn().show();
+                    return;
+                }
+                digii_job_id = r.message.job_id;
+                update_digii_progress(r.message);
+
+                digii_rt_handler = function (data) {
+                    update_digii_progress(data);
+                };
+                frappe.realtime.on('digii_import_progress', digii_rt_handler);
+
+                digii_poll_timer = setInterval(function () {
+                    if (!digii_job_id) return;
+                    frappe.call({
+                        method: 'slcm.slcm.doctype.student_course_marks.import_digii_marks.get_digii_import_status',
+                        type: 'GET',
+                        args: { job_id: digii_job_id },
+                        callback: function (res) {
+                            if (res.message) update_digii_progress(res.message);
+                        }
+                    });
+                }, 3000);
+            },
+            error: function () {
+                is_importing = false;
+                d.get_primary_btn().prop('disabled', false);
+                d.get_close_btn().show();
             }
         });
     }
@@ -968,4 +1275,5 @@ function open_marks_import_dialog() {
     d.show();
     render_step(1);
     bind_stepper_clicks();
+    bind_mode_tabs();
 }
