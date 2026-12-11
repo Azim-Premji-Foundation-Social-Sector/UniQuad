@@ -5,7 +5,13 @@
 	<ContextMenu :options="menuOptions">
 		<div class="relative h-full">
 			<div ref="area" class="h-full" @contextmenu="onContextMenu">
-				<Calendar ref="calendar" :events="events" :config="config" :on-click="onEventClick" />
+				<Calendar
+					ref="calendar"
+					:events="visibleEvents"
+					:config="config"
+					:on-click="onEventClick"
+					@range-change="onRangeChange"
+				/>
 			</div>
 
 			<Popover
@@ -77,6 +83,21 @@ const config = {
 const calendar = ref(null);
 const area = ref(null);
 const target = ref(null); // the session that was right-clicked
+const visibleRange = ref(null);
+
+function onRangeChange(range) {
+	visibleRange.value = range;
+}
+
+// Only hand the calendar events that intersect its visible window; passing
+// thousands of term-wide sessions at once triggers expensive deep-watching and
+// per-day overlap layout across every day in the term.
+const visibleEvents = computed(() => {
+	const range = visibleRange.value;
+	if (!range?.startDate || !range?.endDate) return [];
+	const { startDate, endDate } = range;
+	return props.events.filter((ev) => ev.toDate >= startDate && ev.fromDate <= endDate);
+});
 
 const popoverOpen = ref(false);
 const selectedEvent = ref(null);

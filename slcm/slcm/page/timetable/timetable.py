@@ -19,6 +19,23 @@ from slcm.utils.vite_assets import get_entry_assets
 
 BUNDLE_ENTRY = "src/timetable/main.js"  # key in slcm/public/frontend/manifest.json
 COMBINED = "Combined Class"
+SESSION_FIELDS = [
+	"name",
+	"title",
+	"class_name",
+	"based_on",
+	"course",
+	"section",
+	"programme",
+	"schedule_date",
+	"from_time",
+	"to_time",
+	"venue",
+	"instructor",
+	"is_cancelled",
+	"session_status",
+	"parent_schedule",
+]
 
 
 @frappe.whitelist(methods=["GET"])
@@ -72,37 +89,70 @@ def get_sessions(filters: str | dict) -> list[dict]:
 	filters: academic_term (required), programme, year_no, section, course,
 	faculty, combined_only."""
 	_check_access()
-	f = frappe._dict(json.loads(filters) if isinstance(filters, str) else filters)
-	if not f.academic_term:
-		frappe.throw(_("Select an Academic Term."))
-
-	list_filters = {"academic_term": f.academic_term, "docstatus": ["<", 2]}
-	if cint(f.combined_only):
-		list_filters["based_on"] = COMBINED
+	f = _parse_filters(filters)
 	rows = frappe.get_list(
 		"Time Table",
-		filters=list_filters,
-		fields=[
-			"name",
-			"title",
-			"class_name",
-			"based_on",
-			"course",
-			"section",
-			"programme",
-			"schedule_date",
-			"from_time",
-			"to_time",
-			"venue",
-			"instructor",
-			"is_cancelled",
-			"session_status",
-			"parent_schedule",
-		],
+		filters=_session_list_filters(f),
+		fields=SESSION_FIELDS,
 		order_by="schedule_date asc, from_time asc",
 		limit_page_length=0,
 	)
-	names = [r.name for r in rows] or [""]
+	return _build_filtered_events(f, rows)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_sessions_page(filters: str | dict, offset: int = 0, limit: int = 500) -> dict:
+	"""Paginated sessions for an Academic Term so large terms report real load progress."""
+	_check_access()
+	f = _parse_filters(filters)
+	list_filters = _session_list_filters(f)
+	start = max(0, cint(offset))
+	page_size = min(max(1, cint(limit) or 500), 1000)
+
+	total = None
+	if start == 0:
+		count_rows = frappe.get_list(
+			"Time Table",
+			filters=list_filters,
+			fields=[{"COUNT": "*", "as": "total"}],
+			limit_page_length=1,
+		)
+		total = cint(count_rows[0].total) if count_rows else 0
+
+	rows = frappe.get_list(
+		"Time Table",
+		filters=list_filters,
+		fields=SESSION_FIELDS,
+		order_by="schedule_date asc, from_time asc",
+		limit_start=start,
+		limit_page_length=page_size,
+	)
+	return {
+		"sessions": _build_filtered_events(f, rows),
+		"count": len(rows),
+		"offset": start,
+		"total": total,
+	}
+
+
+def _parse_filters(filters: str | dict) -> frappe._dict:
+	f = frappe._dict(json.loads(filters) if isinstance(filters, str) else filters)
+	if not f.academic_term:
+		frappe.throw(_("Select an Academic Term."))
+	return f
+
+
+def _session_list_filters(f: frappe._dict) -> dict:
+	list_filters = {"academic_term": f.academic_term, "docstatus": ["<", 2]}
+	if cint(f.combined_only):
+		list_filters["based_on"] = COMBINED
+	return list_filters
+
+
+def _build_filtered_events(f: frappe._dict, rows: list[frappe._dict]) -> list[dict]:
+	if not rows:
+		return []
+	names = [r.name for r in rows]
 	combined = _child_values("Time Table Combined Class", names, "class_name")
 	faculty = _child_values("Class Faculty", names, "faculty")
 

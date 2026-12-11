@@ -40,7 +40,7 @@
 			@retry-options="options.reload()"
 		/>
 
-		<LoadProgress v-if="searching" :steps="steps" label="Time Table loaded" />
+		<LoadProgress v-if="searching" :loading="searching" :percent="loadPercent" :message="loadMessage" label="Time Table loaded" />
 
 		<!-- Success feedback after actions -->
 		<div
@@ -179,8 +179,8 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onUnmounted, reactive, ref, watch } from "vue";
-import { Badge, Button, createResource } from "frappe-ui";
+import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
+import { Badge, Button, createResource, frappeRequest } from "frappe-ui";
 import LoadProgress from "@/admission_dashboard/components/LoadProgress.vue";
 import FilterBar from "./components/FilterBar.vue";
 import SessionCalendar from "./components/SessionCalendar.vue";
@@ -228,12 +228,17 @@ function clearAndSearch() {
 	search();
 }
 
-// ---- Search: sessions and Institutional Calendar days, with a two-step progress bar
-const sessions = createResource({ url: `${props.api}.get_sessions`, method: "GET" });
+// ---- Search: paginated sessions and Institutional Calendar days, with real progress
+const PAGE_SIZE = 500;
+const PAGE_CONCURRENCY = 3;
+const sessionList = shallowRef([]);
 const days = createResource({ url: `${props.api}.get_calendar_days`, method: "GET" });
 const searching = ref(false);
 const loadError = ref("");
 const statusMessage = ref("");
+const loadPercent = ref(0);
+const loadMessage = ref("Loading sessions…");
+let loadSeq = 0;
 let statusTimer = null;
 
 function notifySuccess(msg) {
@@ -247,47 +252,117 @@ onUnmounted(() => {
 	if (statusTimer) clearTimeout(statusTimer);
 });
 
-const steps = computed(() => [
-	{ label: "Sessions", done: !sessions.loading },
-	{ label: "Holidays and events", done: !days.loading },
-]);
-
 function search() {
 	if (!term.value) return;
 	applied.value = { ...filters, academic_term: term.value, combined_only: filters.combined_only ? 1 : 0 };
 	load({ jump: true });
 }
 
+function fetchSessionPage(filtersJson, offset) {
+	return frappeRequest({
+		url: `${props.api}.get_sessions_page`,
+		method: "GET",
+		params: { filters: filtersJson, offset, limit: PAGE_SIZE },
+	});
+}
+
+function updateLoadProgress(daysDone, loadedRows, totalRows) {
+	const daysShare = daysDone ? 10 : 0;
+	if (totalRows === null) {
+		loadPercent.value = daysShare;
+		loadMessage.value = daysDone ? "Loading sessions…" : "Loading holidays and events…";
+		return;
+	}
+	if (totalRows === 0) {
+		loadPercent.value = daysDone ? 100 : 90;
+		loadMessage.value = daysDone ? "Time Table loaded" : "Loading holidays and events…";
+		return;
+	}
+	const loaded = Math.min(loadedRows, totalRows);
+	loadPercent.value = daysShare + Math.round((loaded / totalRows) * 90);
+	loadMessage.value = `Loading sessions (${loaded.toLocaleString()} of ${totalRows.toLocaleString()})…`;
+}
+
+async function fetchRemainingPages(filtersJson, totalRows, onChunk) {
+	const offsets = [];
+	for (let offset = PAGE_SIZE; offset < totalRows; offset += PAGE_SIZE) {
+		offsets.push(offset);
+	}
+	if (!offsets.length) return [];
+
+	const results = new Array(offsets.length);
+	let cursor = 0;
+	const workers = Array.from({ length: Math.min(PAGE_CONCURRENCY, offsets.length) }, async () => {
+		while (cursor < offsets.length) {
+			const idx = cursor++;
+			const page = await fetchSessionPage(filtersJson, offsets[idx]);
+			results[idx] = page;
+			onChunk(page.count || 0);
+		}
+	});
+	await Promise.all(workers);
+	return results;
+}
+
 /** Fetch for the applied filters. jump: show the term on the calendar
  * (today when it falls in the term, else its first day). */
 async function load({ jump = false, successText = "" } = {}) {
 	if (!applied.value) return;
+	const seq = ++loadSeq;
 	searching.value = true;
 	loadError.value = "";
+	loadPercent.value = 0;
+	loadMessage.value = "Loading sessions…";
+
+	const filtersJson = JSON.stringify(applied.value);
+	let daysDone = false;
+	let loadedRows = 0;
+	let totalRows = null;
+
 	try {
-		await Promise.all([
-			sessions.submit({ filters: JSON.stringify(applied.value) }),
-			days.submit({ academic_term: applied.value.academic_term }),
-		]);
-		// A resource may keep its error rather than throw it
-		const failed = sessions.error || days.error;
-		if (failed) {
-			loadError.value = errorText(failed) || "Try again.";
-		} else if (successText) {
-			notifySuccess(successText);
+		const daysPromise = days
+			.submit({ academic_term: applied.value.academic_term })
+			.then(() => {
+				daysDone = true;
+				if (seq === loadSeq) updateLoadProgress(daysDone, loadedRows, totalRows);
+			});
+
+		const firstPage = await fetchSessionPage(filtersJson, 0);
+		if (seq !== loadSeq) return;
+
+		totalRows = firstPage.total ?? firstPage.count ?? 0;
+		loadedRows = firstPage.count ?? 0;
+		updateLoadProgress(daysDone, loadedRows, totalRows);
+
+		const restPages = await fetchRemainingPages(filtersJson, totalRows, (count) => {
+			loadedRows += count;
+			if (seq === loadSeq) updateLoadProgress(daysDone, loadedRows, totalRows);
+		});
+		await daysPromise;
+		if (seq !== loadSeq) return;
+
+		if (days.error) {
+			loadError.value = errorText(days.error) || "Try again.";
+		} else {
+			const all = [...(firstPage.sessions || [])];
+			for (const p of restPages) {
+				if (p?.sessions?.length) all.push(...p.sessions);
+			}
+			sessionList.value = all;
+			if (successText) notifySuccess(successText);
 		}
 	} catch (e) {
+		if (seq !== loadSeq) return;
 		loadError.value = errorText(e) || "Try again.";
 	} finally {
-		searching.value = false;
+		if (seq === loadSeq) searching.value = false;
 	}
-	if (jump && !loadError.value) {
+	if (jump && !loadError.value && seq === loadSeq) {
 		await nextTick();
 		calendar.value?.goTo(startDate(applied.value.academic_term));
 	}
 }
 
-const sessionList = computed(() => sessions.data || []);
 const sessionMap = computed(() => new Map(sessionList.value.map((s) => [s.name, s])));
 const events = computed(() => [...sessionList.value.map(toEvent), ...(days.data || []).map(dayToEvent)]);
 const cancelledCount = computed(() => sessionList.value.filter((s) => s.cancelled).length);
