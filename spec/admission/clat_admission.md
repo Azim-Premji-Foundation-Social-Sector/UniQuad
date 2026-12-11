@@ -124,10 +124,12 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
   (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
   (Annexure-I)** mandatory instead.
-- **University accommodation** ("Do you want to opt for University allotted Accommodation?", field
+- **University accommodation** ("Do you want to opt for University arranged accommodation?", field
   `hostel_required`): the round's Total Fee includes the Housing Fee; it is charged only when the
   candidate opts in and is eligible. Bengaluru residents cannot opt in (forced to No). The
   candidate's *Housing Fee (included in Total)* shows the amount; a paid fee is never recalculated.
+  The portal shows the disclaimer "Housing fee once paid is non-refundable." under the question
+  (form and submitted view; 2026-12-11).
 
 - **Payment window**: only between *University Fee opens* and the *fee deadline*, and only while
   Fee Pending.

@@ -65,6 +65,7 @@ border-radius:8px;font:inherit;background:#fff}
 input:disabled,select:disabled,textarea:disabled{background:#f4f2f0;color:#555}
 input.ca-locked,select.ca-locked{cursor:not-allowed;opacity:1;-webkit-text-fill-color:#555}
 .ca-locked-hint{display:block;font-size:12px;color:var(--ca-muted);margin-top:3px}
+.ca-field-hint{display:block;font-size:12px;color:var(--ca-bad);font-weight:600;margin-top:3px}
 textarea{min-height:64px}
 .ca-check{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:14px}
 .ca-check input{margin-top:3px}
@@ -299,6 +300,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 
 	// ---------------------------------------------------------------- form schema
 	const YN = ["", "Yes", "No"];
+	// a note shown under a field (form and read-only view)
+	const FIELD_HINTS = { hostel_required: "Housing fee once paid is non-refundable." };
 	function schema(p) {
 		const pg = p.programme_level === "PG";
 		return [
@@ -319,7 +322,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				["state", "State", "text", null, 1],
 				["pincode", "PIN code", "text", null, 1],
 				["is_bengaluru_resident", "Does your CLAT Admit Card show a Bengaluru address?", "select", YN, 1],
-				["hostel_required", "Do you want to opt for University allotted Accommodation?", "select", YN, 1],
+				["hostel_required", "Do you want to opt for University arranged accommodation?", "select", YN, 1],
 			], "The Housing Fee is part of the University Fee only if you opt for accommodation. Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation."],
 			// "parents" / "guardian": required by the answer to parents_unavailable (see isRequired)
 			["Parents and guardian", [
@@ -589,11 +592,12 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const filled = [], empty = [];
 		fields.forEach(([f, label, type]) => {
 			const v = shown(type, c[f]);
-			(v ? filled : empty).push([label, v]);
+			(v ? filled : empty).push([label, v, f]);
 		});
 		return h("div", { class: "ca-ro-section" },
 			h("h3", {}, title),
-			filled.length ? h("dl", { class: "ca-ro-list" }, filled.map(([label, v]) => h("div", { class: "ca-ro-item" }, h("dt", {}, label), h("dd", {}, v))))
+			filled.length ? h("dl", { class: "ca-ro-list" }, filled.map(([label, v, f]) => h("div", { class: "ca-ro-item" }, h("dt", {}, label),
+				h("dd", {}, v, FIELD_HINTS[f] ? h("small", { class: "ca-field-hint" }, FIELD_HINTS[f]) : null))))
 				: null,
 			empty.length ? h("p", { class: "ca-ro-empty" }, h("span", {}, filled.length ? "Not filled: " : "Nothing filled in this section."),
 				filled.length ? empty.map(([label]) => label).join(" · ") : null) : null);
@@ -623,7 +627,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			el = h("input", { ...attrs, type, value: shown, step: type === "number" ? "any" : null });
 		}
 		return h("div", { "data-field": f }, h("label", { for: "f_" + f }, label, req && !locked ? h("span", { class: "req", "data-req": typeof req === "string" ? req : null }, " *") : null), el,
-			locked ? h("small", { class: "ca-locked-hint" }, "From your CLAT record") : null);
+			locked ? h("small", { class: "ca-locked-hint" }, "From your CLAT record") : null,
+			FIELD_HINTS[f] ? h("small", { class: "ca-field-hint" }, FIELD_HINTS[f]) : null);
 	}
 
 	const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];

@@ -533,7 +533,7 @@
   {
    "fieldname": "hostel_required",
    "fieldtype": "Select",
-   "label": "Do you want to opt for University allotted Accommodation?",
+   "label": "Do you want to opt for University arranged accommodation?",
    "options": "\nYes\nNo",
    "description": "The Housing Fee is charged only if the candidate opts in and is eligible (not for Bengaluru residents)."
   },
@@ -1304,7 +1304,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-11 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
