@@ -65,6 +65,8 @@ border-radius:8px;font:inherit;background:#fff}
 input:disabled,select:disabled,textarea:disabled{background:#f4f2f0;color:#555}
 input.ca-locked,select.ca-locked{cursor:not-allowed;opacity:1;-webkit-text-fill-color:#555}
 .ca-locked-hint{display:block;font-size:12px;color:var(--ca-muted);margin-top:3px}
+.ca-doc-note{margin-top:6px;padding:6px 10px;font-size:13px}
+.ca-doc-note a{color:var(--ca-primary);font-weight:700;text-decoration:underline}
 .ca-field-hint{display:block;font-size:12px;color:var(--ca-bad);font-weight:600;margin-top:3px}
 textarea{min-height:64px}
 .ca-check{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:14px}
@@ -966,13 +968,24 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		return h("span", {}, fileInput, h("button", { class: "ca-btn sec", type: "button", onclick: () => fileInput.click() }, label));
 	}
 
+	// Admit card not signed by the invigilator: the candidate signs and uploads the undertaking
+	// ("this" links to the template set in CLAT Admission Settings, when there is one).
+	function admitCardNote(s) {
+		const url = s.links.admit_card_undertaking_url;
+		const hasDoc = s.documents.some((d) => /^Undertaking: CLAT Admit Card/.test(d.document_type));
+		return h("div", { class: "ca-alert warn ca-doc-note" }, "If your CLAT Admit Card is not signed by the invigilator, kindly sign and upload ",
+			url && /^https?:\/\//.test(url) ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, "this") : "the",
+			" undertaking", hasDoc ? " (under “Undertaking” in this list)." : ".",
+			url ? null : " The template will be shared by the Admissions Office.");
+	}
+
 	function docsCard(s) {
 		const list = s.documents.map((d) => h("div", { class: "ca-doc" },
 			h("div", {},
 				h("div", { class: "ca-doc-name" }, d.document_type, d.is_mandatory ? h("span", { class: "req", style: "color:var(--ca-bad)" }, " *") : null, docStatusChip(d)),
 				d.remarks ? h("div", { class: "ca-fix" }, "To fix: " + d.remarks) : null,
 				d.guidance ? h("div", { class: "ca-muted" }, d.guidance) : null,
-				null),
+				s.editable && d.can_upload && /^CLAT Admit Card/.test(d.document_type) ? admitCardNote(s) : null),
 			h("div", { class: "ca-doc-actions" },
 				d.uploaded ? fileLinks(d.document_type) : null,
 				s.editable && d.can_upload

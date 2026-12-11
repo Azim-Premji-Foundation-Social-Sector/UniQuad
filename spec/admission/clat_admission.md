@@ -121,6 +121,13 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
   (`guardian_address`) is collected later by the office: it is no longer on the portal form and
   `save_form` ignores it. Checked in the browser and again in `_validate_submission`.
+- **Admit card not signed by the invigilator** (2026-12-11): the Documents tab shows, under the
+  *CLAT Admit Card* row, "If your CLAT Admit Card is not signed by the invigilator, kindly sign and
+  upload this undertaking", with "this" linking to **CLAT Admission Settings → Admit Card Undertaking
+  Template URL** (until it is set, the note says the Admissions Office will share the template). The
+  candidate uploads it under the optional row **Undertaking: CLAT Admit Card not signed by the
+  invigilator**, placed right after the admit card. Patch `clat_admit_card_undertaking` adds that row
+  to existing settings (once) and to candidates still filling the form (Allotted / Form Sent).
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
   (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
   (Annexure-I)** mandatory instead.

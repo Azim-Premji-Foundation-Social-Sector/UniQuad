@@ -694,6 +694,42 @@ class TestCLATAdmission(IntegrationTestCase):
 		frappe.set_user("Guest")
 		self.assertNotIn("mobile", portal.get_portal_data(tok)["locked_fields"])
 
+	def test_admit_card_undertaking(self):
+		"""Admit card not signed by the invigilator: an optional undertaking right after the admit card,
+		with the template link on the portal; the patch adds the row to existing settings once."""
+		from slcm.patches.v2_0 import clat_admit_card_undertaking as patch
+
+		row = patch.ROW
+		settings = frappe.get_single("CLAT Admission Settings")
+		settings.set(
+			"document_requirements", [r for r in settings.document_requirements if r.document_type != row]
+		)
+		settings.admit_card_undertaking_url = "https://example.com/undertaking.pdf"
+		settings.save()
+		waiting = make_candidate(self.round.name, "900000151")
+		waiting.send_form()
+		self.assertNotIn(row, [d.document_type for d in waiting.documents])
+
+		patch.execute()
+		patch.execute()  # safe to run again
+		types = [r.document_type for r in frappe.get_single("CLAT Admission Settings").document_requirements]
+		self.assertEqual(types.count(row), 1)
+		self.assertTrue(types[types.index(row) - 1].startswith("CLAT Admit Card"))
+		waiting.reload()  # a candidate still filling the form gets the row
+		docs = [d.document_type for d in waiting.documents]
+		self.assertIn(row, docs)
+		self.assertTrue(docs[docs.index(row) - 1].startswith("CLAT Admit Card"))
+
+		cand = make_candidate(self.round.name, "900000152")
+		cand.send_form()
+		undertaking = next(d for d in cand.documents if d.document_type == row)
+		self.assertFalse(undertaking.is_mandatory)  # only for an unsigned admit card
+		frappe.set_user("Guest")
+		data = portal.get_portal_data(_tok(cand))
+		self.assertEqual(data["links"]["admit_card_undertaking_url"], "https://example.com/undertaking.pdf")
+		self.assertTrue(next(d for d in data["documents"] if d["document_type"] == row)["can_upload"])
+		frappe.set_user("Administrator")
+
 	def test_patch_backfills_consortium_fields(self):
 		from slcm.patches.v2_0 import clat_lock_consortium_fields
 

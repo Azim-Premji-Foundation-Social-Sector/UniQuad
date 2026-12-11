@@ -15,6 +15,13 @@ AUTHORITIES = (
 
 DOCUMENT_REQUIREMENTS = [
 	("CLAT Admit Card (signed by the invigilator)", "Both", "Always", 1, ""),
+	(
+		"Undertaking: CLAT Admit Card not signed by the invigilator",
+		"Both",
+		"Always",
+		0,
+		"Only if your CLAT Admit Card is not signed by the invigilator: the undertaking, signed by you.",
+	),
 	("Passport-size colour photograph", "Both", "Always", 1, "Recent, front-facing."),
 	("Class X Marksheet", "Both", "Always", 1, "DigiLocker copy accepted for counselling."),
 	(

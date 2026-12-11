@@ -525,6 +525,7 @@ def get_portal_data(token: str):
 			"faq_url": s.faq_url,
 			"fee_details_url": s.fee_details_url_pg if c.programme_level == "PG" else s.fee_details_url_ug,
 			"pm_vidyalaxmi_url": s.pm_vidyalaxmi_url,
+			"admit_card_undertaking_url": s.admit_card_undertaking_url,
 		},
 		"upload": {
 			"max_mb": cint(s.max_upload_size_mb) or 5,

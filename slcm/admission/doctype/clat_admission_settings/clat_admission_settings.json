@@ -23,6 +23,7 @@
   "financial_aid_form_url",
   "financial_aid_form_url_pg",
   "pm_vidyalaxmi_url",
+  "admit_card_undertaking_url",
   "rules_tab",
   "upload_section",
   "max_upload_size_mb",
@@ -184,6 +185,12 @@
    "fieldname": "pm_vidyalaxmi_url",
    "fieldtype": "Data",
    "label": "PM Vidyalaxmi URL"
+  },
+  {
+   "fieldname": "admit_card_undertaking_url",
+   "fieldtype": "Data",
+   "label": "Admit Card Undertaking Template URL",
+   "description": "For candidates whose CLAT Admit Card is not signed by the invigilator. Linked from the note under the admit card on the portal's Documents tab."
   },
   {
    "fieldname": "rules_tab",
@@ -488,7 +495,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-11 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",
