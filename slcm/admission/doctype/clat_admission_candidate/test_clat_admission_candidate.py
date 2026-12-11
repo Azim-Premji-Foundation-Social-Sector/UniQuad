@@ -161,6 +161,10 @@ def fill_and_submit(cand):
 		"hostel_required": "Yes",
 		"father_name": "Father",
 		"father_mobile": "9888888888",
+		"father_email": "father@example.com",
+		"mother_name": "Mother",
+		"mother_mobile": "9777777777",
+		"mother_email": "mother@example.com",
 		"class_x_board": "CBSE",
 		"class_x_year": 2023,
 		"class_xii_status": "Passed",
@@ -510,6 +514,68 @@ class TestCLATAdmission(IntegrationTestCase):
 		tok = _tok(cand)
 		frappe.clear_cache()
 		self.assertEqual(portal.get_portal_data(tok)["profile"]["admit_card_number"], "900000106")
+
+	def test_portal_parents_or_guardian_required(self):
+		"""Father and mother (name, mobile, email) are required; the guardian only instead of both."""
+		cand = make_candidate(self.round.name, "900000150")
+		cand.send_form()
+		form = {
+			"gender": "Female",
+			"date_of_birth": "2008-01-01",
+			"mobile": "9999999999",
+			"nationality": "Indian",
+			"id_proof_type": "Aadhaar Card",
+			"id_proof_number": "2345 6789 0123",
+			"address": "Street 1",
+			"city": "Pune",
+			"state": "Maharashtra",
+			"pincode": "411001",
+			"is_bengaluru_resident": "No",
+			"hostel_required": "No",
+			"class_x_board": "CBSE",
+			"class_x_year": 2023,
+			"class_xii_status": "Passed",
+			"class_xii_board": "CBSE",
+			"decl_information_accurate": 1,
+			"decl_share_information": 1,
+			"decl_receive_communications": 1,
+			"decl_withdrawal_conditions": 1,
+		}
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		portal.save_form(tok, form, 0)
+		cand.reload()
+		for d in cand.documents:
+			if d.is_mandatory:
+				portal.upload_document(tok, d.document_type, "doc.pdf", PDF)
+
+		# the father alone (the old "any one of father / mother / guardian" rule) is not enough
+		portal.save_form(tok, {"father_name": "Ravi", "father_mobile": "9888888888"}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, {}, 1)
+		for label in ("Father's Email", "Mother's Name", "Mother's Mobile", "Mother's Email"):
+			self.assertIn(label, str(e.exception))
+		self.assertNotIn("Guardian", str(e.exception))
+
+		# both parents unavailable: the guardian's name, mobile and email instead
+		portal.save_form(tok, {"parents_unavailable": "Yes", "guardian_name": "Anil"}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, {}, 1)
+		self.assertIn("Guardian's Mobile", str(e.exception))
+		self.assertIn("Guardian's Email", str(e.exception))
+		self.assertNotIn("Mother", str(e.exception))
+
+		with self.assertRaises(frappe.ValidationError):  # only No / Yes
+			portal.save_form(tok, {"parents_unavailable": "Maybe"}, 0)
+		# the local guardian's address is collected later by the office, not on the portal
+		portal.save_form(
+			tok,
+			{"guardian_mobile": "9666666666", "guardian_email": "Anil@Example.com", "guardian_address": "X"},
+			0,
+		)
+		cand.reload()
+		self.assertFalse(cand.guardian_address)
+		self.assertEqual(portal.save_form(tok, {}, 1)["profile"]["status"], "Form Submitted")
 
 	def test_portal_field_formats(self):
 		cand = make_candidate(self.round.name, "900000107")

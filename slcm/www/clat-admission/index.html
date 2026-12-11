@@ -321,14 +321,16 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				["is_bengaluru_resident", "Does your CLAT Admit Card show a Bengaluru address?", "select", YN, 1],
 				["hostel_required", "Do you want to opt for University allotted Accommodation?", "select", YN, 1],
 			], "The Housing Fee is part of the University Fee only if you opt for accommodation. Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation."],
-			["Parents and local guardian", [
-				["father_name", "Father's name", "text"], ["father_mobile", "Father's mobile", "text"],
-				["father_email", "Father's email", "email"], ["father_occupation", "Father's occupation", "text"],
-				["mother_name", "Mother's name", "text"], ["mother_mobile", "Mother's mobile", "text"],
-				["mother_email", "Mother's email", "email"], ["mother_occupation", "Mother's occupation", "text"],
-				["guardian_name", "Local guardian's name", "text"], ["guardian_mobile", "Local guardian's mobile", "text"],
-				["guardian_email", "Local guardian's email", "email"], ["guardian_address", "Local guardian's address with PIN", "textarea"],
-			], "Fill in at least one of father, mother or local guardian, with name and mobile number."],
+			// "parents" / "guardian": required by the answer to parents_unavailable (see isRequired)
+			["Parents and guardian", [
+				["father_name", "Father's name", "text", null, "parents"], ["father_mobile", "Father's mobile", "text", null, "parents"],
+				["father_email", "Father's email", "email", null, "parents"], ["father_occupation", "Father's occupation", "text"],
+				["mother_name", "Mother's name", "text", null, "parents"], ["mother_mobile", "Mother's mobile", "text", null, "parents"],
+				["mother_email", "Mother's email", "email", null, "parents"], ["mother_occupation", "Mother's occupation", "text"],
+				["parents_unavailable", "Are the details of both your parents unavailable?", "select", ["No", "Yes"]],
+				["guardian_name", "Guardian's name", "text", null, "guardian"], ["guardian_mobile", "Guardian's mobile", "text", null, "guardian"],
+				["guardian_email", "Guardian's email", "email", null, "guardian"],
+			], "Give the name, mobile number and email of your father and mother. Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead."],
 			["Education", [
 				["class_x_board", "Class X board", "text", null, 1],
 				["class_x_year", "Class X year of passing", "number", null, 1],
@@ -620,7 +622,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			const shown = type === "number" && !value ? "" : (value ?? "");
 			el = h("input", { ...attrs, type, value: shown, step: type === "number" ? "any" : null });
 		}
-		return h("div", {}, h("label", { for: "f_" + f }, label, req && !locked ? h("span", { class: "req" }, " *") : null), el,
+		return h("div", { "data-field": f }, h("label", { for: "f_" + f }, label, req && !locked ? h("span", { class: "req", "data-req": typeof req === "string" ? req : null }, " *") : null), el,
 			locked ? h("small", { class: "ca-locked-hint" }, "From your CLAT record") : null);
 	}
 
@@ -644,7 +646,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				title === "Personal details" && locked.size ? h("p", { class: "ca-muted ca-section-note" },
 					"Greyed-out details come from your CLAT record and cannot be changed here. If any of them is wrong, write to the admissions office.") : null,
 				h("div", { class: "ca-grid" }, fields.map(([f, label, type, opts, req]) => input(f, label, type, opts, req, c[f], false, locked.has(f)))))
-			: readOnlySection(title, fields, c));
+			: readOnlySection(title, fields.filter(([f, , , , req]) => req !== "guardian" || c.parents_unavailable === "Yes" || c[f]), c));
 		// answers that decide the required documents: save at once so the Documents list follows
 		// (Class XII Appearing -> Declaration and Signed Undertaking instead of the marksheet)
 		if (ed) {
@@ -679,7 +681,11 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 
 		const card = h("div", {}, h("section", { class: "ca-card" }, h("h2", {}, "Application form"), sections, school, actions),
 			ed ? nextButton("documents", "Next: Documents →") : null);
-		if (ed) bindFieldRules(card);
+		if (ed) {
+			bindFieldRules(card);
+			const pu = card.querySelector("#f_parents_unavailable");
+			if (pu) { pu.addEventListener("change", () => applyFamilyRule(card)); applyFamilyRule(card); }
+		}
 		return card;
 	}
 
@@ -741,7 +747,8 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const data = {};
 		schema(state.profile).forEach(([, fields]) => fields.forEach(([f]) => {
 			const el = document.getElementById("f_" + f);
-			if (el && !el.disabled) data[f] = el.value;   // locked (CLAT) fields are not sent
+			// locked (CLAT) fields and the guardian, while not asked for, are not sent
+			if (el && !el.disabled && !el.closest("[data-field][hidden]")) data[f] = el.value;
 		}));
 		DECLARATIONS.forEach(([f]) => {
 			const el = document.getElementById("f_" + f);
@@ -756,6 +763,29 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			});
 		}
 		return data;
+	}
+
+	// Parents are required unless the candidate says both parents' details are unavailable; then the
+	// guardian is required instead (and shown only then). Same rule as portal.py _validate_submission.
+	function parentsUnavailable() { const el = document.getElementById("f_parents_unavailable"); return !!el && el.value === "Yes"; }
+	function isRequired(req) {
+		if (req === "parents") return !parentsUnavailable();
+		if (req === "guardian") return parentsUnavailable();
+		return !!req;
+	}
+	function applyFamilyRule(root) {
+		root.querySelectorAll("[data-req]").forEach((star) => {
+			star.hidden = !isRequired(star.dataset.req);
+			const box = star.closest("[data-field]");
+			if (star.hidden && box) {   // no longer required: drop an earlier "Required" mark
+				box.classList.remove("ca-invalid");
+				box.querySelectorAll(".ca-err").forEach((e) => e.remove());
+			}
+		});
+		root.querySelectorAll('[data-req="guardian"]').forEach((star) => {
+			const box = star.closest("[data-field]");
+			if (box) box.hidden = !parentsUnavailable();
+		});
 	}
 
 	// Mark a field as needing attention: maroon border + message right under it.
@@ -809,11 +839,12 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			|| (+v <= +((document.getElementById("f_class_x_year") || {}).value || 0) ? "Must be after the Class X year" : "") },
 		class_x_percentage: percentRule, class_xii_percentage: percentRule,
 		llb_percentage: { ...percentRule, check: (v) => percentRule.check(v) ? "Enter the % (0-100) or CGPA (0-10)" : "" },
-		address: { maxlength: 300 }, guardian_address: { maxlength: 300 },
+		address: { maxlength: 300 },
 	};
 	function fieldError(f) {
 		const el = document.getElementById("f_" + f), rule = FIELD_RULES[f];
 		if (!el || el.disabled || !rule || !rule.check) return "";   // locked (CLAT) fields: the candidate cannot fix them
+		if (el.closest("[data-field][hidden]")) return "";   // the guardian, while not asked for
 		const v = String(el.value || "").trim();
 		return v ? rule.check(v) : "";
 	}
@@ -855,7 +886,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const val = (f) => { const el = document.getElementById("f_" + f); return el ? String(el.value || "").trim() : ""; };
 		const bad = [];
 		schema(p).forEach(([, fields]) => fields.forEach(([f, label, , , req]) => {
-			if (req && !val(f)) bad.push(flag(document.getElementById("f_" + f), "Required"));
+			if (isRequired(req) && !val(f)) bad.push(flag(document.getElementById("f_" + f), "Required"));
 		}));
 		if (p.programme_level === "PG" && Number(val("llb_year")) > new Date().getFullYear()) {
 			bad.push(flag(document.getElementById("f_llb_year"), "LL.M. admission needs a completed law degree"));
@@ -863,13 +894,6 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		Object.keys(FIELD_RULES).forEach((f) => { const msg = fieldError(f); if (msg) bad.push(flag(document.getElementById("f_" + f), msg)); });
 		if (val("class_xii_status") === "Passed" && !val("class_xii_board")) {
 			bad.push(flag(document.getElementById("f_class_xii_board"), "Required when Class XII is Passed"));
-		}
-		const people = ["father", "mother", "guardian"];
-		if (!people.some((w) => val(w + "_name") && val(w + "_mobile"))) {
-			// point at the first person who is half filled, else at the father's name
-			const half = people.find((w) => val(w + "_name") || val(w + "_mobile"));
-			const field = half ? (val(half + "_name") ? half + "_mobile" : half + "_name") : "father_name";
-			bad.push(flag(document.getElementById("f_" + field), "Fill in the name and mobile of at least one of father, mother or local guardian"));
 		}
 		if (val("is_bengaluru_resident") === "Yes" && val("hostel_required") === "Yes") {
 			bad.push(flag(document.getElementById("f_hostel_required"), "Bengaluru residents are not given University accommodation: choose No"));

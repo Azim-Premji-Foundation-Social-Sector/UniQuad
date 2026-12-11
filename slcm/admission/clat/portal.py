@@ -58,10 +58,10 @@ FORM_FIELDS = (
 	"mother_mobile",
 	"mother_email",
 	"mother_occupation",
+	"parents_unavailable",
 	"guardian_name",
 	"guardian_mobile",
 	"guardian_email",
-	"guardian_address",
 	"class_x_board",
 	"class_x_year",
 	"class_x_percentage",
@@ -102,6 +102,17 @@ REQUIRED_ON_SUBMIT = (
 	"class_x_year",
 	"class_xii_status",
 )
+# both parents are required; a guardian instead only when both parents' details are unavailable.
+# (The local guardian, guardian_address, is collected later by the office, not on the portal.)
+PARENT_FIELDS = (
+	"father_name",
+	"father_mobile",
+	"father_email",
+	"mother_name",
+	"mother_mobile",
+	"mother_email",
+)
+GUARDIAN_FIELDS = ("guardian_name", "guardian_mobile", "guardian_email")
 REQUIRED_PG = (
 	"llb_degree",
 	"llb_college",
@@ -599,9 +610,8 @@ def _validate_submission(c):
 			)
 	if c.class_xii_status == "Passed" and not c.class_xii_board:
 		missing.append(c.meta.get_label("class_xii_board"))
-	# none of the three is mandatory, but at least one of them must be given with a mobile number
-	if not any(c.get(f"{who}_name") and c.get(f"{who}_mobile") for who in ("father", "mother", "guardian")):
-		missing.append(_("Name and mobile of at least one of father, mother or local guardian"))
+	family = GUARDIAN_FIELDS if c.parents_unavailable == "Yes" else PARENT_FIELDS
+	missing += [c.meta.get_label(f) for f in family if not c.get(f)]
 	if missing:
 		frappe.throw(_("Please fill: {0}").format(", ".join(missing)))
 	if not all(c.get(f) for f in DECLARATIONS):

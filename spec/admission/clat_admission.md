@@ -112,8 +112,15 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   Paid* from the Consortium list is used when present, otherwise the round's figure.
   Fees follow the round's fee table until paid (a background job recalculates on change).
 - **Accommodation**: not eligible when the Admit Card address is in Bengaluru.
-- **Parents / guardian** (2026-12-07): no single field is mandatory, but the form is submitted only
-  with the name and mobile of at least one of father, mother or local guardian.
+- **Parents and guardian** (2026-12-11, replaces the 2026-12-07 "any one of father, mother or local
+  guardian" rule): the father's and mother's name, mobile and email are required to submit. The
+  candidate answers *Are the details of both your parents unavailable?* (`parents_unavailable`,
+  No / Yes, blank counts as No). With Yes, the guardian's name, mobile and email are required instead
+  and the parents' fields become optional; the guardian fields are shown on the portal only then.
+  The "local guardian" fields are now just **Guardian** (`guardian_name`, `guardian_mobile`,
+  `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
+  (`guardian_address`) is collected later by the office: it is no longer on the portal form and
+  `save_form` ignores it. Checked in the browser and again in `_validate_submission`.
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
   (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
   (Annexure-I)** mandatory instead.

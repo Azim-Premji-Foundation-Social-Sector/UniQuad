@@ -71,6 +71,7 @@
   "mother_email",
   "mother_occupation",
   "cb_family2",
+  "parents_unavailable",
   "guardian_name",
   "guardian_mobile",
   "guardian_email",
@@ -539,7 +540,7 @@
   {
    "fieldname": "family_section",
    "fieldtype": "Section Break",
-   "label": "Parents and local guardian"
+   "label": "Parents and guardian"
   },
   {
    "fieldname": "father_name",
@@ -590,24 +591,32 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "parents_unavailable",
+   "fieldtype": "Select",
+   "label": "Both Parents' Details Unavailable",
+   "options": "\nNo\nYes",
+   "description": "Yes: the guardian's name, mobile and email are required instead of the father's and mother's (portal form)."
+  },
+  {
    "fieldname": "guardian_name",
    "fieldtype": "Data",
-   "label": "Local Guardian's Name"
+   "label": "Guardian's Name"
   },
   {
    "fieldname": "guardian_mobile",
    "fieldtype": "Data",
-   "label": "Local Guardian's Mobile"
+   "label": "Guardian's Mobile"
   },
   {
    "fieldname": "guardian_email",
    "fieldtype": "Data",
-   "label": "Local Guardian's Email"
+   "label": "Guardian's Email"
   },
   {
    "fieldname": "guardian_address",
    "fieldtype": "Small Text",
-   "label": "Local Guardian's Address with PIN"
+   "label": "Local Guardian's Address with PIN",
+   "description": "The local guardian's details are collected later by the office; not asked on the portal."
   },
   {
    "fieldname": "education_section",
@@ -1295,7 +1304,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-10 10:00:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
