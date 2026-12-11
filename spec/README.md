@@ -47,6 +47,7 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
   - [Fees: Fees & Payments, Fee Certificate, Transcripts](portal/student_portal_fees.md)
   - [Services: Helpdesk, Hostel, Venue Booking, Placements](portal/student_portal_services.md)
 - [Student Portal — audit before the Vue rebuild (bugs and gaps)](portal/student_portal_audit.md)
+- [Student Portal — UX and visual review, 2026-12-10 (score and open findings)](portal/student_portal_ux_review.md)
 
 ## Notifications
 - [Portal notifications — push and in-app for the Parent, Faculty and Student portals](notifications/portal_notifications.md)

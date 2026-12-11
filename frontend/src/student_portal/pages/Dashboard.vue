@@ -13,23 +13,24 @@
 				<KpiTile v-for="k in kpis" :key="k.label" v-bind="k" />
 			</div>
 
-			<div class="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-				<div class="min-w-0 space-y-4">
+			<!-- Shortcuts + today's classes beside the calendar. On wide screens the row is as tall as
+			     the left column (at least 38rem); the calendar fills that height and Today's Classes
+			     stretches to it, so neither side leaves a gap. -->
+			<div class="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+				<div v-if="hasLeft" class="flex min-w-0 flex-col gap-4 xl:min-h-[38rem]">
 					<QuickActions v-if="settings.show_quick_actions" :menu="menu" />
-					<ClassesPanel
-						v-if="panels.show_today_classes"
-						:today="data.todays_classes || []"
-						:week="data.week_classes || []"
-						:sessions="data.upcoming_sessions || []"
-						:timetable-on="!!menu.timetable"
-					/>
-					<CourseInsights v-if="panels.show_course_insights" :items="data.courses || []" :settings="settings" :courses-on="!!menu.courses" />
+					<ClassesPanel v-if="panels.show_today_classes" class="flex-1" :today="data.todays_classes || []" :timetable-on="!!menu.timetable" />
 				</div>
 				<!-- My Calendar: shared with the Timetable page -->
-				<StudentCalendar class="min-w-0" prefs-key="spd-cal-prefs-fill" default-view="day" />
+				<div class="min-w-0" :class="hasLeft ? 'xl:relative' : 'xl:col-span-2'">
+					<StudentCalendar :class="hasLeft ? 'xl:absolute xl:inset-0' : ''" prefs-key="spd-cal-prefs-fill" default-view="day" :fill="hasLeft" />
+				</div>
 			</div>
 
-			<div v-if="panels.show_enrollment_info || panels.show_fee_summary" class="grid items-start gap-4 lg:grid-cols-2">
+			<!-- Hidden with no current courses: the Current Courses tile already says so -->
+			<CourseInsights v-if="panels.show_course_insights && data.courses?.length" :items="data.courses || []" :settings="settings" :courses-on="!!menu.courses" />
+
+			<div v-if="panels.show_enrollment_info || panels.show_fee_summary" class="grid gap-4 lg:grid-cols-2">
 				<EnrollmentInfo v-if="panels.show_enrollment_info" :enrollment="data.enrollment" :enrollment-on="!!menu.enrollment" />
 				<FeeSummary
 					v-if="panels.show_fee_summary"
@@ -70,6 +71,8 @@ const data = computed(() => res.data);
 const settings = computed(() => session.settings || {});
 const menu = computed(() => session.menu || {});
 const panels = computed(() => data.value?.panels || {});
+// Quick Actions / Today's Classes column beside the calendar
+const hasLeft = computed(() => !!(settings.value.show_quick_actions || panels.value.show_today_classes));
 
 // A tile links to its page only when that page is switched on
 const link = (key, route) => (menu.value[key] ? { name: route } : null);

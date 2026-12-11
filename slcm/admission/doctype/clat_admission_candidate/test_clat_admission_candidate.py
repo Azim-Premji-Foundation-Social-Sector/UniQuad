@@ -325,6 +325,59 @@ class TestCLATAdmission(IntegrationTestCase):
 		asha.reload()
 		self.assertEqual((asha.clat_rank, asha.status), (4, "Form Sent"))
 
+	def test_import_combined_horizontal_and_vertical_codes(self):
+		"""A combined seat keeps every part, whichever column the Consortium put each code in."""
+		caste, ews = "Caste Certificate (SC / ST / OBC-NCL)", "EWS Certificate"
+		ka, pwd = "Karnataka Study Certificate", "Disability Certificate / UDID Card"
+		cases = [
+			# own category, Alloted Category, Horizontal Category -> seat, certificates asked
+			("OBC", "PWD-SC-KA", "", "PWD-SC-Karnataka", {caste, ka, pwd}),  # all in the allotted column
+			("General", "OBC-KA", "", "OBC-Karnataka", {caste, ka}),
+			("General", "GC-W", "", "General-Women", set()),
+			("SC", "SC", "PWD*-SC-KA", "PWD-SC-Karnataka", {caste, ka, pwd}),  # all in the horizontal column
+			("General", "PWD-GC", "KA", "PWD-General-Karnataka", {ka, pwd}),  # split over both
+			("General", "EWS-PWD", "PWD*", "PWD-EWS", {ews, pwd}),  # the same code in both: once
+			("ST", "ST", "W", "ST-Women", {caste}),
+			("General", "KA-Students", "GC-KA*", "General-Karnataka", {ka}),
+			("OBC-NCL", "OBC (NCL)", "", "OBC", {caste}),
+		]
+		rows = [
+			["Admit Card Number", "Name", "Email Id", "Category", "Alloted Category", "Horizontal Category"]
+		]
+		rows += [
+			[f"90000030{i}", f"Seat {i}", f"seat{i}@example.com", own, allotted, code]
+			for i, (own, allotted, code, _label, _docs) in enumerate(cases)
+		]
+		header, colmap = map_header(rows)
+		parsed = [(i + 2, parse_row(r, colmap)) for i, r in enumerate(rows[header + 1 :])]
+		result = _import_rows(self.round.name, parsed)
+		self.assertEqual((result["created"], result["errors"], result["warnings"]), (len(cases), [], []))
+		for i, (own, allotted, code, label, expected) in enumerate(cases):
+			c = frappe.get_doc(
+				CANDIDATE, {"admission_round": self.round.name, "admit_card_number": f"90000030{i}"}
+			)
+			asked = {d.document_type for d in c.documents if d.is_mandatory} & {caste, ews, ka, pwd}
+			self.assertEqual((c.seat_reservation, asked), (label, expected), f"{own}/{allotted}/{code}")
+
+		# re-importing the same list changes nothing (the merged horizontal code is not doubled)
+		before = frappe.get_all(
+			CANDIDATE, {"admission_round": self.round.name}, ["name", "horizontal_category"], order_by="name"
+		)
+		self.assertEqual(_import_rows(self.round.name, parsed)["updated"], len(cases))
+		after = frappe.get_all(
+			CANDIDATE, {"admission_round": self.round.name}, ["name", "horizontal_category"], order_by="name"
+		)
+		self.assertEqual(before, after)
+
+		# the two columns naming different categories: imported on the Alloted Category, and flagged
+		rows = [rows[0], ["900000399", "Mismatch", "mm@example.com", "SC", "General", "SC-KA"]]
+		header, colmap = map_header(rows)
+		result = _import_rows(self.round.name, [(2, parse_row(rows[1], colmap))])
+		self.assertEqual((result["created"], len(result["warnings"])), (1, 1))
+		self.assertIn("General", result["warnings"][0]["warning"])
+		c = frappe.get_doc(CANDIDATE, {"admission_round": self.round.name, "admit_card_number": "900000399"})
+		self.assertEqual(c.seat_reservation, "General-Karnataka")
+
 	def test_import_real_xlsx_file(self):
 		from frappe.utils.file_manager import save_file
 
@@ -508,6 +561,97 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			portal.save_form(tok, {"alternate_mobile": "9845012345"}, 0)  # same as the mobile
 
+	def test_portal_consortium_fields_locked(self):
+		"""What the Consortium list gives (gender, DOB, mobiles) is greyed out and cannot be changed."""
+		parsed = [
+			(
+				2,
+				{
+					"admit_card_number": "900000108",
+					"candidate_name": "Locked Candidate",
+					"email": "clat900000108@example.com",
+					"gender": "Female",
+					"date_of_birth": "2007-05-04",
+					"mobile": "9000000108",
+				},
+			)
+		]
+		_import_rows(self.round.name, parsed)
+		cand = frappe.get_doc(
+			CANDIDATE, {"admission_round": self.round.name, "admit_card_number": "900000108"}
+		)
+		cand.send_form()
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		data = portal.get_portal_data(tok)
+		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile"])
+
+		# locked fields are ignored; the alternate mobile (not in the list) is the candidate's to fill
+		data = portal.save_form(
+			tok,
+			{
+				"gender": "Male",
+				"date_of_birth": "2001-01-01",
+				"mobile": "9811111111",
+				"alternate_mobile": "9822222222",
+				"city": "Pune",
+			},
+			0,
+		)
+		c = data["candidate"]
+		self.assertEqual(
+			(c["gender"], str(c["date_of_birth"]), c["mobile"], c["alternate_mobile"], c["city"]),
+			("Female", "2007-05-04", "9000000108", "9822222222", "Pune"),
+		)
+		# filled by the candidate: stays editable
+		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile"])
+		data = portal.save_form(tok, {"alternate_mobile": "9833333333"}, 0)
+		self.assertEqual(data["candidate"]["alternate_mobile"], "9833333333")
+		# the alternate mobile is still checked against the (locked) mobile
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(tok, {"alternate_mobile": "9000000108"}, 0)
+
+		# a re-import that gives the alternate mobile locks it too
+		frappe.set_user("Administrator")
+		parsed[0][1]["alternate_mobile"] = "9100000108"
+		_import_rows(self.round.name, parsed)
+		frappe.set_user("Guest")
+		data = portal.get_portal_data(tok)
+		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile", "alternate_mobile"])
+		self.assertEqual(data["candidate"]["alternate_mobile"], "9100000108")
+
+		# the office can still correct the data; a field it empties becomes the candidate's to fill
+		frappe.set_user("Administrator")
+		cand.reload()
+		cand.mobile = ""
+		cand.save()
+		frappe.set_user("Guest")
+		self.assertNotIn("mobile", portal.get_portal_data(tok)["locked_fields"])
+
+	def test_patch_backfills_consortium_fields(self):
+		from slcm.patches.v2_0 import clat_lock_consortium_fields
+
+		cand = make_candidate(self.round.name, "900000109", gender="Male", mobile="9000000109")
+		cand.send_form()
+		frappe.set_user("Guest")
+		portal.save_form(_tok(cand), {"alternate_mobile": "9100000109"}, 0)  # the candidate's own entry
+		frappe.set_user("Administrator")
+		# Frappe keeps no Version in tests: write the one the portal save leaves on a site
+		version = frappe.get_doc(
+			{
+				"doctype": "Version",
+				"ref_doctype": CANDIDATE,
+				"docname": cand.name,
+				"data": frappe.as_json({"changed": [["alternate_mobile", None, "9100000109"]]}),
+			}
+		).insert(ignore_permissions=True)
+		frappe.db.set_value("Version", version.name, "owner", "Guest")
+		frappe.db.set_value(CANDIDATE, cand.name, "consortium_fields", None)  # imported before the lock
+		clat_lock_consortium_fields.execute()
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "consortium_fields"), "gender\nmobile")
+		clat_lock_consortium_fields.execute()  # safe to run again
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "consortium_fields"), "gender\nmobile")
+
 	def test_portal_old_link_token_no_longer_opens(self):
 		cand = make_candidate(self.round.name, "900000102")
 		frappe.set_user("Guest")
@@ -620,14 +764,18 @@ class TestCLATAdmission(IntegrationTestCase):
 		ka, pwd = "Karnataka Study Certificate", "Disability Certificate / UDID Card"
 		cases = [
 			# own category, allotted, horizontal code -> seat label, certificates asked
-			("OBC", "General", "GC-KA*", "General · Karnataka Student", {ka}),  # OBC on a General KA seat
-			("General", "EWS", "EWS-KA*", "EWS · Karnataka Student", {ews, ka}),  # General on an EWS KA seat
-			("SC", "SC", "SC-KA", "SC · Karnataka Student", {caste, ka}),
-			("ST", "ST", "PWD", "ST · PwD", {caste, pwd}),
-			("OBC", "OBC", "W", "OBC · Women", {caste}),
-			("General", "KA-Students", "", "General · Karnataka Student", {ka}),
-			("ST", "", "ST-KA*", "ST · Karnataka Student", {caste, ka}),  # no allotted category: code prefix
-			("General", "General", "W", "General · Women", set()),
+			("OBC", "General", "GC-KA*", "General-Karnataka", {ka}),  # OBC on a General KA seat
+			("General", "EWS", "EWS-KA*", "EWS-Karnataka", {ews, ka}),  # General on an EWS KA seat
+			("SC", "SC", "SC-KA", "SC-Karnataka", {caste, ka}),
+			("ST", "ST", "PWD", "PWD-ST", {caste, pwd}),
+			("OBC", "OBC", "W", "OBC-Women", {caste}),
+			("General", "KA-Students", "", "General-Karnataka", {ka}),
+			("ST", "", "ST-KA*", "ST-Karnataka", {caste, ka}),  # no allotted category: code prefix
+			("General", "General", "W", "General-Women", set()),
+			("General", "General", "PWD-KA*", "PWD-General-Karnataka", {ka, pwd}),
+			("SC", "SC", "PWD*-SC-KA", "PWD-SC-Karnataka", {caste, ka, pwd}),
+			("General", "General", "PWD-W", "PWD-General-Women", {pwd}),
+			("ST", "ST", "W", "ST-Women", {caste}),
 		]
 		for i, (own, allotted, code, label, expected) in enumerate(cases):
 			c = make_candidate(
@@ -900,7 +1048,16 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.reload()
 		for d in cand.documents:
 			if d.is_mandatory:
-				self.assertRegex(d.file, r"^/private/files/900000033_[a-z0-9_]+\.pdf$")
+				# identical content is stored once by Frappe, so the name may come from an earlier upload
+				# of the same PDF in this run; what matters is a safe name and this candidate's own File row
+				self.assertRegex(d.file, r"^/private/files/[0-9]+_[a-z0-9_]+\.pdf$")
+				self.assertTrue(
+					frappe.db.exists(
+						"File",
+						{"file_url": d.file, "attached_to_doctype": CANDIDATE, "attached_to_name": cand.name},
+					),
+					d.document_type,
+				)
 
 	def test_form_read_only_after_submit(self):
 		frappe.db.set_single_value("CLAT Admission Settings", "allow_edit_after_submit", 0)
@@ -917,6 +1074,8 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "portal_open_for_corrections"), 0)
 
 	def test_corrections_only_documents_sent_back(self):
+		# the corrected form is read-only again; editing after submit is a site setting (restored in tearDownClass)
+		frappe.db.set_single_value("CLAT Admission Settings", "allow_edit_after_submit", 0)
 		cand = make_candidate(self.round.name, "900000035")
 		cand.send_form()
 		frappe.set_user("Guest")

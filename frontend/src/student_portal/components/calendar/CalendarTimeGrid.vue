@@ -1,7 +1,7 @@
 <template>
 	<!-- Week / Day: a 24-hour grid with an all-day row, overlapping items side by side, a "now"
 	     line, and the first item (or 8 AM) scrolled into view. A week column header opens its day. -->
-	<div class="overflow-hidden rounded-5 border border-sp-border">
+	<div class="overflow-hidden rounded-5 border border-sp-border" :class="fill ? 'xl:flex xl:min-h-0 xl:flex-1 xl:flex-col' : ''">
 		<div class="grid border-b border-sp-border bg-surface-gray-1" :style="cols">
 			<div />
 			<button
@@ -32,7 +32,7 @@
 		<p v-if="days.length === 1 && !days[0].blocks.length && !days[0].allDay.length" class="border-b border-sp-border p-4 text-center text-sm text-ink-gray-5">
 			Nothing scheduled for this day.
 		</p>
-		<div ref="scroller" class="relative overflow-y-auto overscroll-contain" :class="tall ? 'h-[34rem] max-sm:h-[28rem]' : 'h-[26rem]'">
+		<div ref="scroller" class="relative overflow-y-auto overscroll-contain" :class="tall ? 'h-[34rem] max-sm:h-[28rem]' : fill ? 'h-[26rem] xl:h-auto xl:min-h-[12rem] xl:flex-1' : 'h-[26rem]'">
 			<div class="grid" :style="{ ...cols, height: `${24 * HOUR}px` }">
 				<div class="relative">
 					<span v-for="h in 23" :key="h" class="absolute right-1 -translate-y-1/2 text-[10px] text-ink-gray-5" :style="{ top: `${h * HOUR}px` }">{{ hourLabel(h) }}</span>
@@ -45,7 +45,7 @@
 						class="absolute p-px"
 						:style="{ top: `${b.top}px`, height: `${b.height}px`, left: `${(b.col / b.cols) * 100}%`, width: `${100 / b.cols}%` }"
 					>
-						<CalendarChip :item="b.item" block :wide="days.length === 1 && b.cols === 1" @select="(i) => $emit('select', i)" />
+						<CalendarChip :item="b.item" block :wide="days.length === 1 && b.cols === 1" :short="b.height < 50" @select="(i) => $emit('select', i)" />
 					</div>
 					<div v-if="d.iso === cal.today.value" class="pointer-events-none absolute inset-x-0 z-[1] h-0.5 bg-sp-danger" :style="{ top: `${nowTop}px` }" aria-hidden="true" />
 				</div>
@@ -64,6 +64,8 @@ const props = defineProps({
 	cal: { type: Object, required: true },
 	// taller body (Timetable page)
 	tall: { type: Boolean, default: false },
+	// wide screens: the hour grid takes the card's remaining height (Dashboard)
+	fill: { type: Boolean, default: false },
 });
 defineEmits(["select"]);
 

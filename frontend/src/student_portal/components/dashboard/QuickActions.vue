@@ -1,7 +1,7 @@
 <template>
 	<!-- Shortcuts to the pages that are switched on (Student Portal Settings > Quick Actions) -->
 	<SectionCard v-if="actions.length" title="Quick Actions" icon="lucide-zap">
-		<div class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2.5">
+		<div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]">
 			<RouterLink
 				v-for="a in actions"
 				:key="a.route"

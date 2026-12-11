@@ -19,8 +19,28 @@ CANDIDATE = "CLAT Admission Candidate"
 ROUND = "CLAT Admission Round"
 SETTINGS = "CLAT Admission Settings"
 
+# Portal form fields the Consortium allotment list can fill. Once the Consortium (the import, or the
+# office entering the list by hand) gives a value, the candidate sees it greyed out and cannot change
+# it; the office corrects it on the desk form. The candidate field `consortium_fields` records which.
+CONSORTIUM_FORM_FIELDS = ("gender", "date_of_birth", "mobile", "alternate_mobile")
+
 CLOSED_STATUSES = ("Withdrawn", "Cancelled", "Rejected")
+
 FINAL_STATUSES = (*CLOSED_STATUSES, "Enrolled")
+
+
+def consortium_locked_fields(candidate) -> list[str]:
+	"""The form fields the candidate may not edit: given by the Consortium and still filled."""
+	given = set((candidate.get("consortium_fields") or "").split())
+	return [f for f in CONSORTIUM_FORM_FIELDS if f in given and candidate.get(f)]
+
+
+def mark_consortium_fields(candidate, fields) -> None:
+	"""Add `fields` (those with a value) to the candidate's Consortium-given fields."""
+	given = set((candidate.get("consortium_fields") or "").split())
+	given.update(f for f in fields if f in CONSORTIUM_FORM_FIELDS and candidate.get(f))
+	candidate.consortium_fields = "\n".join(f for f in CONSORTIUM_FORM_FIELDS if f in given)
+
 
 # Each mail: the settings field(s) holding its Email Template (UG, PG) and the candidate
 # field stamped when it goes out.
@@ -139,8 +159,21 @@ def seat_reservation(doc) -> dict:
 	return {
 		"vertical": vertical,
 		"horizontal": horizontal,
-		"label": " · ".join([vertical, *horizontal]),
+		"label": seat_label(vertical, horizontal),
 	}
+
+
+def seat_label(vertical: str, horizontal: list[str]) -> str:
+	"""The seat as the office writes it: PwD first, then the vertical, then Karnataka / Women,
+	e.g. "PWD-General-Karnataka", "PWD-SC-Karnataka", "SC-Karnataka", "PWD-General-Women", "ST-Women"."""
+	parts = ["PWD"] if "PwD" in horizontal else []
+	parts.append(vertical)
+	parts += [
+		short
+		for name, short in (("Karnataka Student", "Karnataka"), ("Women", "Women"))
+		if name in horizontal
+	]
+	return "-".join(parts)
 
 
 def verifier_team(programme_level: str | None) -> list[str]:

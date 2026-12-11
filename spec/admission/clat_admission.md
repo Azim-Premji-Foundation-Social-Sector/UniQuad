@@ -81,7 +81,17 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   plus the horizontal reservations read from the Consortium's Horizontal Category, in any
   combination: `…-KA` = Karnataka Student (e.g. `SC-KA`, `OBC-KA*`, `GC-KA`), `PWD` = PwD, `W` =
   Women. The `*` in codes does not change the reservation. The candidate shows it as **Allotted
-  Seat**, e.g. "SC · Karnataka Student", "ST · PwD", "OBC · Women".
+  Seat**, e.g. "PWD-General-Karnataka", "PWD-SC-Karnataka", "SC-Karnataka", "PWD-General-Women", "ST-Women" (PwD first, then the vertical, then Karnataka / Women; changed 2026-12-10 from "SC · Karnataka Student").
+- **Combined codes in either column** (2026-12-10). The import reads every code in the Alloted
+  Category and Horizontal Category cells, wherever it stands, so the Consortium may put a combined
+  seat in either column: `PWD-SC-KA` in Alloted Category gives Allotted Category SC and adds
+  `PWD-KA` to the Horizontal Category; `OBC-KA`, `GC-W`, `PWD-GC` + `KA`, `OBC (NCL)` work the same.
+  A code given in both columns counts once, and re-importing the same list changes nothing. Before
+  this, only the start of the Alloted Category cell was read: `OBC-KA` lost the Karnataka quota and
+  `PWD-SC-KA` fell back to the candidate's own category. When the two columns name different
+  verticals (Alloted `General`, Horizontal `SC-KA`), the Alloted Category decides the seat and the
+  import result lists the row under "Imported, but check against the Consortium list". The master
+  sheet export has an **Allotted Seat** column next to Horizontal Category to cross-check.
   | Seat | Certificates asked |
   |---|---|
   | SC / ST / OBC seat | Caste Certificate (SC / ST / OBC-NCL) |
@@ -219,6 +229,15 @@ link-only portal before). The mails link to this login page; the link alone open
 - All portal methods are Guest, resolve the candidate only from the session, and are rate-limited
   per IP. Only the candidate's own form fields can change. Allotment data and the University's
   decisions, such as financial aid approval, cannot.
+- **CLAT data is locked on the form** (2026-12-09). Gender, date of birth, mobile and alternate
+  mobile that came from the Consortium list are shown greyed out ("From your CLAT record") and
+  `save_form` ignores them. The hidden candidate field **Consortium Fields** records which ones
+  the list gave: set when the candidate is created (import or by hand) and when a re-import fills
+  a field. A field the list left empty stays the candidate's to fill. The office corrects CLAT
+  data on the desk form; a field the office empties becomes editable on the portal again.
+  The patch `clat_lock_consortium_fields` fills Consortium Fields for candidates imported before
+  this (a filled field counts as the Consortium's unless the Version log shows the candidate,
+  as Guest, filled it from empty).
 - Uploads are limited by type and size and checked by content (PDF / JPEG / PNG signatures,
   plus Frappe's own PDF check), and stored as private files.
 - The page sets `<meta name="referrer" content="no-referrer">` (a reset link carries a one-time

@@ -381,9 +381,11 @@ function import_dialog(frm) {
 					return;
 				}
 				const errs = (m.errors || []).map((e) => `<li>${__("Row")} ${cint(e.row)}: ${frappe.utils.escape_html(e.error)}</li>`).join("");
-				frappe.msgprint({ title: __("Import finished"), indicator: errs ? "orange" : "green",
+				const warns = (m.warnings || []).map((w) => `<li>${__("Row")} ${cint(w.row)}: ${frappe.utils.escape_html(w.warning)}</li>`).join("");
+				frappe.msgprint({ title: __("Import finished"), indicator: errs || warns ? "orange" : "green",
 					message: __("Created {0}, updated {1}, skipped {2}.", [m.created || 0, m.updated || 0, m.skipped || 0]) +
-						(errs ? `<br>${__("Errors")}:<ul>${errs}</ul>` : "") });
+						(errs ? `<br>${__("Errors")}:<ul>${errs}</ul>` : "") +
+						(warns ? `<br>${__("Imported, but check against the Consortium list")}:<ul>${warns}</ul>` : "") });
 				frm.reload_doc();
 			});
 		},

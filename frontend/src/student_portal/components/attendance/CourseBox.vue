@@ -30,7 +30,7 @@
 					<dt class="text-xs text-ink-gray-5">Shortfall</dt>
 					<dd class="font-semibold" :class="course.shortfall > 0 ? 'text-sp-danger' : 'text-ink-gray-8'">{{ course.shortfall > 0 ? `${course.shortfall}%` : "None" }}</dd>
 				</div>
-				<div v-if="course.office_hours > 0"><dt class="text-xs text-ink-gray-5">OH</dt><dd class="font-semibold text-ink-gray-8">{{ hours(course.office_hours) }}h</dd></div>
+				<div v-if="course.office_hours > 0"><dt class="text-xs text-ink-gray-5">Office Hours</dt><dd class="font-semibold text-ink-gray-8">{{ hours(course.office_hours) }}h</dd></div>
 				<div v-if="course.condonation_hours > 0"><dt class="text-xs text-ink-gray-5">Condoned</dt><dd class="font-semibold text-ink-gray-8">{{ hours(course.condonation_hours) }}h</dd></div>
 			</dl>
 		</div>

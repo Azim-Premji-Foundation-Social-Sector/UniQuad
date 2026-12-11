@@ -150,6 +150,18 @@ class TestStudentPortalAcademics(IntegrationTestCase):
 		self.assertEqual(d["stats"]["below"], 0)
 		self.assertIsNone(d["stats"]["avg"])
 
+	def test_attendance_with_class_linked(self):
+		"""Regression: a summary linked to a class 500'd with "Unknown column 'faculty'"
+		(Classes.faculty is a Table MultiSelect, not a column)."""
+		class_name = frappe.db.get_value("Class Faculty", {"parenttype": "Classes", "parentfield": "faculty"}, "parent")
+		if not class_name:
+			self.skipTest("needs a Classes record with a faculty")
+		_summary(self.student, class_name, 80.0)
+		frappe.set_user(STUDENT_USER)
+		d = api.get_attendance()
+		self.assertEqual(len(d["courses"]), 1)
+		self.assertNotEqual(d["courses"][0]["faculty"], "—")
+
 	def test_attendance_month_validated(self):
 		frappe.set_user(STUDENT_USER)
 		self.assertEqual(api.get_attendance_month("2025-02")["month"], "2025-02")
