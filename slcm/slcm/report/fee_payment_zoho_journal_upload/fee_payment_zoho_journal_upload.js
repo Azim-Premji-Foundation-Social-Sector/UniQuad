@@ -55,7 +55,8 @@ frappe.query_reports["Fee Payment Zoho Journal Upload"] = {
 				"Regular Application Fee",
 				"PACE Application Fee",
 				"PACE Course Fee",
-				"Admission Fee"
+				"Admission Fee",
+				"CLAT University Fee"
 			],
 			default: ""
 		},

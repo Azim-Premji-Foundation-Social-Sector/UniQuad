@@ -88,6 +88,11 @@ MAIL_TYPES = {
 		"template": "tpl_fee_received",
 		"stamp": "fee_received_mail_sent_on",
 	},
+	"offline_payment_rejected": {
+		"label": "Offline Payment Not Accepted",
+		"template": "tpl_offline_payment_rejected",
+		"stamp": "offline_payment_rejected_mail_sent_on",
+	},
 	"cancellation": {
 		"label": "Admission Cancelled",
 		"template": "tpl_cancellation",
@@ -179,16 +184,40 @@ def seat_label(vertical: str, horizontal: list[str]) -> str:
 	return "-".join(parts)
 
 
-def verifier_team(programme_level: str | None) -> list[str]:
-	"""Verifiers set in CLAT Admission Settings for BA LLB (UG) or LLM (PG); empty = no team set."""
-	settings = get_settings()
-	rows = settings.verifiers_pg if programme_level == "PG" else settings.verifiers_ug
-	return list(dict.fromkeys(r.user for r in rows or [] if r.user))
+# The round's team lists per kind (Round → Verifiers tab)
+TEAM_FIELDS = {
+	"interview": "interview_verifier_team",
+	"document": "document_verifier_team",
+	"review": "correction_reviewer_team",
+}
+TEAM_LABELS = {
+	"interview": "Interview Verifiers",
+	"document": "Document Verifiers",
+	"review": "Correction Reviewers",
+}
 
 
-def verifier_options(programme_level: str | None) -> list[dict]:
+def verifier_team(round_name: str | None, kind: str = "interview") -> list[str]:
+	"""The round's team of that kind (Round → Verifiers tab); empty = no team set (any user)."""
+	if not round_name:
+		return []
+	# internal lookup of the round's own list; callers check access to the round / candidate
+	rows = frappe.get_all(
+		"CLAT Verifier",
+		filters={
+			"parenttype": "CLAT Admission Round",
+			"parent": round_name,
+			"parentfield": TEAM_FIELDS[kind],
+		},
+		fields=["user"],
+		order_by="idx asc",
+	)
+	return list(dict.fromkeys(r.user for r in rows if r.user))
+
+
+def verifier_options(round_name: str | None, kind: str = "interview") -> list[dict]:
 	"""The team as dropdown options: "Full Name (email)", enabled users only."""
-	team = verifier_team(programme_level)
+	team = verifier_team(round_name, kind)
 	if not team:
 		return []
 	names = {
@@ -217,25 +246,39 @@ def parse_verifiers(value) -> list[str]:
 	return out
 
 
-def check_verifier(programme_level: str | None, verifier):
-	"""Every verifier must be in the programme's team (no team set = any user)."""
-	team = verifier_team(programme_level)
+def check_verifier(round_name: str | None, verifier, kind: str = "interview"):
+	"""Every verifier must be in the round's team of that kind (no team set = any user)."""
+	team = verifier_team(round_name, kind)
 	for v in parse_verifiers(verifier):
 		if not frappe.db.exists("User", v):
 			frappe.throw(_("User {0} not found.").format(v))
 		if team and v not in team:
 			frappe.throw(
-				_(
-					"{0} is not in the verifier team for {1}. Add them in CLAT Admission Settings → Verifier teams."
-				).format(v, "LLM" if programme_level == "PG" else "BA LLB")
+				_("{0} is not in this round's {1}. Add them on the round → Verifiers tab.").format(
+					v, _(TEAM_LABELS[kind])
+				)
 			)
 
 
 @frappe.whitelist(methods=["GET"])
-def get_verifier_teams():
-	"""Verifier dropdowns of the candidate list and the round form."""
+def get_verifier_teams(round_name: str | None = None):
+	"""Verifier dropdowns: one round's teams, or (no round) every round the user can read."""
 	frappe.has_permission("CLAT Admission Candidate", "read", throw=True)
-	return {"UG": verifier_options("UG"), "PG": verifier_options("PG")}
+	if round_name:
+		frappe.get_doc("CLAT Admission Round", round_name).check_permission("read")
+		rounds = [round_name]
+	else:
+		rounds = frappe.get_list("CLAT Admission Round", pluck="name", limit_page_length=0)
+	out = {}
+	for kind in TEAM_FIELDS:
+		seen, opts = set(), []
+		for r in rounds:
+			for o in verifier_options(r, kind):
+				if o["value"] not in seen:
+					seen.add(o["value"])
+					opts.append(o)
+		out[kind] = opts
+	return out
 
 
 def fee_category_group(doc) -> str:

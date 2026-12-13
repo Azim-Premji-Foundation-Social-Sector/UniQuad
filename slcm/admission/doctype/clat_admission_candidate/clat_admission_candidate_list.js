@@ -3,7 +3,7 @@
 
 const CLAT_LIST_COLORS = {
 	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
-	"Returned for Correction": "orange", "Provisionally Verified": "cyan", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
+	"Correction Review": "yellow", "Returned for Correction": "orange", "Provisionally Verified": "cyan", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
 	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
 };
@@ -64,7 +64,7 @@ function assign_verifiers_dialog(listview) {
 		title: __("Assign Verifiers · {0} candidate(s)", [names.length]),
 		fields: [
 			{ fieldname: "verifiers", fieldtype: "MultiSelectList", label: __("Verifiers"), reqd: 1,
-				description: __("From the verifier teams in CLAT Admission Settings; the first one is the lead."),
+				description: __("From the round's Interview Verifiers team; the first one is the lead."),
 				get_data: (txt) => {
 					const q = (txt || "").toLowerCase();
 					return CLAT_VERIFIERS.filter((o) => !q || o.text.toLowerCase().includes(q));
@@ -307,12 +307,12 @@ function slot_sheet_list_dialog(listview) {
 	load();
 }
 
-// BA LLB + LLM verifier teams (each candidate is still checked against their own programme's team)
+// Interview verifier teams of all rounds (each candidate is still checked against their own round's team)
 let CLAT_VERIFIERS = [];
 frappe.xcall("slcm.admission.clat.get_verifier_teams", {}, "GET")
 	.then((t) => {
 		const seen = new Set();
-		CLAT_VERIFIERS = [...(t.UG || []), ...(t.PG || [])].filter((o) => !seen.has(o.value) && seen.add(o.value))
+		CLAT_VERIFIERS = (t.interview || []).filter((o) => !seen.has(o.value) && seen.add(o.value))
 			.map((o) => ({ value: o.value, label: frappe.utils.escape_html(o.label), description: "", text: o.label }));
 	})
 	.catch(() => { /* no access: the field stays a plain user search */ });
@@ -336,7 +336,7 @@ function schedule_fields() {
 		{ fieldname: "interview_start_time", fieldtype: "Select", label: __("Start time"), reqd: 1, options: times },
 		{ fieldname: "interview_end_time", fieldtype: "Select", label: __("End time"), reqd: 1, options: times },
 		{ fieldname: "verifier", fieldtype: "MultiSelectList", label: __("Verifiers"),
-			description: __("From the verifier teams in CLAT Admission Settings; the first one is the lead."),
+			description: __("From the round's Interview Verifiers team; the first one is the lead."),
 			get_data: (txt) => {
 				const q = (txt || "").toLowerCase();
 				return CLAT_VERIFIERS.filter((o) => !q || o.text.toLowerCase().includes(q));

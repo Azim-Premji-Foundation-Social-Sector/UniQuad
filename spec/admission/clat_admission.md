@@ -16,7 +16,8 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 | 1. Form released (D) | AAD | **Import Allotment List** (Consortium CSV / XLSX), then **Send Admission Forms** | Allotted → Form Sent |
 | 2. Form and upload (by D+1 14:00) | Candidate | Portal link from the mail: form, Karnataka schooling, documents, declarations, **Submit**. The office can chase late candidates with **Send Form Reminder** (candidate form, list) or **Send Reminders** on the round's *Waiting for the form* step / the dashboard | Form Submitted |
 | 3. Online verification (D+1 to D+3) | AAD | **Assign Interview Slots** (rank order, slot capacity) sends the Teams mail. The verifier works through the checklist on the Verification tab, then **Record Verification** | Interview Scheduled |
-| Decision: documents in order? | Verifier | Yes → "Provisional Verification of Documents" mail (asks for the Consortium Confirmation Fee). No → correction mail; the portal reopens for corrections. Reject → cancellation mail | Provisionally Verified / Returned for Correction / Rejected |
+| Decision: documents in order? | Verifier | Each document **Verified** or **Not Verified** (with a comment). Yes → "Provisional Verification of Documents" mail (asks for the Consortium Confirmation Fee). Corrections needed → the request goes to the second check, nothing to the candidate yet. Reject → cancellation mail | Provisionally Verified / Correction Review / Rejected |
+| 3A. Correction review (second check) | CLAT Correction Reviewer | Another person (never the one who asked) approves or rejects each document. Approved → Returned for Correction, the portal reopens and the correction mail goes out. Rejected → back to the verifier as To verify, with the reviewer's note. Every decision is kept in **Review Decisions** (add-only audit trail) | Returned for Correction (or back to the verifier) |
 | 4. Provisional acceptance (by D+8) | AAD | The team checks on the Consortium portal that the Confirmation Fee is paid, then **Mark Provisionally Accepted** (form, or list bulk action with the paid-on date); records the Consortium fee as paid. No mail. Only from Provisionally Verified; the fee link needs Provisionally Accepted | Provisionally Accepted |
 | 5. Confirmation Fee (Consortium) | Candidate | Not collected here. Record it with **Confirmation Fee paid to the Consortium** and **Consortium Status** (Freeze / Float / Exit), or re-import the Consortium list | — |
 | 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays by Razorpay on the portal. Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
@@ -281,6 +282,53 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
 - Not done (needs Finance input): offline payment details entered by students, fee collection and
   Zoho upload reports (NLSAT formats), financial-aid fee waiver.
 
+## Interview verifiers and document verifiers (2026-12-13)
+
+Three team lists on each **round → Verifiers tab** ("Teams for this round"; they moved there from
+CLAT Admission Settings on 2026-12-13, patch `clat_round_verifier_teams` copied the old per-programme lists):
+- **Interview Verifiers**: they take the online interview. A candidate can have several, and the first
+  is the Lead Verifier. An interview slot's **Verifiers** field also takes several (comma-separated,
+  first = lead); everyone booked into the slot gets them.
+- **Document Verifiers**: they check the uploads (Verified / Not Verified). Each candidate has one
+  **Document Verifier** (Verification tab).
+- **Correction Reviewers**: the second check of a Return for correction (below).
+
+Each person must be in the matching list; an empty list means any user. Assigning someone, on the form,
+in bulk (Edit field) or with **Auto-assign** on the round's Verifiers tab, opens a Frappe assignment
+(ToDo). A verifier with only AAD Staff sees the candidates where they are an interview verifier or
+the document verifier.
+
+## Correction review (second check, 2026-12-13)
+
+- **Verifier:** marks each document **Verified** or **Not Verified** (a comment is required). A verifier
+  can no longer set *Returned for Correction* themselves; the server refuses it (form, grid or API).
+- **Return for correction** (the row button on the Documents tab, Record Verification → Returned for Correction, or
+  Ask for documents) covers the
+  documents marked Not Verified plus required documents still missing. The candidate goes to
+  **Correction Review**. No mail goes out, and the portal stays closed. The documents cannot change
+  while the request is with the reviewer.
+- **After verification** (Provisionally Verified up to Admission Confirmed) a document, verified or not, can
+  still be returned. The stage stays (fee and reporting go on); only `document_verification_status` goes to
+  Correction Review, then Returned for Correction. The portal takes the corrected copies, and re-submitting
+  puts the documents back to To verify without changing the stage.
+- **Reviewer:** the round's **Correction Reviewers** (round → Verifiers tab). When the list is set, only
+  those people (and System Manager) review; an empty list = anyone with the role **CLAT Correction
+  Reviewer**. Saving the round gives listed people that role. The request opens a to-do for each
+  reviewer, closed by the review. Never the person who asked (`correction_requested_by`). They decide every document in the CLAT Office app
+  (candidate → Documents → Correction review; the desk's **Review Corrections** button opens it).
+  - **Approved:** the document becomes Returned for Correction. If anything is approved, the
+    candidate becomes Returned for Correction, the portal reopens and the correction mail is sent.
+    The mail text is the reviewer's edit; otherwise the verifier's text if all documents are
+    approved, otherwise the approved documents with their comments.
+  - **Rejected:** a note is required. The document goes back to To verify with "Reviewer: <note>".
+    If everything is rejected, the candidate returns to the stage before the request and nothing is mailed.
+- **Audit trail:** every decision is a row in **Review Decisions** (`CLAT Correction Review`): document,
+  decision, the verifier's comment, the reviewer's note, who asked and when, who reviewed and when. Rows
+  can only be added; an edit or removal is undone on save.
+- **Portal:** the candidate never sees Correction Review or a Not Verified mark. They see the stage before
+  the request, and the document as Pending without the comment.
+- Role names are used on purpose here: the role is the approval step (`clat/permissions.py`).
+
 ## Access
 
 | Role | Rounds | Candidates | Settings |
@@ -289,11 +337,42 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
 | AAD Staff (verifiers) | read | edit | — |
+| CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
 
 Every form action and bulk action checks **write** permission on the candidate on the server.
 Create Student also needs Student Master create permission. The dashboard and the round summary
 use `frappe.get_list`, so they respect User Permissions.
+
+**Candidate portal app (Vue, 2026-12-13).** `/clat-admission` is a Vue 3 + frappe-ui app
+(`frontend/src/clat_portal`, entry `clat_portal` in `frontend/vite.config.js`), like the Student and
+Parent portals. `slcm/www/clat-admission/index.py` renders the host page with public boot data only
+(university name, short name, admissions email); `hooks.website_route_rules` sends
+`/clat-admission/<step>` to it. One route per step: `overview`, `form`, `documents`, `submit`,
+`interview`, `fee`, `reporting`, `class-xii`, `undertakings`, `help`; the steps shown and the one
+opened first follow the record (`composables/useTabs.js`), and old `#tab` links are moved to the path.
+The backend (`slcm.admission.clat.portal`) is unchanged: `services/clat.js` is the only file naming
+its methods. The session token stays in the browser tab (`sessionStorage`, same key as before, so a
+signed-in tab stays signed in); a 403 outside login shows the login again and keeps the typed form.
+Form rules (`utils/formRules.js`) are the same as `form_rules.py` / `_validate_submission`; the
+server checks them again. Deployment needs `bench build --app slcm` (the build output is not in git).
+
+
+**Office app (Vue, 2026-12-13).** Admission staff do all CLAT work at `/clat-office`
+(`frontend/src/clat_office`, host page `slcm/www/clat-office.html`), set in Merriweather with a
+sidebar: Dashboard, Candidates, Rounds, Payments, the Interview Schedule and Outstanding Fee reports,
+Undertakings, Mail Templates, Reminder Log and Settings. Candidates and Rounds keep their own pages
+(stage actions, document checks, interview slots, verifier board, allotment import, master sheet,
+"Fill dates from D") plus an "Edit all fields" / "Edit round" form with Save and Delete. Every other
+area uses one generic list (search, filters, paging, select → Edit field / Delete, CSV export, New)
+and form (the DocType's tabs, sections, columns, child tables, depends_on) driven by
+`slcm.admission.clat.office.get_record_meta`. Only the record types in `office.RECORDS` are served;
+Payments and the Reminder Log are view only. Single saves use Frappe's `/api/v2/document` (its own
+permission checks); `office.bulk_update` / `office.bulk_delete` check permission on each record, run
+each in its own savepoint and report what failed (max 200 at a time; bulk edit only takes editable
+fields the user may write). HTML / Code fields (mail templates) are edited as plain text so Jinja is
+kept. Users without read access to CLAT Admission Candidate get a "no access" page; Guests are sent to
+the login.
 
 **Candidate portal security.** Candidates log in at `/clat-admission` (changed 2026-12-07; it was a
 link-only portal before). The mails link to this login page; the link alone opens nothing.
@@ -367,3 +446,28 @@ link-only portal before). The mails link to this login page; the link alone open
 - The correction mail is new. The 2026 notification has no route back after a failed verification.
 - Confirmation Fee status comes from the Consortium, either by re-importing its list (column
   *Confirmation Fee*) or by ticking it on the candidate.
+
+## Finance items (2026-12-13)
+
+From Finance's "CLAT - Frappe - Finance requirements":
+- **Offline payment (bank transfer):** on the portal's Fee step a candidate with the fee link can send
+  the payment details: date, Transaction ID / UTR, amount, account holder, bank, IFSC and the proof
+  (one at a time; UTR unique). They become a **CLAT Offline Payment** (Pending Verification). The office
+  (Offline Payments in the office app, or the candidate's Fees tab) views the proof and **Accepts**:
+  the fee is booked as Offline with the receipt and the fee received mail. **Reject** needs a reason;
+  the candidate gets the "Offline Payment Not Accepted" mail and can send the details again.
+  Report: **CLAT Offline Payments**.
+- **Fee collection report:** **CLAT Fee Collection**, the NLSAT format (Student ID, CLAT Admit Card
+  Number in place of the application number, payment / settlement dates and status), online
+  (Razorpay Payment Requests) and offline (accepted bank transfers).
+- **Zoho upload:** the Fee Payment Zoho Journal Upload has the source **CLAT University Fee**: online
+  payments from the Razorpay settlement (as NLSAT, same MID) and accepted bank transfers. One credit
+  line per component (Admission, Tuition and Facilities net of the CLAT fees and the aid, Housing,
+  Refundable Deposit), all to **Fees Received in Advance** (Finance's mapping); the debit is the NLSAT
+  bank account, or for bank transfers Settings → Zoho Bank Account (bank transfers).
+- **University financial aid (fee waiver):** with University Financial Aid = Approved, the Financial Aid
+  Approved amount becomes **Less: University Financial Aid** and comes off the Net Fee Payable while the
+  fee is unpaid (portal, fee link, Razorpay amount). It shows on the Fee Certificate (first year), the
+  Fee Receipt (its own row) and the Electronic Fee Receipt (adjusted against Tuition and Facilities, in
+  the remarks). Approved after payment, the paid fee is not changed (reimbursed instead).
+  Patch `clat_finance_items` adds the mail template and recomputes unpaid candidates with approved aid.

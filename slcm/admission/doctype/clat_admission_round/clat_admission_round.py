@@ -88,9 +88,18 @@ class CLATAdmissionRound(Document):
 						_("Interview slot row {0}: a slot must be at least 5 minutes long.").format(row.idx)
 					)
 			if row.verifier:
-				from slcm.admission.clat import check_verifier
+				from slcm.admission.clat import parse_verifiers
 
-				check_verifier(self.programme_level, row.verifier)
+				# the slot's verifiers must be in this round's Interview Verifiers (as being saved now)
+				row.verifier = ", ".join(parse_verifiers(row.verifier)) or None
+				team = {r.user for r in self.get("interview_verifier_team") or []}
+				outside = [v for v in parse_verifiers(row.verifier) if team and v not in team]
+				if outside:
+					frappe.throw(
+						_("Interview slot row {0}: {1} is not in this round's Interview Verifiers.").format(
+							row.idx, ", ".join(outside)
+						)
+					)
 			if (row.capacity or 0) < 1:
 				row.capacity = 1
 
@@ -99,6 +108,26 @@ class CLATAdmissionRound(Document):
 		before = self.get_doc_before_save()
 		if before and _fee_fingerprint(before) != _fee_fingerprint(self):
 			frappe.enqueue(refresh_candidate_fees, round_name=self.name, enqueue_after_commit=True)
+		self.grant_reviewer_role()
+
+	def grant_reviewer_role(self):
+		"""The round's Correction Reviewers need the CLAT Correction Reviewer role to open and review
+		candidates: give it to those who lack it."""
+		from slcm.admission.clat.permissions import CORRECTION_REVIEWER_ROLE
+
+		given = []
+		for user in sorted({r.user for r in self.get("correction_reviewer_team") or [] if r.user}):
+			if user in ("Administrator", "Guest") or CORRECTION_REVIEWER_ROLE in frappe.get_roles(user):
+				continue
+			u = frappe.get_doc("User", user)
+			# system action: the role follows the reviewer list kept on the round
+			u.flags.ignore_permissions = True
+			u.add_roles(CORRECTION_REVIEWER_ROLE)
+			given.append(user)
+		if given:
+			frappe.msgprint(
+				_("Gave the {0} role to: {1}").format(CORRECTION_REVIEWER_ROLE, ", ".join(given)), alert=True
+			)
 
 	# ------------------------------------------------------------------ summary
 	@frappe.whitelist()

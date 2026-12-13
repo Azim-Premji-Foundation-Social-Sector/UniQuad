@@ -1,0 +1,49 @@
+<template>
+	<!-- One record of any office type (new or existing): the full form with Save / Delete -->
+	<div>
+		<PageHeader :title="name === 'new' ? `New ${section.singular}` : name" :crumbs="[{ label: section.label, to: back }, { label: name === 'new' ? 'New' : name }]" />
+		<RecordEditor
+			:record-key="recordKey"
+			:name="name"
+			:name-prefix="section.namePrefix || ''"
+			:prefill="name === 'new' && section.namePrefix ? { name: section.namePrefix } : {}"
+			:key="refreshKey"
+			@saved="onSaved"
+			@deleted="onDeleted"
+		>
+			<template v-if="recordKey === 'offline-payments'" #actions="{ doc }">
+				<OfflinePaymentActions v-if="doc" :doc="doc" :can-write="can('write')" @changed="refreshKey++" />
+			</template>
+		</RecordEditor>
+	</div>
+</template>
+
+<script setup>
+import PageHeader from "../components/layout/PageHeader.vue";
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
+import RecordEditor from "../components/records/RecordEditor.vue";
+import { sectionFor } from "../config/sections";
+import OfflinePaymentActions from "../components/candidate/OfflinePaymentActions.vue";
+import { can, loadBoot } from "../stores/session";
+
+const props = defineProps({
+	recordKey: { type: String, required: true },
+	name: { type: String, required: true },
+});
+const router = useRouter();
+const refreshKey = ref(0);
+const section = computed(() => sectionFor(props.recordKey));
+const back = computed(() => section.value.route || { name: "records", params: { recordKey: props.recordKey } });
+
+function onDeleted() {
+	if (props.recordKey === "rounds") loadBoot();
+	router.push(back.value);
+}
+function onSaved(saved) {
+	if (props.recordKey === "rounds") loadBoot(); // round pickers list the new round
+	if (props.name !== "new" || !saved) return;
+	const detail = section.value.detail;
+	router.replace(detail ? { name: detail, params: { name: saved } } : { name: "record", params: { recordKey: props.recordKey, name: saved } });
+}
+</script>

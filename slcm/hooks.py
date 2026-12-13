@@ -202,6 +202,8 @@ fixtures = [
                 "slcm_Notification Manager",
                 # --- Academic Affairs (Academics desktop) ---
                 "AAD", "AAD Staff",
+                # CLAT: second check of a verifier's correction request
+                "CLAT Correction Reviewer",
                 # Additional roles
                 "PACE Admission Manager", "PACE Applicant"
             ]]
@@ -955,6 +957,10 @@ website_route_rules = [
     {"from_route": "/pace/announcement/<name>", "to_route": "admission/announcement/announcement_detail"},
     # Student Portal: one Vue app (www/student-portal.html + student_portal.py) for every page under it
     {"from_route": "/student-portal/<path:app_path>", "to_route": "student-portal"},
+    # CLAT admission portal: one Vue app (www/clat-admission) for every page under it
+    {"from_route": "/clat-admission/<path:app_path>", "to_route": "clat-admission"},
+    # CLAT staff app (Admissions Office, verifiers): one Vue app (www/clat-office.html) for every page under it
+    {"from_route": "/clat-office/<path:app_path>", "to_route": "clat-office"},
     # Parent Portal: one Vue app (www/parent-portal.html + parent_portal.py) for every page under it
     {"from_route": "/parent-portal/<path:app_path>", "to_route": "parent-portal"},
     # PACE (www/paceadmissions; application-card/ and progress-tracker/ are folder routes)

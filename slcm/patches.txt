@@ -155,3 +155,5 @@ slcm.patches.v2_0.enable_portal_notification_emails
 slcm.patches.v2_0.clat_enable_mail_templates
 slcm.patches.v2_0.clat_interview_slot_capacity
 slcm.patches.v2_0.clat_fees_reminders_undertakings
+slcm.patches.v2_0.clat_round_verifier_teams
+slcm.patches.v2_0.clat_finance_items

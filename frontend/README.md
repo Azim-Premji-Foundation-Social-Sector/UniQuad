@@ -7,6 +7,8 @@ This folder holds the **Vue 3 + [frappe-ui](https://ui.frappe.io/docs/introducti
 | **Admission Dashboard** | `/app/admission-dashboard` | Inside a Frappe **desk page**: the desk sidebar and navbar stay, the page body is frappe-ui |
 | **Login** | `/login` | A **web page** (`slcm/www/login`) of its own: the sign-in page for staff, faculty, students and parents. See [section 10](#10-the-login-page-login) |
 | **Parent Portal** | `/parent-portal/...`, sign-in at `/parent` | A **web page** (`slcm/www/parent-portal.html`) that is a whole Vue app with its own router; installable (PWA). See [section 11](#11-the-parent-portal-parent-portal) and `spec/portal/parent_portal.md` |
+| **CLAT Admission portal** | `/clat-admission/...` | A **web page** (`slcm/www/clat-admission/index.html` + `index.py`) that is a whole Vue app with its own router (`src/clat_portal`). Candidates are Guests: login is admit card + password, and every call carries the portal session token. See `spec/admission/clat_admission.md` |
+| **CLAT Office (staff)** | `/clat-office/...` | A **web page** (`slcm/www/clat-office.html` + `clat_office.py`) that is a whole Vue app with its own router (`src/clat_office`). Staff log in with their normal Frappe login; access follows Frappe permissions. See `spec/admission/clat_admission.md` |
 
 > **Why not a separate SPA like Helpdesk?** Helpdesk serves its frappe-ui app at its own route (`/helpdesk`), outside the desk. We wanted the dashboard inside the desk with the normal sidebar. ERPNext doesn't use frappe-ui at all. Its desk pages are plain JS.
 

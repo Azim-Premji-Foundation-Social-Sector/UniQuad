@@ -23,7 +23,7 @@ import secrets
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, get_datetime, getdate, now_datetime
+from frappe.utils import cint, flt, get_datetime, getdate, now_datetime
 from frappe.utils.password import check_password, remove_encrypted_password, update_password
 
 from slcm.admission.clat import (
@@ -381,9 +381,30 @@ def _is_open(candidate, round_doc) -> bool:
 	return False
 
 
+def portal_status(candidate) -> str:
+	"""The stage the candidate sees. Correction Review is internal (a verifier's request waiting for the
+	second check): the candidate still sees the stage before it."""
+	if candidate.status == "Correction Review":
+		return candidate.status_before_review or (
+			"Interview Scheduled" if candidate.interview_date else "Form Submitted"
+		)
+	return candidate.status
+
+
 def _corrections_only(candidate) -> bool:
 	"""Submitted, then sent back by the office: only the documents sent back may change."""
-	return candidate.status == "Returned for Correction" and bool(candidate.form_submitted_on)
+	from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import late_correction_open
+
+	return bool(candidate.form_submitted_on) and (
+		candidate.status == "Returned for Correction" or late_correction_open(candidate)
+	)
+
+
+def _sent_back(candidate) -> bool:
+	"""The office's correction request (text and deadline) is shown to the candidate."""
+	from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import late_correction_open
+
+	return candidate.status == "Returned for Correction" or late_correction_open(candidate)
 
 
 def _can_reupload(candidate, row) -> bool:
@@ -436,7 +457,7 @@ def get_portal_data(token: str):
 			"is_karnataka_student": c.is_karnataka_student,
 			"programme_level": c.programme_level,
 			"programme_name": "LL.M." if c.programme_level == "PG" else "B.A., LL.B. (Hons.)",
-			"status": c.status,
+			"status": portal_status(c),
 			"form_submitted_on": c.form_submitted_on,
 		},
 		"schooling": [
@@ -455,7 +476,10 @@ def get_portal_data(token: str):
 				"guidance": d.guidance,
 				"uploaded": bool(d.file),
 				"file_name": _file_name(d.file),
-				"verification_status": d.verification_status,
+				# a verifier's Not Verified is internal until the second check approves it
+				"verification_status": "Pending"
+				if d.verification_status == "Not Verified"
+				else d.verification_status,
 				# the office's note is shown to the candidate only for a document sent back as Returned for Correction
 				"remarks": d.remarks if d.verification_status == "Returned for Correction" else None,
 				# in correction mode only the documents sent back can be replaced
@@ -477,8 +501,8 @@ def get_portal_data(token: str):
 			"class_xii_deadline": r.class_xii_deadline,
 		},
 		"editable": _is_open(c, r),
-		"deficiency": c.deficiency_details if c.status == "Returned for Correction" else None,
-		"correction_deadline": c.correction_deadline if c.status == "Returned for Correction" else None,
+		"deficiency": c.deficiency_details if _sent_back(c) else None,
+		"correction_deadline": c.correction_deadline if _sent_back(c) else None,
 		# corrections sent back in and waiting for the office's check (status back in the verification queue)
 		"corrections_submitted": bool(
 			c.status in ("Form Submitted", "Interview Scheduled")
@@ -496,7 +520,8 @@ def get_portal_data(token: str):
 			"passcode": c.meeting_passcode,
 			"status": c.interview_status,
 		}
-		if c.interview_date and c.status in ("Interview Scheduled", "Returned for Correction")
+		if c.interview_date
+		and c.status in ("Interview Scheduled", "Correction Review", "Returned for Correction")
 		else None,
 		"reporting": _reporting(c, r)
 		if c.status in ("Fee Paid", "Admission Confirmed", "Enrolled")
@@ -509,6 +534,7 @@ def get_portal_data(token: str):
 			"stage_open": c.status in ("Fee Pending", "Fee Paid", "Admission Confirmed", "Enrolled"),
 			"less_counselling_fee": c.less_counselling_fee,
 			"less_confirmation_fee": c.less_confirmation_fee,
+			"less_financial_aid": c.less_financial_aid,
 			"net_fee_payable": c.net_fee_payable,
 			"paid_amount": c.fee_paid_amount,
 			"paid_on": c.fee_paid_on,
@@ -516,6 +542,8 @@ def get_portal_data(token: str):
 			"can_pay": can_pay,
 			"reason": pay_reason,
 			"attempts": _payment_attempts(c.name),
+			"offline_payments": _offline_payments(c.name),
+			"can_submit_offline": _can_submit_offline(c),
 			"receipt": c.university_fee_status == "Paid",
 			"receipt_number": c.receipt_number,
 			"certificate": bool(c.total_fee),
@@ -740,6 +768,93 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		row.verification_status = "Pending"
 	c.save_as_system()
 	return {"file_name": _file_name(f.file_url)}
+
+
+OFFLINE = "CLAT Offline Payment"
+
+
+def _offline_payments(candidate_name) -> list[dict]:
+	"""The candidate's own offline payment submissions (no proof link: they uploaded it themselves)."""
+	# internal: rows of this candidate only (the portal session is checked by the caller)
+	return [
+		{
+			"name": r.name,
+			"payment_date": r.payment_date,
+			"utr": r.utr,
+			"amount": r.amount,
+			"bank_name": r.bank_name,
+			"status": r.status,
+			"remarks": r.office_remarks if r.status == "Rejected" else None,
+			"submitted_on": r.submitted_on,
+		}
+		for r in frappe.get_all(
+			OFFLINE,
+			filters={"candidate": candidate_name},
+			fields=[
+				"name",
+				"payment_date",
+				"utr",
+				"amount",
+				"bank_name",
+				"status",
+				"office_remarks",
+				"submitted_on",
+			],
+			order_by="creation desc",
+		)
+	]
+
+
+def _can_submit_offline(c) -> bool:
+	"""Fee link sent and unpaid, and nothing already waiting for the office's check."""
+	return (
+		c.status == "Fee Pending"
+		and c.university_fee_status in ("Pending", "Overdue")
+		and not frappe.db.exists(OFFLINE, {"candidate": c.name, "status": "Pending Verification"})
+	)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=10, seconds=300)
+def submit_offline_payment(token: str, data: dict | str, filename: str, filedata: str):
+	"""Finance: a candidate who paid by bank transfer enters the payment details and the proof. The
+	office checks them against the bank statement and accepts (fee booked) or rejects them."""
+	c = _candidate(token)
+	if not _can_submit_offline(c):
+		frappe.throw(
+			_(
+				"Payment details can be sent while your University Fee is due and no earlier details are being checked."
+			)
+		)
+	data = frappe.parse_json(data) if isinstance(data, str) else (data or {})
+	if not isinstance(data, dict):
+		frappe.throw(_("Invalid payment details."))
+	ext, content = _read_upload(get_settings(), filename, filedata)
+	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "")[:20] or "clat"
+	f = save_candidate_file(
+		c, f"{admit}_offline_payment_proof_{frappe.generate_hash(length=6)}.{ext}", content
+	)
+	doc = frappe.get_doc(
+		{
+			"doctype": OFFLINE,
+			"candidate": c.name,
+			"payment_date": data.get("payment_date"),
+			"utr": str(data.get("utr") or "")[:60],
+			"amount": flt(data.get("amount")),
+			"account_holder_name": str(data.get("account_holder_name") or "")[:140],
+			"bank_name": str(data.get("bank_name") or "")[:140],
+			"ifsc": str(data.get("ifsc") or "")[:20],
+			"proof": f.file_url,
+		}
+	)
+	doc.insert(ignore_permissions=True)  # the candidate (Guest) files their own payment details
+	c.add_comment(
+		"Info",
+		_("Offline payment details submitted (UTR {0}). Check and accept them: {1}.").format(
+			doc.utr, doc.name
+		),
+	)
+	return get_portal_data(token)
 
 
 VIEW_TYPES = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}

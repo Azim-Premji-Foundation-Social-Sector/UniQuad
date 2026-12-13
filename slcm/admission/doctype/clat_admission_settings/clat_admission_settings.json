@@ -34,6 +34,7 @@
   "bank_ifsc",
   "bank_name",
   "bank_branch",
+  "zoho_bank_account",
   "receipts_help",
   "rules_tab",
   "upload_section",
@@ -51,6 +52,14 @@
   "verifiers_ug",
   "cb_verifiers",
   "verifiers_pg",
+  "document_verifier_team_section",
+  "document_verifiers_ug",
+  "cb_document_verifiers",
+  "document_verifiers_pg",
+  "correction_reviewer_section",
+  "correction_reviewers_ug",
+  "cb_correction_reviewers",
+  "correction_reviewers_pg",
   "checklist_section",
   "verifier_checklist",
   "document_section",
@@ -86,6 +95,7 @@
   "cb_tpl2",
   "tpl_fee_reminder",
   "tpl_fee_received",
+  "tpl_offline_payment_rejected",
   "tpl_cancellation",
   "tpl_stage3",
   "tpl_reporting",
@@ -261,6 +271,12 @@
    "label": "Bank: Branch"
   },
   {
+   "fieldname": "zoho_bank_account",
+   "fieldtype": "Data",
+   "label": "Zoho Bank Account (bank transfers)",
+   "description": "The Zoho Books bank account name of this account, used for offline (bank transfer) CLAT fees in the Fee Payment Zoho Journal Upload. Empty = the NLSAT bank account in Zoho Journal Settings."
+  },
+  {
    "fieldname": "receipts_help",
    "fieldtype": "HTML",
    "options": "<p class='text-muted small'>Shown on the Fee Certificate (fee structure) that every candidate can download from the portal, for remitting the fee (e.g. an education loan).</p>"
@@ -334,24 +350,80 @@
   {
    "fieldname": "verifier_team_section",
    "fieldtype": "Section Break",
-   "label": "Verifier teams",
-   "description": "The staff who take the online verification interviews. Schedule Interview and the round's interview slots offer only the team of the candidate's programme."
+   "label": "Interview verifiers",
+   "description": "The staff who take the online verification interviews. Schedule Interview and the round's interview slots offer only these people. Empty = any user.",
+   "hidden": 1
   },
   {
    "fieldname": "verifiers_ug",
    "fieldtype": "Table MultiSelect",
-   "label": "Verifier Team (BA LLB)",
-   "options": "CLAT Verifier"
+   "label": "Interview Verifiers (BA LLB)",
+   "options": "CLAT Verifier",
+   "hidden": 1
   },
   {
    "fieldname": "cb_verifiers",
-   "fieldtype": "Column Break"
+   "fieldtype": "Column Break",
+   "hidden": 1
   },
   {
    "fieldname": "verifiers_pg",
    "fieldtype": "Table MultiSelect",
-   "label": "Verifier Team (LLM)",
-   "options": "CLAT Verifier"
+   "label": "Interview Verifiers (LLM)",
+   "options": "CLAT Verifier",
+   "hidden": 1
+  },
+  {
+   "fieldname": "document_verifier_team_section",
+   "fieldtype": "Section Break",
+   "label": "Document verifiers",
+   "description": "The staff who check the uploaded documents (Verified / Not Verified). Each candidate gets one Document Verifier from this list. Empty = any user.",
+   "hidden": 1
+  },
+  {
+   "fieldname": "document_verifiers_ug",
+   "fieldtype": "Table MultiSelect",
+   "label": "Document Verifiers (BA LLB)",
+   "options": "CLAT Verifier",
+   "hidden": 1
+  },
+  {
+   "fieldname": "cb_document_verifiers",
+   "fieldtype": "Column Break",
+   "hidden": 1
+  },
+  {
+   "fieldname": "document_verifiers_pg",
+   "fieldtype": "Table MultiSelect",
+   "label": "Document Verifiers (LLM)",
+   "options": "CLAT Verifier",
+   "hidden": 1
+  },
+  {
+   "fieldname": "correction_reviewer_section",
+   "fieldtype": "Section Break",
+   "label": "Correction reviewers",
+   "description": "The second check: when a verifier returns a document for correction, these people read the comment and approve (the candidate is mailed) or reject it (back to the verifier). Saving gives them the CLAT Correction Reviewer role. Empty = anyone with that role.",
+   "hidden": 1
+  },
+  {
+   "fieldname": "correction_reviewers_ug",
+   "fieldtype": "Table MultiSelect",
+   "label": "Correction Reviewers (BA LLB)",
+   "options": "CLAT Verifier",
+   "hidden": 1
+  },
+  {
+   "fieldname": "cb_correction_reviewers",
+   "fieldtype": "Column Break",
+   "hidden": 1
+  },
+  {
+   "fieldname": "correction_reviewers_pg",
+   "fieldtype": "Table MultiSelect",
+   "label": "Correction Reviewers (LLM)",
+   "options": "CLAT Verifier",
+   "hidden": 1
   },
   {
    "fieldname": "checklist_section",
@@ -554,6 +626,12 @@
    "options": "Email Template"
   },
   {
+   "fieldname": "tpl_offline_payment_rejected",
+   "fieldtype": "Link",
+   "label": "Offline Payment Not Accepted Mail",
+   "options": "Email Template"
+  },
+  {
    "fieldname": "tpl_cancellation",
    "fieldtype": "Link",
    "label": "Admission Cancelled Mail",
@@ -584,7 +662,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-13 16:00:00",
+ "modified": "2026-12-13 22:45:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

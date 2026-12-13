@@ -499,6 +499,19 @@ TEMPLATES = {
 """
 		+ SIGN,
 	),
+	"tpl_offline_payment_rejected": (
+		"CLAT - Offline Payment Not Accepted",
+		"CLAT {{ round.clat_year }}: University Fee payment details not accepted",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>We could not accept the offline payment details you submitted on the admission portal{% if offline_payment %} (Transaction ID / UTR: <b>{{ offline_payment.utr | e }}</b>, amount {{ fmt_money(offline_payment.amount) }}){% endif %}.</p>
+{% if offline_payment and offline_payment.office_remarks %}<p><b>Reason:</b> {{ offline_payment.office_remarks | e }}</p>{% endif %}
+<p>Please log in to the admission portal and submit the correct payment details with the proof of payment, or pay the University Fee online{% if round.fee_deadline %} by <b>{{ fmt_datetime(round.fee_deadline) }}</b>{% endif %}.</p>
+"""
+		+ button("Open the admission portal")
+		+ HELP
+		+ SIGN,
+	),
 	"tpl_cancellation": (
 		"CLAT - Admission Cancelled",
 		"CLAT {{ round.clat_year }}: Your provisional admission to {{ settings.university_short_name }}",

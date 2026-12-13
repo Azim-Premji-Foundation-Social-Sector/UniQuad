@@ -2,7 +2,7 @@
 // For license information, please see license.txt
 
 const CLAT_STATUS_COLOR = {
-	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
+	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple", "Correction Review": "yellow",
 	"Returned for Correction": "orange", "Provisionally Verified": "cyan", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
 	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
@@ -106,8 +106,14 @@ function add_stage_buttons(frm) {
 	if (["Form Submitted", "Interview Scheduled", "Returned for Correction"].includes(s)) {
 		frm.add_custom_button(__("Record Verification"), () => verification_dialog(frm), stage);
 	}
+	// a verifier's correction request waits for the second check, done in the CLAT Office app
+	if (s === "Correction Review") {
+		frm.add_custom_button(__("Review Corrections"), () => {
+			window.location.href = `/clat-office/candidates/${encodeURIComponent(frm.doc.name)}?tab=documents`;
+		}, stage);
+	}
 	if (CLAT_ASK_DOCS_FROM.includes(s)) {
-		frm.add_custom_button(s === "Returned for Correction" ? __("Return for Correction Again") : __("Return for Correction (mail)"),
+		frm.add_custom_button(__("Return for Correction (to review)"),
 			() => request_documents_dialog(frm), stage);
 	}
 	// Always offered before payment: when the candidate is not at the fee stage yet it says why and
@@ -288,7 +294,7 @@ function schedule_interview_dialog(frm) {
 	frappe.db.get_doc("CLAT Admission Round", frm.doc.admission_round).then((round) => {
 		const platform = (frm.doc.__onload && frm.doc.__onload.meeting_platform) || "Zoom";
 		const programme = frm.doc.programme_level === "PG" ? __("LLM") : __("BA LLB");
-		// Verifier: the team of the candidate's programme from CLAT Admission Settings
+		// Verifier: the Interview Verifiers team of the candidate's round
 		function verifier_field() {
 			const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
 			const current = (frm.doc.interview_verifiers || []).map((r) => r.user);
@@ -310,7 +316,7 @@ function schedule_interview_dialog(frm) {
 					return options.filter((o) => !q || o.text.toLowerCase().includes(q));
 				},
 				description: team.length ? __("Pick one or more. The first one is the lead verifier.")
-					: __("No verifier team for {0} yet: add it in CLAT Admission Settings → Verifier teams.", [programme]) };
+					: __("No verifier team for {0} yet: add it on the round → Verifiers tab.", [programme]) };
 		}
 		const d = new frappe.ui.Dialog({
 			title: frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
@@ -381,15 +387,15 @@ function open_verification_dialog(frm, suggestion) {
 			{ fieldname: "result", fieldtype: "Select", label: __("Are the documents in order?"), reqd: 1,
 				options: [
 					{ value: "Verified", label: __("Yes: provisionally accept") },
-					{ value: "Returned for Correction", label: __("No: return for correction (mail to the candidate)") },
+					{ value: "Returned for Correction", label: __("No: Returned for Correction (a reviewer approves before the candidate is mailed)") },
 					{ value: "Rejected", label: __("Reject the candidate") },
 				], default: "Verified" },
 			{ fieldname: "mark_documents_verified", fieldtype: "Check", default: 1,
 				label: __("Mark every uploaded document that is still Pending as Verified"),
 				depends_on: "eval:doc.result=='Verified'" },
-			{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("Correction needed (goes to the candidate)"),
+			{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("Correction needed (to the candidate once a reviewer approves)"),
 				depends_on: "eval:doc.result=='Returned for Correction'", mandatory_depends_on: "eval:doc.result=='Returned for Correction'",
-				description: __("Filled in from documents returned for correction in the Documents tab (save the form first)."),
+				description: __("Filled in from documents marked Not Verified in the Documents tab (save the form first)."),
 				default: suggestion || frm.doc.deficiency_details },
 			{ fieldname: "correction_deadline", fieldtype: "Datetime", label: __("Correction deadline"),
 				depends_on: "eval:doc.result=='Returned for Correction'",
@@ -438,7 +444,7 @@ function assign_verifiers_dialog(frm) {
 	const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
 	const programme = frm.doc.programme_level === "PG" ? __("LLM") : __("BA LLB");
 	if (!team.length) {
-		frappe.msgprint(__("No verifier team for {0}. Add it in CLAT Admission Settings → Verifier teams.", [programme]));
+		frappe.msgprint(__("No verifier team for {0}. Add it on the round → Verifiers tab.", [programme]));
 		return;
 	}
 	const current = (frm.doc.interview_verifiers || []).map((r) => r.user);
@@ -545,39 +551,38 @@ function close_dialog(frm) {
 
 // A document returned for correction in the grid: point to the step that tells the candidate.
 function show_deficiency_headline(frm) {
-	const bad = (frm.doc.documents || []).filter((d) => d.verification_status === "Returned for Correction");
+	const bad = (frm.doc.documents || []).filter((d) => ["Not Verified", "Returned for Correction"].includes(d.verification_status));
 	if (!bad.length || frm.is_new() || !CLAT_ASK_DOCS_FROM.includes(frm.doc.status)) return;
 	const names = bad.map((d) => frappe.utils.escape_html(d.document_type)).join(", ");
 	const waiting = frm.doc.status === "Returned for Correction" && frm.doc.deficiency_mail_sent_on;
 	frm.dashboard.set_headline_alert(
 		waiting
 			? `${__("Waiting for the candidate to correct")}: ${names}. ${__("Correction mail sent on {0}.", [frappe.datetime.str_to_user(frm.doc.deficiency_mail_sent_on)])}`
-			: `${__("Returned for correction")}: ${names}. <a href="#" class="clat-ask-docs">${__("Send the correction mail")}</a>`,
+			: `${__("Not verified")}: ${names}. <a href="#" class="clat-ask-docs">${__("Send the correction request for review")}</a>`,
 		waiting ? "blue" : "yellow"
 	);
 }
 
 function request_documents_dialog(frm) {
-	// grid changes (Returned for Correction + remarks) must be saved first: the mail text is built from them
+	// grid changes (Not Verified + remarks) must be saved first: the request text is built from them
 	const ready = frm.is_dirty() ? frm.save() : Promise.resolve();
 	ready.then(() => frm.call({ method: "action_deficiency_suggestion", doc: frm.doc })).then((r) => {
 		const d = new frappe.ui.Dialog({
-			title: __("Ask for Documents"),
+			title: __("Return for Correction"),
 			fields: [
 				{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
-					"The candidate gets the correction mail with this text, and their portal reopens so they can upload again. Tip: mark each document as Returned for Correction in the Documents tab and write what is wrong in Remarks; it is filled in here and shown next to that document on the portal.")}</p>` },
+					"The request goes to a CLAT Correction Reviewer first. Only after they approve does the candidate get the correction mail with this text and can upload again. Mark each document Not Verified in the Documents tab and write what is wrong in Remarks; it is filled in here.")}</p>` },
 				{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("What the candidate must fix (goes in the mail)"), reqd: 1,
 					default: (r && r.message) || frm.doc.deficiency_details || "" },
 				{ fieldname: "correction_deadline", fieldtype: "Datetime", label: __("Correction deadline"),
 					description: __("In the mail and on the portal. Empty = the round's online verification closing time.") },
-				{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the correction mail now"), default: 1 },
 			],
-			primary_action_label: __("Send"),
+			primary_action_label: __("Send for Review"),
 			primary_action(v) {
 				d.hide();
-				run(frm, "action_request_documents", { deficiency_details: v.deficiency_details, send_mail: v.send_mail ? 1 : 0,
+				run(frm, "action_request_documents", { deficiency_details: v.deficiency_details,
 					correction_deadline: v.correction_deadline || "" },
-					__("Candidate asked for documents"));
+					__("Sent to the reviewer"));
 			},
 		});
 		d.show();
@@ -620,6 +625,7 @@ function fee_link_action(frm) {
 		"Form Sent": [__("The candidate has not submitted the form yet. After they submit, schedule the interview and record the verification."), null, null],
 		"Form Submitted": [__("Verify the documents first (interview, then Record Verification → Yes)."), __("Record Verification"), () => verification_dialog(frm)],
 		"Interview Scheduled": [__("Record the verification result first. Choose Yes to accept the documents."), __("Record Verification"), () => verification_dialog(frm)],
+		"Correction Review": [__("A correction request is waiting for the second check by a CLAT Correction Reviewer."), null, null],
 		"Returned for Correction": [__("Waiting for corrected documents. Record Verification → Yes once they are in order."), __("Record Verification"), () => verification_dialog(frm)],
 		"Provisionally Verified": [__("Documents are verified. Check on the CLAT Consortium portal that the candidate paid the Confirmation Fee, then mark them Provisionally Accepted."), __("Mark Provisionally Accepted"), () => accept_dialog(frm)],
 	}[s] || [__("Not possible at this stage."), null, null];
@@ -699,18 +705,19 @@ function render_document_links(frm) {
 		if (!safe(d.file)) return d.is_mandatory ? "missing" : "optional";
 		if (d.verification_status === "Verified") return "verified";
 		if (d.verification_status === "Returned for Correction") return "returned";
+		if (d.verification_status === "Not Verified") return "notver";
 		if (d.verification_status === "Not Applicable") return "na";
 		return versions(d).length || d.correction_requested ? "reup" : "pending";
 	};
 	const PILL = {
 		missing: ["red", __("Missing")], optional: ["grey", __("Not uploaded")], verified: ["green", __("Verified")],
-		returned: ["red", __("Returned")], na: ["grey", __("Not applicable")],
+		returned: ["red", __("Returned")], na: ["grey", __("Not applicable")], notver: ["red", __("Not verified · to review")],
 		reup: ["amber", __("Re-uploaded")], pending: ["amber", __("To verify")],
 	};
 	const FILTERS = [
 		["all", __("All"), () => true],
 		["todo", __("To verify"), (s) => s === "pending" || s === "reup"],
-		["returned", __("Returned"), (s) => s === "returned"],
+		["returned", __("Returned"), (s) => s === "returned" || s === "notver"],
 		["verified", __("Verified"), (s) => s === "verified"],
 		["missing", __("Missing"), (s) => s === "missing"],
 	];
@@ -764,7 +771,7 @@ function render_document_links(frm) {
 			: "";
 		const verifyBtns = canEdit && cur
 			? `<button class="btn btn-xs ${state === "verified" ? "clat-on-green" : "btn-default"}" data-verify="${esc(d.name)}" title="${__("Mark as verified")}">✓ ${__("Verify")}</button>
-				<button class="btn btn-xs ${state === "returned" ? "clat-on-red" : "btn-default"}" data-deficient="${esc(d.name)}" title="${__("Return for correction")}">↩ ${__("Return")}</button>`
+				<button class="btn btn-xs ${state === "returned" || state === "notver" ? "clat-on-red" : "btn-default"}" data-deficient="${esc(d.name)}" title="${__("Not verified: a reviewer checks it before the candidate is asked")}">✗ ${__("Not verified")}</button>`
 			: "";
 		return `<tr class="st-${state}">
 			<td class="clat-doc-cell">
@@ -889,11 +896,11 @@ function render_document_links(frm) {
 	const giveBack = (rowName) => {
 		const row = rows.find((r) => r.name === rowName);
 		frappe.prompt(
-			[{ fieldname: "remarks", fieldtype: "Small Text", label: __("What is wrong (the candidate sees this)"), reqd: 1,
+			[{ fieldname: "remarks", fieldtype: "Small Text", label: __("What is wrong (a reviewer checks it before the candidate sees it)"), reqd: 1,
 				default: row && row.remarks }],
-			(v) => setRow(rowName, { verification_status: "Returned for Correction", remarks: v.remarks }),
-			__("Return {0} for correction", [row ? row.document_type : ""]),
-			__("Return for Correction")
+			(v) => setRow(rowName, { verification_status: "Not Verified", remarks: v.remarks }),
+			__("Mark {0} Not Verified", [row ? row.document_type : ""]),
+			__("Not Verified")
 		);
 	};
 	$board.on("click", "[data-verify]", (e) => verify(e.currentTarget.dataset.verify));
@@ -931,7 +938,7 @@ function render_document_links(frm) {
 				dlg.hide();
 				if (canEdit) verify(d.name);
 			},
-			secondary_action_label: canEdit ? `↩ ${__("Return for Correction")}` : null,
+			secondary_action_label: canEdit ? `✗ ${__("Not Verified")}` : null,
 			secondary_action: canEdit ? () => { dlg.hide(); giveBack(d.name); } : null,
 		});
 		dlg.fields_dict.pv.$wrapper.html(`<style>

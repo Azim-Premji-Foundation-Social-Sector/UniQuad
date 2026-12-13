@@ -24,11 +24,7 @@ frappe.ui.form.on("CLAT Admission Round", {
 			})
 		);
 		slot_dropdowns(frm);
-		// slot verifiers: only the verifier team of this round's programme (CLAT Admission Settings)
-		frappe.xcall("slcm.admission.clat.get_verifier_teams", {}, "GET").then((teams) => {
-			const team = (teams[frm.doc.programme_level === "PG" ? "PG" : "UG"] || []).map((o) => o.value);
-			frm.set_query("verifier", "interview_slots", () => team.length ? { filters: { name: ["in", team] } } : {});
-		});
+		// slot verifiers (comma-separated) are checked against this round's Interview Verifiers on save
 		if (frm.is_new()) return;
 		render_summary(frm);
 		render_slot_tools(frm);
@@ -736,11 +732,11 @@ function render_verifier_board(frm) {
 			</style>
 			<div class="cvb">
 				<div class="cvb-head"><div><b>${__("{0} verifier team", [esc(m.programme)])}</b>
-					<div class="text-muted small">${__("From CLAT Admission Settings → Verifier teams. Verifiers with only the AAD Staff role see just their own candidates.")}</div></div>
+					<div class="text-muted small">${__("From this round's Verifiers tab (teams). Verifiers with only the AAD Staff role see just their own candidates.")}</div></div>
 					${m.can_assign ? `<button class="btn btn-sm btn-primary" data-auto="1" ${m.waiting.length ? "" : "disabled"}>${__("Auto-assign {0} waiting", [m.waiting.length])}</button>` : ""}</div>
 				${rows ? `<table class="cvb-table"><thead><tr><th>${__("Verifier")}</th><th class="num">${__("Assigned")}</th>
 					<th class="num">${__("Still to verify")}</th><th class="num">${__("Verified")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
-					: `<p class="text-muted">${__("No verifier team yet. Add it in CLAT Admission Settings → Verifier teams.")}</p>`}
+					: `<p class="text-muted">${__("No verifier team yet. Add it on the Verifiers tab.")}</p>`}
 				<div class="cvb-wait"><b>${__("Waiting for a verifier")} (${(m.waiting || []).length})</b>
 					${waiting ? `<ul>${waiting}</ul>` : `<div class="text-muted small">${__("Everyone who submitted the form has a verifier.")}</div>`}
 					${m.can_assign && waiting ? `<div class="text-muted small" style="margin-top:8px">${__("Or tick candidates in the Candidates list and use CLAT Bulk Actions → Assign Verifiers.")}</div>` : ""}</div>

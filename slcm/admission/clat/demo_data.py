@@ -17,7 +17,7 @@ import io
 import frappe
 from frappe.utils import add_days, add_to_date, now_datetime, today
 
-from slcm.admission.clat import CANDIDATE, ROUND
+from slcm.admission.clat import CANDIDATE, ROUND, verifier_team
 
 TAG = "DEMO-"
 DEMO = " (Demo)"
@@ -57,7 +57,10 @@ PEOPLE = [  # (name, gender, category, allotted, horizontal, rank, target stage,
 	("Siddharth Rao", "Male", "OBC", "OBC", "", 52, "Returned for Correction", "PG", "First"),
 	("Rohan Verma", "Male", "OBC", "OBC", "", 97, "Allotted", "PG", "Second"),
 	("Sneha Reddy", "Female", "General", "General", "W", 84, "Form Sent", "PG", "Second"),
+	# a verifier's correction request waiting for the second check (CLAT Correction Reviewer)
+	("Neha Kulkarni", "Female", "General", "General", "W", 120, "Correction Review", "UG", "Second"),
 ]
+DEMO_REVIEWER = "clat.reviewer.demo@example.com"
 ORDER = [
 	"Allotted",
 	"Form Sent",
@@ -200,6 +203,7 @@ def _demo_round(level: str, listname: str) -> str:
 				}
 				for c, a, t, h, d, cr, cf in fees
 			],
+			"interview_verifier_team": [{"user": u} for u in _team(level)],
 			"interview_slots": [
 				{
 					"slot_date": add_days(today(), max(ver_from, 1) + k),
@@ -219,9 +223,29 @@ def _demo_round(level: str, listname: str) -> str:
 
 
 def _team(level):
+	"""The demo verifiers of a programme: from a round of that level with an Interview Verifiers team,
+	else the older per-programme lists kept in the settings."""
+	for r in frappe.get_all("CLAT Admission Round", filters={"programme_level": level}, pluck="name"):
+		team = verifier_team(r)
+		if team:
+			return team
 	s = frappe.get_single("CLAT Admission Settings")
-	rows = s.verifiers_pg if level == "PG" else s.verifiers_ug
-	return [r.user for r in rows] or []
+	return [r.user for r in (s.verifiers_pg if level == "PG" else s.verifiers_ug) or []]
+
+
+def _demo_reviewer():
+	"""A demo CLAT Correction Reviewer: the second check is never done by the person who asked."""
+	if not frappe.db.exists("User", DEMO_REVIEWER):
+		frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": DEMO_REVIEWER,
+				"first_name": "Demo Reviewer",
+				"send_welcome_email": 0,
+				"roles": [{"role": "CLAT Correction Reviewer"}],
+			}
+		).insert(ignore_permissions=True)  # demo setup
+	return DEMO_REVIEWER
 
 
 def create():
@@ -256,7 +280,9 @@ def create():
 					"confirmation_fee_paid": 1,
 				}
 			).insert(ignore_permissions=True)  # demo setup
-			target = ORDER.index(stage) if stage in ORDER else ORDER.index("Form Sent")
+			# Correction Review: asked like Returned for Correction, but not reviewed yet
+			step = "Returned for Correction" if stage == "Correction Review" else stage
+			target = ORDER.index(step) if step in ORDER else ORDER.index("Form Sent")
 			team = _team(lvl)
 			if target >= 1:
 				doc.send_form(send_mail=0)
@@ -292,20 +318,39 @@ def create():
 					interview_start_time=f"{10 + i % 6:02d}:00",
 					interview_end_time=f"{10 + i % 6:02d}:30",
 				)
-			if stage == "Returned for Correction":
+			if step == "Returned for Correction":
 				doc.reload()
 				row = next(
 					d for d in doc.documents if d.file and d.is_mandatory and "Photo ID" in d.document_type
 				)
-				row.verification_status = "Returned for Correction"
+				row.verification_status = "Not Verified"
 				row.remarks = "The scan is blurred: upload a clear copy of the original."
 				doc.save_as_system()
-				doc.record_verification(
-					"Returned for Correction",
-					deficiency_details=f"- {row.document_type}: {row.remarks}",
-					send_mail=0,
-					correction_deadline=add_to_date(now_datetime(), days=2),
-				)
+				# asked by the candidate's verifier, so the office (and the demo reviewer) can do the check
+				me = frappe.session.user
+				# demo setup (System Manager only): act as the verifier / a separate reviewer, then switch back
+				frappe.set_user(doc.verifier or me)  # nosemgrep
+				try:
+					frappe.get_doc(CANDIDATE, doc.name).record_verification(
+						"Returned for Correction",
+						deficiency_details=f"- {row.document_type}: {row.remarks}",
+						send_mail=0,
+						correction_deadline=add_to_date(now_datetime(), days=2),
+					)
+				finally:
+					frappe.set_user(me)  # nosemgrep
+				if stage == "Returned for Correction":  # the second check approves it
+					me = frappe.session.user
+					# demo setup (System Manager only): act as the verifier / a separate reviewer, then switch back
+					frappe.set_user(_demo_reviewer())  # nosemgrep
+					try:
+						rev = frappe.get_doc(CANDIDATE, doc.name)
+						rev.review_corrections(
+							[{"row": r.name, "decision": "Approved"} for r in rev.rows_for_correction()],
+							send_mail=0,
+						)
+					finally:
+						frappe.set_user(me)  # nosemgrep
 			elif target >= 5:
 				doc.reload()
 				doc.record_verification("Verified", remarks="All documents in order.", send_mail=0)

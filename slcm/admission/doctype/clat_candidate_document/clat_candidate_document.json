@@ -53,7 +53,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Verification",
-   "options": "Pending\nVerified\nReturned for Correction\nNot Applicable"
+   "options": "Pending\nVerified\nNot Verified\nReturned for Correction\nNot Applicable"
   },
   {
    "fieldname": "original_verified",
@@ -87,7 +87,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-08 16:00:00.000000",
+ "modified": "2026-12-13 20:30:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Candidate Document",

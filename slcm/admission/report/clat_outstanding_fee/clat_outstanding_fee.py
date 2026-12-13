@@ -44,6 +44,7 @@ def execute(filters=None):
 			"refundable_deposit",
 			"less_counselling_fee",
 			"less_confirmation_fee",
+			"less_financial_aid",
 			"net_fee_payable",
 		],
 		order_by="admission_round asc, clat_rank asc",
@@ -51,8 +52,14 @@ def execute(filters=None):
 	)
 	data = []
 	for i, r in enumerate(rows, 1):
-		# the fees paid to CLAT are adjusted against the Tuition and Facilities Fee (Finance's receipt)
-		tuition = flt(r.tuition_fee) - flt(r.less_counselling_fee) - flt(r.less_confirmation_fee)
+		# the fees paid to CLAT and University Financial Aid are adjusted against the Tuition and
+		# Facilities Fee (Finance's receipt)
+		tuition = (
+			flt(r.tuition_fee)
+			- flt(r.less_counselling_fee)
+			- flt(r.less_confirmation_fee)
+			- flt(r.less_financial_aid)
+		)
 		row = {
 			"sl": i,
 			"student_id": r.name,

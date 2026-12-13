@@ -364,7 +364,7 @@ def import_slot_sheet(round_name: str, file_url: str) -> dict:
 		verifier = str(cell(r, "verifier") or "").strip()
 		if verifier:
 			try:
-				check_verifier(doc.programme_level, verifier)
+				check_verifier(doc.name, verifier)
 			except frappe.ValidationError as e:
 				frappe.clear_last_message()
 				problems.append(frappe.utils.strip_html(str(e)))
