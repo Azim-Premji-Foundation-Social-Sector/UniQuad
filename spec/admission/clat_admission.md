@@ -39,10 +39,27 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 | CLAT Round Fee | Fee table rows per category group (SC/ST, OBC/BC/EWS/PwD, General) |
 | CLAT Interview Slot | Date, time, capacity, Teams link, meeting ID, passcode, verifier |
 | CLAT Candidate Document / Schooling | Candidate child tables |
+| CLAT Document Version | Candidate child table *Earlier Uploads (Audit Trail)*: every file a newer upload replaced |
 
 Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission** (under Admission).
 
 ## Rules built in
+
+- **Document audit trail** (2026-12-13): an uploaded document is never replaced or deleted. A
+  re-upload (after *Returned for Correction*, or a change on the desk) is a new file of its own
+  (`<admit card>_<document>_v2.pdf`, …); the earlier file moves to *Earlier Uploads* with its
+  version, upload date, the status it had and the verifier's remarks. The Documents tab is one table, the
+  verifier's worklist: "x of y verified" with a progress bar, filter chips (All / To verify /
+  Returned / Verified / Missing), and per document its status (green verified, amber to verify,
+  red returned / missing), the **Original** file (every earlier version) and the **Re-uploaded**
+  file, and Verify / Return. A file chip opens a preview; *Compare* shows before and after side by
+  side, with Verify / Return for Correction in the dialog. *Earlier Uploads* is stored but hidden
+  on the form (the table shows its versions). Rows of Earlier Uploads are only ever added
+  (a changed or removed row is restored on save). A File hook
+  (`slcm.admission.clat.documents.protect_candidate_files`) refuses to delete any current or
+  earlier document file while the candidate exists; deleting the candidate removes them.
+  Every portal upload gets its own File, even when the same bytes were uploaded before (another
+  candidate's identical blank form no longer blocks the upload).
 
 - **Interviews** (2026-12-08): meetings are created in **Zoom** by the office (Settings → *Interview
   Meeting Platform*, default Zoom); Uniquad only stores the pasted link, Meeting ID and Passcode

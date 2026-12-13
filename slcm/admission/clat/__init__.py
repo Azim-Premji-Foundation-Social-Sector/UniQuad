@@ -16,6 +16,8 @@ from frappe import _
 from frappe.utils import get_url
 
 CANDIDATE = "CLAT Admission Candidate"
+# the Class XII final marksheet (Appearing candidates) in Earlier Uploads
+XII_FINAL_LABEL = "Class XII Marksheet (final result)"
 ROUND = "CLAT Admission Round"
 SETTINGS = "CLAT Admission Settings"
 

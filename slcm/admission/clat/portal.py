@@ -26,7 +26,13 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, get_datetime, getdate, now_datetime
 from frappe.utils.password import check_password, remove_encrypted_password, update_password
 
-from slcm.admission.clat import CANDIDATE, ROUND, consortium_locked_fields, get_settings
+from slcm.admission.clat import (
+	CANDIDATE,
+	ROUND,
+	XII_FINAL_LABEL,
+	consortium_locked_fields,
+	get_settings,
+)
 
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{30,64}$")
 XII_APPEARING = "Appearing (Declaration)"
@@ -663,8 +669,6 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 	if ext in MAGIC and not content.startswith(MAGIC[ext]):
 		frappe.throw(_("The file does not look like a valid {0}.").format(ext.upper()))
 
-	from frappe.utils.file_manager import save_file
-
 	# file names only from safe characters: document names like "Caste Certificate (SC / ST / OBC-NCL)" carry "/"
 	label = (
 		"class_xii_final"
@@ -672,17 +676,33 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		else re.sub(r"[^a-z0-9]+", "_", document_type.lower()).strip("_")[:40]
 	)
 	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "")[:20] or "clat"
-	fname = f"{admit}_{label}.{ext}"
-	old_url = c.class_xii_final_marksheet if row is None else row.file
+	# a re-upload never replaces the earlier file: it gets its own name (…_v2) and the earlier one
+	# moves to Earlier Uploads on save (CLATAdmissionCandidate._keep_replaced_files)
+	history_type = XII_FINAL_LABEL if row is None else document_type
+	earlier = sum(1 for h in c.document_history if h.document_type == history_type)
+	has_file = bool(c.class_xii_final_marksheet if row is None else row.file)
+	version = earlier + 1 + int(has_file)
+	fname = f"{admit}_{label}{f'_v{version}' if version > 1 else ''}.{ext}"
 	try:
-		f = save_file(
-			fname,
-			content,
-			CANDIDATE,
-			c.name,
-			is_private=1,
-			df="class_xii_final_marksheet" if row is None else None,
+		# Every upload is a file of its own, attached to this candidate (audit trail: each version
+		# keeps its own name). Not file_manager.save_file: that reuses the URL of any file with the
+		# same content, and then refuses the Guest access to it when it is another candidate's.
+		f = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": fname,
+				"attached_to_doctype": CANDIDATE,
+				"attached_to_name": c.name,
+				"attached_to_field": "class_xii_final_marksheet" if row is None else None,
+				"is_private": 1,
+				"content": content,  # without it Frappe takes the File for a remote link
+			}
 		)
+		f.flags.new_file = True
+		f.save_file(content=content, ignore_existing_file_check=True)
+		frappe.db.after_rollback.add(f.on_rollback)  # a failed save removes the written file
+		f.flags.copy_from_existing_file = True  # written above: insert only records it
+		f.insert(ignore_permissions=True)  # the candidate (Guest) uploads to their own record
 	except frappe.ValidationError:
 		raise
 	except Exception:
@@ -697,8 +717,6 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		row.uploaded_on = now_datetime()
 		row.verification_status = "Pending"
 	c.save_as_system()
-	if old_url and old_url != f.file_url:
-		_remove_file(c.name, old_url)
 	return {"file_name": _file_name(f.file_url)}
 
 
@@ -734,16 +752,6 @@ def view_document(token: str, document_type: str, download: int = 0):
 	frappe.response.content_type = VIEW_TYPES[ext]
 	frappe.response.display_content_as = "attachment" if cint(download) else "inline"
 	frappe.response.type = "download"
-
-
-def _remove_file(candidate_name, url):
-	for name in frappe.get_all(
-		"File",
-		{"file_url": url, "attached_to_doctype": CANDIDATE, "attached_to_name": candidate_name},
-		pluck="name",
-	):
-		# replaced upload of this candidate only (Guest has no File delete permission)
-		frappe.delete_doc("File", name, ignore_permissions=True, force=True)
 
 
 # ---------------------------------------------------------------------- payment

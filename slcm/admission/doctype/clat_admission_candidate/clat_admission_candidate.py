@@ -20,6 +20,7 @@ from slcm.admission.clat import (
 	FINAL_STATUSES,
 	MAIL_TYPES,
 	ROUND,
+	XII_FINAL_LABEL,
 	check_verifier,
 	fee_category_group,
 	get_settings,
@@ -105,6 +106,7 @@ class CLATAdmissionCandidate(Document):
 			self.portal_password_set_on, self.portal_last_login = frappe.db.get_value(
 				self.doctype, self.name, ["portal_password_set_on", "portal_last_login"]
 			)
+		self._keep_replaced_files()
 		self.email = (self.email or "").strip().lower()
 		self.admit_card_number = str(self.admit_card_number or "").strip()
 		self._validate_unique_in_round()
@@ -202,6 +204,61 @@ class CLATAdmissionCandidate(Document):
 			for req in get_settings().document_requirements
 			if req.enabled and req.applies_to in ("Both", level) and self._condition_met(req.applies_when)
 		]
+
+	def _keep_replaced_files(self):
+		"""Audit trail: a document's file is never overwritten. When a new file replaces one (a
+		re-upload after Returned for Correction, or a change on the desk), the earlier file goes to
+		Earlier Uploads with its date, status and remarks; the File itself is kept (see
+		slcm.admission.clat.documents.protect_candidate_files)."""
+		before = self.get_doc_before_save()
+		if not before:
+			return
+		old_rows = {d.name: d for d in before.get("documents") or []}
+		changed = [
+			(old_rows[d.name], d)
+			for d in self.documents
+			if d.name in old_rows and old_rows[d.name].file and old_rows[d.name].file != d.file
+		]
+		if (
+			before.class_xii_final_marksheet
+			and before.class_xii_final_marksheet != self.class_xii_final_marksheet
+		):
+			changed.append(
+				(
+					frappe._dict(
+						document_type=XII_FINAL_LABEL,
+						file=before.class_xii_final_marksheet,
+						uploaded_on=None,
+						verification_status=before.class_xii_compliance,
+						remarks=None,
+					),
+					None,
+				)
+			)
+		now = now_datetime()
+		for old, _new in changed:
+			version = 1 + sum(1 for h in self.document_history if h.document_type == old.document_type)
+			self.append(
+				"document_history",
+				{
+					"document_type": old.document_type,
+					"version": version,
+					"file": old.file,
+					"uploaded_on": old.uploaded_on,
+					"replaced_on": now,
+					"verification_status": old.verification_status,
+					"remarks": old.remarks,
+				},
+			)
+		# rows are only ever added: an earlier upload cannot be edited or removed
+		kept = {h.name: h for h in before.get("document_history") or []}
+		current = {h.name for h in self.document_history}
+		lost = [h for name, h in kept.items() if name not in current]
+		for h in self.document_history:
+			if h.name in kept and h.file != kept[h.name].file:
+				h.file = kept[h.name].file
+		for h in lost:
+			self.append("document_history", h.as_dict(no_default_fields=True))
 
 	def sync_required_documents(self):
 		"""Keep the Documents table in line with the settings and the candidate's category/answers."""

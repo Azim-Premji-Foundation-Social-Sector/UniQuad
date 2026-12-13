@@ -195,12 +195,14 @@ def cleanup_test_data():
 	for table, field in (
 		("Email Queue", "reference_name"),
 		("Communication", "reference_name"),
-		("File", "attached_to_name"),
 	):
 		for n in frappe.get_all(table, {field: ["in", cands or [""]]}, pluck="name"):
 			frappe.delete_doc(table, n, force=1, ignore_permissions=True, delete_permanently=True)
+	# candidates before their files: document files are protected while the candidate exists
 	for n in cands:
 		frappe.delete_doc(CANDIDATE, n, force=1, ignore_permissions=True)
+	for n in frappe.get_all("File", {"attached_to_name": ["in", cands or [""]]}, pluck="name"):
+		frappe.delete_doc("File", n, force=1, ignore_permissions=True, delete_permanently=True)
 	for n in frappe.get_all("CLAT Admission Round", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("CLAT Admission Round", n, force=1, ignore_permissions=True)
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- test cleanup of rows another hook already committed
@@ -1214,6 +1216,69 @@ class TestCLATAdmission(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.assertTrue(frappe.db.get_value(CANDIDATE, cand.name, "corrections_received_mail_sent_on"))
 		self.assertTrue(frappe.db.exists("Email Queue Recipient", {"recipient": "clat-office@example.com"}))
+
+	def test_reupload_keeps_the_original_document(self):
+		"""Returned for Correction: the re-upload is stored next to the original, never over it."""
+		import io
+
+		from pypdf import PdfWriter
+
+		w = PdfWriter()
+		w.add_blank_page(width=300, height=420)  # other content than PDF: a really new file
+		buf = io.BytesIO()
+		w.write(buf)
+		corrected = "data:application/pdf;base64," + base64.b64encode(buf.getvalue()).decode()
+
+		cand = make_candidate(self.round.name, "900000097")
+		cand.send_form()
+		frappe.set_user("Guest")
+		fill_and_submit(frappe.get_doc(CANDIDATE, cand.name))
+		frappe.set_user("Administrator")
+		cand.reload()
+		photo = next(d for d in cand.documents if d.document_type.startswith("Passport-size"))
+		original = photo.file
+		photo.verification_status = "Returned for Correction"
+		photo.remarks = "Photo is blurred"
+		cand.save_as_system()
+		cand.request_documents()
+
+		frappe.set_user("Guest")
+		portal.upload_document(_tok(cand), photo.document_type, "photo.pdf", corrected)
+		frappe.set_user("Administrator")
+		cand.reload()
+		row = next(d for d in cand.documents if d.document_type == photo.document_type)
+		self.assertNotEqual(row.file, original)
+		self.assertIn("_v2.", row.file)
+		self.assertEqual(row.verification_status, "Pending")
+		self.assertEqual(len(cand.document_history), 1)
+		h = cand.document_history[0]
+		self.assertEqual(
+			(h.document_type, h.version, h.file, h.verification_status, h.remarks),
+			(photo.document_type, 1, original, "Returned for Correction", "Photo is blurred"),
+		)
+		# both files are still attached to the candidate
+		for url in (original, row.file):
+			self.assertTrue(
+				frappe.db.exists(
+					"File", {"file_url": url, "attached_to_doctype": CANDIDATE, "attached_to_name": cand.name}
+				)
+			)
+		# neither can be deleted while the candidate exists
+		for url in (original, row.file):
+			f = frappe.db.get_value(
+				"File", {"file_url": url, "attached_to_doctype": CANDIDATE, "attached_to_name": cand.name}
+			)
+			with self.assertRaises(frappe.ValidationError):
+				frappe.delete_doc("File", f)
+		# the history cannot be rewritten from the desk / API
+		cand.document_history[0].file = "/private/files/other.pdf"
+		cand.save()
+		cand.reload()
+		self.assertEqual(cand.document_history[0].file, original)
+		cand.set("document_history", [])
+		cand.save()
+		cand.reload()
+		self.assertEqual([h.file for h in cand.document_history], [original])
 
 	def test_form_received_mail_and_view_document(self):
 		cand = make_candidate(self.round.name, "900000036")

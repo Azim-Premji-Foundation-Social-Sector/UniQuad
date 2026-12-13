@@ -588,7 +588,9 @@ doc_events = {
         "before_save": "slcm.lms_automation.handle_payment_paid"
     },
     "File": {
-        "before_insert": "slcm.security.files.make_applicant_upload_private"
+        "before_insert": "slcm.security.files.make_applicant_upload_private",
+        # CLAT candidate documents are kept for the audit trail (never deleted while the candidate exists)
+        "on_trash": "slcm.admission.clat.documents.protect_candidate_files",
     },
     "Applicant": {
         "before_validate": "slcm.security.files.make_applicant_attachments_private",

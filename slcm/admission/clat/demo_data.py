@@ -345,12 +345,13 @@ def delete():
 	for sm in frappe.get_all("Student Master", {"application_number": ["in", names or [""]]}, pluck="name"):
 		frappe.delete_doc("Student Master", sm, force=1, ignore_permissions=True)
 	for name in names:
+		frappe.db.delete("ToDo", {"reference_type": CANDIDATE, "reference_name": name})
+		# candidate first: its document files are protected while it exists (clat/documents.py)
+		frappe.delete_doc(CANDIDATE, name, force=1, ignore_permissions=True)
 		for f in frappe.get_all(
 			"File", {"attached_to_doctype": CANDIDATE, "attached_to_name": name}, pluck="name"
 		):
 			frappe.delete_doc("File", f, force=1, ignore_permissions=True)
-		frappe.db.delete("ToDo", {"reference_type": CANDIDATE, "reference_name": name})
-		frappe.delete_doc(CANDIDATE, name, force=1, ignore_permissions=True)
 	rounds = frappe.get_all(ROUND, {"round_title": ["like", f"%{DEMO}"]}, pluck="name")
 	for r in rounds:
 		if not frappe.db.exists(CANDIDATE, {"admission_round": r}):
