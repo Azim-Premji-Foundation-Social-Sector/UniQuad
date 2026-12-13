@@ -1,0 +1,132 @@
+{% set logo = get_nls_logo() %}
+
+{% set sm = frappe.get_doc("Student Master", doc.student, ignore_permissions=True) if doc.student else None %}
+{% set student_full = ([sm.first_name, sm.middle_name, sm.last_name] | select | join(" ")) if sm else (doc.student or "—") %}
+{% set student_id   = (sm.registration_id if sm and sm.registration_id else doc.student) %}
+{% set student_email = (sm.official_email_id or sm.email) if sm else "—" %}
+
+{% set ep = frappe.get_doc("Exam Plan", doc.exam_plan, ignore_permissions=True) if doc.exam_plan else None %}
+{% set exam_label = (ep.exam_name or doc.exam_plan) if ep else (doc.exam_plan or "—") %}
+{% set term_label = ep.term if ep else "" %}
+
+{% set course_name = frappe.db.get_value("Course", doc.course, "course_name") or doc.course %}
+{% set fee = frappe.utils.flt(doc.improvement_fee or 0) %}
+
+{% set log = frappe.db.get_value(
+    "Improvement Exam Payment Log",
+    {"improvement_exam_registration": doc.name, "payment_status": ["in", ["Paid", "Captured"]]},
+    ["razorpay_payment_id", "payment_method", "transaction_id", "transaction_date", "account_number_or_upi_id"],
+    as_dict=True, order_by="creation desc"
+) or {} %}
+
+{% include "slcm/templates/print/nls_receipt_style.html" %}
+<style>
+  /* One A4 page in every renderer (PDF download and browser print): the shared style's 355mm minimum height is
+     taller than A4, so the box sizes to its content and is never split across pages. */
+  .print-format .nls-doc .nls-copy.is-page, .nls-copy.is-page { min-height: 0 !important; }
+  .nls-copy { page-break-inside: avoid; break-inside: avoid; }
+  @page { size: A4; margin: 10mm; }
+  /* tighter rows so a payment covering many dues still fits */
+  .print-format .nls-doc .nls-table th, .print-format .nls-doc .nls-table td { padding: 4px 10px !important; }
+  .print-format .nls-doc .nls-meta td { padding: 3px 6px !important; }
+</style>
+<div class="nls-doc">
+<div class="nls-copy is-page">
+
+  <div class="nls-head">
+    <img src="{{ logo }}" alt="NLS Logo">
+    <div class="nls-inst">National Law School of India University</div>
+  </div>
+
+  <div class="nls-title">Improvement Examination Fee Receipt</div>
+
+  <table class="nls-meta">
+    <tr>
+      <td class="lbl">Registration ID:</td>
+      <td class="val">{{ student_id or "—" }}</td>
+      <td class="lbl">Student Name:</td>
+      <td class="val">{{ student_full }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Receipt Number:</td>
+      <td class="val"><span class="nls-boxed">{{ doc.name }}</span></td>
+      <td class="lbl">Date:</td>
+      <td class="val">{{ frappe.utils.formatdate(log.transaction_date or frappe.utils.today(), "dd-MM-yyyy") }}</td>
+    </tr>
+  </table>
+
+  <hr class="nls-divider">
+
+  <table class="nls-meta">
+    <tr>
+      <td class="lbl">Examination:</td>
+      <td class="val">{{ exam_label }}{% if term_label %} – {{ term_label }}{% endif %}</td>
+      <td class="lbl">Course:</td>
+      <td class="val">{{ course_name or "—" }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Email:</td>
+      <td class="val">{{ student_email or "—" }}</td>
+      <td class="lbl">Status:</td>
+      <td class="val">{{ doc.payment_status or "—" }}</td>
+    </tr>
+  </table>
+
+  <table class="nls-table">
+    <thead>
+      <tr>
+        <th style="width:10%">Sl No.</th>
+        <th>Particulars</th>
+        <th style="width:26%">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>Improvement Examination Fee – {{ course_name }}</td>
+        <td>INR {{ "{:,.2f}".format(fee) }}</td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2">Total Paid</td>
+        <td>INR {{ "{:,.2f}".format(fee) }}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="nls-words">
+    {{ frappe.utils.money_in_words(fee, "INR") | replace("INR ", "Rupees ") }}
+  </div>
+
+  <hr class="nls-divider">
+
+  <table class="nls-meta">
+    <tr>
+      <td class="lbl">Payment Mode:</td>
+      <td class="val">{{ (log.payment_method or "—") | title }}</td>
+      <td class="lbl">Transaction Id:</td>
+      <td class="val">{{ log.razorpay_payment_id or log.transaction_id or doc.payment_reference or "N/A" }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Transaction Date:</td>
+      <td class="val">{{ frappe.utils.formatdate(log.transaction_date, "yyyy-MM-dd") if log.transaction_date else "—" }}</td>
+      <td class="lbl">Amount Paid:</td>
+      <td class="val">INR {{ "{:,.0f}".format(fee) }}</td>
+    </tr>
+    {% if log.account_number_or_upi_id %}
+    <tr>
+      <td class="lbl">Account / UPI:</td>
+      <td class="val">{{ log.account_number_or_upi_id }}</td>
+      <td class="lbl"></td>
+      <td class="val"></td>
+    </tr>
+    {% endif %}
+  </table>
+
+  <div class="nls-note">
+    This is a computer generated receipt, hence it does not require signature/seal.
+  </div>
+
+</div>
+</div>

@@ -1,0 +1,136 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "field:name1",
+ "creation": "2026-07-13 10:16:13.683391",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "name1",
+  "academic_year",
+  "entry_type",
+  "column_break_1",
+  "start_date",
+  "end_date",
+  "status",
+  "weekly_off_days",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "name1",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "reqd": 1
+  },
+  {
+   "fieldname": "entry_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Entry Type",
+   "options": "Holiday\nExam\nSemester Start\nSemester End\nEvent\nOrientation\nWeekly Off\nOther",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Start Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "End Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "\nActive\nInactive",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.entry_type=='Weekly Off'",
+   "description": "Days of the week that are always non-teaching (e.g. Sunday), for the duration of Start Date to End Date. Applies on top of any Holiday entries.",
+   "fieldname": "weekly_off_days",
+   "fieldtype": "Table MultiSelect",
+   "label": "Weekly Off Days",
+   "options": "Institutional Calendar Weekly Off Day"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-07-13 10:21:25.255130",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Institutional Calendar",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "slcm_Student"
+  },
+  {
+   "read": 1,
+   "role": "slcm_Faculty"
+  },
+  {
+   "read": 1,
+   "role": "slcm_Programme Chair"
+  },
+  {
+   "read": 1,
+   "role": "slcm_Registrar"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "search_fields": "academic_year,entry_type",
+ "show_title_field_in_link": 1,
+ "sort_field": "start_date",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "name1"
+}

@@ -1,0 +1,245 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-02-18 13:52:52.093682",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "admission_cycle",
+  "campus",
+  "program_level",
+  "program",
+  "merit_list",
+  "status",
+  "column_break_tgne",
+  "total_selected",
+  "total_waitlisted",
+  "total_rejected",
+  "published_on",
+  "published_by",
+  "section_break_ganj",
+  "selection_applicant",
+  "tab_summary",
+  "summary_section_break",
+  "summary_total_selected",
+  "column_break_sum1",
+  "summary_total_waitlisted",
+  "column_break_sum2",
+  "summary_total_rejected",
+  "category_summary_section",
+  "category_summary"
+ ],
+ "fields": [
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Admission cycle",
+   "options": "Admission Cycle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fieldname": "program_level",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme level",
+   "options": "Undergraduate\nPostgraduate\nResearch Course"
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme"
+  },
+  {
+   "fieldname": "merit_list",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Merit list",
+   "options": "Merit List",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nAllocated\nIn Progress\nPublishing\nPublished\nSuperseded"
+  },
+  {
+   "fieldname": "column_break_tgne",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_selected",
+   "fieldtype": "Int",
+   "label": "Total selected"
+  },
+  {
+   "fieldname": "total_waitlisted",
+   "fieldtype": "Int",
+   "label": "Total waitlisted"
+  },
+  {
+   "fieldname": "total_rejected",
+   "fieldtype": "Int",
+   "label": "Total rejected"
+  },
+  {
+   "fieldname": "published_on",
+   "fieldtype": "Datetime",
+   "label": "Published On"
+  },
+  {
+   "fieldname": "published_by",
+   "fieldtype": "Link",
+   "label": "Published by",
+   "options": "User"
+  },
+  {
+   "fieldname": "section_break_ganj",
+   "fieldtype": "Section Break",
+   "label": "Selection Applicants"
+  },
+  {
+   "fieldname": "selection_applicant",
+   "fieldtype": "Table",
+   "label": "Selection applicant",
+   "options": "Seat Selection Applicant"
+  },
+  {
+   "fieldname": "tab_summary",
+   "fieldtype": "Tab Break",
+   "label": "Allocation Summary"
+  },
+  {
+   "fieldname": "summary_section_break",
+   "fieldtype": "Section Break",
+   "label": "Summary Totals"
+  },
+  {
+   "fieldname": "summary_total_selected",
+   "fieldtype": "Int",
+   "label": "Total Selected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_sum1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "summary_total_waitlisted",
+   "fieldtype": "Int",
+   "label": "Total Waitlisted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_sum2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "summary_total_rejected",
+   "fieldtype": "Int",
+   "label": "Total Rejected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "category_summary_section",
+   "fieldtype": "Section Break",
+   "label": "Category-wise Summary"
+  },
+  {
+   "fieldname": "category_summary",
+   "fieldtype": "Table",
+   "label": "Category Summary",
+   "options": "Seat Allocation Category Summary"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-02 18:01:34.074464",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Seat Allocation",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Merit Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Offer Letter Admin",
+   "share": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,542 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:VB-{YY}-{###}",
+ "creation": "2026-02-12 18:30:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "event_name",
+  "venue_type",
+  "venue",
+  "capacity",
+  "building",
+  "floor",
+  "column_break_1",
+  "start_datetime",
+  "end_datetime",
+  "status",
+  "book_by_occupancy",
+  "section_break_recurring",
+  "is_recurring",
+  "recurrence_frequency",
+  "column_break_recurrence",
+  "recurrence_end_date",
+  "section_break_weekdays",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+  "parent_booking",
+  "section_break_requester",
+  "requester_type",
+  "requester_name",
+  "student",
+  "programme",
+  "academic_year",
+  "column_break_student",
+  "batch",
+  "level_of_study",
+  "expected_attendees",
+  "section_break_1",
+  "reason",
+  "attachment",
+  "admin_remarks",
+  "section_break_audit",
+  "created_by",
+  "created_on",
+  "column_break_audit",
+  "replied_by",
+  "replied_on",
+  "section_break_swap",
+  "swap_requested",
+  "swap_requested_venue",
+  "swap_request_reason",
+  "column_break_swap",
+  "swap_status",
+  "swap_admin_remarks",
+  "section_break_swap_log",
+  "swap_log"
+ ],
+ "fields": [
+  {
+   "fieldname": "event_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Event / Purpose",
+   "reqd": 1
+  },
+  {
+   "fieldname": "venue_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Venue Type",
+   "options": "Venue Type",
+   "reqd": 1
+  },
+  {
+   "fieldname": "expected_attendees",
+   "fieldtype": "Int",
+   "label": "Expected Attendees"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "venue",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Venue",
+   "options": "Venue Master",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "venue.capacity",
+   "fieldname": "capacity",
+   "fieldtype": "Int",
+   "label": "Capacity",
+   "read_only": 1
+  },
+  {
+   "fieldname": "start_datetime",
+   "fieldtype": "Datetime",
+   "label": "Start Date & Time",
+   "reqd": 1
+  },
+  {
+   "fieldname": "end_datetime",
+   "fieldtype": "Datetime",
+   "label": "End Date & Time",
+   "reqd": 1
+  },
+  {
+   "default": "Pending Allotment",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Pending Allotment\nAllotted\nRejected\nCancelled",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "book_by_occupancy",
+   "fieldtype": "Check",
+   "label": "Filter By Expected Occupancy"
+  },
+  {
+   "fieldname": "section_break_recurring",
+   "fieldtype": "Section Break",
+   "label": "Recurring Booking"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_recurring",
+   "fieldtype": "Check",
+   "label": "Make this a Recurring Booking"
+  },
+  {
+   "depends_on": "eval:doc.is_recurring",
+   "fieldname": "recurrence_frequency",
+   "fieldtype": "Select",
+   "label": "Repeat Frequency",
+   "mandatory_depends_on": "eval:doc.is_recurring",
+   "options": "Daily\nWeekly\nMonthly"
+  },
+  {
+   "depends_on": "eval:doc.is_recurring",
+   "fieldname": "column_break_recurrence",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.is_recurring",
+   "fieldname": "recurrence_end_date",
+   "fieldtype": "Date",
+   "label": "Repeat Until",
+   "mandatory_depends_on": "eval:doc.is_recurring"
+  },
+  {
+   "depends_on": "eval:doc.is_recurring && doc.recurrence_frequency=='Weekly'",
+   "fieldname": "section_break_weekdays",
+   "fieldtype": "Section Break",
+   "label": "Repeat On"
+  },
+  {
+   "default": "0",
+   "fieldname": "monday",
+   "fieldtype": "Check",
+   "label": "Monday"
+  },
+  {
+   "default": "0",
+   "fieldname": "tuesday",
+   "fieldtype": "Check",
+   "label": "Tuesday"
+  },
+  {
+   "default": "0",
+   "fieldname": "wednesday",
+   "fieldtype": "Check",
+   "label": "Wednesday"
+  },
+  {
+   "default": "0",
+   "fieldname": "thursday",
+   "fieldtype": "Check",
+   "label": "Thursday"
+  },
+  {
+   "default": "0",
+   "fieldname": "friday",
+   "fieldtype": "Check",
+   "label": "Friday"
+  },
+  {
+   "default": "0",
+   "fieldname": "saturday",
+   "fieldtype": "Check",
+   "label": "Saturday"
+  },
+  {
+   "default": "0",
+   "fieldname": "sunday",
+   "fieldtype": "Check",
+   "label": "Sunday"
+  },
+  {
+   "fieldname": "parent_booking",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Parent Booking (Series)",
+   "no_copy": 1,
+   "options": "Venue Booking",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_requester",
+   "fieldtype": "Section Break",
+   "label": "Requester Details"
+  },
+  {
+   "fieldname": "requester_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Requester Type",
+   "options": "Student\nFaculty\nStaff\nOther",
+   "reqd": 1
+  },
+  {
+   "fieldname": "requester_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Requester Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "label": "Student",
+   "options": "Student Master",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.student",
+   "fetch_from": "student.batch",
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "label": "Batch",
+   "options": "SLCM Batch",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.student",
+   "fetch_from": "student.academic_year",
+   "fieldname": "academic_year",
+   "fieldtype": "Data",
+   "label": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.student",
+   "fieldname": "column_break_student",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.student",
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.student",
+   "fetch_from": "student.level_of_study",
+   "fieldname": "level_of_study",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Level Of Study",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break",
+   "label": "Additional Information"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Description / Remarks"
+  },
+  {
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "label": "Supporting Document"
+  },
+  {
+   "fieldname": "admin_remarks",
+   "fieldtype": "Small Text",
+   "label": "Admin Remarks",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_break_audit",
+   "fieldtype": "Section Break",
+   "label": "Audit Trail"
+  },
+  {
+   "fieldname": "created_by",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Created By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "created_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Created On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_audit",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "replied_by",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Replied By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "replied_on",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Replied On",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_break_swap",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Swap Request"
+  },
+  {
+   "default": "0",
+   "fieldname": "swap_requested",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Swap Requested",
+   "read_only": 1
+  },
+  {
+   "fieldname": "swap_requested_venue",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Requested Venue",
+   "options": "Venue Master",
+   "read_only": 1
+  },
+  {
+   "fieldname": "swap_request_reason",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Swap Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_swap",
+   "fieldtype": "Column Break",
+   "hidden": 1
+  },
+  {
+   "fieldname": "swap_status",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Swap Status",
+   "options": "\nPending\nApproved\nRejected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "swap_admin_remarks",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Swap Admin Remarks",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_break_swap_log",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Swap Request History"
+  },
+  {
+   "fieldname": "swap_log",
+   "fieldtype": "Table",
+   "hidden": 1,
+   "label": "Swap Request Log",
+   "options": "Venue Swap Log",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "venue.building",
+   "fieldname": "building",
+   "fieldtype": "Data",
+   "label": "Building",
+   "options": "Building",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "venue.floor",
+   "fieldname": "floor",
+   "fieldtype": "Data",
+   "label": "Floor",
+   "options": "Floor",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_override",
+   "fieldtype": "Section Break",
+   "label": "Override Information"
+  },
+  {
+   "fieldname": "overridden_by",
+   "fieldtype": "Link",
+   "label": "Overridden By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "override_reason",
+   "fieldtype": "Small Text",
+   "label": "Override Reason"
+  },
+  {
+   "fieldname": "column_break_override",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "override_notice_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Override Notice Sent On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "overridden_booking",
+   "fieldtype": "Link",
+   "label": "Overridden Booking",
+   "options": "Venue Booking",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-02 14:26:53.094048",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Venue Booking",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "slcm_Student",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Faculty",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "slcm_Registrar",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -1,0 +1,142 @@
+{
+ "actions": [],
+ "autoname": "PLIT-.###",
+ "creation": "2026-04-30 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_filters",
+  "academic_year",
+  "programme",
+  "col_break_filters",
+  "batch",
+  "student_status",
+  "selected_students",
+  "resend_unactivated",
+  "section_overview",
+  "summary_html",
+  "section_students",
+  "student_list"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_filters",
+   "fieldtype": "Section Break",
+   "label": "1. Choose Students"
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "description": "Student's admission academic year."
+  },
+  {
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme"
+  },
+  {
+   "fieldname": "col_break_filters",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Batch",
+   "options": "SLCM Batch",
+   "description": "Filtered by the selected Academic Year."
+  },
+  {
+   "fieldname": "student_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Student Status",
+   "options": "\nActive\nInactive\nGraduated\nDropped\nAlumni\nDormant\nWithdrawn\nDeferral",
+   "default": "Active",
+   "description": "Leave blank to include every status."
+  },
+  {
+   "fieldname": "selected_students",
+   "fieldtype": "Small Text",
+   "label": "Selected Students",
+   "read_only": 1,
+   "depends_on": "eval:doc.selected_students",
+   "description": "Picked from the Student Master list. Only these students are fetched (combined with any filters above)."
+  },
+  {
+   "fieldname": "resend_unactivated",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Resend to parents who haven't logged in yet",
+   "description": "Parent-portal accounts that exist but have never been used are marked Pending again so they get a fresh link."
+  },
+  {
+   "fieldname": "section_overview",
+   "fieldtype": "Section Break",
+   "label": "2. Review"
+  },
+  {
+   "fieldname": "summary_html",
+   "fieldtype": "HTML",
+   "label": "Summary"
+  },
+  {
+   "fieldname": "section_students",
+   "fieldtype": "Section Break",
+   "label": "Students & Parents"
+  },
+  {
+   "fieldname": "student_list",
+   "fieldtype": "Table",
+   "label": "Students & Parents",
+   "options": "Parent Invite Student Item",
+   "cannot_add_rows": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-11 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Parent Login Invite Tool",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_IT Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,48 @@
+{
+ "app": "slcm",
+ "bg_color": "blue",
+ "creation": "2026-05-05 21:40:40.534397",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon": "file-text",
+ "icon_type": "Link",
+ "idx": 0,
+ "label": "Transcript Management",
+ "link_to": "Transcript Management",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-11-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "name": "Transcript Management",
+ "owner": "Administrator",
+ "parent_icon": "Examination Management",
+ "restrict_removal": 0,
+ "roles": [
+  {
+   "role": "slcm_Registrar"
+  },
+  {
+   "role": "slcm_Registration Officer"
+  },
+  {
+   "role": "slcm_Documentation Officer"
+  },
+  {
+   "role": "Campus Admin"
+  },
+  {
+   "role": "Admission Admin"
+  },
+  {
+   "role": "slcm_Faculty"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "AAD"
+  }
+ ],
+ "sidebar": "Transcript Management",
+ "standard": 1
+}

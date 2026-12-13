@@ -1,0 +1,259 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-02-17 11:10:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "admission_cycle",
+  "campus",
+  "program_level",
+  "program",
+  "column_break_owgn",
+  "status",
+  "generated_on",
+  "published_on",
+  "total_applicants",
+  "total_selected",
+  "total_rejected",
+  "section_break_rbff",
+  "merit_applicants",
+  "tab_general_list",
+  "general_list",
+  "tab_vertical_categories",
+  "sc_list",
+  "st_list",
+  "obc_list",
+  "ews_list",
+  "tab_horizontal_categories",
+  "women_list",
+  "pwd_list",
+  "merit_processing_stage",
+  "horizontal_compartmentalized_tab",
+  "karnataka_list"
+ ],
+ "fields": [
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Admission cycle",
+   "options": "Admission Cycle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fieldname": "program_level",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme level",
+   "options": "Undergraduate\nPostgraduate\nResearch Course"
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme"
+  },
+  {
+   "fieldname": "generated_on",
+   "fieldtype": "Datetime",
+   "label": "Generated On",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nGenerated\nIn Progress\nPublishing\nPublished\nSuperseded",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "total_applicants",
+   "fieldtype": "Int",
+   "label": "Total Applicants",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_selected",
+   "fieldtype": "Int",
+   "label": "Total Selected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_rejected",
+   "fieldtype": "Int",
+   "label": "Total Rejected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "merit_applicants",
+   "fieldtype": "Table",
+   "label": "Applicants",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "merit_processing_stage",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Merit Processing Stage",
+   "options": "Part A Ranking\nFinal Allotment Ranking"
+  },
+  {
+   "fieldname": "column_break_owgn",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_rbff",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "tab_general_list",
+   "fieldtype": "Tab Break",
+   "label": "General List"
+  },
+  {
+   "fieldname": "general_list",
+   "fieldtype": "Table",
+   "label": "General List",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "tab_vertical_categories",
+   "fieldtype": "Tab Break",
+   "label": "Vertical Categories"
+  },
+  {
+   "fieldname": "sc_list",
+   "fieldtype": "Table",
+   "label": "SC List",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "st_list",
+   "fieldtype": "Table",
+   "label": "ST List",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "obc_list",
+   "fieldtype": "Table",
+   "label": "OBC List",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "ews_list",
+   "fieldtype": "Table",
+   "label": "EWS List",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "horizontal_compartmentalized_tab",
+   "fieldtype": "Tab Break",
+   "label": "Horizontal Compartmentalized"
+  },
+  {
+   "fieldname": "karnataka_list",
+   "fieldtype": "Table",
+   "label": "Karnataka Students",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "tab_horizontal_categories",
+   "fieldtype": "Tab Break",
+   "label": "Horizontal Categories"
+  },
+  {
+   "fieldname": "women_list",
+   "fieldtype": "Table",
+   "label": "Women Merit List",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "pwd_list",
+   "fieldtype": "Table",
+   "label": "PWD Merit List",
+   "options": "Merit List Applicant"
+  },
+  {
+   "fieldname": "published_on",
+   "fieldtype": "Datetime",
+   "label": "Published On",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-07-14 10:06:47.433648",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Merit List",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Merit Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

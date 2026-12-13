@@ -1,0 +1,170 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "creation": "2026-07-13 16:00:23.291029",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "level_one_aad_authority_section",
+  "l1_assignment_email_template",
+  "l1_approval_email_template",
+  "l1_due_days",
+  "column_break_dgug",
+  "l1_rejected_email_template",
+  "l1_last_assigned_index",
+  "section_break_cjqz",
+  "level_one_authority",
+  "level_two_authority_section",
+  "l2_assignment_email_template",
+  "l2_approval_email_template",
+  "l2_due_days",
+  "column_break_ugle",
+  "l2_rejected_email_template",
+  "l2_last_assigned_index",
+  "section_break_hmrm",
+  "level_two_authority"
+ ],
+ "fields": [
+  {
+   "fieldname": "level_one_aad_authority_section",
+   "fieldtype": "Section Break",
+   "label": "Level One AAD Authority"
+  },
+  {
+   "description": "Email sent to AAD upon new assignment",
+   "fieldname": "l1_assignment_email_template",
+   "fieldtype": "Link",
+   "label": "Assignment Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "l1_approval_email_template",
+   "fieldtype": "Link",
+   "label": "Approval Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "column_break_dgug",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "l1_rejected_email_template",
+   "fieldtype": "Link",
+   "label": "Rejected Email Template",
+   "options": "Email Template"
+  },
+  {
+   "default": "0",
+   "fieldname": "l1_last_assigned_index",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Last Assigned Index"
+  },
+  {
+   "fieldname": "section_break_cjqz",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "level_one_authority",
+   "fieldtype": "Table",
+   "label": "Level One Authority",
+   "options": "Attendance Condonation Table"
+  },
+  {
+   "fieldname": "level_two_authority_section",
+   "fieldtype": "Section Break",
+   "label": "Level Two Authority"
+  },
+  {
+   "description": "Email sent to Programme Chair upon new assignment",
+   "fieldname": "l2_assignment_email_template",
+   "fieldtype": "Link",
+   "label": "Assignment Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "l2_approval_email_template",
+   "fieldtype": "Link",
+   "label": "Approval Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "column_break_ugle",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "l2_rejected_email_template",
+   "fieldtype": "Link",
+   "label": "Rejected Email Template",
+   "options": "Email Template"
+  },
+  {
+   "default": "0",
+   "fieldname": "l2_last_assigned_index",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Last Assigned Index"
+  },
+  {
+   "fieldname": "section_break_hmrm",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "level_two_authority",
+   "fieldtype": "Table",
+   "label": "Level Two Authority",
+   "options": "Attendance Condonation Table"
+  },
+  {
+   "default": "3",
+   "fieldname": "l1_due_days",
+   "fieldtype": "Int",
+   "label": "Due Days",
+   "length": 1,
+   "non_negative": 1
+  },
+  {
+   "default": "3",
+   "fieldname": "l2_due_days",
+   "fieldtype": "Int",
+   "label": "Due Days",
+   "length": 1,
+   "non_negative": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-07-14 11:35:00.594319",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Attendance Condonation Configuration",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "AAD"
+  },
+  {
+   "read": 1,
+   "role": "Programme Chair"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

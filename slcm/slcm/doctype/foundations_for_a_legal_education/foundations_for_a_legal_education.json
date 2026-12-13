@@ -1,0 +1,427 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:FLE-{YYYY}-{####}",
+ "creation": "2026-02-10 17:28:11.898533",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_break_candidate",
+  "timestamp",
+  "email_address",
+  "candidate_name",
+  "candidate_email_id",
+  "candidate_current_occupation",
+  "if_other4",
+  "candidate_gender",
+  "candidate_dob",
+  "candidate_nationality",
+  "country_of_residence",
+  "candidates_state",
+  "if_other3",
+  "candidate_address",
+  "candidate_contact_number",
+  "where_did_you_hear",
+  "if_others_mention_here",
+  "address_line_1",
+  "pincode",
+  "city",
+  "section_break_education",
+  "last_examination_attended",
+  "last_institution_attended",
+  "last_class_attended",
+  "if_others1",
+  "latest_board_attended",
+  "if_others2",
+  "year_of_passing",
+  "please_specify_the_year_of_passing",
+  "section_break_parent",
+  "relationship_with_candidate",
+  "parent_name",
+  "parent_contact_number",
+  "parent_email_address",
+  "parent_occupation",
+  "section_break_payment",
+  "payment_instructions",
+  "section_break_documents",
+  "id_card_scan",
+  "signature_scan",
+  "candidate_photo",
+  "section_break_declaration",
+  "declaration_text",
+  "declaration_consent",
+  "section_break_status",
+  "enrollment_status",
+  "payment_status",
+  "column_break_fdnb",
+  "lms_account_created",
+  "generated_password_temp",
+  "paid_amount",
+  "payment_id",
+  "know_more_about_the_fle_programme_at_section",
+  "footer_link"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_break_candidate",
+   "fieldtype": "Section Break",
+   "label": "Candidate Details"
+  },
+  {
+   "default": "Now",
+   "fieldname": "timestamp",
+   "fieldtype": "Datetime",
+   "label": "Timestamp",
+   "read_only": 1
+  },
+  {
+   "fieldname": "email_address",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Email Address",
+   "options": "Email",
+   "reqd": 1
+  },
+  {
+   "fieldname": "candidate_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Name as it should appear on the Certificate",
+   "reqd": 1
+  },
+  {
+   "fieldname": "relationship_with_candidate",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Relationship with the candidate",
+   "options": "\nSelf\nParent\nGuardian"
+  },
+  {
+   "fieldname": "candidate_email_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Candidate's email ID",
+   "options": "Email"
+  },
+  {
+   "fieldname": "candidate_current_occupation",
+   "fieldtype": "Select",
+   "label": "What are you doing currently",
+   "options": "\nStudying\nWorking\nOther"
+  },
+  {
+   "fieldname": "candidate_gender",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Candidate's Gender",
+   "options": "\nMale\nFemale\nOther"
+  },
+  {
+   "fieldname": "candidate_dob",
+   "fieldtype": "Date",
+   "label": "Candidate's Date of Birth",
+   "reqd": 1
+  },
+  {
+   "default": "Indian",
+   "fieldname": "candidate_nationality",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Candidate's Nationality",
+   "options": "\nIndian\nForeign National"
+  },
+  {
+   "fieldname": "candidate_address",
+   "fieldtype": "Small Text",
+   "label": "Candidate's Current Correspondence/ Residential Address (with pin code & state)"
+  },
+  {
+   "default": "+91 ",
+   "description": "10 digits only for domestic applicants. In case of international applicant, please add the ISD code/ dialling code",
+   "fieldname": "candidate_contact_number",
+   "fieldtype": "Phone",
+   "label": "Contact Number"
+  },
+  {
+   "fieldname": "section_break_education",
+   "fieldtype": "Section Break",
+   "label": "Educational Background"
+  },
+  {
+   "fieldname": "last_examination_attended",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Last examination attended along with the year of passing"
+  },
+  {
+   "fieldname": "last_institution_attended",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Last institution attended"
+  },
+  {
+   "fieldname": "section_break_parent",
+   "fieldtype": "Section Break",
+   "label": "Parent/Guardian Details"
+  },
+  {
+   "fieldname": "parent_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Parent's Name (Mother/Father/Guardian)"
+  },
+  {
+   "fieldname": "parent_contact_number",
+   "fieldtype": "Phone",
+   "label": "Parent's contact number"
+  },
+  {
+   "fieldname": "parent_email_address",
+   "fieldtype": "Data",
+   "label": "Parent's Email Address",
+   "options": "Email"
+  },
+  {
+   "fieldname": "parent_occupation",
+   "fieldtype": "Data",
+   "label": "Parent's Occupation"
+  },
+  {
+   "fieldname": "section_break_payment",
+   "fieldtype": "Section Break",
+   "label": "Payment Details"
+  },
+  {
+   "fieldname": "payment_instructions",
+   "fieldtype": "HTML",
+   "label": "Payment Instructions",
+   "options": "Click this link to pay the admission fees amounting to Rs. 12,500/- along with any applicable payment gateway charges. After payment, proceed to upload the screenshot of the payment receipt. Please be advised that the fees are deemed non-refundable under all circumstances."
+  },
+  {
+   "fieldname": "section_break_documents",
+   "fieldtype": "Section Break",
+   "label": "Documents"
+  },
+  {
+   "description": "Upload the scanned copy of any government approved ID card of the Candidate (JPEG/ PDF less than 1 MB) example - AADHAR card, PAN Card, Passport, etc.",
+   "fieldname": "id_card_scan",
+   "fieldtype": "Attach Image",
+   "label": "Upload Government Approved ID Card"
+  },
+  {
+   "description": "Upload a scanned copy of Candidate's signature in blue/ black ink (JPEG/PDF less than 1 MB)",
+   "fieldname": "signature_scan",
+   "fieldtype": "Attach Image",
+   "label": "Upload Candidate's Signature"
+  },
+  {
+   "description": "Upload a passport size colour photo of the Candidate (JPEG/PDF format less than 1 MB). Please refrain from posting AI generated images/ selfie photos",
+   "fieldname": "candidate_photo",
+   "fieldtype": "Attach Image",
+   "label": "Upload Candidate's Photo"
+  },
+  {
+   "fieldname": "section_break_declaration",
+   "fieldtype": "Section Break",
+   "label": "Declaration"
+  },
+  {
+   "fieldname": "declaration_text",
+   "fieldtype": "HTML",
+   "label": "Declaration Text",
+   "options": "This declaration is only for the students below 18 years of age.<br><br>I, as the parent/guardian, hereby declare and pledge to enroll my child in your summer school programme, as detailed on the PACE website of the National Law School of India University. I acknowledge that the programme will be conducted online, and I commit to ensuring my child's participation throughout the programme duration.<br><br>By affixing my signature to this declaration, I certify that I possess the legal authorization to register my child for the Foundations of Legal Education (FLE) course and that all information provided is truthful and comprehensive to the best of my understanding."
+  },
+  {
+   "default": "0",
+   "fieldname": "declaration_consent",
+   "fieldtype": "Check",
+   "label": "I hereby consent to this declaration."
+  },
+  {
+   "fieldname": "section_break_status",
+   "fieldtype": "Section Break",
+   "label": "Account Status"
+  },
+  {
+   "fieldname": "enrollment_status",
+   "fieldtype": "Select",
+   "label": "Enrollment Status",
+   "options": "\nSave\nEnrolled\nIn Progress\nCompleted\nFailed\nDropped\nCertificate Issued"
+  },
+  {
+   "fieldname": "payment_status",
+   "fieldtype": "Select",
+   "label": "Payment Status",
+   "options": "\nUnpaid\nPayment Initiated\nAuthorized\nCaptured\nFailed\nRefunded\nPending\nCancelled"
+  },
+  {
+   "depends_on": "eval: doc.where_did_you_hear==\"Other\"",
+   "fieldname": "if_others_mention_here",
+   "fieldtype": "Data",
+   "label": "If Others, Mention here"
+  },
+  {
+   "default": "0",
+   "fieldname": "lms_account_created",
+   "fieldtype": "Check",
+   "label": "LMS Account Created"
+  },
+  {
+   "fieldname": "generated_password_temp",
+   "fieldtype": "Data",
+   "label": "Generated Password Temp",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_fdnb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "label": "Paid Amount"
+  },
+  {
+   "fieldname": "payment_id",
+   "fieldtype": "Data",
+   "label": "Payment Id"
+  },
+  {
+   "fieldname": "candidates_state",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Candidate's State",
+   "options": "Andhra Pradesh\nArunachal Pradesh\nAssam\nBihar\nChhattisgarh\nGoa\nGujarat\nHaryana\nHimachal Pradesh\nJharkhand\nKarnataka\nKerala\nMadhya Pradesh\nMaharashtra\nManipur\nMeghalaya\nMizoram\nNagaland\nNew Delhi\nOdisha\nPunjab\nRajasthan\nSikkim\nTamilnadu\nTelangana\nTripura\nUttar Pradesh\nUttarakhand\nWest Bengal\nAndaman and Nicobar Islands\nChandigarh\nDadra and Nagar Haveli and Daman and Diu\nDelhi (NCT)\nJammu & Kashmir\nLadakh\nLakshadweep\nPuducherry\nOther"
+  },
+  {
+   "fieldname": "where_did_you_hear",
+   "fieldtype": "Select",
+   "label": "Where did you hear about the FLE Programme?",
+   "options": "\nSocial media\nNLSIU website\nFrom my school\nWhatsapp\nWord of mouth\nOther",
+   "reqd": 1
+  },
+  {
+   "fieldname": "know_more_about_the_fle_programme_at_section",
+   "fieldtype": "Section Break",
+   "label": "Know more about the FLE programme at"
+  },
+  {
+   "fieldname": "footer_link",
+   "fieldtype": "HTML",
+   "label": "Footer Link",
+   "options": "<a href=\"https://pace.nls.ac.in/programmes/foundations-for-a-legal-education\"\ntarget=\"_blank\"\nrel=\"noopener noreferrer\"\nstyle=\"color:#007bff; font-weight:600; text-decoration:none;\">\n\ud83d\udd17 Visit Here\n</a>"
+  },
+  {
+   "fieldname": "latest_board_attended",
+   "fieldtype": "Select",
+   "label": "Latest Board attended",
+   "options": "\nCBSE\nICSE\nState Board\nCAIE\nIB\nNIOS(Open Schooling)\nCISCE\nOther",
+   "reqd": 1
+  },
+  {
+   "fieldname": "year_of_passing",
+   "fieldtype": "Select",
+   "label": "Year of passing",
+   "options": "\n2016\n2017\n2018\n2019\n2020\n2021\n2022\n2023\n2024\n2025\n2026\nPrior to 2016",
+   "reqd": 1
+  },
+  {
+   "fieldname": "last_class_attended",
+   "fieldtype": "Select",
+   "label": "Last examination attended",
+   "options": "\n10th\n12th\nUG\nPG\nOther",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval: doc.last_class_attended==\"Other\"",
+   "fieldname": "if_others1",
+   "fieldtype": "Data",
+   "label": "If Others, Mention here"
+  },
+  {
+   "depends_on": "eval: doc.latest_board_attended==\"Other\"",
+   "fieldname": "if_others2",
+   "fieldtype": "Data",
+   "label": "If Others, Mention here"
+  },
+  {
+   "depends_on": "eval: doc.candidates_state==\"Other\"",
+   "fieldname": "if_other3",
+   "fieldtype": "Data",
+   "label": "If Others, Mention here"
+  },
+  {
+   "fieldname": "address_line_1",
+   "fieldtype": "Data",
+   "label": "Address"
+  },
+  {
+   "fieldname": "pincode",
+   "fieldtype": "Int",
+   "label": "Pincode"
+  },
+  {
+   "default": "India",
+   "fieldname": "country_of_residence",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Country of Residence",
+   "options": "\nAfghanistan\n\u00c5land Islands\nAlbania\nAlgeria\nAmerican Samoa\nAndorra\nAngola\nAnguilla\nAntarctica\nAntigua and Barbuda\nArgentina\nArmenia\nAruba\nAustralia\nAustria\nAzerbaijan\nBahamas\nBahrain\nBangladesh\nBarbados\nBelarus\nBelgium\nBelize\nBenin\nBermuda\nBhutan\nBolivia, Plurinational State of\nBonaire, Sint Eustatius and Saba\nBosnia and Herzegovina\nBotswana\nBouvet Island\nBrazil\nBritish Indian Ocean Territory\nBrunei Darussalam\nBulgaria\nBurkina Faso\nBurundi\nCambodia\nCameroon\nCanada\nCape Verde\nCayman Islands\nCentral African Republic\nChad\nChile\nChina\nChristmas Island\nCocos (Keeling) Islands\nColombia\nComoros\nCongo\nCongo, The Democratic Republic of the\nCook Islands\nCosta Rica\nCroatia\nCuba\nCura\u00e7ao\nCyprus\nCzech Republic\nDenmark\nDjibouti\nDominica\nDominican Republic\nEcuador\nEgypt\nEl Salvador\nEquatorial Guinea\nEritrea\nEstonia\nEthiopia\nFalkland Islands (Malvinas)\nFaroe Islands\nFiji\nFinland\nFrance\nFrench Guiana\nFrench Polynesia\nFrench Southern Territories\nGabon\nGambia\nGeorgia\nGermany\nGhana\nGibraltar\nGreece\nGreenland\nGrenada\nGuadeloupe\nGuam\nGuatemala\nGuernsey\nGuinea\nGuinea-Bissau\nGuyana\nHaiti\nHeard Island and McDonald Islands\nHoly See (Vatican City State)\nHonduras\nHong Kong\nHungary\nIceland\nIndia\nIndonesia\nIran\nIraq\nIreland\nIsle of Man\nIsrael\nItaly\nIvory Coast\nJamaica\nJapan\nJersey\nJordan\nKazakhstan\nKenya\nKiribati\nKorea, Democratic Peoples Republic of\nKorea, Republic of\nKosovo\nKuwait\nKyrgyzstan\nLao Peoples Democratic Republic\nLatvia\nLebanon\nLesotho\nLiberia\nLibya\nLiechtenstein\nLithuania\nLuxembourg\nMacao\nMacedonia\nMadagascar\nMalawi\nMalaysia\nMaldives\nMali\nMalta\nMarshall Islands\nMartinique\nMauritania\nMauritius\nMayotte\nMexico\nMicronesia, Federated States of\nMoldova, Republic of\nMonaco\nMongolia\nMontenegro\nMontserrat\nMorocco\nMozambique\nMyanmar\nNamibia\nNauru\nNepal\nNetherlands\nNew Caledonia\nNew Zealand\nNicaragua\nNiger\nNigeria\nNiue\nNorfolk Island\nNorthern Mariana Islands\nNorway\nOman\nPakistan\nPalau\nPalestinian Territory, Occupied\nPanama\nPapua New Guinea\nParaguay\nPeru\nPhilippines\nPitcairn\nPoland\nPortugal\nPuerto Rico\nQatar\nR\u00e9union\nRomania\nRussian Federation\nRwanda\nSaint Barth\u00e9lemy\nSaint Helena, Ascension and Tristan da Cunha\nSaint Kitts and Nevis\nSaint Lucia\nSaint Martin (French part)\nSaint Pierre and Miquelon\nSaint Vincent and the Grenadines\nSamoa\nSan Marino\nSao Tome and Principe\nSaudi Arabia\nSenegal\nSerbia\nSeychelles\nSierra Leone\nSingapore\nSint Maarten (Dutch part)\nSlovakia\nSlovenia\nSolomon Islands\nSomalia\nSouth Africa\nSouth Georgia and the South Sandwich Islands\nSouth Sudan\nSpain\nSri Lanka\nSudan\nSuriname\nSvalbard and Jan Mayen\nSwaziland\nSweden\nSwitzerland\nSyria\nTaiwan\nTajikistan\nTanzania\nThailand\nTimor-Leste\nTogo\nTokelau\nTonga\nTrinidad and Tobago\nTunisia\nT\u00fcrkiye\nTurkmenistan\nTurks and Caicos Islands\nTuvalu\nUganda\nUkraine\nUnited Arab Emirates\nUnited Kingdom\nUnited States\nUnited States Minor Outlying Islands\nUruguay\nUzbekistan\nVanuatu\nVenezuela, Bolivarian Republic of\nVietnam\nVirgin Islands, British\nVirgin Islands, U.S.\nWallis and Futuna\nWestern Sahara\nYemen\nZambia\nZimbabwe",
+   "reqd": 1
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval: doc.year_of_passing==\"Prior to 2016\"",
+   "fieldname": "please_specify_the_year_of_passing",
+   "fieldtype": "Data",
+   "label": "Please specify the year of passing"
+  },
+  {
+   "depends_on": "eval: doc.candidate_current_occupation==\"Other\"",
+   "fieldname": "if_other4",
+   "fieldtype": "Data",
+   "label": "If other, mention here"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-05-06 04:12:37.617467",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Foundations for a Legal Education",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

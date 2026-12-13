@@ -1,0 +1,32 @@
+{
+ "app": "slcm",
+ "bg_color": "blue",
+ "creation": "2026-07-27 14:53:59.384685",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon": "education",
+ "icon_type": "Link",
+ "idx": 0,
+ "label": "Student Registration",
+ "link_to": "Student Registration",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-11-02 14:30:00.000000",
+ "modified_by": "Administrator",
+ "name": "Student Registration",
+ "owner": "Administrator",
+ "parent_icon": "Academics",
+ "restrict_removal": 0,
+ "roles": [
+  {
+   "role": "AAD"
+  },
+  {
+   "role": "AAD Staff"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "standard": 1
+}

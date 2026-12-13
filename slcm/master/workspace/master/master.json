@@ -1,0 +1,644 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"mst_00\", \"type\": \"paragraph\", \"data\": {\"text\": \"Master records are the foundation for every SLCM module: Admissions, Enrollment, Examination, Fees and the portals. Set up the academic structure and grading before any student transactions begin.\", \"col\": 12}}, {\"id\": \"mst_01\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eOverview\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_02\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Students\", \"col\": 3}}, {\"id\": \"mst_03\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Faculty\", \"col\": 3}}, {\"id\": \"mst_04\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Programmes\", \"col\": 3}}, {\"id\": \"mst_nc_course\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Active Course Catalogue\", \"col\": 3}}, {\"id\": \"mst_h1\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eAcademic Calendar\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_1_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Academic Year\", \"col\": 4}}, {\"id\": \"mst_1_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Academic Term\", \"col\": 4}}, {\"id\": \"mst_1_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Academic Holiday\", \"col\": 4}}, {\"id\": \"mst_h2\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eAcademic Structure\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_2_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Programme\", \"col\": 4}}, {\"id\": \"mst_2_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Section\", \"col\": 4}}, {\"id\": \"mst_2_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Batch\", \"col\": 4}}, {\"id\": \"mst_2_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Course\", \"col\": 4}}, {\"id\": \"mst_h3\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003ePeople\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_3_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Student Category\", \"col\": 4}}, {\"id\": \"mst_3_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Gender\", \"col\": 4}}, {\"id\": \"mst_3_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Skill\", \"col\": 4}}, {\"id\": \"mst_3_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Faculty\", \"col\": 4}}, {\"id\": \"mst_3_5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Student Master\", \"col\": 4}}, {\"id\": \"mst_h4\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eAssessment &amp; Grading\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_4_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Exam Component\", \"col\": 4}}, {\"id\": \"mst_4_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Exam Assessment Type\", \"col\": 4}}, {\"id\": \"mst_4_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Evaluation Schema\", \"col\": 4}}, {\"id\": \"mst_4_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Grading Schema\", \"col\": 4}}, {\"id\": \"mst_4_5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Course Schema Assignment\", \"col\": 4}}, {\"id\": \"mst_4_6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"CGPA Percentage Scale\", \"col\": 4}}, {\"id\": \"mst_h5\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eAttendance &amp; Examination\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_5_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Attendance Settings\", \"col\": 4}}, {\"id\": \"mst_5_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Condonation Reason\", \"col\": 4}}, {\"id\": \"mst_5_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Examination Settings\", \"col\": 4}}, {\"id\": \"mst_5_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Publish Result Setting\", \"col\": 4}}, {\"id\": \"mst_5_5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Access Result Settings\", \"col\": 4}}, {\"id\": \"mst_5_6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Promotion Policy\", \"col\": 4}}, {\"id\": \"mst_h6\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eInstitution Settings\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_6_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Admission Settings\", \"col\": 4}}, {\"id\": \"mst_6_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Transcript Settings\", \"col\": 4}}, {\"id\": \"mst_h7\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003ePortals\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_7_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Student Portal Settings\", \"col\": 4}}, {\"id\": \"mst_7_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Faculty Portal Settings\", \"col\": 4}}, {\"id\": \"mst_7_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Faculty Portal User Preferences\", \"col\": 4}}, {\"id\": \"mst_7_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Faculty Announcements\", \"col\": 4}}, {\"id\": \"mst_7_5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Parent Portal Settings\", \"col\": 4}}, {\"id\": \"mst_7_6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Parent Login Invite Tool\", \"col\": 4}}, {\"id\": \"mst_h8\", \"type\": \"header\", \"data\": {\"text\": \"\\u003cspan class=\\\"h4\\\"\\u003e\\u003cb\\u003eInsights &amp; Tools\\u003c/b\\u003e\\u003c/span\\u003e\", \"col\": 12}}, {\"id\": \"mst_8_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Uniquad Overall Dashboard\", \"col\": 4}}, {\"id\": \"mst_8_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Data Entry Map\", \"col\": 4}}, {\"id\": \"mst_8_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Uniquad Dashboard\", \"col\": 4}}]",
+ "creation": "2026-09-29 16:46:03.069278",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "database",
+ "idx": 0,
+ "indicator_color": "purple",
+ "is_hidden": 0,
+ "label": "Master",
+ "link_type": "DocType",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Academic Year",
+   "link_count": 0,
+   "link_to": "Academic Year",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Academic Term",
+   "link_count": 0,
+   "link_to": "Academic Term",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Academic Holiday",
+   "link_count": 0,
+   "link_to": "Academic Holiday",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Programme",
+   "link_count": 0,
+   "link_to": "Programme",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Section",
+   "link_count": 0,
+   "link_to": "Section",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Batch",
+   "link_count": 0,
+   "link_to": "SLCM Batch",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Course",
+   "link_count": 0,
+   "link_to": "Course",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Student Category",
+   "link_count": 0,
+   "link_to": "Student Category",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Gender",
+   "link_count": 0,
+   "link_to": "Genders",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Skill",
+   "link_count": 0,
+   "link_to": "Skill",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Faculty",
+   "link_count": 0,
+   "link_to": "Faculty",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Student Master",
+   "link_count": 0,
+   "link_to": "Student Master",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Exam Component",
+   "link_count": 0,
+   "link_to": "Exam Component",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Exam Assessment Type",
+   "link_count": 0,
+   "link_to": "Exam Assessment Type",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Evaluation Schema",
+   "link_count": 0,
+   "link_to": "Evaluation Schema",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Grading Schema",
+   "link_count": 0,
+   "link_to": "Grading Schema",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Course Schema Assignment",
+   "link_count": 0,
+   "link_to": "Course Schema Assignment",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "CGPA Percentage Scale",
+   "link_count": 0,
+   "link_to": "CGPA Percentage Scale",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Attendance Settings",
+   "link_count": 0,
+   "link_to": "Attendance Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Condonation Reason",
+   "link_count": 0,
+   "link_to": "Condonation Reason",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Examination Settings",
+   "link_count": 0,
+   "link_to": "Examination Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Publish Result Setting",
+   "link_count": 0,
+   "link_to": "Publish Result Setting",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Access Result Settings",
+   "link_count": 0,
+   "link_to": "Access Result Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Promotion Policy",
+   "link_count": 0,
+   "link_to": "Promotion Policy",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Admission Settings",
+   "link_count": 0,
+   "link_to": "Admission Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Transcript Settings",
+   "link_count": 0,
+   "link_to": "Transcript Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Student Portal Settings",
+   "link_count": 0,
+   "link_to": "Student Portal Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Faculty Portal Settings",
+   "link_count": 0,
+   "link_to": "Faculty Portal Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Faculty Portal User Preferences",
+   "link_count": 0,
+   "link_to": "Faculty Portal User Preferences",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Faculty Announcements",
+   "link_count": 0,
+   "link_to": "Faculty Announcement",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Parent Portal Settings",
+   "link_count": 0,
+   "link_to": "Parent Portal Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Parent Login Invite Tool",
+   "link_count": 0,
+   "link_to": "Parent Login Invite Tool",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Uniquad Overall Dashboard",
+   "link_count": 0,
+   "link_to": "uniquad-overall-dashboard",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Data Entry Map",
+   "link_count": 0,
+   "link_to": "slcm-data-map",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Uniquad Dashboard",
+   "link_count": 0,
+   "link_to": "uniquad-dashboard",
+   "link_type": "Page",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-11-30 10:50:43.100916",
+ "modified_by": "Administrator",
+ "module": "Master",
+ "name": "Master",
+ "number_cards": [
+  {
+   "label": "Active Students",
+   "number_card_name": "Active Students"
+  },
+  {
+   "label": "Active Faculty",
+   "number_card_name": "Active Faculty"
+  },
+  {
+   "label": "Active Programmes",
+   "number_card_name": "Active Programmes"
+  },
+  {
+   "label": "Active Course Catalogue",
+   "number_card_name": "Active Course Catalogue"
+  }
+ ],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 0.0,
+ "shortcuts": [
+  {
+   "color": "Cyan",
+   "doc_view": "List",
+   "label": "Academic Year",
+   "link_to": "Academic Year",
+   "type": "DocType"
+  },
+  {
+   "color": "Cyan",
+   "doc_view": "List",
+   "label": "Academic Term",
+   "link_to": "Academic Term",
+   "type": "DocType"
+  },
+  {
+   "color": "Cyan",
+   "doc_view": "List",
+   "label": "Academic Holiday",
+   "link_to": "Academic Holiday",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Programme",
+   "link_to": "Programme",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Section",
+   "link_to": "Section",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Batch",
+   "link_to": "SLCM Batch",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "label": "Course",
+   "link_to": "Course",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Student Category",
+   "link_to": "Student Category",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Gender",
+   "link_to": "Genders",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Skill",
+   "link_to": "Skill",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Faculty",
+   "link_to": "Faculty",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Student Master",
+   "link_to": "Student Master",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Exam Component",
+   "link_to": "Exam Component",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Exam Assessment Type",
+   "link_to": "Exam Assessment Type",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Evaluation Schema",
+   "link_to": "Evaluation Schema",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Grading Schema",
+   "link_to": "Grading Schema",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "List",
+   "label": "Course Schema Assignment",
+   "link_to": "Course Schema Assignment",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "",
+   "label": "CGPA Percentage Scale",
+   "link_to": "CGPA Percentage Scale",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "",
+   "label": "Attendance Settings",
+   "link_to": "Attendance Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Condonation Reason",
+   "link_to": "Condonation Reason",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "",
+   "label": "Examination Settings",
+   "link_to": "Examination Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Publish Result Setting",
+   "link_to": "Publish Result Setting",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Access Result Settings",
+   "link_to": "Access Result Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Promotion Policy",
+   "link_to": "Promotion Policy",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Admission Settings",
+   "link_to": "Admission Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Transcript Settings",
+   "link_to": "Transcript Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Pink",
+   "doc_view": "",
+   "label": "Student Portal Settings",
+   "link_to": "Student Portal Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Pink",
+   "doc_view": "",
+   "label": "Faculty Portal Settings",
+   "link_to": "Faculty Portal Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Pink",
+   "doc_view": "List",
+   "label": "Faculty Portal User Preferences",
+   "link_to": "Faculty Portal User Preferences",
+   "type": "DocType"
+  },
+  {
+   "color": "Pink",
+   "doc_view": "List",
+   "label": "Faculty Announcements",
+   "link_to": "Faculty Announcement",
+   "type": "DocType"
+  },
+  {
+   "color": "Pink",
+   "doc_view": "",
+   "label": "Parent Portal Settings",
+   "link_to": "Parent Portal Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Pink",
+   "doc_view": "List",
+   "label": "Parent Login Invite Tool",
+   "link_to": "Parent Login Invite Tool",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Uniquad Overall Dashboard",
+   "link_to": "uniquad-overall-dashboard",
+   "type": "Page"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Data Entry Map",
+   "link_to": "slcm-data-map",
+   "type": "Page"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Uniquad Dashboard",
+   "link_to": "uniquad-dashboard",
+   "type": "Page"
+  }
+ ],
+ "standard": 1,
+ "title": "Master",
+ "type": "Workspace"
+}

@@ -1,0 +1,39 @@
+// The ONLY file that names the CLAT portal endpoints (slcm/admission/clat/portal.py; the
+// undertaking endpoints are re-exported there). Every call after login carries the token.
+import { callMethod, fileUrl } from "./api";
+
+const P = "slcm.admission.clat.portal.";
+
+export const authApi = {
+	checkAdmitCard: (admit) => callMethod(P + "check_admit_card", { admit_card_number: admit }),
+	login: (admit, password) => callMethod(P + "login", { admit_card_number: admit, password }),
+	firstLogin: (admit, dob, password) =>
+		callMethod(P + "first_login", { admit_card_number: admit, date_of_birth: dob, new_password: password }),
+	requestReset: (admit) => callMethod(P + "request_password_reset", { admit_card_number: admit }),
+	resetPassword: (resetToken, password) => callMethod(P + "reset_password", { reset_token: resetToken, new_password: password }),
+	logout: (token) => callMethod(P + "logout", { token }),
+};
+
+/** Methods whose 403 means "wrong details", not "your session ended". */
+export const AUTH_METHODS = new Set(Object.keys(authApi));
+
+export const portalApi = {
+	getData: (token) => callMethod(P + "get_portal_data", { token }, { get: true }),
+	saveForm: (token, data, submit) => callMethod(P + "save_form", { token, data, submit: submit ? 1 : 0 }),
+	uploadDocument: (token, documentType, filename, filedata) =>
+		callMethod(P + "upload_document", { token, document_type: documentType, filename, filedata }),
+	submitUndertaking: (token, undertaking, accept, filename, filedata) =>
+		callMethod(P + "submit_undertaking", { token, undertaking, accept, filename, filedata }),
+	createFeeOrder: (token) => callMethod(P + "create_fee_order", { token }),
+	verifyFeePayment: (token, resp) => callMethod(P + "verify_fee_payment", { token, ...resp }),
+	checkFeePayment: (token) => callMethod(P + "check_fee_payment", { token }),
+	submitOfflinePayment: (token, data, filename, filedata) =>
+		callMethod(P + "submit_offline_payment", { token, data, filename, filedata }),
+};
+
+export const fileLinks = {
+	document: (token, documentType, download) =>
+		fileUrl(P + "view_document", { token, document_type: documentType, download: download ? 1 : 0 }),
+	receipt: (token, kind) => fileUrl(P + "download_receipt", { token, kind }),
+	undertakingForm: (token, undertaking) => fileUrl(P + "download_undertaking_template", { token, undertaking }),
+};

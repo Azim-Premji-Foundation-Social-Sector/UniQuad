@@ -1,0 +1,30 @@
+{
+ "app": "slcm",
+ "bg_color": "gray",
+ "creation": "2026-02-25 17:32:35.407473",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_image": "",
+ "icon_type": "Link",
+ "idx": 0,
+ "label": "Eligibility",
+ "link_to": "Eligibility",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-06-19 11:25:01.610312",
+ "modified_by": "Administrator",
+ "name": "Eligibility",
+ "owner": "Administrator",
+ "parent_icon": "Admission",
+ "restrict_removal": 0,
+ "roles": [
+  {
+   "role": "Eligibility Admin"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sidebar": "Eligibility",
+ "standard": 1
+}

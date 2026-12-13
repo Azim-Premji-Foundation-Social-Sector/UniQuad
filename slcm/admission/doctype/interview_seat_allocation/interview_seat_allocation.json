@@ -1,0 +1,677 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "field:applicant",
+ "creation": "2026-03-03 00:24:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tab_reference",
+  "interview_list",
+  "academic_year",
+  "program_level",
+  "column_break_nxyr",
+  "admission_cycle",
+  "campus",
+  "section_break_ijkj",
+  "category",
+  "tab_applicant_info",
+  "applicant",
+  "candidate_name",
+  "program",
+  "email",
+  "gender",
+  "entrance_test",
+  "intereview",
+  "is_international_applicant",
+  "section_break_isa_src",
+  "source_type",
+  "tab_slot",
+  "interview_staff_member",
+  "staff_contact",
+  "interview_date",
+  "interview_slot_status",
+  "slot_assigned_by",
+  "is_rescheduled",
+  "interview_attendance_confirmation",
+  "column_break_icuq",
+  "staff_name",
+  "staff_email",
+  "interview_time",
+  "interview_address",
+  "tab_9_tab",
+  "reschedule_section",
+  "re_interview_staff_member",
+  "re_staff_contact",
+  "re_interview_date",
+  "re_interview_slot_status",
+  "re_slot_assigned_by",
+  "reschedule_reason",
+  "re_interview_attendance_confirmation",
+  "column_break_kbko",
+  "re_staff_name",
+  "re_staff_email",
+  "re_interview_time",
+  "re_interview_address",
+  "tab_result",
+  "interview_status",
+  "attendance_marked_on",
+  "interview_score",
+  "rank",
+  "column_break_hbsv",
+  "interview_result_status",
+  "final_cumulative_score",
+  "final_percentage",
+  "seat_allocation_published",
+  "seat_allocation_published_on",
+  "result_published",
+  "status",
+  "tab_entrance_test_result",
+  "et_source",
+  "et_attendance_marked_on",
+  "et_total_marks",
+  "et_section_break_part_a",
+  "et_part_a_total_marks_scored",
+  "et_column_break_ddwb",
+  "et_part_a_all_india_rank",
+  "et_section_break_part_b",
+  "et_part_b_total_marks_scored",
+  "et_column_break_yrhn",
+  "et_part_b_all_india_rank",
+  "et_section_break_cumulative",
+  "et_total_marks_secured_in_part_a_b",
+  "et_percentage",
+  "et_percentile",
+  "et_entrance_test_rank",
+  "et_column_break_vvxb",
+  "et_result_status",
+  "et_result_published"
+ ],
+ "fields": [
+  {
+   "fieldname": "tab_reference",
+   "fieldtype": "Tab Break",
+   "label": "Interview Reference"
+  },
+  {
+   "fieldname": "interview_list",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Interview List",
+   "options": "Interview List",
+   "reqd": 1
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "reqd": 1
+  },
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Admission Cycle",
+   "options": "Admission Cycle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fieldname": "program_level",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Programme Level",
+   "options": "Undergraduate\nPostgraduate\nResearch Course",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tab_applicant_info",
+   "fieldtype": "Tab Break",
+   "label": "Applicant Information"
+  },
+  {
+   "fieldname": "applicant",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Applicant",
+   "options": "Applicant",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "candidate_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Candidate Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email"
+  },
+  {
+   "fieldname": "gender",
+   "fieldtype": "Select",
+   "label": "Gender",
+   "options": "Male\nFemale\nOthers"
+  },
+  {
+   "default": "0",
+   "fieldname": "entrance_test",
+   "fieldtype": "Check",
+   "label": "Entrance Test",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "intereview",
+   "fieldtype": "Check",
+   "label": "Interview",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_international_applicant",
+   "fieldtype": "Check",
+   "label": "Is International Applicant"
+  },
+  {
+   "fieldname": "section_break_isa_src",
+   "fieldtype": "Section Break",
+   "label": "Source Information"
+  },
+  {
+   "fieldname": "source_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Source",
+   "options": "National Test (Direct)\nEntrance Test\nAcademic Eligibility",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tab_slot",
+   "fieldtype": "Tab Break",
+   "label": "Interview Slot"
+  },
+  {
+   "fieldname": "interview_staff_member",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Interview Staff Member",
+   "options": "Interview Staff Member"
+  },
+  {
+   "fetch_from": "interview_staff_member.staff_name",
+   "fieldname": "staff_name",
+   "fieldtype": "Data",
+   "label": "Staff Name"
+  },
+  {
+   "fetch_from": "interview_staff_member.email",
+   "fieldname": "staff_email",
+   "fieldtype": "Data",
+   "label": "Staff Email"
+  },
+  {
+   "fetch_from": "interview_staff_member.contact_number",
+   "fieldname": "staff_contact",
+   "fieldtype": "Data",
+   "label": "Staff Contact"
+  },
+  {
+   "fieldname": "interview_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Interview Date"
+  },
+  {
+   "fieldname": "interview_time",
+   "fieldtype": "Time",
+   "label": "Interview Time"
+  },
+  {
+   "default": "Slot Assigned",
+   "fieldname": "interview_slot_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Slot Status",
+   "options": "Slot Assigned\nConfirmed\nCancelled\nRescheduled"
+  },
+  {
+   "fieldname": "slot_assigned_by",
+   "fieldtype": "Link",
+   "label": "Slot Assigned By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_rescheduled",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Rescheduled"
+  },
+  {
+   "fieldname": "tab_9_tab",
+   "fieldtype": "Tab Break",
+   "label": "Reschedule Interview"
+  },
+  {
+   "fieldname": "reschedule_section",
+   "fieldtype": "Section Break",
+   "label": "Reschedule Interview"
+  },
+  {
+   "fieldname": "re_interview_staff_member",
+   "fieldtype": "Link",
+   "label": "Interview Staff Member",
+   "options": "Interview Staff Member"
+  },
+  {
+   "fetch_from": "re_interview_staff_member.staff_name",
+   "fieldname": "re_staff_name",
+   "fieldtype": "Data",
+   "label": "Staff Name"
+  },
+  {
+   "fetch_from": "re_interview_staff_member.email",
+   "fieldname": "re_staff_email",
+   "fieldtype": "Data",
+   "label": "Staff Email"
+  },
+  {
+   "fetch_from": "re_interview_staff_member.contact_number",
+   "fieldname": "re_staff_contact",
+   "fieldtype": "Data",
+   "label": "Staff Contact"
+  },
+  {
+   "fieldname": "re_interview_date",
+   "fieldtype": "Date",
+   "label": "Interview Date"
+  },
+  {
+   "fieldname": "re_interview_time",
+   "fieldtype": "Time",
+   "label": "Interview Time"
+  },
+  {
+   "default": "Slot Assigned",
+   "fieldname": "re_interview_slot_status",
+   "fieldtype": "Select",
+   "label": "Slot Status",
+   "options": "Slot Assigned\nConfirmed\nCancelled\nRescheduled"
+  },
+  {
+   "fieldname": "re_slot_assigned_by",
+   "fieldtype": "Link",
+   "label": "Slot Assigned By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reschedule_reason",
+   "fieldtype": "Small Text",
+   "label": "Reason for Reschedule"
+  },
+  {
+   "fieldname": "tab_result",
+   "fieldtype": "Tab Break",
+   "label": "Interview Result"
+  },
+  {
+   "default": "Scheduled",
+   "fieldname": "interview_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Interview Status",
+   "options": "\nScheduled\nAttended\nAbsent"
+  },
+  {
+   "fieldname": "attendance_marked_on",
+   "fieldtype": "Datetime",
+   "label": "Attendance Date"
+  },
+  {
+   "fieldname": "interview_score",
+   "fieldtype": "Float",
+   "label": "Score",
+   "precision": "2"
+  },
+  {
+   "fieldname": "final_cumulative_score",
+   "fieldtype": "Float",
+   "label": "Final Cumulative Score",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "final_percentage",
+   "fieldtype": "Float",
+   "label": "Final Percentage",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "interview_result_status",
+   "fieldtype": "Select",
+   "label": "Result",
+   "options": "\nPass\nFail"
+  },
+  {
+   "default": "0",
+   "fieldname": "seat_allocation_published",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Seat Allocation Published",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seat_allocation_published_on",
+   "fieldtype": "Datetime",
+   "label": "Seat Allocation Published On",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "result_published",
+   "fieldtype": "Check",
+   "label": "Result Published"
+  },
+  {
+   "fieldname": "rank",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Rank",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "interview_staff_member.interview_address",
+   "fieldname": "interview_address",
+   "fieldtype": "Small Text",
+   "label": "Interview Address"
+  },
+  {
+   "fetch_from": "re_interview_staff_member.interview_address",
+   "fieldname": "re_interview_address",
+   "fieldtype": "Small Text",
+   "label": "Interview Address"
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Table",
+   "label": "Category",
+   "options": "Applicant Category"
+  },
+  {
+   "fieldname": "interview_attendance_confirmation",
+   "fieldtype": "Select",
+   "label": "Interview Attendance Confirmation",
+   "options": "\nConfirm Attendance\nDecline Interview Invitation\nRequest Rescheduling"
+  },
+  {
+   "fieldname": "re_interview_attendance_confirmation",
+   "fieldtype": "Select",
+   "label": "Interview Attendance Confirmation",
+   "options": "\nConfirm Attendance\nDecline Interview Invitation\nRequest Rescheduling"
+  },
+  {
+   "fieldname": "tab_entrance_test_result",
+   "fieldtype": "Tab Break",
+   "label": "Entrance Test Result"
+  },
+  {
+   "fieldname": "et_source",
+   "fieldtype": "Data",
+   "label": "ET Source",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_attendance_marked_on",
+   "fieldtype": "Datetime",
+   "label": "ET Attendance Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_total_marks",
+   "fieldtype": "Int",
+   "label": "ET Total Marks",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_section_break_part_a",
+   "fieldtype": "Section Break",
+   "label": "Part A"
+  },
+  {
+   "fieldname": "et_part_a_total_marks_scored",
+   "fieldtype": "Float",
+   "label": "Total Mark Scored",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_column_break_ddwb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "et_part_a_all_india_rank",
+   "fieldtype": "Int",
+   "label": "All India Rank",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_section_break_part_b",
+   "fieldtype": "Section Break",
+   "label": "Part B"
+  },
+  {
+   "fieldname": "et_part_b_total_marks_scored",
+   "fieldtype": "Float",
+   "label": "Total Marks Scored",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_column_break_yrhn",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "et_part_b_all_india_rank",
+   "fieldtype": "Int",
+   "label": "All India Rank",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_section_break_cumulative",
+   "fieldtype": "Section Break",
+   "label": "Cumulative Score (Part A + Part B)"
+  },
+  {
+   "fieldname": "et_total_marks_secured_in_part_a_b",
+   "fieldtype": "Float",
+   "label": "Total Marks Secured in Part A + Part B",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_percentage",
+   "fieldtype": "Float",
+   "label": "Percentage",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_percentile",
+   "fieldtype": "Float",
+   "label": "Percentile",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_entrance_test_rank",
+   "fieldtype": "Int",
+   "label": "Cumulative Rank",
+   "read_only": 1
+  },
+  {
+   "fieldname": "et_column_break_vvxb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "et_result_status",
+   "fieldtype": "Select",
+   "label": "ET Result Status",
+   "options": "\nPass\nFail\nWithheld\nDisqualified",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "et_result_published",
+   "fieldtype": "Check",
+   "label": "ET Result Published",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_nxyr",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_ijkj",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Selection Status",
+   "options": "\nSelected\nWaitlisted\nRejected\nOffer Issued"
+  },
+  {
+   "fieldname": "column_break_hbsv",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_icuq",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_kbko",
+   "fieldtype": "Column Break"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-10-31 13:15:59.068378",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Interview Seat Allocation",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entrance Test Admin",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "if_owner": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Applicant"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Interview Staff Member",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Interview Admin",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Green",
+   "title": "Selected"
+  },
+  {
+   "color": "Yellow",
+   "title": "Waitlisted"
+  },
+  {
+   "color": "Red",
+   "title": "Rejected"
+  },
+  {
+   "color": "Purple",
+   "title": "Offer Issued"
+  }
+ ]
+}

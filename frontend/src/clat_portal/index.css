@@ -1,0 +1,44 @@
+/* frappe-ui's typeface (by path: the package's `exports` only publish ./style.css) */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* The University's maroon (the tailwind `clat-*` colours). <body> is the .slcm-fui scope root. */
+.slcm-fui.clat-app {
+	--clat-accent: #920c24;
+	--clat-accent-strong: #6e091b;
+	--clat-accent-soft: #fbeef0;
+	--clat-on-accent: #ffffff;
+	background: #f7f4f2;
+}
+[data-theme="dark"] .slcm-fui.clat-app {
+	--clat-accent: #e0627a;
+	--clat-accent-strong: #f08a9d;
+	--clat-accent-soft: #3a1820;
+	--clat-on-accent: #1a0b0f;
+	background: #0f0d0d;
+}
+/* Headings in the University's serif, as the printed notices */
+.slcm-fui.clat-app .clat-serif {
+	font-family: Merriweather, Georgia, "Times New Roman", serif;
+}
+/* Log out on the maroon bar: outline in the bar's text colour */
+.slcm-fui .clat-topbtn {
+	border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+}
+.slcm-fui .clat-topbtn:hover {
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+/* Native select for the date of birth (long lists scroll better than a custom menu on phones) */
+.slcm-fui .clat-select {
+	width: 100%;
+	height: 2rem;
+	border-radius: 8px;
+	border: 1px solid var(--outline-gray-2);
+	background: var(--surface-gray-2);
+	color: var(--ink-gray-8);
+	padding: 0 8px;
+	font-size: 14px;
+}

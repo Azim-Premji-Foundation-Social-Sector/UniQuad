@@ -1,0 +1,59 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "institution_name",
+  "city",
+  "year_of_joining",
+  "year_of_leaving"
+ ],
+ "fields": [
+  {
+   "columns": 4,
+   "fieldname": "institution_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "School / College",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "City"
+  },
+  {
+   "columns": 2,
+   "fieldname": "year_of_joining",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Year of Joining",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "year_of_leaving",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Year of Leaving",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-05 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Candidate Schooling",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

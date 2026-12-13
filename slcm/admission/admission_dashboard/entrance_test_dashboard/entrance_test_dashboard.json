@@ -1,0 +1,54 @@
+{
+ "cards": [
+  {
+   "card": "Test Allocated Applicants"
+  },
+  {
+   "card": "Test Scheduled"
+  },
+  {
+   "card": "Test Attended"
+  },
+  {
+   "card": "Test Absent"
+  },
+  {
+   "card": "Part - A Shortlisted"
+  },
+  {
+   "card": "Part - A Rejected"
+  },
+  {
+   "card": "Test Pass"
+  },
+  {
+   "card": "Test Fail"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Allocated Students by City",
+   "width": "Full"
+  },
+  {
+   "chart": "Allocated Students by Centre",
+   "width": "Full"
+  },
+  {
+   "chart": "Test Centre Wise PWD candidate Report",
+   "width": "Full"
+  }
+ ],
+ "creation": "2026-08-03 10:54:45.687555",
+ "dashboard_name": "Entrance Test Dashboard",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2026-10-15 09:49:28.632389",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Entrance Test Dashboard",
+ "owner": "Administrator"
+}

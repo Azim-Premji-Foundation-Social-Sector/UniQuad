@@ -1,0 +1,204 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-02-17 11:05:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "candidate_name",
+  "applicant_id",
+  "program",
+  "program_level",
+  "entrance_score",
+  "interview_score",
+  "total_score",
+  "percentile_score",
+  "part_a_rank",
+  "part_b_rank",
+  "overall_rank",
+  "actual_category",
+  "category_rank",
+  "status",
+  "date_of_birth",
+  "vertical_category",
+  "allocation_type",
+  "shortlist_category",
+  "compartmentalized_category",
+  "horizontal_categories",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fetch_from": "applicant_id.candidate_name",
+   "fieldname": "candidate_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Candidate Name",
+   "read_only": 1,
+   "sticky": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "applicant_id",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Applicant ID",
+   "options": "Applicant",
+   "reqd": 1,
+   "sticky": 1
+  },
+  {
+   "fetch_from": "applicant_id.program",
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme",
+   "reqd": 1
+  },
+  {
+   "fieldname": "program_level",
+   "fieldtype": "Select",
+   "label": "Program Level",
+   "options": "Undergraduate\nPostgraduate\nResearch Course"
+  },
+  {
+   "columns": 2,
+   "fieldname": "entrance_score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Part A Marks",
+   "precision": "2"
+  },
+  {
+   "columns": 2,
+   "fieldname": "interview_score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Part B Marks",
+   "precision": "2"
+  },
+  {
+   "columns": 2,
+   "fieldname": "total_score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Marks",
+   "precision": "2"
+  },
+  {
+   "columns": 2,
+   "fieldname": "percentile_score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Final Percentile",
+   "precision": "5",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "part_a_rank",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Part A Rank",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "part_b_rank",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Part B Rank",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "overall_rank",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Final Rank"
+  },
+  {
+   "columns": 2,
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Selected\nWaitlisted\nRejected"
+  },
+  {
+   "fieldname": "date_of_birth",
+   "fieldtype": "Date",
+   "label": "Date of Birth"
+  },
+  {
+   "columns": 3,
+   "fieldname": "actual_category",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Candidate Category",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "category_rank",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Category Rank",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vertical_category",
+   "fieldtype": "Data",
+   "label": "Vertical Category",
+   "read_only": 1
+  },
+  {
+   "fieldname": "allocation_type",
+   "fieldtype": "Select",
+   "label": "Allocation Type",
+   "options": "Open\nReserved\nNot Allocated",
+   "read_only": 1
+  },
+  {
+   "columns": 4,
+   "fieldname": "shortlist_category",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Shortlisted Category",
+   "read_only": 1
+  },
+  {
+   "fieldname": "compartmentalized_category",
+   "fieldtype": "Data",
+   "label": "Compartmentalized Category",
+   "read_only": 1
+  },
+  {
+   "fieldname": "horizontal_categories",
+   "fieldtype": "Small Text",
+   "label": "Horizontal Categories",
+   "read_only": 1
+  },
+  {
+   "columns": 4,
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Remarks",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-09-10 10:35:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Merit List Applicant",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

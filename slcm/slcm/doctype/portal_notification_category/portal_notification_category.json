@@ -1,0 +1,140 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:category_name",
+ "creation": "2026-12-03 12:00:00.000000",
+ "description": "Kinds of portal notifications. The list is defined in code (slcm/notifications/constants.py).",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "category_name",
+  "enabled",
+  "send_push",
+  "generic_lock_screen",
+  "column_break_main",
+  "default_priority",
+  "description",
+  "portals_section",
+  "for_parent",
+  "for_faculty",
+  "for_student",
+  "icon"
+ ],
+ "fields": [
+  {
+   "fieldname": "category_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Category",
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "description": "Off: this kind of notification isn't sent at all, in the portal or as push.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "default": "1",
+   "description": "Off: it still appears in the portal bell and history.",
+   "fieldname": "send_push",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Send push"
+  },
+  {
+   "default": "0",
+   "description": "Push shows only \"New <category>\"; the full text appears once the portal is open.",
+   "fieldname": "generic_lock_screen",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Hide details on the lock screen"
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Normal",
+   "fieldname": "default_priority",
+   "fieldtype": "Select",
+   "label": "Default priority",
+   "options": "Normal\nImportant\nUrgent"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "What it is for",
+   "read_only": 1
+  },
+  {
+   "fieldname": "portals_section",
+   "fieldtype": "Section Break",
+   "label": "Portals"
+  },
+  {
+   "fieldname": "for_parent",
+   "fieldtype": "Check",
+   "label": "Parent Portal",
+   "read_only": 1
+  },
+  {
+   "fieldname": "for_faculty",
+   "fieldtype": "Check",
+   "label": "Faculty Portal",
+   "read_only": 1
+  },
+  {
+   "fieldname": "for_student",
+   "fieldtype": "Check",
+   "label": "Student Portal",
+   "read_only": 1
+  },
+  {
+   "fieldname": "icon",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Icon",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-03 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Portal Notification Category",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 0,
+   "export": 1,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  },
+  {
+   "email": 0,
+   "export": 1,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Notification Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "category_name",
+ "track_changes": 1
+}

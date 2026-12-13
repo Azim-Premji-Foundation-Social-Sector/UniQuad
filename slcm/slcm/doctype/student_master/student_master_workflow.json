@@ -1,0 +1,138 @@
+{
+    "workflow_name": "Student Registration Workflow",
+    "document_type": "Student Master",
+    "is_active": 1,
+    "override_status": 1,
+    "workflow_state_field": "registration_status",
+    "states": [
+        {
+            "state": "Selected",
+            "doc_status": 0,
+            "allow_edit": "System Manager"
+        },
+        {
+            "state": "Pending REGO",
+            "doc_status": 0,
+            "allow_edit": "slcm_REGO Officer"
+        },
+        {
+            "state": "Pending FINO",
+            "doc_status": 0,
+            "allow_edit": "slcm_FINO Officer"
+        },
+        {
+            "state": "Pending Registration",
+            "doc_status": 0,
+            "allow_edit": "slcm_Registration Officer"
+        },
+        {
+            "state": "Pending Print & Scan",
+            "doc_status": 0,
+            "allow_edit": "slcm_Documentation Officer"
+        },
+        {
+            "state": "Pending Residences",
+            "doc_status": 0,
+            "allow_edit": "slcm_Hostel Admin"
+        },
+        {
+            "state": "Pending IT",
+            "doc_status": 0,
+            "allow_edit": "slcm_IT Admin"
+        },
+        {
+            "state": "Final Verification REGO",
+            "doc_status": 0,
+            "allow_edit": "slcm_IT Admin"
+        },
+        {
+            "state": "Draft",
+            "doc_status": 0,
+            "allow_edit": "System Manager"
+        },
+        {
+            "state": "Completed",
+            "doc_status": 1,
+            "allow_edit": "System Manager"
+        },
+        {
+            "state": "Re-Open",
+            "doc_status": 0,
+            "allow_edit": "System Manager"
+        }
+    ],
+    "transitions": [
+        {
+            "state": "Draft",
+            "action": "Select",
+            "next_state": "Selected",
+            "allowed": "System Manager"
+        },
+        {
+            "state": "Selected",
+            "action": "Submit for REGO",
+            "next_state": "Pending REGO",
+            "allowed": "slcm_Student"
+        },
+        {
+            "state": "Selected",
+            "action": "Submit for REGO",
+            "next_state": "Pending REGO",
+            "allowed": "slcm_Registration User"
+        },
+        {
+            "state": "Pending REGO",
+            "action": "Approve Documents",
+            "next_state": "Pending FINO",
+            "allowed": "slcm_REGO Officer"
+        },
+        {
+            "state": "Pending FINO",
+            "action": "Approve Finances",
+            "next_state": "Pending Registration",
+            "allowed": "slcm_FINO Officer"
+        },
+        {
+            "state": "Pending Registration",
+            "action": "Complete Registration",
+            "next_state": "Pending Print & Scan",
+            "allowed": "slcm_Registration Officer"
+        },
+        {
+            "state": "Pending Print & Scan",
+            "action": "Upload Documents",
+            "next_state": "Pending Residences",
+            "allowed": "slcm_Documentation Officer"
+        },
+        {
+            "state": "Pending Residences",
+            "action": "Allocate Room",
+            "next_state": "Pending IT",
+            "allowed": "slcm_Hostel Admin"
+        },
+        {
+            "state": "Pending IT",
+            "action": "Allocate Assets",
+            "next_state": "Final Verification REGO",
+            "allowed": "slcm_IT Admin"
+        },
+        {
+            "state": "Final Verification REGO",
+            "action": "Final Approval",
+            "next_state": "Completed",
+            "allowed": "slcm_Registration Officer"
+        },
+        {
+            "state": "Completed",
+            "action": "Re-Open",
+            "next_state": "Re-Open",
+            "allowed": "System Manager"
+        },
+        {
+            "state": "Re-Open",
+            "action": "Submit for REGO",
+            "next_state": "Pending REGO",
+            "allowed": "System Manager"
+        }
+    ]
+}

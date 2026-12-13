@@ -1,0 +1,288 @@
+{
+ "actions": [],
+ "autoname": "autoincrement",
+ "creation": "2025-12-16 10:43:12.345265",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "faculty_id",
+  "photo",
+  "first_name",
+  "last_name",
+  "phone",
+  "department",
+  "designation",
+  "status",
+  "column_break_kved",
+  "email",
+  "user_id",
+  "official_email_id",
+  "auto_create_user",
+  "reporting_to",
+  "is_hod",
+  "qualification",
+  "joining_date",
+  "specialization",
+  "experience_years",
+  "highlights",
+  "institution"
+ ],
+ "fields": [
+  {
+   "description": "Unique faculty code",
+   "fieldname": "faculty_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Faculty ID",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "user_id",
+   "fieldtype": "Link",
+   "label": "User Account",
+   "options": "User"
+  },
+  {
+   "fieldname": "first_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Full name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "last_name",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Last Name"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Email",
+   "options": "Email",
+   "reqd": 1
+  },
+  {
+   "description": "Institutional email (e.g. Google Workspace account) used for portal login. Separate from the Email field above, which may be a personal contact address. Google OAuth sign-in is matched against this field.",
+   "fieldname": "official_email_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Official Email ID",
+   "options": "Email",
+   "unique": 1
+  },
+  {
+   "default": "0",
+   "description": "When checked (and saved by a System Manager), a Frappe User account is automatically created for the Official Email ID above, with the slcm_Faculty role and Website User access \u2014 so this faculty member can sign in to the Faculty Portal via Google immediately, without a separate manual User setup step.",
+   "fieldname": "auto_create_user",
+   "fieldtype": "Check",
+   "label": "Auto Create User"
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone Number",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Department",
+   "options": "SLCM Department"
+  },
+  {
+   "description": "Assistant Professor, Lecturer, etc.",
+   "fieldname": "designation",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Designation",
+   "options": "SLCM Designation"
+  },
+  {
+   "description": "HOD or Senior Faculty",
+   "fieldname": "reporting_to",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Reporting To",
+   "options": "Faculty"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_hod",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Is HOD"
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Active\nInactive",
+   "reqd": 1
+  },
+  {
+   "fieldname": "qualification",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Highest Qualification"
+  },
+  {
+   "fieldname": "joining_date",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "Joining Date"
+  },
+  {
+   "fieldname": "photo",
+   "fieldtype": "Attach Image",
+   "label": "Photo",
+   "reqd": 1
+  },
+  {
+   "fieldname": "specialization",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Specialization"
+  },
+  {
+   "fieldname": "experience_years",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Years of Experience"
+  },
+  {
+   "description": "separate and display values using a comma ( , )",
+   "fieldname": "highlights",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Highlights"
+  },
+  {
+   "fieldname": "institution",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Studied Institution"
+  },
+  {
+   "fieldname": "column_break_kved",
+   "fieldtype": "Column Break"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-02 14:26:53.094048",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Faculty",
+ "naming_rule": "Autoincrement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Registrar",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "slcm_Faculty",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Programme Chair"
+  },
+  {
+   "read": 1,
+   "role": "slcm_Student"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PACE Admission Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "faculty_id",
+ "show_title_field_in_link": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "first_name"
+}

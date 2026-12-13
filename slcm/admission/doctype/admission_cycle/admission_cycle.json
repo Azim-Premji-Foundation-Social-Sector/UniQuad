@@ -1,0 +1,484 @@
+{
+ "actions": [],
+ "autoname": "field:cycle_name",
+ "creation": "2026-02-17 10:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_break_basic",
+  "cycle_name",
+  "cycle_code",
+  "admission_year",
+  "academic_year",
+  "approval_reference",
+  "enable_applicant_register_tab",
+  "applicant_register_closed_message",
+  "enable_international_register_tab",
+  "international_register_closed_message",
+  "allow_multiple_applications",
+  "application_form_type",
+  "enable_scholarship",
+  "col_break_basic",
+  "status",
+  "application_completed_email",
+  "max_schemes_per_applicant",
+  "cycle_start_date",
+  "cycle_end_date",
+  "application_start_date",
+  "application_end_date",
+  "section_break_programs",
+  "programs",
+  "tab_2_tab",
+  "section_break_fzif",
+  "entrance_test_details",
+  "amended_from",
+  "application_naming_tab",
+  "application_id_digits",
+  "application_id_configuration"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_break_basic",
+   "fieldtype": "Section Break",
+   "label": "Basic Information"
+  },
+  {
+   "fieldname": "cycle_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Cycle Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "cycle_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Cycle Code",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "admission_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Admission Year",
+   "options": "Admission Year",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_break_basic",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nActive\nClosed",
+   "permlevel": 1,
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:doc.enable_scholarship == 1",
+   "description": "Max number of scholarships an applicant can hold in this cycle (0 = no limit).",
+   "fieldname": "max_schemes_per_applicant",
+   "fieldtype": "Int",
+   "label": "Max Scholarship Schemes Per Applicant"
+  },
+  {
+   "description": "Reference number for this cycle's approval",
+   "fieldname": "approval_reference",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Approval reference",
+   "options": "\nAdmission Committee\nVice Chancellor"
+  },
+  {
+   "description": "Add all programmes offered in this cycle. These appear on the applicant portal.",
+   "fieldname": "section_break_programs",
+   "fieldtype": "Section Break",
+   "label": "Programmes Offered in this Cycle"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "programs",
+   "fieldtype": "Table",
+   "label": "Programmes",
+   "options": "Admission Cycle Program",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "reqd": 1
+  },
+  {
+   "fieldname": "cycle_start_date",
+   "fieldtype": "Date",
+   "label": "Cycle Start Date",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "cycle_end_date",
+   "fieldtype": "Date",
+   "label": "Cycle End Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Admission Cycle",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "description": "If enable an applicant can apply multiple application for programmes in this cycle",
+   "fieldname": "allow_multiple_applications",
+   "fieldtype": "Check",
+   "label": "Allow Multiple Applications"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "application_start_date",
+   "fieldtype": "Date",
+   "label": "Application Start Date",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "application_end_date",
+   "fieldtype": "Date",
+   "label": "Application End Date",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Web From",
+   "description": "If web from we can able to customise the fields dynamically",
+   "fieldname": "application_form_type",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Application Form Type",
+   "options": "Web From\nCustom From"
+  },
+  {
+   "fieldname": "tab_2_tab",
+   "fieldtype": "Tab Break",
+   "label": "Entrance Test Configurations"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "entrance_test_details",
+   "fieldtype": "Table",
+   "label": "Entrance Test Details ",
+   "options": "Entrance Test Details"
+  },
+  {
+   "fieldname": "section_break_fzif",
+   "fieldtype": "Section Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "description": "Enable if scholarship available for admission",
+   "fieldname": "enable_scholarship",
+   "fieldtype": "Check",
+   "label": "Enable Scholarship"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "1",
+   "fieldname": "enable_applicant_register_tab",
+   "fieldtype": "Check",
+   "label": "Enable Applicant Register Tab (Indian Nationals)"
+  },
+  {
+   "allow_on_submit": 1,
+   "depends_on": "eval:!doc.enable_applicant_register_tab",
+   "description": "Shown on the Indian Nationals login page when the Register tab is disabled. Leave blank for the default message.",
+   "fieldname": "applicant_register_closed_message",
+   "fieldtype": "Small Text",
+   "label": "Register Closed Message (Indian Nationals)"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "1",
+   "fieldname": "enable_international_register_tab",
+   "fieldtype": "Check",
+   "label": "Enable Applicant Register Tab (International)"
+  },
+  {
+   "allow_on_submit": 1,
+   "depends_on": "eval:!doc.enable_international_register_tab",
+   "description": "Shown on the International login page when the Register tab is disabled. Leave blank for the default message.",
+   "fieldname": "international_register_closed_message",
+   "fieldtype": "Small Text",
+   "label": "Register Closed Message (International)"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "application_completed_email",
+   "fieldtype": "Link",
+   "label": "Application Completed Email",
+   "options": "Email Template",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "application_naming_tab",
+   "fieldtype": "Tab Break",
+   "label": "Application Naming"
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Optional fixed part followed by one # per digit, e.g. 7#####. ID = programme code + this: code B gives B700001, B700002, … The number is shared by all programmes in this cycle (B700001, A700002, …).",
+   "fieldname": "application_id_digits",
+   "fieldtype": "Data",
+   "label": "Digit Count",
+   "mandatory_depends_on": "eval:(doc.application_id_configuration || []).length > 0",
+   "placeholder": "7#####"
+  },
+  {
+   "allow_bulk_edit": 1,
+   "allow_on_submit": 1,
+   "fieldname": "application_id_configuration",
+   "fieldtype": "Table",
+   "label": "Application ID Configuration",
+   "options": "Application ID Configuration"
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-11-06 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Admission Cycle",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "select": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "cancel": 1,
+   "create": 1,
+   "read": 1,
+   "role": "Admission Admin",
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Eligibility Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entrance Test Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Applicant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entrance Test Provider",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Officer",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Merit Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Scholarship Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Offer Letter Admin",
+   "share": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Interview Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Interview Staff Member",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Eligibility Admin",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Interview Admin",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Offer Letter Admin",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Merit Admin",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Gray",
+   "title": "Draft"
+  },
+  {
+   "color": "Green",
+   "title": "Active"
+  },
+  {
+   "color": "Red",
+   "title": "Closed"
+  }
+ ],
+ "title_field": "cycle_name",
+ "track_changes": 1
+}

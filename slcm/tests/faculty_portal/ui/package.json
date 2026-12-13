@@ -1,0 +1,9 @@
+{
+  "name": "slcm-faculty-portal-e2e",
+  "private": true,
+  "description": "Faculty Portal end-to-end tests (Playwright)",
+  "scripts": {
+    "test": "playwright test --config playwright.config.js"
+  },
+  "type": "commonjs"
+}

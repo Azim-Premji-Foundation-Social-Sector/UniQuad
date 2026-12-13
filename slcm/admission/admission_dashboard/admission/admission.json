@@ -1,0 +1,84 @@
+{
+ "cards": [
+  {
+   "card": "Total Applicants"
+  },
+  {
+   "card": "Draft Application"
+  },
+  {
+   "card": "Submitted Application"
+  },
+  {
+   "card": "Waitlisted Applicants"
+  },
+  {
+   "card": "Rejected Application"
+  },
+  {
+   "card": "Issued Offers"
+  },
+  {
+   "card": "Accepted Offers"
+  },
+  {
+   "card": "Expired Offers"
+  },
+  {
+   "card": "Approved Refund Requests"
+  },
+  {
+   "card": "Failed Refund Requests"
+  },
+  {
+   "card": "Pending Refund Review"
+  },
+  {
+   "card": "Processed Refund Requests"
+  },
+  {
+   "card": "Total Refund Requests"
+  },
+  {
+   "card": "Total Refunded Amount"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Primary Program Choice",
+   "width": "Full"
+  },
+  {
+   "chart": "Application Trends",
+   "width": "Half"
+  },
+  {
+   "chart": "Applicant Fee Payment",
+   "width": "Half"
+  },
+  {
+   "chart": "Pending Fees by Programme",
+   "width": "Full"
+  },
+  {
+   "chart": "Fee Collections Over Time",
+   "width": "Half"
+  },
+  {
+   "chart": "Revenue Collected by Fee Type",
+   "width": "Half"
+  }
+ ],
+ "creation": "2026-02-27 17:30:20.026471",
+ "dashboard_name": "Admission",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 0,
+ "modified": "2026-08-22 16:24:29.740496",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Admission",
+ "owner": "Administrator"
+}

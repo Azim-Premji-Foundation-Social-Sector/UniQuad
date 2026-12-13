@@ -1,0 +1,275 @@
+{
+ "actions": [],
+ "creation": "2026-02-26 10:53:13.350594",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "institution_name",
+  "institution_code",
+  "col_break_1",
+  "logo",
+  "portal_theme_color",
+  "section_break_campus",
+  "allow_self_configuration",
+  "max_campus_preferences",
+  "section_break_compliance",
+  "compliance_mode",
+  "col_break_2",
+  "enable_multi_campus",
+  "onboarding_complete",
+  "section_break_payment",
+  "payment_gateway",
+  "razorpay_key",
+  "razorpay_secret",
+  "col_break_3",
+  "smtp_configured",
+  "payu_key",
+  "payu_secret",
+  "section_break_contact",
+  "default_currency",
+  "col_break_4",
+  "sign_up_settings_tab",
+  "enable_signup_email",
+  "section_break_mjfu",
+  "signup_email_subject",
+  "link_expiry_hours",
+  "support_email",
+  "login_url",
+  "signup_email_template",
+  "help_text"
+ ],
+ "fields": [
+  {
+   "fieldname": "institution_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Institution Name",
+   "reqd": 1
+  },
+  {
+   "description": "Short code e.g. NLSIU, IIT-B",
+   "fieldname": "institution_code",
+   "fieldtype": "Data",
+   "label": "Institution Code",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "logo",
+   "fieldtype": "Attach Image",
+   "label": "Institution Logo",
+   "reqd": 1
+  },
+  {
+   "fieldname": "portal_theme_color",
+   "fieldtype": "Color",
+   "hidden": 1,
+   "label": "Portal Theme Color"
+  },
+  {
+   "fieldname": "section_break_campus",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Campus Configuration"
+  },
+  {
+   "default": "0",
+   "description": "ON = Full multi-campus UI. OFF = Single campus simplified view.",
+   "fieldname": "enable_multi_campus",
+   "fieldtype": "Check",
+   "label": "Enable Multi Campus Mode"
+  },
+  {
+   "default": "3",
+   "depends_on": "eval:doc.enable_multi_campus==1",
+   "fieldname": "max_campus_preferences",
+   "fieldtype": "Int",
+   "label": "Max Campus Preferences"
+  },
+  {
+   "fieldname": "section_break_compliance",
+   "fieldtype": "Section Break",
+   "label": "Compliance & Legal"
+  },
+  {
+   "default": "India",
+   "description": "India = RTI/NAAC/UGC. International = GDPR. Both = All.",
+   "fieldname": "compliance_mode",
+   "fieldtype": "Select",
+   "label": "Compliance Mode",
+   "options": "\nIndia\nInternational\nBoth",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_self_configuration",
+   "fieldtype": "Check",
+   "label": "Allow Partner Self Configuration"
+  },
+  {
+   "default": "0",
+   "fieldname": "onboarding_complete",
+   "fieldtype": "Check",
+   "label": "Onboarding Complete",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_payment",
+   "fieldtype": "Section Break",
+   "label": "Payment Configuration"
+  },
+  {
+   "fieldname": "payment_gateway",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Payment Gateway",
+   "options": "\nRazorpay\nPayU\nStripe\nOffline Only"
+  },
+  {
+   "depends_on": "eval:doc.payment_gateway=='Razorpay'",
+   "fieldname": "razorpay_key",
+   "fieldtype": "Password",
+   "label": "Razorpay Key"
+  },
+  {
+   "depends_on": "eval:doc.payment_gateway=='Razorpay'",
+   "fieldname": "razorpay_secret",
+   "fieldtype": "Password",
+   "label": "Razorpay Secret"
+  },
+  {
+   "fieldname": "col_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.payment_gateway=='PayU'",
+   "fieldname": "payu_key",
+   "fieldtype": "Password",
+   "label": "PayU Key"
+  },
+  {
+   "depends_on": "eval:doc.payment_gateway=='PayU'",
+   "fieldname": "payu_secret",
+   "fieldtype": "Password",
+   "label": "PayU Secret"
+  },
+  {
+   "fieldname": "section_break_contact",
+   "fieldtype": "Section Break",
+   "label": "Contact & Branding"
+  },
+  {
+   "fieldname": "support_email",
+   "fieldtype": "Data",
+   "label": "Support Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "col_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "smtp_configured",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "SMTP Configured",
+   "read_only": 1
+  },
+  {
+   "fieldname": "default_currency",
+   "fieldtype": "Link",
+   "label": "Default Currency",
+   "options": "Currency"
+  },
+  {
+   "fieldname": "sign_up_settings_tab",
+   "fieldtype": "Tab Break",
+   "label": "Sign Up Settings"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_signup_email",
+   "fieldtype": "Check",
+   "label": "Enable Signup Email",
+   "hidden": 1
+  },
+  {
+   "fieldname": "section_break_mjfu",
+   "fieldtype": "Section Break",
+   "description": "Register and password reset emails are set in Applicant Portal Config (NLSAT, International and PACE tabs) and System Settings (desk). Support Email below is used in those emails."
+  },
+  {
+   "description": "e.g. Welcome to {{ institution_name }}",
+   "fieldname": "signup_email_subject",
+   "fieldtype": "Data",
+   "label": "Signup Email Subject",
+   "hidden": 1
+  },
+  {
+   "description": "Default: 24. Shown in email body",
+   "fieldname": "link_expiry_hours",
+   "fieldtype": "Int",
+   "label": "Link Expiry (Hours)",
+   "non_negative": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "login_url",
+   "fieldtype": "Data",
+   "label": "Login URL",
+   "options": "URL",
+   "hidden": 1
+  },
+  {
+   "description": "Please ensure that the password reset link is included in the email, as applicants will only be able to log in to the website using this link.",
+   "fieldname": "signup_email_template",
+   "fieldtype": "Code",
+   "label": "Signup Email Template",
+   "options": "Jinja",
+   "show_description_on_click": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "help_text",
+   "fieldtype": "HTML",
+   "label": "Help",
+   "options": "<h4>Signup Email Placeholders</h4>\n<pre>\nWelcome to {{ institution_name }}\n\nDear {{ full_name }},\n\nYour account has been successfully created.\nPlease click the link below to set your password:\n\n{{ set_password_link }}\n\nThis link is valid for {{ link_expiry_hours }} hours.\n\nLogin here: {{ login_url }}\n\nFor support, contact: {{ support_email }}\n</pre>\n\n<h4>Available Placeholders</h4>\n<p>The following placeholders can be used in your Signup Email Subject and Signup Email Template fields.</p>\n\n<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\">\n    <thead>\n        <tr>\n            <th>Placeholder</th>\n            <th>Value</th>\n        </tr>\n    </thead>\n    <tbody>\n        <tr><td>{{ institution_name }}</td><td>Institution name from Institution profile</td></tr>\n        <tr><td>{{ logo }}</td><td>Institution logo from Institution profile</td></tr>\n        <tr><td>{{ full_name }}</td><td>Applicant's full name</td></tr>\n        <tr><td>{{ set_password_link }}</td><td>Auto-generated secure password setup link</td></tr>\n        <tr><td>{{ login_url }}</td><td>Login page URL configured above</td></tr>\n        <tr><td>{{ support_email }}</td><td>Support email configured above</td></tr>\n        <tr><td>{{ link_expiry_hours }}</td><td>Link expiry hours configured above</td></tr>\n    </tbody>\n</table>\n\n<h4>Templating</h4>\n<p>Templates are compiled using the Jinja Templating Language. To learn more about Jinja, \n<a class=\"strong\" href=\"http://jinja.pocoo.org/docs/dev/templates/\">read this documentation.</a></p>",
+   "hidden": 1
+  }
+ ],
+ "image_field": "logo",
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Institution Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Admission Admin",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

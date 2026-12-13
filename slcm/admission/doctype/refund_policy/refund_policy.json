@@ -1,0 +1,81 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "format:{policy_name}",
+ "creation": "2026-03-18 18:18:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "policy_name",
+  "days_from_payment",
+  "refund_percentage",
+  "is_active",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "policy_name",
+   "fieldtype": "Data",
+   "label": "Policy Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "days_from_payment",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Days From Payment",
+   "reqd": 1
+  },
+  {
+   "fieldname": "refund_percentage",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Refund Percentage",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Is Active"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-07-11 11:54:13.955834",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Refund Policy",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Admission Manager"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "days_from_payment",
+ "sort_order": "ASC",
+ "states": []
+}

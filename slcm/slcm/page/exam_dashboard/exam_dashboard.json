@@ -1,0 +1,30 @@
+{
+ "content": null,
+ "creation": "2026-11-03 17:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "layout-dashboard",
+ "idx": 0,
+ "modified": "2026-11-30 11:00:29.677218",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "exam-dashboard",
+ "owner": "Administrator",
+ "page_name": "exam-dashboard",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Academics User"
+  },
+  {
+   "role": "AAD"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Examination Dashboard"
+}

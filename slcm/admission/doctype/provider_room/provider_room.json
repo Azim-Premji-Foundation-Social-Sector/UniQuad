@@ -1,0 +1,98 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-02-22 22:11:54.192212",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "entrance_test_seat_information_section",
+  "room_code",
+  "room_name",
+  "building",
+  "floor",
+  "room_capacity",
+  "room_reserved_seats",
+  "room_available_capacity",
+  "freed_seats",
+  "active"
+ ],
+ "fields": [
+  {
+   "fieldname": "room_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Room Code",
+   "reqd": 1
+  },
+  {
+   "fieldname": "room_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Room Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "building",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Building",
+   "reqd": 1
+  },
+  {
+   "fieldname": "floor",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Floor",
+   "reqd": 1
+  },
+  {
+   "fieldname": "room_capacity",
+   "fieldtype": "Int",
+   "label": "Room Capacity",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "active",
+   "fieldtype": "Check",
+   "label": "Active"
+  },
+  {
+   "fieldname": "entrance_test_seat_information_section",
+   "fieldtype": "Section Break",
+   "label": "Entrance Test Seat Information"
+  },
+  {
+   "fieldname": "room_reserved_seats",
+   "fieldtype": "Int",
+   "label": "Room Reserved Seats"
+  },
+  {
+   "fieldname": "room_available_capacity",
+   "fieldtype": "Int",
+   "label": "Room Available Capacity"
+  },
+  {
+   "fieldname": "freed_seats",
+   "fieldtype": "Small Text",
+   "label": "Freed Seats",
+   "hidden": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-03-26 14:37:43.197625",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Provider Room",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

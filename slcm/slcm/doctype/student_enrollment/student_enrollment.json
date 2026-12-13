@@ -1,0 +1,237 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "creation": "2025-12-27 10:08:07.751790",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "academic_timeline_html",
+  "section_student",
+  "student",
+  "student_name",
+  "enrollment_date",
+  "column_break_1",
+  "program",
+  "batch",
+  "section",
+  "section_academic_log",
+  "academic_log",
+  "section_courses",
+  "enrolled_courses",
+  "section_advisor",
+  "faculty_advisor",
+  "status",
+  "remarks",
+  "user"
+ ],
+ "fields": [
+  {
+   "fieldname": "academic_timeline_html",
+   "fieldtype": "HTML",
+   "label": "Academic Timeline"
+  },
+  {
+   "fieldname": "section_student",
+   "fieldtype": "Section Break",
+   "label": "Student Details"
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Student ID",
+   "options": "Student Master",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "student.first_name",
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "label": "Student Name",
+   "read_only": 1
+  },
+  {
+   "default": "Today",
+   "description": "The date this record was created/updated in the system.",
+   "fieldname": "enrollment_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Enrollment Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Set when the enrollment is created. To move the student, use Change Section: it is logged in the Academic Log.",
+   "fieldname": "section",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Section",
+   "options": "Section",
+   "read_only_depends_on": "eval:!doc.__islocal"
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_academic_log",
+   "fieldtype": "Section Break",
+   "label": "Academic Log"
+  },
+  {
+   "description": "The student's history through the programme, one row per term. The Ongoing row is the current academic year, term and year. Filled from the Batch's academic year on creation and moved forward by promotion.",
+   "fieldname": "academic_log",
+   "fieldtype": "Table",
+   "label": "Academic Log",
+   "options": "Student Academic Log"
+  },
+  {
+   "fieldname": "section_courses",
+   "fieldtype": "Section Break",
+   "label": "Enrolled Courses"
+  },
+  {
+   "fieldname": "section_advisor",
+   "fieldtype": "Section Break",
+   "label": "Advisor & Status"
+  },
+  {
+   "fieldname": "faculty_advisor",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Faculty Advisor",
+   "options": "Faculty"
+  },
+  {
+   "default": "Enrolled",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Enrollment Status",
+   "options": "Enrolled\nDropped\nCompleted\nPending",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "enrolled_courses",
+   "fieldtype": "Table",
+   "label": "Courses",
+   "options": "Student Enrollment Course"
+  },
+  {
+   "fetch_from": "student.user",
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Batch",
+   "options": "SLCM Batch",
+   "reqd": 1
+  }
+ ],
+ "links": [
+  {
+   "group": "Fees",
+   "link_doctype": "Student Fee Assignment",
+   "link_fieldname": "enrollment"
+  },
+  {
+   "group": "Fees",
+   "link_doctype": "Fee Invoice",
+   "link_fieldname": "enrollment"
+  },
+  {
+   "group": "Academics",
+   "link_doctype": "Student Attendance",
+   "link_fieldname": "student"
+  }
+ ],
+ "modified": "2026-11-02 14:26:53.094048",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Student Enrollment",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Faculty"
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Programme Chair"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "student_name"
+}

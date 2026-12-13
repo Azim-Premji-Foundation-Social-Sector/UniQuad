@@ -1,1 +1,12 @@
 SLCM
+Admission
+PACE
+ERPNext Bridge
+Programme Management
+Attendance
+Examinations
+Faculty Management
+Student Services
+Fees Management
+Campus Support
+Master

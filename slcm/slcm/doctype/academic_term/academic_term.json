@@ -1,0 +1,158 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "creation": "2025-12-18 11:49:11.173362",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "academic_year",
+  "term_name",
+  "term_no",
+  "column_break_gvpt",
+  "term_start_date",
+  "term_end_date",
+  "status",
+  "term_mapping_section",
+  "term_mapping"
+ ],
+ "fields": [
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "reqd": 1
+  },
+  {
+   "description": "For example Trimester 1. The record is named \"<Term Name> - <Academic Year>\".",
+   "fieldname": "term_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Term Name",
+   "reqd": 1
+  },
+  {
+   "description": "Order of the term within the academic year (1, 2, 3).",
+   "fieldname": "term_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Term No",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_gvpt",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "term_start_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Term Start Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "term_end_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Term End Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "\nActive\nInactive",
+   "reqd": 1
+  },
+  {
+   "fieldname": "term_mapping_section",
+   "fieldtype": "Section Break",
+   "label": "Term Mapping",
+   "description": "Which term of the programme cycle each year of study is in during this academic term. For example in this term, Year 1 (Batch 2027) is in Trimester I and Year 2 (Batch 2026) in Trimester IV."
+  },
+  {
+   "fieldname": "term_mapping",
+   "fieldtype": "Table",
+   "label": "Term Mapping",
+   "options": "Academic Term Mapping"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-02 14:26:53.094048",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Academic Term",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "slcm_Student"
+  },
+  {
+   "read": 1,
+   "role": "slcm_Faculty"
+  },
+  {
+   "read": 1,
+   "role": "slcm_Programme Chair"
+  },
+  {
+   "read": 1,
+   "role": "slcm_Registrar"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "search_fields": "academic_year,term_name",
+ "show_title_field_in_link": 1,
+ "sort_field": "term_start_date",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "term_name"
+}

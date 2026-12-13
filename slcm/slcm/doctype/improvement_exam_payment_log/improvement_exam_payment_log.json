@@ -1,0 +1,279 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:IXPL-{YYYY}-{#####}",
+ "creation": "2026-05-15 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "improvement_exam_registration",
+  "student",
+  "cb_top",
+  "exam_plan",
+  "course",
+  "academic_term",
+  "section_payment",
+  "razorpay_payment_id",
+  "razorpay_order_id",
+  "payment_gateway",
+  "cb_pay",
+  "payment_status",
+  "amount",
+  "payment_method",
+  "transaction_date",
+  "transaction_id",
+  "account_number_or_upi_id",
+  "failure_reason",
+  "section_refund",
+  "refund_id",
+  "refund_amount",
+  "gateway_response",
+  "settlement_section",
+  "settlement_id",
+  "settlement_utr",
+  "settlement_date",
+  "cb_settle",
+  "settlement_status",
+  "gateway_fees",
+  "gateway_tax",
+  "net_settled",
+  "cb_settle2",
+  "settlement_amount"
+ ],
+ "fields": [
+  {
+   "fieldname": "improvement_exam_registration",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Improvement Exam Registration",
+   "options": "Improvement Exam Registration",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "improvement_exam_registration.student",
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Student",
+   "options": "Student Master",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_top",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "improvement_exam_registration.exam_plan",
+   "fieldname": "exam_plan",
+   "fieldtype": "Link",
+   "label": "Exam Plan",
+   "options": "Exam Plan",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "improvement_exam_registration.course",
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "Course",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "improvement_exam_registration.academic_term",
+   "fieldname": "academic_term",
+   "fieldtype": "Link",
+   "label": "Academic Term",
+   "options": "Academic Term",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_payment",
+   "fieldtype": "Section Break",
+   "label": "Payment Details"
+  },
+  {
+   "fieldname": "razorpay_payment_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Razorpay Payment ID"
+  },
+  {
+   "fieldname": "razorpay_order_id",
+   "fieldtype": "Data",
+   "label": "Razorpay Order ID"
+  },
+  {
+   "fieldname": "payment_gateway",
+   "fieldtype": "Select",
+   "label": "Payment Gateway",
+   "options": "\nRazorpay\nEasebuzz",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_pay",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payment_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Payment Status",
+   "options": "\nPayment Initiated\nAuthorized\nPaid\nFailed\nRefunded\nCancelled",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount (INR)"
+  },
+  {
+   "fieldname": "payment_method",
+   "fieldtype": "Data",
+   "label": "Payment Method"
+  },
+  {
+   "fieldname": "transaction_date",
+   "fieldtype": "Datetime",
+   "label": "Transaction Date"
+  },
+  {
+   "fieldname": "transaction_id",
+   "fieldtype": "Data",
+   "label": "Transaction ID (RRN / UPI Ref)"
+  },
+  {
+   "fieldname": "account_number_or_upi_id",
+   "fieldtype": "Data",
+   "label": "Account / UPI ID"
+  },
+  {
+   "fieldname": "failure_reason",
+   "fieldtype": "Data",
+   "label": "Failure Reason"
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "eval:doc.payment_status=='Refunded'",
+   "fieldname": "section_refund",
+   "fieldtype": "Section Break",
+   "label": "Refund Details"
+  },
+  {
+   "fieldname": "refund_id",
+   "fieldtype": "Data",
+   "label": "Razorpay Refund ID"
+  },
+  {
+   "fieldname": "refund_amount",
+   "fieldtype": "Currency",
+   "label": "Refund Amount (INR)"
+  },
+  {
+   "fieldname": "gateway_response",
+   "fieldtype": "Code",
+   "label": "Gateway Response",
+   "options": "JSON"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "settlement_section",
+   "fieldtype": "Section Break",
+   "label": "Settlement Details"
+  },
+  {
+   "fieldname": "settlement_id",
+   "fieldtype": "Data",
+   "label": "Settlement ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "settlement_utr",
+   "fieldtype": "Data",
+   "label": "UTR Number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "settlement_date",
+   "fieldtype": "Date",
+   "label": "Settlement Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_settle",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "settlement_status",
+   "fieldtype": "Data",
+   "label": "Settlement Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gateway_fees",
+   "fieldtype": "Currency",
+   "label": "Gateway Fees (INR)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gateway_tax",
+   "fieldtype": "Currency",
+   "label": "Gateway Tax (INR)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "net_settled",
+   "fieldtype": "Currency",
+   "label": "Net Settled (INR)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_settle2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Total amount collected from student before gateway deductions",
+   "fieldname": "settlement_amount",
+   "fieldtype": "Currency",
+   "label": "Gross Settlement Amount (INR)",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-10-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Improvement Exam Payment Log",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Academics User",
+   "share": 0,
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "track_changes": 1,
+ "track_views": 1
+}

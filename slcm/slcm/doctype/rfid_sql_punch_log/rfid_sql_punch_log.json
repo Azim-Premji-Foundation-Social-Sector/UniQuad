@@ -1,0 +1,163 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-07-06 00:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_log_id",
+  "emp_code",
+  "student",
+  "column_break_1",
+  "punch_time",
+  "punch_date",
+  "punch_clock",
+  "terminal_id",
+  "terminal_alias",
+  "section_break_1",
+  "sync_status",
+  "error_detail",
+  "remote_synced"
+ ],
+ "fields": [
+  {
+   "description": "The source SQL row id. Unique per source row — used for idempotency.",
+   "fieldname": "source_log_id",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Source Log ID",
+   "unique": 1
+  },
+  {
+   "description": "Raw emp_code / RFID UID as read from SQL Server.",
+   "fieldname": "emp_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Emp Code",
+   "search_index": 1
+  },
+  {
+   "description": "Resolved Student Master, via Student Master.rfid_uid. Left blank if unmapped.",
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Student",
+   "options": "Student Master"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "punch_time",
+   "fieldtype": "Datetime",
+   "label": "Punch Time",
+   "description": "Full punch timestamp as read from SQL Server. Date and Time below are derived from it."
+  },
+  {
+   "fieldname": "punch_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Punch Date",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "punch_clock",
+   "fieldtype": "Time",
+   "in_list_view": 1,
+   "label": "Punch Time (HH:MM:SS)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "terminal_id",
+   "fieldtype": "Data",
+   "label": "Terminal ID"
+  },
+  {
+   "fieldname": "terminal_alias",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Terminal / Location"
+  },
+  {
+   "fieldname": "section_break_1",
+   "fieldtype": "Section Break"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "sync_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Pending\nMatched\nUnmatched"
+  },
+  {
+   "fieldname": "error_detail",
+   "fieldtype": "Small Text",
+   "label": "Error Detail"
+  },
+  {
+   "default": "0",
+   "description": "Whether this punch has been successfully pushed to the remote/cloud site (if Remote Push is enabled).",
+   "fieldname": "remote_synced",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Remote Synced",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-16 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "RFID SQL Punch Log",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "punch_time",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,1134 @@
+{
+ "actions": [],
+ "creation": "2026-02-25 10:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "portal_settings_tab",
+  "portal_title",
+  "branding_section",
+  "primary_color",
+  "navbar_color",
+  "column_break_r8kx",
+  "secondary_color",
+  "footer_text_color",
+  "footer_color",
+  "typography_section",
+  "font_family",
+  "col_break_typo",
+  "font_size_preset",
+  "font_sizes_section",
+  "font_size_heading",
+  "font_size_body",
+  "font_size_toast",
+  "col_break_sizes_1",
+  "font_size_subheading",
+  "font_size_form_title",
+  "section_break_login",
+  "institution_since",
+  "hero_cta_label",
+  "footer_address",
+  "footer_phone",
+  "footer_email",
+  "powerd_by",
+  "support_email",
+  "social_links",
+  "value_cards",
+  "portal_mission",
+  "support_name",
+  "support_role",
+  "admission_tab",
+  "nlsat_portal_section",
+  "title_suffix",
+  "nlsat_portal_col_break",
+  "portal_subtitle",
+  "section_break_branding",
+  "hero_image",
+  "know_more_url",
+  "col_break_1",
+  "admission_website_url",
+  "button_border_radius",
+  "section_break_xsnu",
+  "admission_footer",
+  "slideshow_section",
+  "show_admission_page",
+  "portal_tagline",
+  "slideshow_images",
+  "section_break_announcement",
+  "show_announcement",
+  "header_announcement",
+  "section_break_status",
+  "portal_active",
+  "col_break_2",
+  "maintenance_message",
+  "section_break_programs",
+  "program_card_layout",
+  "show_intake_count",
+  "show_eligibility_hint",
+  "section_break_edit_rules",
+  "allow_edit_after_submit",
+  "edit_allowed_until",
+  "edit_allowed_days",
+  "col_break_3",
+  "allow_document_upload_after_submit",
+  "section_break_stage",
+  "show_stage_progress",
+  "progress_style",
+  "section_break_downloads",
+  "allow_pdf_download",
+  "col_break_4",
+  "application_template",
+  "section_break_notifications",
+  "enable_email_notifications",
+  "enable_portal_notifications",
+  "login_required_for_application",
+  "hero_cta2_label",
+  "section_break_messages",
+  "col_break_5",
+  "submission_message",
+  "submission_email_template",
+  "section_break_contact",
+  "contact_email",
+  "contact_phone",
+  "col_break_6",
+  "footer_text",
+  "documents_page_section",
+  "enable_documents_sidebar_menu",
+  "document_upload_note",
+  "sample_question_paper_page_section",
+  "enable_sample_question_paper_sidebar_menu",
+  "announcements_page_section",
+  "enable_announcements_sidebar_menu",
+  "nlsat_account_emails_section",
+  "nlsat_register_email_template",
+  "nlsat_account_emails_col_break",
+  "nlsat_reset_password_template",
+  "international_admission_tab",
+  "intl_portal_section",
+  "intl_title_suffix",
+  "intl_portal_col_break",
+  "intl_portal_subtitle",
+  "intl_section_branding",
+  "intl_hero_image",
+  "intl_know_more_url",
+  "intl_col_break_1",
+  "intl_admission_website_url",
+  "intl_section_footer",
+  "intl_admission_footer",
+  "intl_slideshow_section",
+  "intl_show_admission_page",
+  "intl_portal_tagline",
+  "intl_slideshow_images",
+  "intl_section_announcement",
+  "intl_show_announcement",
+  "intl_header_announcement",
+  "intl_section_status",
+  "intl_portal_active",
+  "intl_col_break_2",
+  "intl_maintenance_message",
+  "intl_documents_page_section",
+  "intl_enable_documents_sidebar_menu",
+  "intl_document_upload_note",
+  "intl_sample_question_paper_page_section",
+  "intl_enable_sample_question_paper_sidebar_menu",
+  "intl_announcements_page_section",
+  "intl_enable_announcements_sidebar_menu",
+  "intl_account_emails_section",
+  "intl_register_email_template",
+  "intl_account_emails_col_break",
+  "intl_reset_password_template",
+  "pace_admission_tab",
+  "section_break_oiuy",
+  "pace_support_email",
+  "pace_website_url",
+  "enable_pace_site",
+  "route",
+  "pace_footer",
+  "pace_tagline",
+  "pace_account_emails_section",
+  "pace_register_email_template",
+  "pace_account_emails_col_break",
+  "pace_reset_password_template",
+  "enable_pace_site_configuration_section",
+  "show_hero_section",
+  "hero_background_image",
+  "hero_title",
+  "hero_subtitle",
+  "hero_description",
+  "show_ticker",
+  "ticker_items",
+  "section_break_bhyg",
+  "enable_pace_admission"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_break_branding",
+   "fieldtype": "Section Break",
+   "label": "Branding & Identity"
+  },
+  {
+   "default": "Admissions",
+   "description": "The name shown in the browser tab and at the top of the admission portal pages. Use Title Case. Example: Admissions Portal.",
+   "fieldname": "portal_title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Portal title",
+   "reqd": 1
+  },
+  {
+   "default": "NLSAT",
+   "fieldname": "title_suffix",
+   "fieldtype": "Data",
+   "label": "Title Suffix (Browser Tab / Google)"
+  },
+  {
+   "fieldname": "portal_subtitle",
+   "fieldtype": "Small Text",
+   "label": "Portal subtitle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hero_image",
+   "fieldtype": "Attach Image",
+   "label": "Hero / Banner image",
+   "reqd": 1
+  },
+  {
+   "default": "#920C24",
+   "description": "The main brand colour. Used for the navigation bar background, hero section background, primary buttons, active links, and highlighted states. Default: #920C24.",
+   "fieldname": "primary_color",
+   "fieldtype": "Color",
+   "label": "Primary color",
+   "reqd": 1
+  },
+  {
+   "default": "#FFFFFF",
+   "description": "The page and card background colour. Used for the main content area, cards, and text on dark backgrounds. Default: #FFFFFF.",
+   "fieldname": "secondary_color",
+   "fieldtype": "Color",
+   "label": "Background color",
+   "reqd": 1
+  },
+  {
+   "default": "#2B2E4A",
+   "description": "Used for the navigation bar background, secondary navigation, and dark heading text. Default: #2B2E4A.",
+   "fieldname": "navbar_color",
+   "fieldtype": "Color",
+   "label": "Navbar Color"
+  },
+  {
+   "default": "#F6F3ED",
+   "description": "Used for alternating section backgrounds, card hover states, and form backgrounds. Default: #F6F3ED.",
+   "fieldname": "footer_color",
+   "fieldtype": "Color",
+   "label": "Footer Color"
+  },
+  {
+   "default": "#2B2E4A",
+   "description": "Used for all text, headings, and link elements inside the portal footer. Default: #2B2E4A.",
+   "fieldname": "footer_text_color",
+   "fieldtype": "Color",
+   "label": "Footer text color"
+  },
+  {
+   "default": "4px",
+   "description": "Controls the roundness of all buttons across the portal. 0px gives sharp square corners. 20px gives fully rounded pill-shaped buttons.",
+   "fieldname": "button_border_radius",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Button corner radius",
+   "options": "0px\n2px\n4px\n6px\n8px\n20px"
+  },
+  {
+   "fieldname": "typography_section",
+   "fieldtype": "Section Break",
+   "label": "Typography"
+  },
+  {
+   "default": "Merriweather",
+   "description": "The typeface used throughout the entire admission and PACE portal \u2014 all headings, body text, labels, and buttons. System Default uses the visitor's operating system font without loading an external font.",
+   "fieldname": "font_family",
+   "fieldtype": "Select",
+   "label": "Font family",
+   "options": "Merriweather\nInter\nRoboto\nPoppins\nSystem Default"
+  },
+  {
+   "fieldname": "col_break_typo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Normal",
+   "description": "Choose a preset. Select Custom to set individual element sizes.",
+   "fieldname": "font_size_preset",
+   "fieldtype": "Select",
+   "label": "Font size",
+   "options": "Small\nNormal\nLarge\nCustom"
+  },
+  {
+   "depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "fieldname": "font_sizes_section",
+   "fieldtype": "Section Break",
+   "label": "Custom sizes"
+  },
+  {
+   "default": "19pt",
+   "depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "description": "Font size for heading elements. Recommended: 19pt.",
+   "fieldname": "font_size_heading",
+   "fieldtype": "Select",
+   "label": "Heading size",
+   "mandatory_depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "options": "15pt\n17pt\n18pt\n19pt\n21pt\n22pt\n24pt\n25pt\n26pt\n27pt\n28pt\n29pt\n30pt\n31pt\n32pt\n33pt\n34pt\n35pt"
+  },
+  {
+   "depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "fieldname": "col_break_sizes_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "16pt",
+   "depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "description": "Font size for sub-heading elements. Recommended: 16pt.",
+   "fieldname": "font_size_subheading",
+   "fieldtype": "Select",
+   "label": "Subheading size",
+   "mandatory_depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "options": "12pt\n13pt\n14pt\n15pt\n16pt\n17pt\n18pt\n19pt\n21pt\n22pt\n24pt\n25pt\n26pt\n27pt\n28pt\n29pt\n30pt"
+  },
+  {
+   "default": "10.5pt",
+   "depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "description": "Font size for body paragraph text. Recommended: 10.5pt.",
+   "fieldname": "font_size_body",
+   "fieldtype": "Select",
+   "label": "Body and label size",
+   "mandatory_depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "options": "9pt\n9.5pt\n10pt\n10.5pt\n11pt\n11.5pt\n12pt\n12.5pt\n13pt\n13.5pt\n14.5pt\n15pt\n15.5pt\n16pt\n16.5pt\n17.5pt"
+  },
+  {
+   "default": "15pt",
+   "depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "description": "Font size for form titles. Recommended: 15pt.",
+   "fieldname": "font_size_form_title",
+   "fieldtype": "Select",
+   "label": "Form title size",
+   "mandatory_depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "options": "12pt\n13pt\n14pt\n15pt\n16pt\n17pt\n18pt\n19pt\n20pt\n21pt\n22pt\n23pt\n24pt\n25pt"
+  },
+  {
+   "default": "12pt",
+   "depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "description": "Font size for toast / alert elements. Recommended: 12pt.",
+   "fieldname": "font_size_toast",
+   "fieldtype": "Select",
+   "label": "Toast / alert size",
+   "mandatory_depends_on": "eval:doc.font_size_preset === 'Custom'",
+   "options": "9pt\n10pt\n11pt\n12pt\n13pt\n14pt\n15pt"
+  },
+  {
+   "collapsible": 1,
+   "description": "Images for the hero carousel on the /admission page.",
+   "fieldname": "slideshow_section",
+   "fieldtype": "Section Break",
+   "label": "Hero Banner Slideshow"
+  },
+  {
+   "fieldname": "slideshow_images",
+   "fieldtype": "Table",
+   "label": "Slideshow Images",
+   "options": "Portal Slideshow Image"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_break_announcement",
+   "fieldtype": "Section Break",
+   "label": "Announcement Banner"
+  },
+  {
+   "default": "0",
+   "fieldname": "show_announcement",
+   "fieldtype": "Check",
+   "label": "Show Announcement Banner"
+  },
+  {
+   "depends_on": "eval:doc.show_announcement==1",
+   "fieldname": "header_announcement",
+   "fieldtype": "Text Editor",
+   "label": "Announcement Content"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_break_status",
+   "fieldtype": "Section Break",
+   "label": "Portal Status"
+  },
+  {
+   "default": "1",
+   "fieldname": "portal_active",
+   "fieldtype": "Check",
+   "label": "Portal Active"
+  },
+  {
+   "fieldname": "col_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.portal_active==0",
+   "fieldname": "maintenance_message",
+   "fieldtype": "Text Editor",
+   "label": "Maintenance message"
+  },
+  {
+   "fieldname": "section_break_programs",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Program Display"
+  },
+  {
+   "default": "Grid",
+   "fieldname": "program_card_layout",
+   "fieldtype": "Select",
+   "label": "Program card layout",
+   "options": "Grid\nList"
+  },
+  {
+   "default": "0",
+   "fieldname": "show_intake_count",
+   "fieldtype": "Check",
+   "label": "Show Seat Count on Cards"
+  },
+  {
+   "default": "0",
+   "fieldname": "show_eligibility_hint",
+   "fieldtype": "Check",
+   "label": "Show Eligibility Summary on Cards"
+  },
+  {
+   "fieldname": "section_break_edit_rules",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Edit Rules After Submission"
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_edit_after_submit",
+   "fieldtype": "Check",
+   "label": "Allow Edit After Submission"
+  },
+  {
+   "depends_on": "eval:doc.allow_edit_after_submit==1",
+   "fieldname": "edit_allowed_until",
+   "fieldtype": "Select",
+   "label": "Edit Allowed Until",
+   "options": "\nApplication End Date\nFixed Days\nNever"
+  },
+  {
+   "depends_on": "eval:doc.edit_allowed_until=='Fixed Days'",
+   "fieldname": "edit_allowed_days",
+   "fieldtype": "Int",
+   "label": "Edit Allowed Days"
+  },
+  {
+   "fieldname": "col_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_document_upload_after_submit",
+   "fieldtype": "Check",
+   "label": "Allow Document Upload After Submission"
+  },
+  {
+   "fieldname": "section_break_stage",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Stage Progress Display"
+  },
+  {
+   "default": "1",
+   "fieldname": "show_stage_progress",
+   "fieldtype": "Check",
+   "label": "Show Stage Progress"
+  },
+  {
+   "default": "Steps",
+   "depends_on": "eval:doc.show_stage_progress==1",
+   "fieldname": "progress_style",
+   "fieldtype": "Select",
+   "label": "Progress Style",
+   "options": "Steps\nTimeline"
+  },
+  {
+   "fieldname": "section_break_downloads",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Downloads"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_pdf_download",
+   "fieldtype": "Check",
+   "label": "Allow Application PDF Download"
+  },
+  {
+   "fieldname": "col_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.allow_pdf_download==1",
+   "fieldname": "application_template",
+   "fieldtype": "Link",
+   "label": "Application PDF Template",
+   "options": "Print Format"
+  },
+  {
+   "fieldname": "section_break_notifications",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Notification Settings"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_email_notifications",
+   "fieldtype": "Check",
+   "label": "Send Email on Stage Change"
+  },
+  {
+   "default": "1",
+   "fieldname": "enable_portal_notifications",
+   "fieldtype": "Check",
+   "label": "Show Portal Bell Notifications"
+  },
+  {
+   "fieldname": "section_break_messages",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Applicant Messages"
+  },
+  {
+   "fieldname": "col_break_5",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "submission_message",
+   "fieldtype": "Text Editor",
+   "label": "Post-Submission Message"
+  },
+  {
+   "fieldname": "submission_email_template",
+   "fieldtype": "Link",
+   "label": "Submission Email Template",
+   "options": "Email Template Config"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_break_contact",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Contact & Footer"
+  },
+  {
+   "fieldname": "contact_email",
+   "fieldtype": "Data",
+   "label": "Contact email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "contact_phone",
+   "fieldtype": "Data",
+   "label": "Contact phone"
+  },
+  {
+   "fieldname": "col_break_6",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "\u00a9 Admission Portal",
+   "description": "The copyright line shown at the very bottom of every portal page. Include the \u00a9 symbol, institution name, and year if needed. Example: \u00a9 2025 Admissions Portal.",
+   "fieldname": "footer_text",
+   "fieldtype": "Small Text",
+   "label": "Footer text"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_break_login",
+   "fieldtype": "Section Break",
+   "label": "Application Form Access"
+  },
+  {
+   "default": "1",
+   "description": "If unchecked, applicants can open the application form without logging in.",
+   "fieldname": "login_required_for_application",
+   "fieldtype": "Check",
+   "label": "Login Required to Apply"
+  },
+  {
+   "fieldname": "portal_tagline",
+   "fieldtype": "Small Text",
+   "label": "Admission Login Page tagline / Subtitle"
+  },
+  {
+   "fieldname": "institution_since",
+   "fieldtype": "Data",
+   "label": "Institution founded year (e.g. 1924)"
+  },
+  {
+   "default": "Explore Programmes",
+   "fieldname": "hero_cta_label",
+   "fieldtype": "Data",
+   "label": "Hero primary CTA label"
+  },
+  {
+   "fieldname": "hero_cta2_label",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Hero secondary CTA label"
+  },
+  {
+   "fieldname": "footer_address",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Footer address"
+  },
+  {
+   "fieldname": "footer_phone",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Footer phone"
+  },
+  {
+   "fieldname": "footer_email",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Footer email"
+  },
+  {
+   "fieldname": "social_links",
+   "fieldtype": "Table",
+   "label": "Social media links",
+   "options": "Portal Social Link"
+  },
+  {
+   "fieldname": "value_cards",
+   "fieldtype": "Table",
+   "hidden": 1,
+   "label": "Dashboard value cards",
+   "options": "Portal Value Card"
+  },
+  {
+   "fieldname": "portal_mission",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Institution mission statement"
+  },
+  {
+   "fieldname": "support_name",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Support contact name"
+  },
+  {
+   "fieldname": "support_role",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Support contact role"
+  },
+  {
+   "fieldname": "support_email",
+   "fieldtype": "Data",
+   "label": "Support contact email"
+  },
+  {
+   "description": "The name or logo credit shown in the footer. Example: Admissions Portal. Leave blank to hide this line.",
+   "fieldname": "powerd_by",
+   "fieldtype": "Data",
+   "label": "Powered by"
+  },
+  {
+   "fieldname": "admission_tab",
+   "fieldtype": "Tab Break",
+   "label": "NLSAT Admission"
+  },
+  {
+   "fieldname": "pace_admission_tab",
+   "fieldtype": "Tab Break",
+   "label": "PACE Admission"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_pace_admission",
+   "fieldtype": "Check",
+   "label": "Enable PACE Admission"
+  },
+  {
+   "depends_on": "eval: doc.show_hero_section",
+   "fieldname": "hero_background_image",
+   "fieldtype": "Attach Image",
+   "label": "Portal Hero Image"
+  },
+  {
+   "depends_on": "eval: doc.show_hero_section",
+   "fieldname": "hero_title",
+   "fieldtype": "Data",
+   "label": "Title"
+  },
+  {
+   "depends_on": "eval: doc.show_hero_section",
+   "fieldname": "hero_subtitle",
+   "fieldtype": "Data",
+   "label": "Sub-Title"
+  },
+  {
+   "depends_on": "eval: doc.show_hero_section",
+   "fieldname": "hero_description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval: doc.show_hero_section",
+   "fieldname": "show_ticker",
+   "fieldtype": "Check",
+   "label": "Show News Ticker"
+  },
+  {
+   "depends_on": "eval: doc.show_ticker",
+   "fieldname": "ticker_items",
+   "fieldtype": "Table",
+   "label": "News Ticker",
+   "options": "PACE News Ticker"
+  },
+  {
+   "fieldname": "section_break_oiuy",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "pace_support_email",
+   "fieldtype": "Data",
+   "label": "PACE Support Email",
+   "options": "Email"
+  },
+  {
+   "default": "0",
+   "fieldname": "show_hero_section",
+   "fieldtype": "Check",
+   "label": "Show Hero Section"
+  },
+  {
+   "fieldname": "section_break_bhyg",
+   "fieldtype": "Section Break",
+   "hidden": 1
+  },
+  {
+   "fieldname": "portal_settings_tab",
+   "fieldtype": "Tab Break",
+   "label": "Portal Settings"
+  },
+  {
+   "fieldname": "branding_section",
+   "fieldtype": "Section Break",
+   "label": "Branding"
+  },
+  {
+   "fieldname": "column_break_r8kx",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_pace_site",
+   "fieldtype": "Check",
+   "label": "Enable PACE Site"
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "eval: doc.enable_pace_site",
+   "fieldname": "enable_pace_site_configuration_section",
+   "fieldtype": "Section Break",
+   "label": "Enable PACE Site Configuration"
+  },
+  {
+   "fieldname": "admission_website_url",
+   "fieldtype": "Data",
+   "label": "Admission Website URL",
+   "options": "URL"
+  },
+  {
+   "fieldname": "pace_website_url",
+   "fieldtype": "Data",
+   "label": "PACE Website URL",
+   "options": "URL"
+  },
+  {
+   "fieldname": "pace_footer",
+   "fieldtype": "Table",
+   "label": "PACE Footer",
+   "options": "Footer Context"
+  },
+  {
+   "fieldname": "section_break_xsnu",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "admission_footer",
+   "fieldtype": "Table",
+   "label": "Admission Footer",
+   "options": "Footer Context"
+  },
+  {
+   "default": "/paceadmissions",
+   "depends_on": "eval: doc.enable_pace_site",
+   "fieldname": "route",
+   "fieldtype": "Data",
+   "label": "Route",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pace_tagline",
+   "fieldtype": "Small Text",
+   "label": "PACE Login Page tagline / Subtitle"
+  },
+  {
+   "default": "0",
+   "fieldname": "show_admission_page",
+   "fieldtype": "Check",
+   "label": "Show Admission Page"
+  },
+  {
+   "description": "Shown as a \"Know More\" button on the admissions announcement banner (opens in a new tab). Leave empty to hide the button.",
+   "fieldname": "know_more_url",
+   "fieldtype": "Data",
+   "label": "Know More URL",
+   "options": "URL"
+  },
+  {
+   "description": "Settings on this tab apply only to the Indian Nationals portal (/nlsatadmissions). The International portal has its own copy on the International Admission tab.",
+   "fieldname": "nlsat_portal_section",
+   "fieldtype": "Section Break",
+   "label": "Portal Details"
+  },
+  {
+   "fieldname": "nlsat_portal_col_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "international_admission_tab",
+   "fieldtype": "Tab Break",
+   "label": "International Admission"
+  },
+  {
+   "description": "Settings on this tab apply only to the International portal (/nlsat-international).",
+   "fieldname": "intl_portal_section",
+   "fieldtype": "Section Break",
+   "label": "Portal Details"
+  },
+  {
+   "default": "NLSAT",
+   "fieldname": "intl_title_suffix",
+   "fieldtype": "Data",
+   "label": "Title Suffix (Browser Tab / Google)"
+  },
+  {
+   "fieldname": "intl_portal_col_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "intl_portal_subtitle",
+   "fieldtype": "Small Text",
+   "label": "Portal subtitle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "intl_section_branding",
+   "fieldtype": "Section Break",
+   "label": "Branding & Identity"
+  },
+  {
+   "fieldname": "intl_hero_image",
+   "fieldtype": "Attach Image",
+   "label": "Hero / Banner image",
+   "reqd": 1
+  },
+  {
+   "description": "Shown as a \"Know More\" button on the International announcement banner (opens in a new tab). Leave empty to hide the button.",
+   "fieldname": "intl_know_more_url",
+   "fieldtype": "Data",
+   "label": "Know More URL",
+   "options": "URL"
+  },
+  {
+   "fieldname": "intl_col_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "intl_admission_website_url",
+   "fieldtype": "Data",
+   "label": "Admission Website URL",
+   "options": "URL"
+  },
+  {
+   "fieldname": "intl_section_footer",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "intl_admission_footer",
+   "fieldtype": "Table",
+   "label": "Admission Footer",
+   "options": "Footer Context"
+  },
+  {
+   "collapsible": 1,
+   "description": "Images for the hero carousel on the /nlsat-international page.",
+   "fieldname": "intl_slideshow_section",
+   "fieldtype": "Section Break",
+   "label": "Hero Banner Slideshow"
+  },
+  {
+   "default": "0",
+   "fieldname": "intl_show_admission_page",
+   "fieldtype": "Check",
+   "label": "Show Admission Page"
+  },
+  {
+   "fieldname": "intl_portal_tagline",
+   "fieldtype": "Small Text",
+   "label": "Admission Login Page tagline / Subtitle"
+  },
+  {
+   "fieldname": "intl_slideshow_images",
+   "fieldtype": "Table",
+   "label": "Slideshow Images",
+   "options": "Portal Slideshow Image"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "intl_section_announcement",
+   "fieldtype": "Section Break",
+   "label": "Announcement Banner"
+  },
+  {
+   "default": "0",
+   "fieldname": "intl_show_announcement",
+   "fieldtype": "Check",
+   "label": "Show Announcement Banner"
+  },
+  {
+   "depends_on": "eval:doc.intl_show_announcement==1",
+   "fieldname": "intl_header_announcement",
+   "fieldtype": "Text Editor",
+   "label": "Announcement Content"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "intl_section_status",
+   "fieldtype": "Section Break",
+   "label": "Portal Status"
+  },
+  {
+   "default": "1",
+   "fieldname": "intl_portal_active",
+   "fieldtype": "Check",
+   "label": "Portal Active"
+  },
+  {
+   "fieldname": "intl_col_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.intl_portal_active==0",
+   "fieldname": "intl_maintenance_message",
+   "fieldtype": "Text Editor",
+   "label": "Maintenance message"
+  },
+  {
+   "fieldname": "documents_page_section",
+   "fieldtype": "Section Break",
+   "label": "Documents Page"
+  },
+  {
+   "default": "0",
+   "description": "Shows Documents in the applicant sidebar of this portal. When off, the menu and the page are hidden.",
+   "fieldname": "enable_documents_sidebar_menu",
+   "fieldtype": "Check",
+   "label": "Enable Documents Sidebar Menu"
+  },
+  {
+   "depends_on": "eval:doc.enable_documents_sidebar_menu",
+   "description": "Shown on the applicant's Documents page exactly as written. List each document, the proofs accepted, the file formats and the maximum file size.",
+   "fieldname": "document_upload_note",
+   "fieldtype": "Text Editor",
+   "label": "Document Upload Instructions",
+   "mandatory_depends_on": "eval:doc.enable_documents_sidebar_menu"
+  },
+  {
+   "fieldname": "sample_question_paper_page_section",
+   "fieldtype": "Section Break",
+   "label": "Sample Question Paper Page"
+  },
+  {
+   "default": "0",
+   "description": "Shows Sample Question Papers in the applicant sidebar of this portal. When off, the menu and the page are hidden. The papers themselves are added on each Programme (Admissions tab).",
+   "fieldname": "enable_sample_question_paper_sidebar_menu",
+   "fieldtype": "Check",
+   "label": "Enable Sample Question Paper Sidebar Menu"
+  },
+  {
+   "fieldname": "announcements_page_section",
+   "fieldtype": "Section Break",
+   "label": "Announcements Page"
+  },
+  {
+   "default": "0",
+   "description": "Shows Announcements in the applicant sidebar of this portal. The page lists published Portal Announcements whose Target Audience includes this portal.",
+   "fieldname": "enable_announcements_sidebar_menu",
+   "fieldtype": "Check",
+   "label": "Enable Announcements Sidebar Menu"
+  },
+  {
+   "fieldname": "intl_documents_page_section",
+   "fieldtype": "Section Break",
+   "label": "Documents Page"
+  },
+  {
+   "default": "0",
+   "description": "Shows Documents in the applicant sidebar of this portal. When off, the menu and the page are hidden.",
+   "fieldname": "intl_enable_documents_sidebar_menu",
+   "fieldtype": "Check",
+   "label": "Enable Documents Sidebar Menu"
+  },
+  {
+   "depends_on": "eval:doc.intl_enable_documents_sidebar_menu",
+   "description": "Shown on the applicant's Documents page exactly as written. List each document, the proofs accepted, the file formats and the maximum file size.",
+   "fieldname": "intl_document_upload_note",
+   "fieldtype": "Text Editor",
+   "label": "Document Upload Instructions",
+   "mandatory_depends_on": "eval:doc.intl_enable_documents_sidebar_menu"
+  },
+  {
+   "fieldname": "intl_sample_question_paper_page_section",
+   "fieldtype": "Section Break",
+   "label": "Sample Question Paper Page"
+  },
+  {
+   "default": "0",
+   "description": "Shows Sample Question Papers in the applicant sidebar of this portal. When off, the menu and the page are hidden. The papers themselves are added on each Programme (Admissions tab).",
+   "fieldname": "intl_enable_sample_question_paper_sidebar_menu",
+   "fieldtype": "Check",
+   "label": "Enable Sample Question Paper Sidebar Menu"
+  },
+  {
+   "fieldname": "intl_announcements_page_section",
+   "fieldtype": "Section Break",
+   "label": "Announcements Page"
+  },
+  {
+   "default": "0",
+   "description": "Shows Announcements in the applicant sidebar of this portal. The page lists published Portal Announcements whose Target Audience includes this portal.",
+   "fieldname": "intl_enable_announcements_sidebar_menu",
+   "fieldtype": "Check",
+   "label": "Enable Announcements Sidebar Menu"
+  },
+  {
+   "description": "Emails sent to Indian Nationals (Domestic) NLSAT candidates when they register and when they reset their password. The link in them expires after System Settings > Reset Password Link Expiry Duration.",
+   "fieldname": "nlsat_account_emails_section",
+   "fieldtype": "Section Break",
+   "label": "Account Emails"
+  },
+  {
+   "fieldname": "nlsat_register_email_template",
+   "fieldtype": "Link",
+   "label": "Register Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "nlsat_account_emails_col_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "nlsat_reset_password_template",
+   "fieldtype": "Link",
+   "label": "Password Reset Email Template",
+   "options": "Email Template"
+  },
+  {
+   "description": "Emails sent to International NLSAT candidates when they register and when they reset their password. The link in them expires after System Settings > Reset Password Link Expiry Duration.",
+   "fieldname": "intl_account_emails_section",
+   "fieldtype": "Section Break",
+   "label": "Account Emails"
+  },
+  {
+   "fieldname": "intl_register_email_template",
+   "fieldtype": "Link",
+   "label": "Register Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "intl_account_emails_col_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "intl_reset_password_template",
+   "fieldtype": "Link",
+   "label": "Password Reset Email Template",
+   "options": "Email Template"
+  },
+  {
+   "description": "Emails sent to PACE candidates when they register and when they reset their password. The link in them expires after System Settings > Reset Password Link Expiry Duration.",
+   "fieldname": "pace_account_emails_section",
+   "fieldtype": "Section Break",
+   "label": "Account Emails"
+  },
+  {
+   "fieldname": "pace_register_email_template",
+   "fieldtype": "Link",
+   "label": "Register Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "pace_account_emails_col_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pace_reset_password_template",
+   "fieldtype": "Link",
+   "label": "Password Reset Email Template",
+   "options": "Email Template"
+  }
+ ],
+ "issingle": 1,
+ "link_display_mode": "Search",
+ "links": [],
+ "make_attachments_public": 1,
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Applicant Portal Config",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Admission Admin",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "NLSIU Admin",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

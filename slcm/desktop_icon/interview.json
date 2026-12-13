@@ -1,0 +1,39 @@
+{
+ "app": "slcm",
+ "bg_color": "gray",
+ "creation": "2026-03-16 10:58:12.145532",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_image": "",
+ "icon_type": "Link",
+ "idx": 0,
+ "label": "Interview",
+ "link_to": "Interview",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-05-22 12:22:39.011591",
+ "modified_by": "Administrator",
+ "name": "Interview",
+ "owner": "Administrator",
+ "parent_icon": "Admission",
+ "restrict_removal": 0,
+ "roles": [
+  {
+   "role": "Interview Admin"
+  },
+  {
+   "role": "Interview Staff Member"
+  },
+  {
+   "role": "Admission Admin"
+  },
+  {
+   "role": "Campus Admin"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sidebar": "Interview",
+ "standard": 1
+}

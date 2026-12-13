@@ -1,0 +1,1055 @@
+{
+ "actions": [],
+ "creation": "2026-04-20 10:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tab_appearance",
+  "branding_section",
+  "portal_title",
+  "portal_subtitle",
+  "academic_calendar",
+  "student_handbook",
+  "examination_guidelines",
+  "col_break_brand",
+  "show_logo",
+  "nav_brand_text",
+  "portal_logo",
+  "portal_favicon",
+  "login_page_background_image",
+  "typography_section",
+  "font_family",
+  "col_break_typo",
+  "font_size",
+  "theme_section",
+  "primary_color",
+  "secondary_color",
+  "col_break_theme",
+  "background_color",
+  "card_background",
+  "col_break_theme2",
+  "nav_bg_color",
+  "nav_text_color",
+  "col_break_theme3",
+  "sidebar_bg_color",
+  "sidebar_text_color",
+  "sidebar_theme",
+  "status_colors_section",
+  "success_color",
+  "warning_color",
+  "col_break_status",
+  "danger_color",
+  "info_color",
+  "grading_section",
+  "grade_color",
+  "grade_excellent_color",
+  "grade_excellent_label",
+  "col_break_grade1",
+  "grade_fail_color",
+  "grade_good_color",
+  "grade_good_label",
+  "grade_average_color",
+  "grade_average_label",
+  "col_break_grade2",
+  "grade_fail_label",
+  "tab_layout",
+  "attendance_section",
+  "att_good_threshold",
+  "att_warn_threshold",
+  "col_break_att",
+  "att_label_good",
+  "att_label_warn",
+  "att_label_danger",
+  "layout_section",
+  "sidebar_position",
+  "sidebar_width",
+  "nav_height",
+  "col_break_layout",
+  "corner_style",
+  "layout_density",
+  "show_student_id_sidebar",
+  "tab_features",
+  "features_section",
+  "show_announcements_ticker",
+  "show_cgpa",
+  "show_today_classes",
+  "col_break_features",
+  "show_fee_summary",
+  "show_quick_actions",
+  "show_course_insights",
+  "show_enrollment_info",
+  "navigation_menus_section",
+  "menu_note_html",
+  "select_all_menus",
+  "menu_dashboard",
+  "menu_courses",
+  "menu_attendance",
+  "menu_timetable",
+  "col_break_menus1",
+  "menu_exam_schedule",
+  "menu_fees",
+  "menu_results",
+  "menu_announcements",
+  "menu_enrollment",
+  "menu_venue_booking",
+  "col_break_menus2",
+  "menu_profile",
+  "menu_documents",
+  "menu_grade_appeal",
+  "menu_transcript_request",
+  "menu_placement",
+  "menu_helpdesk",
+  "tab_payments",
+  "payments_exams_banner",
+  "re_exam_section",
+  "enable_re_exam_menu",
+  "enable_counter_payment_re_exam",
+  "col_break_re_exam",
+  "re_exam_receipt_print_format",
+  "improvement_exam_section",
+  "enable_improvement_exam_menu",
+  "enable_counter_payment_improvement",
+  "col_break_improvement",
+  "improvement_exam_receipt_print_format",
+  "fees_payments_section",
+  "enable_counter_payment_fees",
+  "col_break_fees_payments",
+  "documents_section",
+  "show_uploaded_documents",
+  "tab_reminders",
+  "reminders_action_banner",
+  "fee_reminders_section",
+  "enable_fee_reminders",
+  "reminder_sender_name",
+  "col_break_reminder_hdr",
+  "reminder_from_email",
+  "reminder_7day_section",
+  "enable_7day_reminder",
+  "reminder_7day_template",
+  "reminder_1day_section",
+  "enable_1day_reminder",
+  "reminder_1day_template",
+  "overdue_notice_section",
+  "enable_overdue_notice",
+  "overdue_notice_offset",
+  "col_break_overdue",
+  "overdue_notice_template",
+  "notifications_section",
+  "email_portal_notifications",
+  "tab_advanced",
+  "login_security_section",
+  "enable_google_login",
+  "google_login_allowed_domain",
+  "advanced_section",
+  "custom_css"
+ ],
+ "fields": [
+  {
+   "fieldname": "tab_appearance",
+   "fieldtype": "Tab Break",
+   "label": "Appearance"
+  },
+  {
+   "fieldname": "branding_section",
+   "fieldtype": "Section Break",
+   "label": "Branding"
+  },
+  {
+   "default": "National Law School of India University",
+   "description": "Browser tab title shown on all student portal pages",
+   "fieldname": "portal_title",
+   "fieldtype": "Data",
+   "label": "Portal Title"
+  },
+  {
+   "description": "Short tagline or institute name shown under the welcome greeting on the dashboard",
+   "fieldname": "portal_subtitle",
+   "fieldtype": "Data",
+   "label": "Portal Subtitle / Tagline"
+  },
+  {
+   "fieldname": "academic_calendar",
+   "fieldtype": "Attach",
+   "label": "Academic Calendar"
+  },
+  {
+   "fieldname": "student_handbook",
+   "fieldtype": "Attach",
+   "label": "Student Handbook"
+  },
+  {
+   "fieldname": "examination_guidelines",
+   "fieldtype": "Attach",
+   "label": "Examination Guidelines"
+  },
+  {
+   "fieldname": "col_break_brand",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Show institution logo in the top navbar (pulled from Website Settings › Banner Image)",
+   "fieldname": "show_logo",
+   "fieldtype": "Check",
+   "label": "Show Logo in Navbar"
+  },
+  {
+   "description": "Custom text shown beside the logo in the top navbar. Leave blank to use the portal title.",
+   "fieldname": "nav_brand_text",
+   "fieldtype": "Data",
+   "label": "Navbar Brand Text"
+  },
+  {
+   "description": "Logo shown in the portal navbar. If left blank, it falls back to the site default.",
+   "fieldname": "portal_logo",
+   "fieldtype": "Attach Image",
+   "label": "Portal Logo"
+  },
+  {
+   "description": "Custom favicon for the student portal. Leave blank to use the site default.",
+   "fieldname": "portal_favicon",
+   "fieldtype": "Attach Image",
+   "label": "Portal Favicon"
+  },
+  {
+   "description": "Background image for the student portal login page. If empty, a fallback color (#FAFAFA) will be used.",
+   "fieldname": "login_page_background_image",
+   "fieldtype": "Attach Image",
+   "label": "Login Page Background Image"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "typography_section",
+   "fieldtype": "Section Break",
+   "label": "Typography"
+  },
+  {
+   "default": "Merriweather",
+   "description": "Font family used throughout the student portal",
+   "fieldname": "font_family",
+   "fieldtype": "Select",
+   "label": "Font Family",
+   "options": "Merriweather\nPoppins\nInter\nRoboto\nSystem Default"
+  },
+  {
+   "fieldname": "col_break_typo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Normal",
+   "description": "Base font size: Small (13px), Normal (14px), Large (15px)",
+   "fieldname": "font_size",
+   "fieldtype": "Select",
+   "label": "Font Size",
+   "options": "Small\nNormal\nLarge"
+  },
+  {
+   "fieldname": "theme_section",
+   "fieldtype": "Section Break",
+   "label": "Theme Colors"
+  },
+  {
+   "default": "#920c24",
+   "description": "Active menu item, buttons, links and highlights",
+   "fieldname": "primary_color",
+   "fieldtype": "Color",
+   "label": "Primary Color"
+  },
+  {
+   "default": "#c9a84c",
+   "description": "Accent used in gradients and badges",
+   "fieldname": "secondary_color",
+   "fieldtype": "Color",
+   "label": "Secondary / Accent Color"
+  },
+  {
+   "fieldname": "col_break_theme",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#f0f2f5",
+   "description": "Page background behind the cards",
+   "fieldname": "background_color",
+   "fieldtype": "Color",
+   "label": "Page Background Color"
+  },
+  {
+   "default": "#ffffff",
+   "description": "Background of cards and panels",
+   "fieldname": "card_background",
+   "fieldtype": "Color",
+   "label": "Card Background Color"
+  },
+  {
+   "fieldname": "col_break_theme2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "nav_bg_color",
+   "fieldtype": "Color",
+   "label": "Navbar Background Color",
+   "default": "#ffffff",
+   "description": "Background of the top navbar"
+  },
+  {
+   "default": "#920c24",
+   "description": "Portal name, bell and icons in the top navbar",
+   "fieldname": "nav_text_color",
+   "fieldtype": "Color",
+   "label": "Navbar Text / Icon Color"
+  },
+  {
+   "fieldname": "col_break_theme3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sidebar_bg_color",
+   "fieldtype": "Color",
+   "label": "Sidebar Background Color",
+   "default": "#ffffff",
+   "description": "Background of the left navigation sidebar"
+  },
+  {
+   "fieldname": "sidebar_text_color",
+   "fieldtype": "Color",
+   "label": "Sidebar Text Color",
+   "default": "#475569",
+   "description": "Menu labels and icons in the sidebar (the active item uses the Primary Color)"
+  },
+  {
+   "description": "Replaced by Navbar Background and Sidebar Background — kept for existing data",
+   "fieldname": "sidebar_theme",
+   "fieldtype": "Color",
+   "label": "Legacy Navbar & Sidebar Background",
+   "hidden": 1
+  },
+  {
+   "collapsible": 1,
+   "description": "Used for badges, progress bars, and indicators across Attendance, Fees, and Enrollment pages",
+   "fieldname": "status_colors_section",
+   "fieldtype": "Section Break",
+   "label": "Status Colors"
+  },
+  {
+   "default": "#920c24",
+   "description": "Good attendance, paid fees, eligible for exam",
+   "fieldname": "success_color",
+   "fieldtype": "Color",
+   "label": "Success / Good"
+  },
+  {
+   "default": "#920c24",
+   "description": "Borderline attendance, pending status, near-due fees",
+   "fieldname": "warning_color",
+   "fieldtype": "Color",
+   "label": "Warning"
+  },
+  {
+   "fieldname": "col_break_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#920c24",
+   "description": "Low attendance, overdue fees, exam ineligible",
+   "fieldname": "danger_color",
+   "fieldtype": "Color",
+   "label": "Danger / Alert"
+  },
+  {
+   "default": "#920c24",
+   "description": "Informational highlights and neutral indicators",
+   "fieldname": "info_color",
+   "fieldtype": "Color",
+   "label": "Info"
+  },
+  {
+   "collapsible": 1,
+   "description": "Colors used to display grade bands on the Results page. Each band has a color and a label shown in the grade legend.",
+   "fieldname": "grading_section",
+   "fieldtype": "Section Break",
+   "label": "Grading Colors"
+  },
+  {
+   "default": "#000000",
+   "description": "Default color for passing grades",
+   "fieldname": "grade_color",
+   "fieldtype": "Color",
+   "label": "Grade Color"
+  },
+  {
+   "default": "#920c24",
+   "description": "Top grade band — Distinction, A+, A, S",
+   "fieldname": "grade_excellent_color",
+   "fieldtype": "Color",
+   "hidden": 1,
+   "label": "Excellent Grade Color"
+  },
+  {
+   "default": "A+ / A",
+   "description": "Label for this grade band shown in the Results legend",
+   "fieldname": "grade_excellent_label",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Excellent Grade Label"
+  },
+  {
+   "fieldname": "col_break_grade1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#920c24",
+   "description": "Fail grade band — F, AB, AS",
+   "fieldname": "grade_fail_color",
+   "fieldtype": "Color",
+   "label": "Fail Grade Color"
+  },
+  {
+   "default": "#920c24",
+   "description": "Second grade band — B+, B",
+   "fieldname": "grade_good_color",
+   "fieldtype": "Color",
+   "hidden": 1,
+   "label": "Good Grade Color"
+  },
+  {
+   "default": "B+ / B",
+   "description": "Label for this grade band",
+   "fieldname": "grade_good_label",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Good Grade Label"
+  },
+  {
+   "default": "#920c24",
+   "description": "Third grade band — C+, C",
+   "fieldname": "grade_average_color",
+   "fieldtype": "Color",
+   "hidden": 1,
+   "label": "Average Grade Color"
+  },
+  {
+   "default": "C+ / C",
+   "description": "Label for this grade band",
+   "fieldname": "grade_average_label",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Average Grade Label"
+  },
+  {
+   "fieldname": "col_break_grade2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "F / AB / AS",
+   "description": "Label for this grade band",
+   "fieldname": "grade_fail_label",
+   "fieldtype": "Data",
+   "label": "Fail Grade Label"
+  },
+  {
+   "fieldname": "tab_layout",
+   "fieldtype": "Tab Break",
+   "label": "Layout"
+  },
+  {
+   "description": "Controls which color band is shown for each student's attendance percentage",
+   "fieldname": "attendance_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance Thresholds"
+  },
+  {
+   "default": "75",
+   "description": "Attendance at or above this percentage is shown in Success (green) color",
+   "fieldname": "att_good_threshold",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Good Attendance Threshold (%)",
+   "reqd": 1
+  },
+  {
+   "default": "60",
+   "description": "Attendance at or above this (but below Good threshold) is shown in Warning (amber) color. Below this is Danger (red).",
+   "fieldname": "att_warn_threshold",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Warning Attendance Threshold (%)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_break_att",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Good",
+   "description": "Label shown when attendance is at or above the Good threshold",
+   "fieldname": "att_label_good",
+   "fieldtype": "Data",
+   "label": "Good Attendance Label"
+  },
+  {
+   "default": "Low",
+   "description": "Label shown when attendance is between Warning and Good thresholds",
+   "fieldname": "att_label_warn",
+   "fieldtype": "Data",
+   "label": "Warning Attendance Label"
+  },
+  {
+   "default": "Critical",
+   "description": "Label shown when attendance is below the Warning threshold",
+   "fieldname": "att_label_danger",
+   "fieldtype": "Data",
+   "label": "Danger Attendance Label"
+  },
+  {
+   "fieldname": "layout_section",
+   "fieldtype": "Section Break",
+   "label": "Layout & Navigation"
+  },
+  {
+   "default": "Left",
+   "description": "Position of the sidebar navigation panel",
+   "fieldname": "sidebar_position",
+   "fieldtype": "Select",
+   "label": "Sidebar Position",
+   "options": "Left\nRight"
+  },
+  {
+   "default": "Normal",
+   "description": "Width: Narrow = 200px, Normal = 240px, Wide = 280px",
+   "fieldname": "sidebar_width",
+   "fieldtype": "Select",
+   "label": "Sidebar Width",
+   "options": "Narrow\nNormal\nWide"
+  },
+  {
+   "default": "Normal",
+   "description": "Height of the top navigation bar: Compact = 50px, Normal = 60px, Tall = 72px",
+   "fieldname": "nav_height",
+   "fieldtype": "Select",
+   "label": "Navbar Height",
+   "options": "Compact\nNormal\nTall"
+  },
+  {
+   "fieldname": "col_break_layout",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Normal",
+   "description": "Card corner style: Sharp = 6px, Normal = 14px, Pill = 20px",
+   "fieldname": "corner_style",
+   "fieldtype": "Select",
+   "label": "Corner Style",
+   "options": "Sharp\nNormal\nPill"
+  },
+  {
+   "default": "Normal",
+   "description": "Compact reduces card/nav padding for a denser information display",
+   "fieldname": "layout_density",
+   "fieldtype": "Select",
+   "label": "Layout Density",
+   "options": "Compact\nNormal"
+  },
+  {
+   "default": "1",
+   "description": "Show the student registration ID below the student name in the sidebar card",
+   "fieldname": "show_student_id_sidebar",
+   "fieldtype": "Check",
+   "label": "Show Student ID in Sidebar"
+  },
+  {
+   "fieldname": "tab_features",
+   "fieldtype": "Tab Break",
+   "label": "Features & Menus"
+  },
+  {
+   "description": "Toggle individual dashboard panels on or off",
+   "fieldname": "features_section",
+   "fieldtype": "Section Break",
+   "label": "Dashboard Features"
+  },
+  {
+   "default": "1",
+   "description": "Show the scrolling announcement ticker below the navbar",
+   "fieldname": "show_announcements_ticker",
+   "fieldtype": "Check",
+   "label": "Announcements Ticker"
+  },
+  {
+   "default": "1",
+   "description": "Show CGPA stat card in the top stats bar",
+   "fieldname": "show_cgpa",
+   "fieldtype": "Check",
+   "label": "CGPA Stat Card"
+  },
+  {
+   "default": "1",
+   "description": "Show the Today's Sessions panel on the dashboard",
+   "fieldname": "show_today_classes",
+   "fieldtype": "Check",
+   "label": "Today's Sessions Panel"
+  },
+  {
+   "fieldname": "col_break_features",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Show the Fee Summary panel on the dashboard",
+   "fieldname": "show_fee_summary",
+   "fieldtype": "Check",
+   "label": "Fee Summary Panel"
+  },
+  {
+   "default": "1",
+   "description": "Show the Quick Actions shortcuts panel on the dashboard",
+   "fieldname": "show_quick_actions",
+   "fieldtype": "Check",
+   "label": "Quick Actions Panel"
+  },
+  {
+   "default": "1",
+   "description": "Show the Course Insights / Attendance summary panel on the dashboard",
+   "fieldname": "show_course_insights",
+   "fieldtype": "Check",
+   "label": "Course Insights Panel"
+  },
+  {
+   "default": "1",
+   "description": "Show the Enrollment Information panel on the dashboard",
+   "fieldname": "show_enrollment_info",
+   "fieldtype": "Check",
+   "label": "Enrollment Info Panel"
+  },
+  {
+   "collapsible": 1,
+   "description": "Choose which menu items are visible in the student portal sidebar. Disable items students should not access.",
+   "fieldname": "navigation_menus_section",
+   "fieldtype": "Section Break",
+   "label": "Navigation Menus"
+  },
+  {
+   "fieldname": "menu_note_html",
+   "fieldtype": "HTML",
+   "options": "<div style=\"background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 12px;font-size:12px;color:#1e40af;margin-bottom:4px;\"><b>Tip:</b> Disabling a menu hides it from the sidebar for all students. The Re Exam menu has its own section below with additional payment options.</div>"
+  },
+  {
+   "default": "1",
+   "description": "Select or deselect all menu items at once",
+   "fieldname": "select_all_menus",
+   "fieldtype": "Check",
+   "label": "Select All Menus"
+  },
+  {
+   "default": "1",
+   "description": "Show the Dashboard link in the sidebar (recommended — it is the portal home page)",
+   "fieldname": "menu_dashboard",
+   "fieldtype": "Check",
+   "label": "Dashboard"
+  },
+  {
+   "default": "1",
+   "description": "Show the My Courses menu item",
+   "fieldname": "menu_courses",
+   "fieldtype": "Check",
+   "label": "My Courses"
+  },
+  {
+   "default": "1",
+   "description": "Show the Attendance menu item",
+   "fieldname": "menu_attendance",
+   "fieldtype": "Check",
+   "label": "Attendance"
+  },
+  {
+   "default": "1",
+   "description": "Show the Timetable menu item",
+   "fieldname": "menu_timetable",
+   "fieldtype": "Check",
+   "label": "Timetable"
+  },
+  {
+   "fieldname": "col_break_menus1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Show the Exam Schedule menu item",
+   "fieldname": "menu_exam_schedule",
+   "fieldtype": "Check",
+   "label": "Exam Schedule"
+  },
+  {
+   "default": "1",
+   "description": "Show the Fees & Payments menu item",
+   "fieldname": "menu_fees",
+   "fieldtype": "Check",
+   "label": "Fees & Payments"
+  },
+  {
+   "default": "1",
+   "description": "Show the My Results menu item",
+   "fieldname": "menu_results",
+   "fieldtype": "Check",
+   "label": "My Results"
+  },
+  {
+   "default": "1",
+   "description": "Show the Announcements menu item",
+   "fieldname": "menu_announcements",
+   "fieldtype": "Check",
+   "label": "Announcements"
+  },
+  {
+   "default": "1",
+   "description": "Show the My Enrollment menu item",
+   "fieldname": "menu_enrollment",
+   "fieldtype": "Check",
+   "label": "My Enrollment"
+  },
+  {
+   "default": "1",
+   "description": "Show the Venue Booking menu item",
+   "fieldname": "menu_venue_booking",
+   "fieldtype": "Check",
+   "label": "Venue Booking"
+  },
+  {
+   "fieldname": "col_break_menus2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Show the My Profile menu item under My Info",
+   "fieldname": "menu_profile",
+   "fieldtype": "Check",
+   "label": "My Profile"
+  },
+  {
+   "default": "1",
+   "description": "Show the Documents & Downloads menu item under My Info",
+   "fieldname": "menu_documents",
+   "fieldtype": "Check",
+   "label": "Documents"
+  },
+  {
+   "default": "1",
+   "description": "Show the Grade Appeal menu item under My Info",
+   "fieldname": "menu_grade_appeal",
+   "fieldtype": "Check",
+   "label": "Grade Appeal"
+  },
+  {
+   "default": "1",
+   "description": "Show the Transcript Request menu item under My Info",
+   "fieldname": "menu_transcript_request",
+   "fieldtype": "Check",
+   "label": "Transcript Request"
+  },
+  {
+   "default": "1",
+   "description": "Show the Placement menu item under My Info",
+   "fieldname": "menu_placement",
+   "fieldtype": "Check",
+   "label": "Placement"
+  },
+  {
+   "default": "1",
+   "description": "Show the Helpdesk / Support menu item under My Info",
+   "fieldname": "menu_helpdesk",
+   "fieldtype": "Check",
+   "label": "Helpdesk"
+  },
+  {
+   "fieldname": "tab_payments",
+   "fieldtype": "Tab Break",
+   "label": "Payments & Exams"
+  },
+  {
+   "fieldname": "payments_exams_banner",
+   "fieldtype": "HTML",
+   "label": "Payments Exams Banner",
+   "options": "<div style=\"display:flex;gap:0;background:#f0f1f6;border:1px solid #c5c7d8;border-radius:8px;overflow:hidden;margin-bottom:4px;\">\n  <div style=\"width:6px;flex-shrink:0;background:#920c24;\"></div>\n  <div style=\"padding:14px 16px;flex:1;\">\n    <div style=\"font-size:13px;font-weight:700;color:#2b2e4a;margin-bottom:6px;\">What does this tab control?</div>\n    <div style=\"display:flex;flex-wrap:wrap;gap:10px 32px;font-size:12px;color:#1c1e33;line-height:1.6;\">\n      <div><strong style=\"color:#920c24;\">Re Exam</strong> &mdash; Show or hide the Re-Examination menu in the student portal sidebar. Enable counter payment to let students register via cash at the counter.</div>\n      <div><strong style=\"color:#920c24;\">Improvement Exam</strong> &mdash; Show or hide the Improvement Exam registration option on student results. Enable counter payment for cash-at-counter registration.</div>\n      <div><strong style=\"color:#920c24;\">Fees &amp; Payments</strong> &mdash; Toggle the &ldquo;Pay at Counter&rdquo; button on the student fees page alongside online payment.</div>\n      <div><strong style=\"color:#920c24;\">Documents Page</strong> &mdash; Control whether students can see their uploaded documents (Aadhaar, marksheets, etc.) on the Documents &amp; Downloads page.</div>\n    </div>\n  </div>\n</div>"
+  },
+  {
+   "description": "Control Re Exam menu visibility and payment options in the student portal",
+   "fieldname": "re_exam_section",
+   "fieldtype": "Section Break",
+   "label": "Re Exam"
+  },
+  {
+   "default": "1",
+   "description": "Show the Re Exam menu item in the student portal sidebar. Disable to hide it from all students.",
+   "fieldname": "enable_re_exam_menu",
+   "fieldtype": "Check",
+   "label": "Enable Re Exam Menu"
+  },
+  {
+   "default": "1",
+   "description": "Allow students to register for re-exam by selecting cash payment at the counter. Uncheck to hide the Pay at Counter button.",
+   "fieldname": "enable_counter_payment_re_exam",
+   "fieldtype": "Check",
+   "label": "Enable Counter Payment (Re Exam)"
+  },
+  {
+   "fieldname": "col_break_re_exam",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Print Format used when students download their Re-Exam payment receipt. Leave blank to use the default 'Re Exam Receipt'.",
+   "fieldname": "re_exam_receipt_print_format",
+   "fieldtype": "Link",
+   "label": "Re Exam Receipt Print Format",
+   "options": "Print Format"
+  },
+  {
+   "description": "Control Improvement Exam menu visibility and payment options in the student portal",
+   "fieldname": "improvement_exam_section",
+   "fieldtype": "Section Break",
+   "label": "Improvement Exam"
+  },
+  {
+   "default": "1",
+   "description": "Show the Improvement Exam registration button on the student results page. Disable to hide it from all students.",
+   "fieldname": "enable_improvement_exam_menu",
+   "fieldtype": "Check",
+   "label": "Enable Improvement Exam Registration"
+  },
+  {
+   "default": "1",
+   "description": "Allow students to register for improvement exam by selecting cash payment at the counter. Uncheck to hide the Pay at Counter button.",
+   "fieldname": "enable_counter_payment_improvement",
+   "fieldtype": "Check",
+   "label": "Enable Counter Payment (Improvement Exam)"
+  },
+  {
+   "fieldname": "col_break_improvement",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Print Format used when students download their Improvement Exam payment receipt. Leave blank to use the default 'Improvement Exam Receipt'.",
+   "fieldname": "improvement_exam_receipt_print_format",
+   "fieldtype": "Link",
+   "label": "Improvement Exam Receipt Print Format",
+   "options": "Print Format"
+  },
+  {
+   "description": "Control payment options available to students on the Fees & Payments page",
+   "fieldname": "fees_payments_section",
+   "fieldtype": "Section Break",
+   "label": "Fees & Payments"
+  },
+  {
+   "default": "1",
+   "description": "Show a Pay at Counter (Cash) option on the Fees & Payments page alongside online payment. Uncheck to hide the counter payment button.",
+   "fieldname": "enable_counter_payment_fees",
+   "fieldtype": "Check",
+   "label": "Enable Counter Payment (Fees)"
+  },
+  {
+   "fieldname": "col_break_fees_payments",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Control what is visible on the Documents & Downloads page",
+   "fieldname": "documents_section",
+   "fieldtype": "Section Break",
+   "label": "Documents Page"
+  },
+  {
+   "default": "1",
+   "description": "Show the student's own uploaded documents (Aadhaar, PAN, marksheets, etc.) on the Documents page",
+   "fieldname": "show_uploaded_documents",
+   "fieldtype": "Check",
+   "label": "Show Uploaded Documents Section"
+  },
+  {
+   "fieldname": "tab_reminders",
+   "fieldtype": "Tab Break",
+   "label": "Reminders"
+  },
+  {
+   "fieldname": "reminders_action_banner",
+   "fieldtype": "HTML",
+   "label": "Reminders Action Banner",
+   "options": "<div style=\"display:flex;align-items:center;gap:14px;background:#f0f1f6;border:1px solid #c5c7d8;border-radius:8px;padding:14px 18px;margin-bottom:4px;\">\n  <div style=\"flex-shrink:0;width:38px;height:38px;background:#2b2e4a;border-radius:8px;display:flex;align-items:center;justify-content:center;\">\n    <svg width=\"20\" height=\"20\" fill=\"none\" viewBox=\"0 0 24 24\" stroke=\"#fff\" stroke-width=\"2\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z\"/></svg>\n  </div>\n  <div style=\"flex:1;\">\n    <div style=\"font-size:13px;font-weight:700;color:#2b2e4a;margin-bottom:2px;\">Send Reminders Manually</div>\n    <div style=\"font-size:12px;color:#1c1e33;line-height:1.5;\">To send fee reminders to students now, click <strong>Actions &rsaquo; Send Fee Reminders</strong> in the top-right corner. You can filter by Program, Academic Year, and Reminder Type before sending.</div>\n  </div>\n</div>"
+  },
+  {
+   "description": "Configure automated fee reminder emails sent to students before and after their payment due dates",
+   "fieldname": "fee_reminders_section",
+   "fieldtype": "Section Break",
+   "label": "Fee Reminder Settings"
+  },
+  {
+   "default": "1",
+   "description": "Master switch — uncheck to disable all fee reminder emails. Individual reminders below can also be toggled independently.",
+   "fieldname": "enable_fee_reminders",
+   "fieldtype": "Check",
+   "label": "Enable Fee Reminders"
+  },
+  {
+   "default": "Finance & Accounts Office",
+   "description": "Sender name shown in the reminder emails (e.g. Finance & Accounts Office)",
+   "fieldname": "reminder_sender_name",
+   "fieldtype": "Data",
+   "label": "Sender Name"
+  },
+  {
+   "fieldname": "col_break_reminder_hdr",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Sender email for all fee reminders (e.g. finance@nlsiu.ac.in). Must be configured as an outgoing Email Account in Frappe. Leave blank to use the site default.",
+   "fieldname": "reminder_from_email",
+   "fieldtype": "Data",
+   "label": "Sender Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "reminder_7day_section",
+   "fieldtype": "Section Break",
+   "label": "7-Day Advance Reminder"
+  },
+  {
+   "default": "1",
+   "description": "Send a reminder email 7 days before the fee due date",
+   "fieldname": "enable_7day_reminder",
+   "fieldtype": "Check",
+   "label": "Enable 7-Day Reminder"
+  },
+  {
+   "description": "Email Template used for the 7-day advance reminder. The template can use {{ student_name }}, {{ fee_head }}, {{ outstanding_amount }}, {{ due_date }} variables.",
+   "fieldname": "reminder_7day_template",
+   "fieldtype": "Link",
+   "label": "Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "reminder_1day_section",
+   "fieldtype": "Section Break",
+   "label": "1-Day Final Reminder"
+  },
+  {
+   "default": "1",
+   "description": "Send a final reminder email 1 day before the fee due date",
+   "fieldname": "enable_1day_reminder",
+   "fieldtype": "Check",
+   "label": "Enable 1-Day Reminder"
+  },
+  {
+   "description": "Email Template used for the 1-day final reminder. The template can use {{ student_name }}, {{ fee_head }}, {{ outstanding_amount }}, {{ due_date }} variables.",
+   "fieldname": "reminder_1day_template",
+   "fieldtype": "Link",
+   "label": "Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "overdue_notice_section",
+   "fieldtype": "Section Break",
+   "label": "Overdue Notice"
+  },
+  {
+   "default": "1",
+   "description": "Send an overdue notice email after the fee due date has passed",
+   "fieldname": "enable_overdue_notice",
+   "fieldtype": "Check",
+   "label": "Enable Overdue Notice"
+  },
+  {
+   "default": "3",
+   "description": "Number of days after the due date to send the overdue notice (e.g. 3 = send 3 days after due date)",
+   "fieldname": "overdue_notice_offset",
+   "fieldtype": "Int",
+   "label": "Days After Due Date"
+  },
+  {
+   "fieldname": "col_break_overdue",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Email Template used for the overdue notice. The template can use {{ student_name }}, {{ fee_head }}, {{ outstanding_amount }}, {{ due_date }} variables.",
+   "fieldname": "overdue_notice_template",
+   "fieldtype": "Link",
+   "label": "Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "notifications_section",
+   "fieldtype": "Section Break",
+   "label": "Notifications"
+  },
+  {
+   "default": "1",
+   "description": "Also send each portal notification (announcements, payments, absences, approvals...) to the user's email, with a link that opens it in the portal. Fee reminders and RFID alerts already send their own emails, so they are not emailed twice. In-app and push notifications are not affected.",
+   "fieldname": "email_portal_notifications",
+   "fieldtype": "Check",
+   "label": "Email portal notifications"
+  },
+  {
+   "fieldname": "tab_advanced",
+   "fieldtype": "Tab Break",
+   "label": "Advanced"
+  },
+  {
+   "description": "Controls the \"Continue with Google\" option on the student login page",
+   "fieldname": "login_security_section",
+   "fieldtype": "Section Break",
+   "label": "Login & Security"
+  },
+  {
+   "default": "1",
+   "description": "Show a \"Continue with Google\" button on the student login page. Requires a Social Login Key for Google to be configured and enabled.",
+   "fieldname": "enable_google_login",
+   "fieldtype": "Check",
+   "label": "Enable Google Login for Students"
+  },
+  {
+   "description": "Only Google accounts on this domain may log in as a student (e.g. nls.ac.in). Leave blank to allow any domain (not recommended for production).",
+   "fieldname": "google_login_allowed_domain",
+   "fieldtype": "Data",
+   "label": "Allowed Google Account Domain"
+  },
+  {
+   "description": "Inject raw CSS that is appended after all portal styles. Use this for pixel-perfect adjustments not covered by the settings above.",
+   "fieldname": "advanced_section",
+   "fieldtype": "Section Break",
+   "label": "Custom CSS"
+  },
+  {
+   "description": "Raw CSS injected at the end of every student portal page. Use CSS variables like --sp-primary for consistency.",
+   "fieldname": "custom_css",
+   "fieldtype": "Code",
+   "label": "Custom CSS",
+   "options": "CSS"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Student Portal Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Administrator",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

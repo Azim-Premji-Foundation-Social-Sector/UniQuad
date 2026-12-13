@@ -1,0 +1,172 @@
+{% set logo = get_nls_logo() %}
+{% set sm = frappe.get_doc("Student Master", doc.student, ignore_permissions=True) if doc.student else None %}
+{% set student_full = ([sm.first_name, sm.middle_name, sm.last_name] | select | join(" ")) if sm else (doc.student_name or "—") %}
+{% set net_payable = frappe.utils.flt(doc.final_payable_amount or doc.total_amount or 0) %}
+{% set outstanding = [frappe.utils.flt(doc.outstanding_amount), 0] | max %}
+
+{% include "slcm/templates/print/nls_receipt_style.html" %}
+<style>
+  /* One A4 page in every renderer (PDF download and browser print): the shared style's 355mm minimum height is
+     taller than A4, so the box sizes to its content and is never split across pages. */
+  /* Full-page box with the footer note pinned to its bottom, on ONE A4 page in every renderer. 250mm fits
+     true-scale A4 (patched-Qt wkhtmltopdf on UAT/production, Chrome, browser print: 297mm less margins);
+     unpatched wkhtmltopdf draws it smaller, still one page. Never set this above ~255mm. */
+  .print-format .nls-doc .nls-copy.is-page, .nls-copy.is-page {
+    min-height: 250mm !important;
+    position: relative; padding-bottom: 72px !important;
+  }
+  .print-format .nls-doc .nls-copy.is-page .nls-note, .nls-copy.is-page .nls-note {
+    position: absolute; left: 30px; right: 30px; bottom: 22px; margin-top: 0 !important;
+  }
+  .nls-copy { page-break-inside: avoid; break-inside: avoid; }
+  @page { size: A4; margin: 10mm; }
+  /* tighter rows so a payment covering many dues still fits */
+  .print-format .nls-doc .nls-table th, .print-format .nls-doc .nls-table td { padding: 4px 10px !important; }
+  .print-format .nls-doc .nls-meta td { padding: 3px 6px !important; }
+  /* Fully ruled tables, as on the fee receipts */
+  .print-format .nls-doc .nls-table.nls-grid, .nls-table.nls-grid { border: 1px solid #000; }
+  .print-format .nls-doc .nls-table.nls-grid th, .print-format .nls-doc .nls-table.nls-grid td,
+  .nls-table.nls-grid th, .nls-table.nls-grid td { border: 1px solid #000 !important; }
+  .print-format .nls-doc .nls-table.nls-grid tfoot tr:first-child td, .nls-table.nls-grid tfoot tr:first-child td { border-top: 2px solid #000 !important; }
+  /* Footer note: set apart from the details */
+  .print-format .nls-doc .nls-note, .nls-doc .nls-note {
+    margin-top: 40px !important; padding-top: 10px !important; border-top: 1px dashed #000;
+    text-align: center; font-style: italic; font-size: 10.5pt;
+  }
+</style>
+<div class="nls-doc">
+<div class="nls-copy is-page">
+
+  <div class="nls-head">
+    <img src="{{ logo }}" alt="NLS Logo">
+    <div class="nls-inst">National Law School of India University</div>
+  </div>
+
+  <div class="nls-title">Fee Invoice</div>
+
+  <table class="nls-meta">
+    <tr>
+      <td class="lbl">Registration ID:</td>
+      <td class="val">{{ sm.registration_id if sm and sm.registration_id else doc.student }}</td>
+      <td class="lbl">Student Name:</td>
+      <td class="val">{{ student_full }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Invoice Number:</td>
+      <td class="val" style="font-weight:600;">{{ doc.name }}</td>
+      <td class="lbl">Invoice Date:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.invoice_date, "dd/MM/yyyy") if doc.invoice_date else "—" }}</td>
+    </tr>
+  </table>
+
+  <hr class="nls-divider">
+
+  <table class="nls-meta">
+    <tr>
+      <td class="lbl">Academic Year:</td>
+      <td class="val">{{ doc.academic_year or "—" }}</td>
+      <td class="lbl">Academic Term:</td>
+      <td class="val">{{ doc.academic_term or "—" }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Programme:</td>
+      <td class="val">{{ doc.program or "—" }}</td>
+      <td class="lbl">Due Date:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.due_date, "dd/MM/yyyy") if doc.due_date else "—" }}</td>
+    </tr>
+  </table>
+
+  <table class="nls-table nls-grid">
+    <thead>
+      <tr>
+        <th style="width:9%">Sl No.</th>
+        <th>Particulars</th>
+        <th class="r" style="width:18%">Amount (INR)</th>
+        <th class="r" style="width:10%">Tax</th>
+        <th style="width:19%">Total (INR)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for comp in doc.fee_components %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ comp.component_name or comp.fee_component or "—" }}</td>
+        <td class="r">{{ "{:,.2f}".format(frappe.utils.flt(comp.amount or 0)) }}</td>
+        <td class="r">{{ (comp.tax_rate or 0) | int }}%</td>
+        <td>{{ "{:,.2f}".format(frappe.utils.flt(comp.total_amount or comp.amount or 0)) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" style="text-align:center;">No fee components.</td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      {% if doc.scholarship_amount and doc.scholarship_amount > 0 %}
+      <tr>
+        <td colspan="4">Gross Total</td>
+        <td>{{ "{:,.2f}".format(frappe.utils.flt(doc.total_amount or 0)) }}</td>
+      </tr>
+      <tr class="muted-row">
+        <td colspan="4">Scholarship / Discount</td>
+        <td>− {{ "{:,.2f}".format(frappe.utils.flt(doc.scholarship_amount)) }}</td>
+      </tr>
+      {% endif %}
+      <tr>
+        <td colspan="4">Net Payable</td>
+        <td>{{ "{:,.2f}".format(net_payable) }}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="nls-words">
+    {{ frappe.utils.money_in_words(net_payable, "INR") | replace("INR ", "Rupees ") }}
+  </div>
+
+  <hr class="nls-divider">
+
+  <table class="nls-meta">
+    <tr>
+      <td class="lbl">Amount Paid:</td>
+      <td class="val">INR {{ "{:,.2f}".format(frappe.utils.flt(doc.paid_amount or 0)) }}</td>
+      <td class="lbl">Outstanding:</td>
+      <td class="val">INR {{ "{:,.2f}".format(outstanding) }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Status:</td>
+      <td class="val">{{ doc.status or "—" }}</td>
+      <td class="lbl"></td>
+      <td class="val"></td>
+    </tr>
+  </table>
+
+  {% if doc.payments %}
+  <div class="nls-section">Payment History</div>
+  <table class="nls-table nls-grid" style="margin-top:4px;">
+    <thead>
+      <tr>
+        <th style="width:9%">Sl No.</th>
+        <th>Payment Reference</th>
+        <th style="width:18%">Date</th>
+        <th style="width:18%">Mode</th>
+        <th style="width:19%">Amount (INR)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in doc.payments %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ p.payment or "—" }}</td>
+        <td>{{ frappe.utils.formatdate(p.payment_date, "dd/MM/yyyy") if p.payment_date else "—" }}</td>
+        <td>{{ p.payment_mode or "—" }}</td>
+        <td>{{ "{:,.2f}".format(frappe.utils.flt(p.amount or 0)) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <div class="nls-note">
+    This is a computer-generated invoice and does not require a signature or seal.
+  </div>
+
+</div>
+</div>

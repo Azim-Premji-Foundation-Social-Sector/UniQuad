@@ -1,0 +1,30 @@
+{
+ "app": "slcm",
+ "bg_color": "gray",
+ "creation": "2026-02-26 11:03:59.804675",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_image": "",
+ "icon_type": "Link",
+ "idx": 1,
+ "label": "NLSAT",
+ "link_to": "Admission",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "name": "NLSAT",
+ "owner": "Administrator",
+ "parent_icon": "Admission",
+ "restrict_removal": 0,
+ "roles": [
+  {
+   "role": "Admission Admin"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sidebar": "Admission",
+ "standard": 1
+}

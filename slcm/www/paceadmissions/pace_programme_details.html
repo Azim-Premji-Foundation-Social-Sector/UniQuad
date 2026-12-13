@@ -1,0 +1,792 @@
+
+{% extends "slcm/www/admission/admission_base.html" %}
+
+{% block adm_container_extra_class %}pace-prog-details-bleed{% endblock %}
+
+{% block title %}{{ programme_name }} | {{ ws_title or "Lex Academia" }}{% endblock %}
+
+{% block theme_vars %}
+<style>
+  :root {
+    --primary: {{ portal_config.get('primary_color', '#920c24') if portal_config and portal_config.get else (portal_config.primary_color if portal_config else '#920c24') }};
+    --secondary: {{ portal_config.get('secondary_color', '#775a19') if portal_config and portal_config.get else (portal_config.secondary_color if portal_config else '#775a19') }};
+    
+    /* Derived colors for PACE branding */
+    --secondary-container: color-mix(in srgb, var(--secondary) 25%, white);
+    --on-secondary-container: color-mix(in srgb, var(--secondary) 80%, black);
+  }
+</style>
+{% endblock %}
+
+{% block page_css %}
+{{ get_typography_style_block(
+    portal_config.font_family,
+    font_size_heading=portal_config.font_size_heading,
+    font_size_subheading=portal_config.font_size_subheading,
+    font_size_body=portal_config.font_size_body,
+    font_size_form_title=portal_config.font_size_form_title,
+    font_size_toast=portal_config.font_size_toast,
+    primary_color=portal_config.primary_color,
+    secondary_color=portal_config.secondary_color,
+    navbar_color=portal_config.navbar_color,
+    footer_color=portal_config.footer_color,
+    button_border_radius=portal_config.button_border_radius
+) }}
+
+
+<style>
+
+
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "var(--primary)",
+                        "secondary": "var(--secondary)",
+                        "secondary-container": "var(--secondary-container)",
+                        "on-secondary-container": "var(--on-secondary-container)",
+                        "error": "#dc2626",
+                        "background": "var(--secondary)",
+                        "surface": "var(--secondary)",
+                        "on-surface": "#1a1c1c",
+                    },
+                    fontFamily: {
+                        "headline": ["Merriweather", "serif"],
+                        "body": ["Merriweather", "serif"],
+                        "label": ["Merriweather", "serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.25rem", "xl": "0.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Hero Title Layout Fixes */
+        .hero-title {
+            line-height: 1.1;
+            letter-spacing: -0.01em;
+        }
+        .hero-title .main-part {
+            color: var(--primary);
+            font-weight: 700;
+        }
+        .hero-title .sub-part {
+            display: block;
+            color: #1a1c1c;
+            font-style: italic;
+            font-weight: 800;
+            margin-top: 0.5rem;
+        }
+
+        .tab-btn {
+            padding-bottom: 1rem;
+            font-weight: 700;
+            color: #78716c;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        
+        .sidebar-card {
+            background-color: #efedeb;
+            border-radius: 4px;
+            padding: 2.25rem;
+        }
+        .sidebar-card h3 {
+            color: #1a1c1c;
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin: 0 0 0.5rem 0;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
+        }
+        .cycle-text {
+            color: var(--primary);
+            font-size: 13px;
+            font-style: italic;
+            display: block;
+        }
+        .sidebar-item {
+            border-top: 1px solid rgba(0,0,0,0.08);
+            padding-top: 1.25rem;
+        }
+        .sidebar-item:last-child {
+            margin-bottom: 0;
+        }
+        .sidebar-label {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            color: var(--primary);
+            margin-bottom: 0.35rem;
+            display: block;
+        }
+        .sidebar-value {
+            font-size: 15px;
+            font-weight: 800;
+            color: #1a1c1c;
+            line-height: 1.4;
+            display: flex;
+            align-items: center;
+        }
+        
+        .status-badge {
+            font-size: 10px;
+            font-weight: 900;
+            padding: 4px 12px;
+            border-radius: 20px;
+            color: white;
+        }
+        .status-badge.bg-green-600 {
+            background-color: #1bba5e !important;
+        }
+        
+        .btn-maroon {
+            background-color: var(--primary);
+            color: white !important;
+            padding: 1rem;
+            border-radius: 4px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s;
+            width: 100%;
+            margin-top: 1.5rem;
+        }
+        .btn-maroon:hover { opacity: 0.9; transform: translateY(-1px); }
+        
+        .btn-outline-maroon {
+            background-color: transparent;
+            border: 1px solid var(--primary);
+            color: var(--primary) !important;
+            padding: 1rem;
+            border-radius: 4px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            transition: all 0.2s;
+            margin-top: 1rem;
+        }
+        .btn-outline-maroon:hover { background-color: rgba(139, 26, 26, 0.05); }
+        .group:hover .faculty-arrow-btn { background-color: var(--primary); color: white; border-color: transparent; }
+
+        /* Faculty Card New Design */
+        .faculty-card {
+            background-color: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1.5rem;
+            position: relative;
+            transition: all 0.3s ease;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .faculty-card.hod {
+            border-left: 4px solid var(--primary);
+        }
+        .faculty-photo-wrapper {
+            position: relative;
+            flex-shrink: 0;
+            width: 100px;
+        }
+        .faculty-photo-container {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 2px solid #f3f4f6;
+        }
+        .faculty-card .hod-tag {
+            background-color: var(--primary);
+            color: white;
+            font-size: 8px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 2px;
+            position: absolute;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            letter-spacing: 0.05em;
+        }
+        .faculty-name {
+            font-size: 1.6rem;
+            font-weight: 800;
+            line-height: 1.2;
+            color: var(--primary);
+        }
+        .faculty-designation {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #6b7280;
+            margin-top: 0.25rem;
+            margin-bottom: 1rem;
+        }
+        .faculty-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #4b5563;
+            font-weight: 500;
+        }
+        .faculty-meta-item .material-symbols-outlined {
+            font-size: 16px;
+            color: var(--primary);
+            opacity: 0.8;
+        }
+        .faculty-divider {
+            height: 1px;
+            background-color: #f3f4f6;
+            margin: 1rem 0;
+            width: 100%;
+        }
+        .faculty-email {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #6b7280;
+            font-weight: 500;
+        }
+        .faculty-email .material-symbols-outlined {
+            font-size: 16px;
+        }
+
+        .prose ul {
+            list-style-type: disc !important;
+            padding-left: 1.5rem !important;
+            margin-top: 1rem !important;
+            margin-bottom: 1rem !important;
+        }
+        .prose ol {
+            list-style-type: decimal !important;
+            padding-left: 1.5rem !important;
+            margin-top: 1rem !important;
+            margin-bottom: 1rem !important;
+        }
+        .prose li {
+            margin-bottom: 0.5rem !important;
+            display: list-item !important;
+        }
+
+        .prose { max-width: none; }
+
+        main.adm-main > .adm-container.pace-prog-details-bleed {
+            max-width: none !important;
+            width: 100%;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+            padding-top: 0 !important;
+        }
+
+        main.adm-main:has(.pace-prog-details-bleed) {
+            background: var(--bg);
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <!-- Hero: back link sits on the image (no white strip above the hero) -->
+    <section class="relative w-full h-[450px] md:h-[500px] overflow-hidden flex items-end mb-12">
+        {% if banner_image %}
+        <img alt="{{ programme_name }}" class="absolute inset-0 w-full h-full object-cover" src="{{ banner_image }}"/>
+        {% else %}
+        <img alt="Default Banner" class="absolute inset-0 w-full h-full object-cover" src="https://images.unsplash.com/photo-1507842217343-583bb7270b66?q=80&w=2690&auto=format&fit=crop"/>
+        {% endif %}
+
+        <div class="absolute inset-0 bg-gradient-to-r from-[var(--secondary)] via-[color-mix(in_srgb,var(--secondary)_60%,transparent)] to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--secondary)_20%,transparent)] via-transparent to-transparent"></div>
+
+        <div class="absolute top-4 md:top-5 left-0 right-0 z-30 max-w-7xl mx-auto px-6 md:px-8 lg:px-10 w-full pointer-events-none">
+            <a href="/paceadmissions/admission"
+                style="color: var(--primary);"
+                class="pointer-events-auto inline-flex items-center gap-2 text-sm font-semibold hover:opacity-90 transition-opacity [text-shadow:0_0_12px_rgba(250,249,248,0.95),0_1px_2px_rgba(255,255,255,0.8)]">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_back</span>
+                Back to programmes
+            </a>
+        </div>
+
+        <div class="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-8 lg:px-10 pb-20">
+            <h1 class="hero-title font-headline">
+                <span class="prefix-part block text-xl md:text-2xl font-medium mb-3" style="color: #1a1c1c;">{{ programme_prefix }}</span>
+                <span class="main-part block text-5xl md:text-6xl lg:text-7xl" style="color: var(--primary); font-weight: 700;">{{ programme_name }}</span>
+                <span class="code-part block text-2xl md:text-3xl font-medium mt-4" style="color: var(--primary);">({{ programme_code }})</span>
+            </h1>
+        </div>
+    </section>
+
+    <!-- Main Grid -->
+    <div class="max-w-7xl mx-auto px-6 md:px-8 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start pb-20">
+        <div class="lg:col-span-8">
+            <!-- Tabs Navigation -->
+            <div class="tab-bar z-40 bg-[var(--secondary)]/95 backdrop-blur-sm flex space-x-8 border-b border-stone-200 mb-8 overflow-x-auto no-scrollbar pt-4">
+                {% if show_overview_tab %}
+                <button data-tab-btn="overview" class="tab-btn active whitespace-nowrap">Overview</button>
+                {% endif %}
+                <button data-tab-btn="courses" class="tab-btn {% if not show_overview_tab %}active{% endif %} whitespace-nowrap">Courses</button>
+                <button data-tab-btn="faculty" class="tab-btn whitespace-nowrap">Faculty</button>
+                <button data-tab-btn="fee" class="tab-btn whitespace-nowrap">Fee</button>
+                {% if show_eligibility_tab %}
+                <button data-tab-btn="eligibility" class="tab-btn whitespace-nowrap">Eligibility</button>
+                {% endif %}
+                {% if show_apply_introduction %}
+                <button data-tab-btn="apply" class="tab-btn whitespace-nowrap">Apply</button>
+                {% endif %}
+                <button data-tab-btn="faq" class="tab-btn whitespace-nowrap">FAQs</button>
+            </div>
+
+            <!-- Content Panels -->
+            <div class="tab-content pt-4">
+                {% if show_overview_tab %}
+                <div data-tab-panel="overview" class="tab-panel space-y-8">
+                    <h2 class="font-headline text-4xl font-bold text-stone-900 leading-tight">Academic overview</h2>
+                    <div class="prose prose-stone prose-lg text-stone-600">
+                        {{ (overview or "No overview provided.") | safe }}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div data-tab-panel="courses" class="tab-panel {% if show_overview_tab %}hidden{% endif %} space-y-8">
+                    <h2 class="font-headline text-4xl font-bold text-stone-900 leading-tight">Course curriculum</h2>
+                    <div class="space-y-4">
+                        {% if courses %}
+                            {% for course in courses %}
+                            <div class="bg-white border border-stone-200 rounded overflow-hidden transition-all duration-300">
+                                <button class="w-full text-left p-6 flex items-center justify-between group hover:bg-stone-50 transition-colors" 
+                                        onclick="this.nextElementSibling.classList.toggle('hidden'); this.querySelector('.chevron').classList.toggle('rotate-180')">
+                                    <div class="flex items-center space-x-6">
+                                        <span class="font-headline text-3xl text-stone-200 group-hover:text-primary transition-colors">{{ "%02d" % loop.index }}</span>
+                                        <div>
+                                            <h4 class="font-bold text-xl text-stone-900 group-hover:text-primary transition-colors">{{ course.title }}</h4>
+                                            {% if course.intro %}
+                                            <p class="text-stone-500 text-sm mt-1">{{ course.intro }}</p>
+                                              {% endif %}
+                                        </div>
+                                    </div>
+                                    <span class="material-symbols-outlined text-stone-400 group-hover:text-primary transition-transform chevron">expand_more</span>
+                                </button>
+                                <div class="hidden border-t border-stone-100 bg-stone-50/50 p-6 space-y-6">
+                                    {% if course.units %}
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                            {% for unit in course.units %}
+                                            <div class="flex gap-4">
+                                                <div class="flex-shrink-0 w-8 h-8 rounded-full bg-white border border-stone-200 flex items-center justify-center text-xs font-bold text-stone-400">
+                                                    {{ loop.index }}
+                                                </div>
+                                                <div>
+                                                    <h5 class="font-bold text-stone-800">{{ unit.title }}</h5>
+                                                    <p class="text-stone-500 text-sm mt-1 leading-relaxed">{{ unit.description }}</p>
+                                                </div>
+                                            </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <p class="text-stone-400 italic text-sm">No units listed for this course.</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <p class="text-stone-500 italic">No courses listed yet.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div data-tab-panel="fee" class="tab-panel hidden space-y-8">
+                    <h2 class="font-headline text-4xl font-bold text-stone-900 leading-tight">Fee</h2>
+                    
+                    <!-- For Indian Nationals -->
+                    <div class="space-y-4">
+                        <h3 class="font-headline text-2xl font-bold text-stone-800 border-b-2 border-stone-100 pb-2" style="color: var(--primary);">For Indian nationals</h3>
+                        <div class="bg-white p-5 rounded-2xl border border-stone-200/60 shadow-sm">
+                            <h4 class="font-bold text-lg text-stone-900 mb-3">Regular fees</h4>
+                            <div class="space-y-0">
+                                <div class="grid grid-cols-[1fr_120px] sm:grid-cols-[1fr_160px] items-center py-2 border-b border-stone-100">
+                                    <span class="text-stone-600 font-medium text-sm">Application fee</span>
+                                    <span class="font-bold text-[15px]" style="color: var(--primary);">{{ fee_indian }}</span>
+                                </div>
+                                {% for fee in indian_fees %}
+                                <div class="grid grid-cols-[1fr_120px] sm:grid-cols-[1fr_160px] items-center py-2 border-b border-stone-100">
+                                    <span class="text-stone-600 font-medium text-sm">{{ fee.category }}</span>
+                                    <span class="font-bold text-[15px]" style="color: var(--primary);">{{ fee.amount }}</span>
+                                </div>
+                                {% endfor %}
+                                <div class="grid grid-cols-[1fr_120px] sm:grid-cols-[1fr_160px] items-center pt-3 mt-1 border-t-2 border-stone-100">
+                                    <span class="text-stone-900 font-bold text-[16px]">Total fees</span>
+                                    <span class="font-bold text-[16px]" style="color: var(--primary);">{{ indian_total }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Other Fees -->
+                    {% if other_fees|length > 0 %}
+                    <div class="space-y-4 pt-2">
+                        <div class="bg-white p-5 rounded-2xl border border-stone-200/60 shadow-sm">
+                            <h4 class="font-bold text-lg text-stone-900 mb-3">Other fees</h4>
+                            <div class="space-y-0">
+                                {% for fee in other_fees %}
+                                <div class="grid grid-cols-[1fr_120px] sm:grid-cols-[1fr_160px] items-center py-2 {% if not loop.last %}border-b border-stone-100{% endif %}">
+                                    <span class="text-stone-600 font-medium text-sm">{{ fee.category }}</span>
+                                    <span class="font-bold text-[15px]" style="color: var(--primary);">{{ fee.amount }}</span>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- For Foreign Nationals -->
+                    <div class="space-y-4 pt-4">
+                        <h3 class="font-headline text-2xl font-bold text-stone-800 border-b-2 border-stone-100 pb-2" style="color: var(--primary);">For foreign nationals</h3>
+                        <div class="bg-white p-5 rounded-2xl border border-stone-200/60 shadow-sm">
+                            <h4 class="font-bold text-lg text-stone-900 mb-3">Regular fees</h4>
+                            <div class="space-y-0">
+                                <div class="grid grid-cols-[1fr_120px] sm:grid-cols-[1fr_160px] items-center py-2 border-b border-stone-100">
+                                    <span class="text-stone-600 font-medium text-sm">Application fee</span>
+                                    <span class="font-bold text-[15px]" style="color: var(--primary);">{{ fee_foreign }}</span>
+                                </div>
+                                {% for fee in foreign_fees %}
+                                <div class="grid grid-cols-[1fr_120px] sm:grid-cols-[1fr_160px] items-center py-2 border-b border-stone-100">
+                                    <span class="text-stone-600 font-medium text-sm">{{ fee.category }}</span>
+                                    <span class="font-bold text-[15px]" style="color: var(--primary);">{{ fee.amount }}</span>
+                                </div>
+                                {% endfor %}
+                                <div class="grid grid-cols-[1fr_120px] sm:grid-cols-[1fr_160px] items-center pt-3 mt-1 border-t-2 border-stone-100">
+                                    <span class="text-stone-900 font-bold text-[16px]">Total fees</span>
+                                    <span class="font-bold text-[16px]" style="color: var(--primary);">{{ foreign_total }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div data-tab-panel="faculty" class="tab-panel hidden space-y-6">
+                    <h2 class="font-headline text-4xl font-bold text-stone-900 mb-8">Faculty members</h2>
+                    <div class="grid grid-cols-1 gap-6">
+                        {% if faculty %}
+                            {% for f in faculty %}
+                            <div class="faculty-card {% if f.is_hod %}hod{% endif %} flex flex-col sm:flex-row gap-6 items-start sm:items-center">
+                                <div class="faculty-photo-wrapper">
+                                    <div class="faculty-photo-container">
+                                        {% if f.photo %}
+                                        <img src="{{ f.photo }}" alt="{{ f.name }}" class="w-full h-full object-cover">
+                                        {% else %}
+                                        <div class="w-full h-full bg-stone-100 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-stone-200 text-4xl">person</span>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    {% if f.is_hod %}
+                                    <div class="hod-tag">HOD</div>
+                                    {% endif %}
+                                </div>
+                                <div class="flex-grow">
+                                    <h4 class="faculty-name">{{ f.name }}</h4>
+                                    {% if f.designation %}
+                                    <div class="faculty-designation">{{ f.designation }}</div>
+                                    {% endif %}
+
+                                    <div class="flex flex-wrap gap-x-8 gap-y-2">
+                                        {% if f.qualification %}
+                                        <div class="faculty-meta-item">
+                                            <span class="material-symbols-outlined">school</span>
+                                            <span>{{ f.qualification }}{% if f.institution %}, {{ f.institution }}{% endif %}</span>
+                                        </div>
+                                        {% endif %}
+                                        {% if f.experience_years %}
+                                        <div class="faculty-meta-item">
+                                            <span class="material-symbols-outlined">work_history</span>
+                                            <span>{{ f.experience_years }} Years Experience</span>
+                                        </div>
+                                        {% elif f.specialization %}
+                                        <div class="faculty-meta-item">
+                                            <span class="material-symbols-outlined">workspace_premium</span>
+                                            <span>{{ f.specialization }}</span>
+                                        </div>
+                                        {% endif %}
+                                        {% if f.highlights %}
+                                        <div class="faculty-meta-item">
+                                            <span class="material-symbols-outlined">menu_book</span>
+                                            <span>{{ f.highlights }}</span>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+
+                                    <div class="faculty-divider"></div>
+
+                                    {% if f.email %}
+                                    <div class="faculty-email">
+                                        <span class="material-symbols-outlined">mail</span>
+                                        <span>{{ f.email }}</span>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                            
+                            <!-- Pagination -->
+                            {% if faculty_total_pages > 1 %}
+                            <div class="flex items-center justify-between pt-6 mt-4 border-t border-stone-100">
+                                {% if faculty_page > 1 %}
+                                <a href="?page={{ faculty_page - 1 }}&tab=faculty" class="flex items-center gap-2 px-5 py-2.5 border border-stone-200 rounded-lg text-sm font-bold text-stone-600 hover:bg-stone-50 transition-colors hover:shadow-sm">
+                                    <span class="material-symbols-outlined text-[18px]">chevron_left</span> Previous
+                                </a>
+                                {% else %}
+                                <div></div>
+                                {% endif %}
+                                
+                                <span class="text-sm font-bold text-stone-500 bg-stone-50 px-4 py-1.5 rounded-full border border-stone-100">Page {{ faculty_page }} of {{ faculty_total_pages }}</span>
+                                
+                                {% if faculty_page < faculty_total_pages %}
+                                <a href="?page={{ faculty_page + 1 }}&tab=faculty" class="flex items-center gap-2 px-5 py-2.5 border border-stone-200 rounded-lg text-sm font-bold text-stone-600 hover:bg-stone-50 transition-colors hover:shadow-sm">
+                                    Next <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+                                </a>
+                                {% else %}
+                                <div></div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        {% else %}
+                            <div class="col-span-full border-2 border-dashed border-stone-100 p-12 text-center text-stone-400 rounded-xl bg-stone-50/50">
+                                <span class="material-symbols-outlined text-5xl mb-3 text-stone-300">person_off</span>
+                                <p class="font-medium">Faculty details will be provided here.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                {% if show_eligibility_tab %}
+                <div data-tab-panel="eligibility" class="tab-panel hidden space-y-8">
+                    <h2 class="font-headline text-4xl font-bold text-stone-900">Eligibility</h2>
+                    <div class="prose prose-stone prose-lg text-stone-600">
+                        {{ (eligibility or "Eligibility details will be provided here.") | safe }}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if show_apply_introduction %}
+                <div data-tab-panel="apply" class="tab-panel hidden space-y-8">
+                    <h2 class="font-headline text-4xl font-bold text-stone-900">How to apply</h2>
+                    <div class="prose prose-stone prose-lg text-stone-600">
+                        {{ (apply_intro or "Application details will be provided here.") | safe }}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div data-tab-panel="faq" class="tab-panel hidden space-y-8">
+                     <div class="space-y-4">
+                        <h2 class="font-headline text-4xl font-bold text-stone-900">FAQs</h2>
+                        <p class="text-stone-600">These are some commonly asked questions about this programme. For general questions about the Distance Programme, please visit the <a href="/faqs" class="hover:underline font-semibold" style="color: var(--primary);">General FAQs page</a>.</p>
+                     </div>
+                     <div class="space-y-4">
+                        {% if faqs %}
+                            {% for faq in faqs %}
+                            <div class="bg-white border border-stone-200 rounded overflow-hidden">
+                                <button class="w-full text-left p-6 flex items-center justify-between group hover:bg-stone-50 transition-colors"
+                                        onclick="this.nextElementSibling.classList.toggle('grid-rows-[0fr]'); this.nextElementSibling.classList.toggle('grid-rows-[1fr]'); this.querySelector('.chevron').classList.toggle('rotate-180')">
+                                    <span class="font-bold text-lg pr-8 transition-colors" style="color: var(--primary);">{{ faq.question }}</span>
+                                    <span class="material-symbols-outlined transition-transform chevron duration-300" style="color: var(--primary); opacity: 0.7;">expand_more</span>
+                                </button>
+                                <div class="grid grid-rows-[0fr] transition-[grid-template-rows] duration-300 ease-in-out">
+                                    <div class="overflow-hidden">
+                                        <div class="p-6 pt-0 text-stone-600 prose prose-stone max-w-none">
+                                            {{ faq.answer | safe }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                            
+                            {% if faq_total_pages > 1 %}
+                            <div class="flex items-center justify-between mt-8 pt-6 border-t border-stone-200">
+                                {% if faq_page > 1 %}
+                                <a href="?faq_page={{ faq_page - 1 }}&tab=faq" class="flex items-center gap-2 px-5 py-2.5 border border-stone-200 rounded-lg text-sm font-bold text-stone-600 hover:bg-stone-50 transition-colors hover:shadow-sm">
+                                    <span class="material-symbols-outlined text-[18px]">chevron_left</span> Previous
+                                </a>
+                                {% else %}
+                                <div></div>
+                                {% endif %}
+                                
+                                <span class="text-sm font-medium text-stone-500">Page {{ faq_page }} of {{ faq_total_pages }}</span>
+                                
+                                {% if faq_page < faq_total_pages %}
+                                <a href="?faq_page={{ faq_page + 1 }}&tab=faq" class="flex items-center gap-2 px-5 py-2.5 border border-stone-200 rounded-lg text-sm font-bold text-stone-600 hover:bg-stone-50 transition-colors hover:shadow-sm">
+                                    Next <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+                                </a>
+                                {% else %}
+                                <div></div>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        {% else %}
+                            <div class="text-center p-8 bg-stone-50 rounded-lg border border-stone-200">
+                                <p class="text-stone-500">No FAQs available yet.</p>
+                            </div>
+                        {% endif %}
+                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Card -->
+        <style>
+        /* Rainbow Badge Animation */
+        @keyframes partylight-bg {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 100% 50%; }
+        }
+        @keyframes blink-opacity {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.75; }
+        }
+        .status-badge-rainbow {
+            background: linear-gradient(90deg, #059669, #34d399, #10b981, #059669);
+            background-size: 200% auto;
+            color: #ffffff !important;
+            font-weight: 900;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+            animation: partylight-bg 1.5s linear infinite, blink-opacity 1s ease-in-out infinite;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 11px;
+            letter-spacing: 0.05em;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+        }
+        </style>
+
+        <aside class="lg:col-span-4 fade-in-up" style="animation-delay: 0.3s;">
+            <div class="sidebar-card sticky top-24">
+                <h3>Admission Highlights</h3>
+                <span class="cycle-text">Academic year {{ academic_year or "2026-27" }}</span>
+                
+                <div class="space-y-3 mt-1">
+                    <div class="sidebar-item">
+                        <span class="sidebar-label">Admission status</span>
+                        <span class="sidebar-value">
+                            {% if status_badge and status_badge.label.upper() == 'OPEN' %}
+                                <span class="status-badge-rainbow">Open</span>
+                            {% else %}
+                                <span class="status-badge bg-error text-white">{{ status_badge.label if status_badge else 'Closed' }}</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="sidebar-item">
+                        <span class="sidebar-label">Duration</span>
+                        <span class="sidebar-value">{{ duration or "2" }} {{ duration_type or "Years (Distance)" }}</span>
+                    </div>
+                    <div class="sidebar-item">
+                        <span class="sidebar-label">Number of courses</span>
+                        <span class="sidebar-value">{{ course_count }}</span>
+                    </div>
+                    <div class="sidebar-item">
+                        <span class="sidebar-label">Course fee (Indian nationals)</span>
+                        <span class="sidebar-value">{{ indian_total }} / Year</span>
+                    </div>
+                    <div class="sidebar-item">
+                        <span class="sidebar-label">Course fee (Foreign nationals)</span>
+                        <span class="sidebar-value">{{ foreign_total }} / Year</span>
+                    </div>
+                </div>
+                
+                <div class="space-y-3 mt-4">
+                    {% if existing_application %}
+
+                        {% if existing_application.status == 'Draft' %}
+                            <a href="/paceadmissions/application-form/{{ existing_application.name }}/edit" class="btn-maroon">
+                                <span>Continue application</span>
+                            </a>
+                        {% else %}
+                            <a href="/paceadmissions/application-form/{{ existing_application.name }}" class="btn-maroon">
+                                <span>View application</span>
+                            </a>
+                        {% endif %}
+                    {% else %}
+                        <a href="/paceadmissions/application-form/new?programme={{ programme_route | urlencode }}" class="btn-maroon">
+                            <span>Apply now</span>
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </aside>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabs = document.querySelectorAll('[data-tab-btn]');
+            const panels = document.querySelectorAll('[data-tab-panel]');
+
+            // Check URL for active tab or default to overview (or courses if overview is hidden)
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlTab = urlParams.get('tab');
+            if (urlTab) {
+                const targetTab = Array.from(tabs).find(t => t.getAttribute('data-tab-btn') === urlTab);
+                if (targetTab) {
+                    tabs.forEach(t => t.classList.remove('active'));
+                    targetTab.classList.add('active');
+                    panels.forEach(p => {
+                        p.classList.toggle('hidden', p.getAttribute('data-tab-panel') !== urlTab);
+                    });
+                    
+                    // Auto-scroll to tabs if we came from pagination
+                    if (urlParams.has('page')) {
+                        const content = document.querySelector('.tab-bar');
+                        if (content) {
+                            setTimeout(() => {
+                                window.scrollTo({
+                                    top: content.getBoundingClientRect().top + window.scrollY - 120,
+                                    behavior: "smooth"
+                                });
+                            }, 50);
+                        }
+                    }
+                }
+            }
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const target = tab.getAttribute('data-tab-btn');
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    panels.forEach(p => {
+                        p.classList.toggle('hidden', p.getAttribute('data-tab-panel') !== target);
+                    });
+                    
+                    // Update URL silently
+                    const newUrl = new URL(window.location);
+                    newUrl.searchParams.set('tab', target);
+                    newUrl.searchParams.delete('page');
+                    window.history.replaceState({}, '', newUrl);
+                    
+                    if(window.innerWidth < 1024) {
+                        const content = document.querySelector('.tab-content');
+                        window.scrollTo({
+                            top: content.getBoundingClientRect().top + window.pageYOffset - 140,
+                            behavior: "smooth"
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+{% endblock %}

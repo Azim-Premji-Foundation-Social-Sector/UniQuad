@@ -1,0 +1,200 @@
+/* frappe-ui's typeface (by path: the package's `exports` only publish ./style.css) */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Theme ───────────────────────────────────────────────────────────────────
+   utils/theme.js puts the Parent Portal Settings values on <body> as --pp-*-base / *-light.
+   These rules turn them into the variables the app uses (tailwind `pp-*` colours), and lift
+   them for dark mode so the admin's colours stay readable on dark surfaces.
+   <body> is the .slcm-fui scope root, so selectors name `.slcm-fui.pp-app`. */
+.slcm-fui.pp-app {
+	--pp-accent: var(--pp-primary-base);
+	--pp-accent-strong: color-mix(in srgb, var(--pp-primary-base) 82%, black);
+	--pp-on-accent: #ffffff;
+	--pp-secondary: var(--pp-secondary-base);
+	--pp-bg: var(--pp-bg-light);
+	--pp-card: var(--pp-card-light);
+	--pp-nav-bg: #fafafa;
+	--pp-nav-text: var(--pp-nav-text-light);
+	--pp-sidebar-bg: var(--pp-sidebar-bg-light);
+	--pp-sidebar-text: var(--pp-sidebar-text-light);
+	--pp-border: #e2e8f0;
+	--pp-success: var(--pp-success-base);
+	--pp-warning: var(--pp-warning-base);
+	--pp-danger: var(--pp-danger-base);
+	--pp-info: var(--pp-info-base);
+	--pp-grade-excellent: var(--pp-grade-excellent-base);
+	--pp-grade-good: var(--pp-grade-good-base);
+	--pp-grade-average: var(--pp-grade-average-base);
+	--pp-grade-fail: var(--pp-grade-fail-base);
+	--pp-grade-default: var(--pp-grade-default-base);
+	--pp-pad: 20px;
+	--pp-gap: 20px;
+	--pp-main-pad: 28px;
+
+	/* Soft tints for chips, active rows and highlights */
+	--pp-accent-soft: color-mix(in srgb, var(--pp-accent) 8%, transparent);
+	--pp-accent-mid: color-mix(in srgb, var(--pp-accent) 18%, transparent);
+	--pp-success-soft: color-mix(in srgb, var(--pp-success) 12%, transparent);
+	--pp-warning-soft: color-mix(in srgb, var(--pp-warning) 14%, transparent);
+	--pp-danger-soft: color-mix(in srgb, var(--pp-danger) 10%, transparent);
+	--pp-info-soft: color-mix(in srgb, var(--pp-info) 12%, transparent);
+
+	background: var(--pp-bg);
+	color: var(--ink-gray-8);
+	font-family: var(--pp-font);
+	-webkit-font-smoothing: antialiased;
+}
+
+[data-theme="dark"] .slcm-fui.pp-app {
+	--pp-accent: color-mix(in srgb, var(--pp-primary-base) 55%, white);
+	--pp-accent-strong: color-mix(in srgb, var(--pp-primary-base) 70%, white);
+	--pp-on-accent: #111111;
+	--pp-secondary: color-mix(in srgb, var(--pp-secondary-base) 70%, white);
+	--pp-bg: var(--surface-base);
+	--pp-card: var(--surface-elevation-1);
+	--pp-nav-bg: var(--surface-base);
+	--pp-nav-text: var(--pp-accent);
+	--pp-sidebar-bg: var(--surface-base);
+	--pp-sidebar-text: var(--ink-gray-7);
+	--pp-border: var(--outline-gray-2);
+	--pp-success: color-mix(in srgb, var(--pp-success-base) 55%, white);
+	--pp-warning: color-mix(in srgb, var(--pp-warning-base) 60%, white);
+	--pp-danger: color-mix(in srgb, var(--pp-danger-base) 50%, white);
+	--pp-info: color-mix(in srgb, var(--pp-info-base) 55%, white);
+	--pp-grade-excellent: color-mix(in srgb, var(--pp-grade-excellent-base) 55%, white);
+	--pp-grade-good: color-mix(in srgb, var(--pp-grade-good-base) 55%, white);
+	--pp-grade-average: color-mix(in srgb, var(--pp-grade-average-base) 60%, white);
+	--pp-grade-fail: color-mix(in srgb, var(--pp-grade-fail-base) 55%, white);
+	--pp-grade-default: var(--ink-gray-9);
+	/* frappe-ui's dark gray-1 equals the card colour, so inset boxes (metrics, table headers)
+	   vanished inside cards; one step lighter keeps them visible */
+	--surface-gray-1: var(--surface-gray-2);
+	color-scheme: dark;
+}
+
+/* Layout Density: Compact */
+.slcm-fui.pp-app.pp-compact {
+	--pp-pad: 14px;
+	--pp-gap: 14px;
+	--pp-main-pad: 18px;
+}
+
+@media (max-width: 767px) {
+	.slcm-fui.pp-app {
+		--pp-main-pad: 14px;
+		--pp-pad: 16px;
+		--pp-gap: 14px;
+	}
+}
+
+@layer components {
+/* ── Shell ──────────────────────────────────────────────────────────────────
+   Class names match the old portal (pp-nav, pp-sidebar, pp-main, pp-card…), so a site's
+   Custom CSS written for it keeps applying. */
+.slcm-fui .pp-nav {
+	height: var(--pp-nav-h);
+	background: var(--pp-nav-bg);
+	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.1);
+}
+[data-theme="dark"] .slcm-fui .pp-nav {
+	box-shadow: none;
+	border-bottom: 1px solid var(--pp-border);
+}
+.slcm-fui .pp-sidebar {
+	top: var(--pp-nav-h);
+	width: var(--pp-sidebar-w);
+	background: var(--pp-sidebar-bg);
+	border-right: 1px solid var(--pp-border);
+}
+.slcm-fui .pp-body {
+	padding-top: var(--pp-nav-h);
+}
+@media (min-width: 768px) {
+	.slcm-fui .pp-main {
+		margin-left: var(--pp-sidebar-w);
+	}
+}
+.slcm-fui .pp-main-inner {
+	padding: var(--pp-main-pad);
+	zoom: var(--pp-zoom, 1);
+}
+.slcm-fui .pp-zoom {
+	zoom: var(--pp-zoom, 1);
+}
+
+/* Cards: Corner Style and Layout Density from the settings */
+.slcm-fui .pp-card {
+	background: var(--pp-card);
+	border: 1px solid var(--pp-border);
+	border-radius: var(--pp-radius);
+	box-shadow: 0 1px 4px rgba(16, 24, 40, 0.05);
+}
+.slcm-fui .pp-card-pad {
+	padding: var(--pp-pad);
+}
+.slcm-fui .pp-card-header {
+	padding: calc(var(--pp-pad) - 4px) var(--pp-pad);
+	border-bottom: 1px solid var(--pp-border);
+}
+.slcm-fui .pp-radius {
+	border-radius: var(--pp-radius);
+}
+.slcm-fui .pp-gap {
+	gap: var(--pp-gap);
+}
+.slcm-fui .pp-stack > * + * {
+	margin-top: var(--pp-gap);
+}
+
+/* Brand button: frappe-ui's solid button in the portal's Primary Color */
+.slcm-fui .pp-btn-brand {
+	background-color: var(--pp-accent) !important;
+	color: var(--pp-on-accent) !important;
+}
+.slcm-fui .pp-btn-brand:hover:not(:disabled) {
+	background-color: var(--pp-accent-strong) !important;
+}
+.slcm-fui .install-brand-button {
+	background-color: var(--install-brand) !important;
+	color: #fff !important;
+}
+
+/* Grade colours (Parent Portal Settings > Grading Colors), by band */
+.slcm-fui .pp-grade-excellent { color: var(--pp-grade-excellent); background: color-mix(in srgb, var(--pp-grade-excellent) 12%, transparent); }
+.slcm-fui .pp-grade-good { color: var(--pp-grade-good); background: color-mix(in srgb, var(--pp-grade-good) 12%, transparent); }
+.slcm-fui .pp-grade-average { color: var(--pp-grade-average); background: color-mix(in srgb, var(--pp-grade-average) 14%, transparent); }
+.slcm-fui .pp-grade-fail { color: var(--pp-grade-fail); background: color-mix(in srgb, var(--pp-grade-fail) 12%, transparent); }
+.slcm-fui .pp-grade-default { color: var(--pp-grade-default); background: var(--surface-gray-2); }
+.slcm-fui .pp-grade-pending { color: var(--ink-gray-5); background: var(--surface-gray-2); }
+
+/* Bottom tab bar (phones) clears the iPhone home indicator */
+.slcm-fui .pp-tabbar {
+	padding-bottom: env(safe-area-inset-bottom);
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.slcm-fui.pp-app *,
+	.slcm-fui .pp-fade {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+@keyframes pp-fade-up {
+	from { opacity: 0; transform: translateY(8px); }
+	to { opacity: 1; transform: none; }
+}
+.slcm-fui .pp-fade {
+	animation: pp-fade-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Portal notifications (src/shared/notifications) take the portal's accent colour */
+.slcm-fui.pp-app {
+	--nt-accent: var(--pp-accent);
+	--nt-accent-soft: var(--pp-accent-soft);
+	--nt-on-accent: var(--pp-on-accent);
+}

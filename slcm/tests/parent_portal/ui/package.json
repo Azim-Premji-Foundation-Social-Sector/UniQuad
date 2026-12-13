@@ -1,0 +1,9 @@
+{
+  "name": "slcm-parent-portal-e2e",
+  "private": true,
+  "description": "Parent Portal end-to-end tests (Playwright)",
+  "scripts": {
+    "test": "playwright test --config playwright.config.js"
+  },
+  "type": "commonjs"
+}

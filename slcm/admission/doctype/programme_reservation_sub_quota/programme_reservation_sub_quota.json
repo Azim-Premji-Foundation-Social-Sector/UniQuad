@@ -1,0 +1,103 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-05-06 10:59:37.008212",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "category_name",
+        "percentage",
+        "seats",
+        "min_percentile",
+        "column_break_xosd",
+        "filled_seats",
+        "available_seats",
+        "waitlist_seats",
+        "priority",
+        "shortlisting_target"
+    ],
+    "fields": [
+        {
+            "fieldname": "category_name",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Category Name",
+            "options": "Admission Category",
+            "reqd": 1
+        },
+        {
+            "fieldname": "percentage",
+            "fieldtype": "Percent",
+            "in_list_view": 1,
+            "label": "Percentage",
+            "precision": "2",
+            "reqd": 1
+        },
+        {
+            "fieldname": "priority",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Priority"
+        },
+        {
+            "fieldname": "seats",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Total Seats",
+            "read_only": 1
+        },
+        {
+            "fieldname": "filled_seats",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Filled",
+            "read_only": 1
+        },
+        {
+            "fieldname": "available_seats",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Available",
+            "read_only": 1
+        },
+        {
+            "fieldname": "waitlist_seats",
+            "fieldtype": "Int",
+            "label": "Waitlist Seats",
+            "non_negative": 1
+        },
+        {
+            "fieldname": "shortlisting_target",
+            "fieldtype": "Int",
+            "hidden": 1,
+            "label": "Shortlisting Merit List Target Seats",
+            "non_negative": 1
+        },
+        {
+            "description": "Minimum percentile score required for this category",
+            "fieldname": "min_percentile",
+            "fieldtype": "Float",
+            "label": "Min Percentile Cutoff"
+        },
+        {
+            "fieldname": "column_break_xosd",
+            "fieldtype": "Column Break"
+        }
+    ],
+    "grid_page_length": 50,
+    "index_web_pages_for_search": 1,
+    "istable": 1,
+    "links": [],
+    "modified": "2026-07-17 10:13:56.988837",
+    "modified_by": "Administrator",
+    "module": "Admission",
+    "name": "Programme Reservation Sub Quota",
+    "owner": "Administrator",
+    "permissions": [],
+    "row_format": "Dynamic",
+    "rows_threshold_for_grid_search": 20,
+    "sort_field": "creation",
+    "sort_order": "DESC",
+    "states": []
+}

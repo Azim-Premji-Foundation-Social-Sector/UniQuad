@@ -1,0 +1,80 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-02-17 15:26:26.986890",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "rule_mapping_category_details_section",
+  "category",
+  "priority",
+  "minimum_percentage_hsc",
+  "minimum_percentage_sslc",
+  "minimum_cgpa_ug",
+  "minimum_cgpa_pg"
+ ],
+ "fields": [
+  {
+   "fieldname": "category",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Category",
+   "options": "Admission Category"
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Priority"
+  },
+  {
+   "fieldname": "rule_mapping_category_details_section",
+   "fieldtype": "Section Break",
+   "label": "Rule Mapping Category Details "
+  },
+  {
+   "fieldname": "minimum_percentage_hsc",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Minimum Percentage In HSC",
+   "precision": "2"
+  },
+  {
+   "fieldname": "minimum_percentage_sslc",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Minimum Percentage In SSLC",
+   "precision": "2"
+  },
+  {
+   "fieldname": "minimum_cgpa_ug",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Minimum CGPA In UG",
+   "precision": "2"
+  },
+  {
+   "fieldname": "minimum_cgpa_pg",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Minimum CGPA In PG",
+   "precision": "2"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-08-25 15:16:03.557525",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Rule Mapping Category",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

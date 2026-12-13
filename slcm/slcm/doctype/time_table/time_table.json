@@ -1,0 +1,419 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2026-07-27 14:53:48.708859",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "based_on",
+  "class_name",
+  "office_hours_group",
+  "combined_classes",
+  "section_break_details",
+  "academic_year",
+  "academic_term",
+  "programme",
+  "course",
+  "column_break_2",
+  "faculty",
+  "instructor",
+  "instructor_name",
+  "section",
+  "section_break_schedule",
+  "schedule_date",
+  "from_time",
+  "to_time",
+  "session_status",
+  "duration_hours",
+  "column_break_3",
+  "venue",
+  "capacity",
+  "status",
+  "section_break_repeat",
+  "repeat_frequency",
+  "repeats_till",
+  "parent_schedule",
+  "section_break_cancel",
+  "is_cancelled",
+  "cancellation_reason",
+  "section_break_display",
+  "title",
+  "color",
+  "column_break_4",
+  "class_schedule_color",
+  "linked_google_event",
+  "class_participation_tab",
+  "class_participation_week_group"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Naming Series",
+   "options": "CSH-.YYYY.-\nCLS-.YYYY.-"
+  },
+  {
+   "depends_on": "eval: doc.based_on == \"Class\" || (doc.based_on == \"Office Hours\" && doc.class_name)",
+   "description": "The class being scheduled. Its course, programme, section, faculty, academic year and term are filled in, and its students are the attendance roster. Office Hours entries take the class of their Office Hours Group.",
+   "fieldname": "class_name",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Class",
+   "mandatory_depends_on": "eval: doc.based_on == \"Class\"",
+   "options": "Classes",
+   "read_only_depends_on": "eval: doc.based_on == \"Office Hours\"",
+   "search_index": 1
+  },
+  {
+   "fetch_from": "class_name.academic_year",
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "class_name.academic_term",
+   "fieldname": "academic_term",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Academic Term",
+   "options": "Academic Term",
+   "read_only": 1
+  },
+  {
+   "description": "Everyone who takes this session. Left empty, all faculty of the class are used.",
+   "fieldname": "faculty",
+   "fieldtype": "Table MultiSelect",
+   "label": "Faculty",
+   "options": "Class Faculty"
+  },
+  {
+   "description": "The first faculty in the list. Set automatically.",
+   "fieldname": "instructor",
+   "fieldtype": "Link",
+   "label": "Lead Faculty",
+   "options": "Faculty",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "instructor.first_name",
+   "fieldname": "instructor_name",
+   "fieldtype": "Data",
+   "label": "Faculty Name",
+   "read_only": 1
+  },
+  {
+   "default": "Class",
+   "fieldname": "based_on",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Based On",
+   "options": "Class\nCombined Class\nTime Table\nOffice Hours",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.based_on=='Combined Class'",
+   "description": "Classes scheduled together in this combined session. Students of all listed classes form the attendance roster.",
+   "fieldname": "combined_classes",
+   "fieldtype": "Table",
+   "label": "Combined Classes",
+   "mandatory_depends_on": "eval:doc.based_on=='Combined Class'",
+   "options": "Time Table Combined Class"
+  },
+  {
+   "depends_on": "eval:doc.based_on=='Office Hours'",
+   "fieldname": "office_hours_group",
+   "fieldtype": "Link",
+   "label": "Office Hours Group",
+   "mandatory_depends_on": "eval:doc.based_on=='Office Hours'",
+   "options": "Student Group"
+  },
+  {
+   "fieldname": "section_break_details",
+   "fieldtype": "Section Break",
+   "label": "Course Details"
+  },
+  {
+   "fetch_from": "class_name.programme",
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme"
+  },
+  {
+   "fetch_from": "class_name.course",
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Course",
+   "options": "Course"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "class_name.section",
+   "fieldname": "section",
+   "fieldtype": "Link",
+   "label": "Section",
+   "options": "Section",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_schedule",
+   "fieldtype": "Section Break",
+   "label": "Schedule"
+  },
+  {
+   "fieldname": "schedule_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Schedule Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "from_time",
+   "fieldtype": "Time",
+   "in_list_view": 1,
+   "label": "From Time",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "to_time",
+   "fieldtype": "Time",
+   "in_list_view": 1,
+   "label": "To Time",
+   "reqd": 1
+  },
+  {
+   "default": "Scheduled",
+   "description": "Set automatically: Completed once the end time has passed, Cancelled / Swapped by Cancel Session / Swap Session.",
+   "fieldname": "session_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Session Status",
+   "no_copy": 1,
+   "options": "Scheduled\nCompleted\nCancelled\nSwapped",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_repeat",
+   "fieldtype": "Section Break",
+   "label": "Repeat Settings"
+  },
+  {
+   "fieldname": "repeat_frequency",
+   "fieldtype": "Select",
+   "label": "Repeat",
+   "options": "Never\nDaily\nWeekly\nMonthly"
+  },
+  {
+   "depends_on": "eval:doc.repeat_frequency && doc.repeat_frequency != 'Never'",
+   "fieldname": "repeats_till",
+   "fieldtype": "Date",
+   "label": "Repeats Till"
+  },
+  {
+   "fieldname": "parent_schedule",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Parent Schedule",
+   "options": "Time Table",
+   "read_only": 1
+  },
+  {
+   "depends_on": "is_cancelled",
+   "fieldname": "section_break_cancel",
+   "fieldtype": "Section Break",
+   "label": "Cancellation"
+  },
+  {
+   "default": "0",
+   "description": "Set by Cancel Session on the class's Time Table. A cancelled session stays on the calendar but no longer holds its venue or faculty slot.",
+   "fieldname": "is_cancelled",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Cancelled",
+   "read_only": 1
+  },
+  {
+   "depends_on": "is_cancelled",
+   "fieldname": "cancellation_reason",
+   "fieldtype": "Small Text",
+   "label": "Cancellation Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_display",
+   "fieldtype": "Section Break",
+   "label": "Display Settings"
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title"
+  },
+  {
+   "fieldname": "color",
+   "fieldtype": "Color",
+   "label": "Color"
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "class_schedule_color",
+   "fieldtype": "Select",
+   "label": "Time Table Color",
+   "options": "Blue\nGreen\nRed\nYellow\nOrange\nPurple\nPink\nGray"
+  },
+  {
+   "fieldname": "venue",
+   "fieldtype": "Link",
+   "label": "Venue",
+   "options": "Venue Master"
+  },
+  {
+   "fetch_from": "venue.capacity",
+   "fieldname": "capacity",
+   "fieldtype": "Data",
+   "label": "Capacity"
+  },
+  {
+   "fetch_from": "venue.is_active",
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "label": "Status"
+  },
+  {
+   "fieldname": "duration_hours",
+   "fieldtype": "Float",
+   "label": "Duration (Hours)",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "linked_google_event",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Linked Google Calendar Event",
+   "options": "Event",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval: doc.based_on == \"Class\"",
+   "fieldname": "class_participation_tab",
+   "fieldtype": "Tab Break",
+   "label": "Class Participation"
+  },
+  {
+   "fieldname": "class_participation_week_group",
+   "fieldtype": "Table",
+   "label": "Class Participation Week Group",
+   "options": "Class Participation Week"
+  }
+ ],
+ "link_display_mode": "Search",
+ "links": [],
+ "modified": "2026-12-08 13:44:11.451575",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Time Table",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Academics User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Faculty"
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Programme Chair"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "NLSIU Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

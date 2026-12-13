@@ -1,0 +1,19 @@
+/* frappe-ui's typeface (see admission_dashboard/index.css for why it's imported by path). */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* NLSIU maroon, for the one primary action and the selected states only. */
+.slcm-fui {
+	--tt-brand: #8a1c2b;
+	--tt-brand-hover: #74151f;
+	color: var(--ink-gray-8);
+	-webkit-font-smoothing: antialiased;
+}
+
+[data-theme="dark"] .slcm-fui {
+	--tt-brand: #a3293a;
+	--tt-brand-hover: #b83446;
+}

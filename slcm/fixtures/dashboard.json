@@ -1,0 +1,99 @@
+[
+ {
+  "cards": [
+   {
+    "card": "Total Applications"
+   },
+   {
+    "card": "Draft Application"
+   },
+   {
+    "card": "Submitted Application"
+   },
+   {
+    "card": "Submitted and Paid Application"
+   },
+   {
+    "card": "Selected Applicants"
+   },
+   {
+    "card": "Waitlisted Applicants"
+   },
+   {
+    "card": "Rejected Application"
+   },
+   {
+    "card": "Offer Issued Applicants"
+   },
+   {
+    "card": "Offer Accepted Applicants"
+   },
+   {
+    "card": "Offer Expired Applicants"
+   },
+   {
+    "card": "Confirmation Fee Paid Applicants"
+   },
+   {
+    "card": "Full Fee Paid Applicants"
+   },
+   {
+    "card": "Approved Refund Requests"
+   },
+   {
+    "card": "Failed Refund Requests"
+   },
+   {
+    "card": "Pending Refund Review"
+   },
+   {
+    "card": "Processed Refund Requests"
+   },
+   {
+    "card": "Total Refund Requests"
+   },
+   {
+    "card": "Total Refunded Amount"
+   }
+  ],
+  "chart_options": null,
+  "charts": [
+   {
+    "chart": "Primary Program Choice",
+    "width": "Half"
+   },
+   {
+    "chart": "Application Trends",
+    "width": "Half"
+   },
+   {
+    "chart": "Applicant Fee Payment Status",
+    "width": "Half"
+   },
+   {
+    "chart": "Applicant Seat Selection",
+    "width": "Half"
+   },
+   {
+    "chart": "Applications by Geography",
+    "width": "Full"
+   },
+   {
+    "chart": "Admission Marketing Source Analysis",
+    "width": "Half"
+   },
+   {
+    "chart": "Allocated Students by Centre",
+    "width": "Half"
+   }
+  ],
+  "dashboard_name": "Admission",
+  "docstatus": 0,
+  "doctype": "Dashboard",
+  "is_default": 0,
+  "is_standard": 0,
+  "modified": "2026-10-27 16:10:16.750480",
+  "module": "Admission",
+  "name": "Admission"
+ }
+]

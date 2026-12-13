@@ -1,0 +1,627 @@
+{
+ "actions": [],
+ "creation": "2026-05-06 10:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tab_appearance",
+  "html_appearance_note",
+  "branding_section",
+  "portal_title",
+  "portal_subtitle",
+  "col_break_brand",
+  "show_logo",
+  "nav_brand_text",
+  "portal_logo",
+  "portal_favicon",
+  "typography_section",
+  "font_family",
+  "col_break_typo",
+  "font_size",
+  "theme_section",
+  "primary_color",
+  "secondary_color",
+  "col_break_theme",
+  "background_color",
+  "card_background",
+  "col_break_theme2",
+  "nav_text_color",
+  "sidebar_bg_color",
+  "sidebar_text_color",
+  "status_colors_section",
+  "success_color",
+  "warning_color",
+  "col_break_status",
+  "danger_color",
+  "info_color",
+  "grading_section",
+  "grade_excellent_color",
+  "grade_excellent_label",
+  "col_break_grade1",
+  "grade_good_color",
+  "grade_good_label",
+  "grade_average_color",
+  "grade_average_label",
+  "col_break_grade2",
+  "grade_color",
+  "grade_fail_color",
+  "grade_fail_label",
+  "tab_layout",
+  "html_layout_note",
+  "attendance_section",
+  "att_good_threshold",
+  "att_warn_threshold",
+  "col_break_att",
+  "att_label_good",
+  "att_label_warn",
+  "att_label_danger",
+  "layout_section",
+  "sidebar_width",
+  "nav_height",
+  "col_break_layout",
+  "corner_style",
+  "layout_density",
+  "tab_features",
+  "html_features_note",
+  "features_section",
+  "show_fee_summary",
+  "show_attendance_overview",
+  "col_break_features",
+  "show_latest_result",
+  "menu_visibility_section",
+  "show_menu_dashboard",
+  "show_menu_attendance",
+  "col_break_menu_vis",
+  "show_menu_results",
+  "show_menu_fees",
+  "notifications_section",
+  "email_portal_notifications",
+  "tab_advanced",
+  "html_advanced_note",
+  "login_security_section",
+  "enable_google_login",
+  "google_login_allowed_domain",
+  "advanced_section",
+  "custom_css"
+ ],
+ "fields": [
+  {
+   "fieldname": "tab_appearance",
+   "fieldtype": "Tab Break",
+   "label": "Appearance"
+  },
+  {
+   "fieldname": "html_appearance_note",
+   "fieldtype": "HTML",
+   "label": "Appearance Note",
+   "options": "<div class=\"alert alert-primary\" style=\"background:#e8f0fe;border-left:4px solid #4285f4;padding:10px 14px;border-radius:6px;margin-bottom:12px;\"><strong style=\"color:#1a56db;\">&#127912; Appearance</strong> &nbsp;Configure the portal's visual identity \u2014 branding, typography, theme colors, status indicators, and grade color bands. Changes apply globally to all parent portal pages.</div>"
+  },
+  {
+   "fieldname": "branding_section",
+   "fieldtype": "Section Break",
+   "label": "Branding"
+  },
+  {
+   "default": "Parent Portal",
+   "description": "Browser tab title shown on all parent portal pages",
+   "fieldname": "portal_title",
+   "fieldtype": "Data",
+   "label": "Portal Title"
+  },
+  {
+   "description": "Short tagline or institute name shown in the navbar",
+   "fieldname": "portal_subtitle",
+   "fieldtype": "Data",
+   "label": "Portal Subtitle / Tagline"
+  },
+  {
+   "fieldname": "col_break_brand",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Show institution logo in the top navbar (pulled from Website Settings \u203a Banner Image)",
+   "fieldname": "show_logo",
+   "fieldtype": "Check",
+   "label": "Show Logo in Navbar"
+  },
+  {
+   "description": "Custom text shown beside the logo in the top navbar. Leave blank to use the portal title.",
+   "fieldname": "nav_brand_text",
+   "fieldtype": "Data",
+   "label": "Navbar Brand Text"
+  },
+  {
+   "fieldname": "portal_logo",
+   "fieldtype": "Attach Image",
+   "label": "Portal Logo",
+   "description": "Logo shown in the portal navbar. If left blank, it falls back to the site default."
+  },
+  {
+   "description": "Custom favicon for the parent portal. Leave blank to use the site default.",
+   "fieldname": "portal_favicon",
+   "fieldtype": "Attach Image",
+   "label": "Portal Favicon"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "typography_section",
+   "fieldtype": "Section Break",
+   "label": "Typography"
+  },
+  {
+   "default": "Inter",
+   "description": "Font family used throughout the parent portal",
+   "fieldname": "font_family",
+   "fieldtype": "Select",
+   "label": "Font Family",
+   "options": "Inter\nPoppins\nRoboto\nMerriweather\nSystem Default"
+  },
+  {
+   "fieldname": "col_break_typo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Normal",
+   "description": "Scales the whole portal: Small 93%, Normal 100%, Large 107%.",
+   "fieldname": "font_size",
+   "fieldtype": "Select",
+   "label": "Font Size",
+   "options": "Small\nNormal\nLarge"
+  },
+  {
+   "fieldname": "theme_section",
+   "fieldtype": "Section Break",
+   "label": "Theme Colors"
+  },
+  {
+   "default": "#920c24",
+   "description": "Buttons, the active menu item, links, highlights and the brand name. Lightened automatically in dark mode.",
+   "fieldname": "primary_color",
+   "fieldtype": "Color",
+   "label": "Primary Color"
+  },
+  {
+   "default": "#c9a84c",
+   "description": "Accent color used for active ward pills and key highlights",
+   "fieldname": "secondary_color",
+   "fieldtype": "Color",
+   "label": "Secondary / Accent Color"
+  },
+  {
+   "fieldname": "col_break_theme",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#f0f2f5",
+   "description": "Main page content background color",
+   "fieldname": "background_color",
+   "fieldtype": "Color",
+   "label": "Page Background Color"
+  },
+  {
+   "default": "#ffffff",
+   "description": "Background color for cards and panels in the main content",
+   "fieldname": "card_background",
+   "fieldtype": "Color",
+   "label": "Card Background Color"
+  },
+  {
+   "fieldname": "col_break_theme2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#920c24",
+   "description": "Brand name and icons on the (light) navbar. A colour too light to read there, such as white, falls back to the Primary Color.",
+   "fieldname": "nav_text_color",
+   "fieldtype": "Color",
+   "label": "Navbar Text / Icon Color"
+  },
+  {
+   "default": "#ffffff",
+   "description": "Background color of the sidebar. Defaults to white. Use a dark color (e.g. #2b2e4a) to match a dark student portal theme.",
+   "fieldname": "sidebar_bg_color",
+   "fieldtype": "Color",
+   "label": "Sidebar Background Color"
+  },
+  {
+   "default": "#475569",
+   "description": "Text color for sidebar nav items. Use a light color (e.g. #e2e8f0) when the sidebar background is dark.",
+   "fieldname": "sidebar_text_color",
+   "fieldtype": "Color",
+   "label": "Sidebar Text Color"
+  },
+  {
+   "collapsible": 1,
+   "description": "Used for badges, progress bars, and indicators across Attendance, Fees, and Results pages",
+   "fieldname": "status_colors_section",
+   "fieldtype": "Section Break",
+   "label": "Status Colors"
+  },
+  {
+   "default": "#008000",
+   "description": "Good attendance, paid fees, passing grade",
+   "fieldname": "success_color",
+   "fieldtype": "Color",
+   "label": "Success / Good"
+  },
+  {
+   "default": "#d97706",
+   "description": "Borderline attendance, pending fees, near-due",
+   "fieldname": "warning_color",
+   "fieldtype": "Color",
+   "label": "Warning"
+  },
+  {
+   "fieldname": "col_break_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#920c24",
+   "description": "Low attendance, overdue fees, failing grade",
+   "fieldname": "danger_color",
+   "fieldtype": "Color",
+   "label": "Danger / Alert"
+  },
+  {
+   "default": "#0369a1",
+   "description": "Informational highlights and neutral indicators",
+   "fieldname": "info_color",
+   "fieldtype": "Color",
+   "label": "Info"
+  },
+  {
+   "collapsible": 1,
+   "description": "Colors used to display grade bands on the Results page",
+   "fieldname": "grading_section",
+   "fieldtype": "Section Break",
+   "label": "Grading Colors"
+  },
+  {
+   "default": "#16a34a",
+   "description": "Top grade band \u2014 Distinction, A+, A, S",
+   "fieldname": "grade_excellent_color",
+   "fieldtype": "Color",
+   "label": "Excellent Grade Color",
+   "hidden": 1
+  },
+  {
+   "default": "A+ / A / S",
+   "description": "Label for this grade band shown in the Results legend",
+   "fieldname": "grade_excellent_label",
+   "fieldtype": "Data",
+   "label": "Excellent Grade Label",
+   "hidden": 1
+  },
+  {
+   "fieldname": "col_break_grade1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#0369a1",
+   "description": "Second grade band \u2014 B+, B",
+   "fieldname": "grade_good_color",
+   "fieldtype": "Color",
+   "label": "Good Grade Color",
+   "hidden": 1
+  },
+  {
+   "default": "B+ / B",
+   "description": "Label for this grade band",
+   "fieldname": "grade_good_label",
+   "fieldtype": "Data",
+   "label": "Good Grade Label",
+   "hidden": 1
+  },
+  {
+   "default": "#d97706",
+   "description": "Third grade band \u2014 C+, C",
+   "fieldname": "grade_average_color",
+   "fieldtype": "Color",
+   "label": "Average Grade Color",
+   "hidden": 1
+  },
+  {
+   "default": "C+ / C",
+   "description": "Label for this grade band",
+   "fieldname": "grade_average_label",
+   "fieldtype": "Data",
+   "label": "Average Grade Label",
+   "hidden": 1
+  },
+  {
+   "fieldname": "col_break_grade2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "grade_color",
+   "fieldtype": "Color",
+   "label": "Grade Color",
+   "default": "#000000",
+   "description": "Default color for passing grades"
+  },
+  {
+   "default": "#dc2626",
+   "description": "Fail grade band \u2014 F, AB, AS",
+   "fieldname": "grade_fail_color",
+   "fieldtype": "Color",
+   "label": "Fail Grade Color"
+  },
+  {
+   "default": "D / F",
+   "description": "Label for this grade band",
+   "fieldname": "grade_fail_label",
+   "fieldtype": "Data",
+   "label": "Fail Grade Label"
+  },
+  {
+   "fieldname": "tab_layout",
+   "fieldtype": "Tab Break",
+   "label": "Layout & Navigation"
+  },
+  {
+   "fieldname": "html_layout_note",
+   "fieldtype": "HTML",
+   "label": "Layout Note",
+   "options": "<div class=\"alert\" style=\"background:#fef3c7;border-left:4px solid #f59e0b;padding:10px 14px;border-radius:6px;margin-bottom:12px;\"><strong style=\"color:#b45309;\">&#128461;&#65039; Layout &amp; Navigation</strong> &nbsp;Control the portal's structural layout \u2014 sidebar width, navbar height, corner style, density, and attendance color thresholds. Changes take effect on the next page load for all parents.</div>"
+  },
+  {
+   "collapsible": 1,
+   "description": "Controls which color band is shown for each student's attendance percentage",
+   "fieldname": "attendance_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance Thresholds"
+  },
+  {
+   "default": "75",
+   "description": "Attendance at or above this percentage is shown in Success (green) color",
+   "fieldname": "att_good_threshold",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Good Attendance Threshold (%)",
+   "reqd": 1
+  },
+  {
+   "default": "60",
+   "description": "Attendance at or above this (but below Good threshold) is shown in Warning (amber) color. Below this is Danger (red).",
+   "fieldname": "att_warn_threshold",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Warning Attendance Threshold (%)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_break_att",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Good",
+   "description": "Label shown when attendance is at or above the Good threshold",
+   "fieldname": "att_label_good",
+   "fieldtype": "Data",
+   "label": "Good Attendance Label"
+  },
+  {
+   "default": "Low",
+   "description": "Label shown when attendance is between Warning and Good thresholds",
+   "fieldname": "att_label_warn",
+   "fieldtype": "Data",
+   "label": "Warning Attendance Label"
+  },
+  {
+   "default": "Critical",
+   "description": "Label shown when attendance is below the Warning threshold",
+   "fieldname": "att_label_danger",
+   "fieldtype": "Data",
+   "label": "Danger Attendance Label"
+  },
+  {
+   "fieldname": "layout_section",
+   "fieldtype": "Section Break",
+   "label": "Layout & Navigation"
+  },
+  {
+   "default": "Normal",
+   "description": "Width: Narrow = 200px, Normal = 256px, Wide = 300px",
+   "fieldname": "sidebar_width",
+   "fieldtype": "Select",
+   "label": "Sidebar Width",
+   "options": "Narrow\nNormal\nWide"
+  },
+  {
+   "default": "Normal",
+   "description": "Height of the top navigation bar: Compact = 50px, Normal = 62px, Tall = 74px",
+   "fieldname": "nav_height",
+   "fieldtype": "Select",
+   "label": "Navbar Height",
+   "options": "Compact\nNormal\nTall"
+  },
+  {
+   "fieldname": "col_break_layout",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Normal",
+   "description": "Card corner style: Sharp = 6px, Normal = 16px, Pill = 24px",
+   "fieldname": "corner_style",
+   "fieldtype": "Select",
+   "label": "Corner Style",
+   "options": "Sharp\nNormal\nPill"
+  },
+  {
+   "default": "Normal",
+   "description": "Compact reduces card/nav padding for a denser information display",
+   "fieldname": "layout_density",
+   "fieldtype": "Select",
+   "label": "Layout Density",
+   "options": "Compact\nNormal"
+  },
+  {
+   "fieldname": "tab_features",
+   "fieldtype": "Tab Break",
+   "label": "Dashboard Features"
+  },
+  {
+   "fieldname": "html_features_note",
+   "fieldtype": "HTML",
+   "label": "Features Note",
+   "options": "<div class=\"alert\" style=\"background:#ecfdf5;border-left:4px solid #10b981;padding:10px 14px;border-radius:6px;margin-bottom:12px;\"><strong style=\"color:#047857;\">&#128203; Dashboard Features</strong> &nbsp;Toggle individual panels and sidebar navigation links on or off for all parent users. Disabled panels are completely hidden from the parent portal.</div>"
+  },
+  {
+   "description": "Toggle individual dashboard panels on or off for the parent view",
+   "fieldname": "features_section",
+   "fieldtype": "Section Break",
+   "label": "Dashboard Features"
+  },
+  {
+   "default": "1",
+   "description": "Show the Fee Summary card on the parent dashboard",
+   "fieldname": "show_fee_summary",
+   "fieldtype": "Check",
+   "label": "Fee Summary Card"
+  },
+  {
+   "default": "1",
+   "description": "Show the Attendance Overview panel on the parent dashboard",
+   "fieldname": "show_attendance_overview",
+   "fieldtype": "Check",
+   "label": "Attendance Overview Panel"
+  },
+  {
+   "fieldname": "col_break_features",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Show the Latest Published Result card on the parent dashboard",
+   "fieldname": "show_latest_result",
+   "fieldtype": "Check",
+   "label": "Latest Result Card"
+  },
+  {
+   "collapsible": 1,
+   "description": "Control which navigation menu items are visible to parents in the sidebar",
+   "fieldname": "menu_visibility_section",
+   "fieldtype": "Section Break",
+   "label": "Menu Visibility"
+  },
+  {
+   "default": "1",
+   "description": "Show the Dashboard link in the sidebar navigation",
+   "fieldname": "show_menu_dashboard",
+   "fieldtype": "Check",
+   "label": "Show Dashboard Menu"
+  },
+  {
+   "default": "1",
+   "description": "Show the Attendance link in the sidebar navigation",
+   "fieldname": "show_menu_attendance",
+   "fieldtype": "Check",
+   "label": "Show Attendance Menu"
+  },
+  {
+   "fieldname": "col_break_menu_vis",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Show the Results & Grades link in the sidebar navigation",
+   "fieldname": "show_menu_results",
+   "fieldtype": "Check",
+   "label": "Show Results & Grades Menu"
+  },
+  {
+   "default": "1",
+   "description": "Show the Fees & Payments link in the sidebar navigation",
+   "fieldname": "show_menu_fees",
+   "fieldtype": "Check",
+   "label": "Show Fees & Payments Menu"
+  },
+  {
+   "fieldname": "notifications_section",
+   "fieldtype": "Section Break",
+   "label": "Notifications"
+  },
+  {
+   "default": "1",
+   "description": "Also send each portal notification (announcements, payments, absences, approvals...) to the user's email, with a link that opens it in the portal. Fee reminders and RFID alerts already send their own emails, so they are not emailed twice. In-app and push notifications are not affected.",
+   "fieldname": "email_portal_notifications",
+   "fieldtype": "Check",
+   "label": "Email portal notifications"
+  },
+  {
+   "fieldname": "tab_advanced",
+   "fieldtype": "Tab Break",
+   "label": "Advanced"
+  },
+  {
+   "fieldname": "html_advanced_note",
+   "fieldtype": "HTML",
+   "label": "Advanced Note",
+   "options": "<div class=\"alert\" style=\"background:#fefce8;border-left:4px solid #eab308;padding:10px 14px;border-radius:6px;margin-bottom:12px;\"><strong style=\"color:#854d0e;\">&#9888;&#65039; Advanced \u2014 Custom CSS</strong> &nbsp;Inject raw CSS that is appended after all portal stylesheets. Use CSS variables like <code>--pp-primary</code> for theme-consistent overrides. Incorrect CSS here can break the portal layout \u2014 test changes carefully before saving.</div>"
+  },
+  {
+   "description": "Controls the \"Sign in with NLS Google account\" option on the parent login page",
+   "fieldname": "login_security_section",
+   "fieldtype": "Section Break",
+   "label": "Login & Security"
+  },
+  {
+   "default": "1",
+   "description": "Show a \"Sign in with NLS Google account\" button on the parent login page. Requires a Social Login Key for Google to be configured and enabled, and the Google account's email must match a Parent/Guardian Email ID on at least one child's Student Master record.",
+   "fieldname": "enable_google_login",
+   "fieldtype": "Check",
+   "label": "Enable Google Login for Parents"
+  },
+  {
+   "description": "Only Google accounts on this domain may log in as a parent (e.g. gmail.com). Leave blank to allow any domain.",
+   "fieldname": "google_login_allowed_domain",
+   "fieldtype": "Data",
+   "label": "Allowed Google Account Domain"
+  },
+  {
+   "collapsible": 1,
+   "description": "Inject raw CSS that is appended after all portal styles. Use this for pixel-perfect adjustments not covered by the settings above.",
+   "fieldname": "advanced_section",
+   "fieldtype": "Section Break",
+   "label": "Advanced \u2014 Custom CSS"
+  },
+  {
+   "description": "Applied after the portal's own styles. Class names: pp-nav, pp-sidebar, pp-main, pp-card, pp-card-header, pp-stat-card, pp-ward-banner.",
+   "fieldname": "custom_css",
+   "fieldtype": "Code",
+   "label": "Custom CSS",
+   "options": "CSS"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Parent Portal Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Administrator",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

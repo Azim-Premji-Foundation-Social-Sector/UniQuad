@@ -1,0 +1,116 @@
+{
+ "autoname": "hash",
+ "creation": "2026-05-14 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "exam_plan",
+  "programme",
+  "course",
+  "academic_term",
+  "improvement_fee",
+  "registration_limit",
+  "deadline_from",
+  "deadline_to",
+  "payment_gateway"
+ ],
+ "fields": [
+  {
+   "fieldname": "exam_plan",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Exam Plan",
+   "options": "Exam Plan",
+   "reqd": 1
+  },
+  {
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Programme",
+   "options": "SLCM Batch"
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Course",
+   "options": "Course",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "exam_plan.term",
+   "fetch_if_empty": 1,
+   "fieldname": "academic_term",
+   "fieldtype": "Link",
+   "label": "Academic Term",
+   "options": "Academic Term"
+  },
+  {
+   "fieldname": "improvement_fee",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Improvement Exam Fee"
+  },
+  {
+   "fieldname": "registration_limit",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Registration Limit"
+  },
+  {
+   "fieldname": "deadline_from",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Deadline From"
+  },
+  {
+   "fieldname": "deadline_to",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Deadline To"
+  },
+  {
+   "default": "Easebuzz",
+   "description": "Gateway the student pays this improvement exam fee through.",
+   "fieldname": "payment_gateway",
+   "fieldtype": "Select",
+   "label": "Payment Gateway",
+   "options": "Easebuzz\nRazorpay"
+  }
+ ],
+ "modified": "2026-11-24 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Improvement Exam Course Setting",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Academics User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC"
+}

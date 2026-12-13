@@ -1,0 +1,339 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "ATT-.YYYY.-.#####",
+ "creation": "2025-12-30 13:24:56.712673",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_based_on",
+  "based_on",
+  "attendance_based_on",
+  "column_break_1",
+  "office_hours_group",
+  "section",
+  "class_schedule",
+  "attendance_session",
+  "section_student",
+  "student",
+  "student_name",
+  "section_course",
+  "class_name",
+  "course",
+  "program",
+  "academic_year",
+  "academic_term",
+  "section_attendance",
+  "attendance_date",
+  "date",
+  "period",
+  "status",
+  "in_time",
+  "out_time",
+  "total_hours",
+  "column_break_2",
+  "source",
+  "session_type",
+  "hours_counted",
+  "attendance_log",
+  "instructor",
+  "room",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_based_on",
+   "fieldtype": "Section Break",
+   "label": "Attendance Based On"
+  },
+  {
+   "default": "Class",
+   "fieldname": "based_on",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Based On",
+   "options": "Class\nCombined Class\nTime Table\nOffice Hours",
+   "reqd": 1
+  },
+  {
+   "fieldname": "attendance_based_on",
+   "fieldtype": "Select",
+   "label": "Attendance Based On",
+   "options": "RFID\nManual\nQR\nClass\nCombined Class\nTime Table\nOffice Hours"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.based_on==\"Office Hours\"",
+   "fieldname": "office_hours_group",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Office Hours Group",
+   "options": "Student Group"
+  },
+  {
+   "fieldname": "section",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Section",
+   "options": "Section"
+  },
+  {
+   "depends_on": "eval:doc.based_on==\"Class\" || doc.based_on==\"Combined Class\" || doc.based_on==\"Time Table\"",
+   "fieldname": "class_schedule",
+   "fieldtype": "Link",
+   "label": "Time Table",
+   "options": "Time Table"
+  },
+  {
+   "fieldname": "attendance_session",
+   "fieldtype": "Link",
+   "label": "Attendance Session",
+   "options": "Attendance Session"
+  },
+  {
+   "fieldname": "section_student",
+   "fieldtype": "Section Break",
+   "label": "Student Details"
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Student",
+   "options": "Student Master",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "student.first_name",
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Student Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_course",
+   "fieldtype": "Section Break",
+   "label": "Course Details"
+  },
+  {
+   "fieldname": "class_name",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Class",
+   "options": "Classes",
+   "search_index": 1
+  },
+  {
+   "fetch_from": "class_name.course",
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "Course",
+   "read_only": 1
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme",
+   "read_only": 1
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "academic_term",
+   "fieldtype": "Link",
+   "label": "Academic Term",
+   "options": "Academic Term",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_attendance",
+   "fieldtype": "Section Break",
+   "label": "Attendance Details"
+  },
+  {
+   "fieldname": "attendance_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Attendance Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "period",
+   "fieldtype": "Link",
+   "label": "Period",
+   "options": "Attendance Period"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Present\nAbsent\nLate\nExcused\nOD",
+   "reqd": 1
+  },
+  {
+   "fieldname": "in_time",
+   "fieldtype": "Datetime",
+   "label": "In Time"
+  },
+  {
+   "fieldname": "out_time",
+   "fieldtype": "Datetime",
+   "label": "Out Time"
+  },
+  {
+   "fieldname": "total_hours",
+   "fieldtype": "Float",
+   "label": "Total Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Manual",
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "Manual\nRFID\nQR\nAuto",
+   "reqd": 1
+  },
+  {
+   "default": "Lecture",
+   "fieldname": "session_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Session Type",
+   "options": "Lecture\nOffice Hour\nTutorial",
+   "reqd": 1
+  },
+  {
+   "default": "1.0",
+   "fieldname": "hours_counted",
+   "fieldtype": "Float",
+   "label": "Hours Counted",
+   "reqd": 1
+  },
+  {
+   "fieldname": "attendance_log",
+   "fieldtype": "Link",
+   "label": "Attendance Log",
+   "options": "Attendance Log"
+  },
+  {
+   "fieldname": "instructor",
+   "fieldtype": "Data",
+   "label": "Faculty",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "attendance_session.room",
+   "fieldname": "room",
+   "fieldtype": "Link",
+   "label": "Venue",
+   "options": "Venue Master",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  }
+ ],
+ "icon": "fa fa-check-square-o",
+ "links": [],
+ "modified": "2026-12-08 12:55:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Student Attendance",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Faculty",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Programme Chair",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

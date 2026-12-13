@@ -1,0 +1,34 @@
+{
+ "chart_name": "Allocated Students by Programme",
+ "chart_type": "Report",
+ "creation": "2026-08-03 14:49:13.872650",
+ "currency": "",
+ "docstatus": 0,
+ "doctype": "Dashboard Chart",
+ "dynamic_filters_json": "{}",
+ "filters_json": "{}",
+ "group_by_type": "Count",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "modified": "2026-10-15 10:14:26.284489",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Allocated Students by Programme",
+ "number_of_groups": 0,
+ "owner": "Administrator",
+ "report_name": "Test Allocated Applicants",
+ "roles": [],
+ "show_values_over_chart": 0,
+ "time_interval": "Yearly",
+ "timeseries": 0,
+ "timespan": "Last Year",
+ "type": "Bar",
+ "use_report_chart": 0,
+ "x_field": "program",
+ "y_axis": [
+  {
+   "y_field": "allocated_count"
+  }
+ ]
+}

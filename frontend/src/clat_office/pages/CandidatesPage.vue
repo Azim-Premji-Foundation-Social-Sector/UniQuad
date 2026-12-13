@@ -1,0 +1,159 @@
+<template>
+	<div>
+		<PageHeader title="Candidates" :subtitle="total === null ? 'CLAT candidates in every round' : `${total} candidate${total === 1 ? '' : 's'} match these filters`">
+			<template #actions>
+				<Button v-if="meta?.can.create" variant="solid" icon-left="lucide-plus" label="New candidate" :route="{ name: 'record', params: { recordKey: 'candidates', name: 'new' } }" />
+			</template>
+		</PageHeader>
+		<div class="space-y-5">
+		<div class="flex flex-wrap items-end gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4 shadow-sm">
+			<FormControl v-model="search" type="search" label="Search" placeholder="Name or admit card" class="w-full sm:w-64" />
+			<RoundSelect v-model="round" label="Round" />
+			<FormControl v-model="status" type="select" label="Status" :options="statusOptions" class="w-full sm:w-56" />
+		</div>
+
+		<SectionCard icon="lucide-users">
+			<template #title>
+				{{ total === null ? "Candidates" : `${total} candidate${total === 1 ? "" : "s"}` }}
+			</template>
+			<template #header-right>
+				<div class="flex items-center gap-2">
+					<span v-if="selected.length" class="text-sm text-ink-gray-6">{{ selected.length }} selected</span>
+					<BulkBar v-if="meta && selected.length" record-key="candidates" :meta="meta" :names="selected" @done="afterBulk" />
+					<Button v-if="can('write')" variant="solid" icon-left="lucide-zap" label="Stage action" :disabled="!selected.length" @click="bulkOpen = true" />
+				</div>
+			</template>
+			<ErrorMessage v-if="list.error" :message="list.error" />
+			<div class="overflow-x-auto" :class="list.loading && list.data ? 'opacity-60' : ''">
+				<table class="w-full min-w-[860px] text-base">
+					<thead class="text-left text-sm text-ink-gray-5">
+						<tr class="border-b border-outline-gray-1">
+							<th class="w-8 py-2"><input type="checkbox" :checked="allChecked" aria-label="Select all on this page" @change="toggleAll" /></th>
+							<th class="py-2 pr-3 font-normal">Candidate</th>
+							<th class="px-2 py-2 text-right font-normal">Rank</th>
+							<th class="px-2 py-2 font-normal">Category</th>
+							<th class="px-2 py-2 font-normal">Round</th>
+							<th class="px-2 py-2 font-normal">Status</th>
+							<th class="px-2 py-2 font-normal">Interview</th>
+							<th class="py-2 pl-2 text-right font-normal">Fee</th>
+						</tr>
+					</thead>
+					<tbody v-if="list.data" class="divide-y divide-outline-gray-1">
+						<tr v-for="c in list.data.rows" :key="c.name" class="cursor-pointer hover:bg-surface-gray-1" :title="`Open ${c.candidate_name}`" @click="openRow(c)">
+							<td class="py-2" @click.stop><input v-model="selected" type="checkbox" :value="c.name" :aria-label="`Select ${c.candidate_name}`" /></td>
+							<td class="py-2 pr-3">
+								<RouterLink :to="{ name: 'candidate', params: { name: c.name }, query: { tab: 'edit' } }" class="block hover:underline" @click.stop>
+									<span class="text-base-medium text-ink-gray-9">{{ c.candidate_name }}</span>
+									<span class="block text-sm tabular-nums text-ink-gray-5">{{ c.admit_card_number }} · {{ c.programme_level === "PG" ? "LLM" : "BA LLB" }}</span>
+								</RouterLink>
+							</td>
+							<td class="px-2 py-2 text-right tabular-nums">{{ c.clat_rank || "—" }}</td>
+							<td class="px-2 py-2 text-ink-gray-7">{{ c.allotted_category || "—" }}</td>
+							<td class="max-w-[220px] truncate px-2 py-2 text-sm text-ink-gray-6" :title="c.admission_round">{{ c.admission_round }}</td>
+							<td class="px-2 py-2"><StatusBadge :status="c.status" /></td>
+							<td class="px-2 py-2 text-sm text-ink-gray-7">{{ c.interview_date ? `${fmtShort(c.interview_date)} ${c.interview_time || ""}` : "—" }}</td>
+							<td class="py-2 pl-2 text-right text-sm text-ink-gray-7">{{ c.university_fee_status || "—" }}</td>
+						</tr>
+					</tbody>
+				</table>
+				<div v-if="!list.data" class="space-y-2 py-3"><Skeleton v-for="i in 6" :key="i" class="h-10 w-full" /></div>
+				<p v-else-if="!list.data.rows.length" class="px-3 py-10 text-center text-p-sm text-ink-gray-4">No candidates match these filters.</p>
+			</div>
+			<div class="mt-3 flex items-center justify-between">
+				<span class="text-sm text-ink-gray-5">{{ start + 1 }}–{{ start + (list.data?.rows.length || 0) }}</span>
+				<div class="flex gap-2">
+					<Button icon-left="lucide-chevron-left" label="Previous" :disabled="start === 0" @click="page(-1)" />
+					<Button icon-right="lucide-chevron-right" label="Next" :disabled="!list.data?.hasNext" @click="page(1)" />
+				</div>
+			</div>
+		</SectionCard>
+		</div>
+		<BulkActionDialog v-model:open="bulkOpen" :names="selected" @done="reload" />
+	</div>
+</template>
+
+<script setup>
+import { Button, ErrorMessage, FormControl, Skeleton } from "frappe-ui";
+import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import SectionCard from "../components/common/SectionCard.vue";
+import { fmtShort } from "../../shared/clat/format";
+import BulkActionDialog from "../components/candidates/BulkActionDialog.vue";
+import BulkBar from "../components/records/BulkBar.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
+import { loadMeta } from "../stores/meta";
+import RoundSelect from "../components/common/RoundSelect.vue";
+import StatusBadge from "../components/common/StatusBadge.vue";
+import { useAsync } from "../composables/useAsync";
+import { officeApi } from "../services/office";
+import { can, session } from "../stores/session";
+
+const PAGE = 50;
+const route = useRoute();
+const router = useRouter();
+const round = ref(route.query.round || "");
+const status = ref(route.query.status || "__all__");
+const search = ref(route.query.q || "");
+const start = ref(0);
+const selected = ref([]);
+const bulkOpen = ref(false);
+const total = ref(null);
+const meta = ref(null);
+loadMeta("candidates").then((m) => (meta.value = m)).catch(() => {});
+
+const statusOptions = computed(() => {
+	const list = [{ label: "Every status", value: "__all__" }, ...session.boot.statuses.map((s) => ({ label: s, value: s }))];
+	// a stage from the dashboard (several statuses) stays selectable
+	if (status.value.includes(",")) list.splice(1, 0, { label: status.value.split(",").join(" / "), value: status.value });
+	return list;
+});
+
+function filters() {
+	const f = {};
+	if (round.value) f.admission_round = round.value;
+	if (status.value && status.value !== "__all__") f.status = status.value.includes(",") ? ["in", status.value.split(",")] : status.value;
+	const q = search.value.trim();
+	if (q) {
+		if (/^\d+$/.test(q)) f.admit_card_number = ["like", `${q}%`];
+		else f.candidate_name = ["like", `%${q}%`];
+	}
+	return f;
+}
+const list = useAsync(() => officeApi.candidates({ filters: filters(), orderBy: "clat_rank asc", start: start.value, limit: PAGE }));
+async function reload() {
+	list.reload();
+	total.value = await officeApi.countCandidates(filters()).catch(() => null);
+}
+reload();
+
+// The top bar's search pushes ?q= onto this page while it is open
+watch(() => route.query.q, (q) => {
+	if ((q || "") !== search.value) search.value = q || "";
+});
+
+let timer = null;
+watch([round, status, search], () => {
+	clearTimeout(timer);
+	timer = setTimeout(() => {
+		start.value = 0;
+		selected.value = [];
+		router.replace({ query: { round: round.value || undefined, status: status.value !== "__all__" ? status.value : undefined, q: search.value || undefined } });
+		reload();
+	}, 300);
+});
+// As in Pathways: a click anywhere on the row opens the record, on its edit form
+const openRow = (c) => router.push({ name: "candidate", params: { name: c.name } });
+function afterBulk() {
+	selected.value = [];
+	reload();
+}
+const page = (d) => {
+	start.value = Math.max(0, start.value + d * PAGE);
+	list.reload();
+};
+const allChecked = computed(() => !!list.data?.rows.length && list.data.rows.every((r) => selected.value.includes(r.name)));
+function toggleAll() {
+	const names = list.data.rows.map((r) => r.name);
+	selected.value = allChecked.value ? selected.value.filter((n) => !names.includes(n)) : [...new Set([...selected.value, ...names])];
+}
+</script>

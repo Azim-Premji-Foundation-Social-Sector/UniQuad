@@ -1,0 +1,489 @@
+{
+ "actions": [],
+ "creation": "2026-02-03 17:36:09.374076",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tab_general",
+  "minimum_attendance_percentage",
+  "attendance_lock_hours",
+  "late_entry_buffer_minutes",
+  "attendance_unit",
+  "column_break_general",
+  "auto_calculate_summary",
+  "calculation_frequency",
+  "tab_course_hours",
+  "course_hours_note",
+  "core_course_hours",
+  "elective_course_hours",
+  "column_break_course",
+  "core_office_hours",
+  "elective_office_hours",
+  "include_office_hours_in_attendance",
+  "tab_condonation",
+  "allow_condonation",
+  "condonation_approval_role",
+  "condonation_min_percentage",
+  "level_one_aad_authority_section",
+  "l1_assignment_email_template",
+  "l1_approval_email_template",
+  "l1_due_days",
+  "column_break_condonation_l1",
+  "l1_rejected_email_template",
+  "l1_last_assigned_index",
+  "section_break_condonation_l1_table",
+  "level_one_authority",
+  "level_two_authority_section",
+  "l2_assignment_email_template",
+  "l2_approval_email_template",
+  "l2_due_days",
+  "column_break_condonation_l2",
+  "l2_rejected_email_template",
+  "l2_last_assigned_index",
+  "section_break_condonation_l2_table",
+  "level_two_authority",
+  "tab_parent_alert",
+  "parent_alert_note",
+  "enable_parent_rfid_alert",
+  "rfid_absence_threshold_hours",
+  "parent_alert_active_days",
+  "parent_alert_email_template",
+  "column_break_parent_alert",
+  "parent_alert_from_time",
+  "parent_alert_to_time",
+  "class_absence_section",
+  "notify_class_absence",
+  "tab_rfid",
+  "rfid_general_note",
+  "enable_rfid",
+  "rfid_swipe_mode",
+  "rfid_active_window_minutes",
+  "rfid_require_venue_match"
+ ],
+ "fields": [
+  {
+   "fieldname": "tab_general",
+   "fieldtype": "Tab Break",
+   "label": "General"
+  },
+  {
+   "default": "75",
+   "description": "Minimum attendance percentage required for exam eligibility",
+   "fieldname": "minimum_attendance_percentage",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Minimum Attendance Percentage",
+   "reqd": 1
+  },
+  {
+   "default": "24",
+   "description": "Hours after a session ends before faculty can no longer change its attendance. Only AAD can reopen a locked session. Defaults to 24 when blank.",
+   "fieldname": "attendance_lock_hours",
+   "fieldtype": "Int",
+   "label": "Attendance Lock (Hours)"
+  },
+  {
+   "default": "15",
+   "description": "Grace period in minutes before marking Late",
+   "fieldname": "late_entry_buffer_minutes",
+   "fieldtype": "Int",
+   "label": "Late Entry Buffer (Minutes)"
+  },
+  {
+   "default": "Session",
+   "description": "Unit for attendance calculation (Session-based)",
+   "fieldname": "attendance_unit",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Attendance Unit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_general",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Automatically calculate attendance summary",
+   "fieldname": "auto_calculate_summary",
+   "fieldtype": "Check",
+   "label": "Auto Calculate Summary"
+  },
+  {
+   "default": "Daily",
+   "depends_on": "eval:doc.auto_calculate_summary==1",
+   "description": "How often to recalculate attendance summaries",
+   "fieldname": "calculation_frequency",
+   "fieldtype": "Select",
+   "label": "Calculation Frequency",
+   "options": "Daily\nWeekly"
+  },
+  {
+   "fieldname": "tab_course_hours",
+   "fieldtype": "Tab Break",
+   "label": "Course Hours"
+  },
+  {
+   "fieldname": "course_hours_note",
+   "fieldtype": "HTML",
+   "label": "Course Hours Note",
+   "options": "<div style=\"background:#e8e9f0; border-left:4px solid #2b2e4a; border-radius:6px; padding:12px 16px; font-size:.84rem; line-height:1.7; color:#333; margin-bottom:4px\">\n  <strong style=\"color:#2b2e4a\">Course Hours Configuration</strong><br>\n  Define the total contact hours for core and elective courses per trimester. These values are used to calculate each student's attendance percentage. Office hours are optional — enable the toggle below to include them in the calculation.\n</div>"
+  },
+  {
+   "default": "60",
+   "description": "Total hours for core courses per trimester",
+   "fieldname": "core_course_hours",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Core Course Hours",
+   "reqd": 1
+  },
+  {
+   "default": "40",
+   "description": "Total hours for elective courses per trimester",
+   "fieldname": "elective_course_hours",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Elective Course Hours",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_course",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "Office hours per core course",
+   "fieldname": "core_office_hours",
+   "fieldtype": "Int",
+   "label": "Core Office Hours",
+   "reqd": 1
+  },
+  {
+   "default": "2",
+   "description": "Office hours per elective course",
+   "fieldname": "elective_office_hours",
+   "fieldtype": "Int",
+   "label": "Elective Office Hours",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "description": "Include office hours in attendance calculation",
+   "fieldname": "include_office_hours_in_attendance",
+   "fieldtype": "Check",
+   "label": "Include Office Hours in Attendance"
+  },
+  {
+   "fieldname": "tab_condonation",
+   "fieldtype": "Tab Break",
+   "label": "Condonation"
+  },
+  {
+   "default": "1",
+   "description": "Allow students to apply for attendance condonation",
+   "fieldname": "allow_condonation",
+   "fieldtype": "Check",
+   "label": "Allow Condonation"
+  },
+  {
+   "default": "slcm_Programme Chair",
+   "depends_on": "eval:doc.allow_condonation==1",
+   "description": "Role responsible for approving condonation requests",
+   "fieldname": "condonation_approval_role",
+   "fieldtype": "Link",
+   "label": "Condonation Approval Role",
+   "options": "Role"
+  },
+  {
+   "default": "60",
+   "depends_on": "eval:doc.allow_condonation==1",
+   "description": "Minimum attendance percentage required to apply for condonation",
+   "fieldname": "condonation_min_percentage",
+   "fieldtype": "Percent",
+   "label": "Minimum Attendance for Condonation"
+  },
+  {
+   "depends_on": "eval:doc.allow_condonation==1",
+   "fieldname": "level_one_aad_authority_section",
+   "fieldtype": "Section Break",
+   "label": "Level One AAD Authority"
+  },
+  {
+   "default": "",
+   "description": "Email sent to AAD upon new assignment",
+   "fieldname": "l1_assignment_email_template",
+   "fieldtype": "Link",
+   "label": "Assignment Email Template",
+   "options": "Email Template"
+  },
+  {
+   "default": "",
+   "fieldname": "l1_approval_email_template",
+   "fieldtype": "Link",
+   "label": "Approval Email Template",
+   "options": "Email Template"
+  },
+  {
+   "default": "3",
+   "fieldname": "l1_due_days",
+   "fieldtype": "Int",
+   "label": "Due Days",
+   "length": 1,
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_condonation_l1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "",
+   "fieldname": "l1_rejected_email_template",
+   "fieldtype": "Link",
+   "label": "Rejected Email Template",
+   "options": "Email Template"
+  },
+  {
+   "default": "0",
+   "fieldname": "l1_last_assigned_index",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Last Assigned Index"
+  },
+  {
+   "depends_on": "eval:doc.allow_condonation==1",
+   "fieldname": "section_break_condonation_l1_table",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "level_one_authority",
+   "fieldtype": "Table",
+   "label": "Level One Authority",
+   "options": "Attendance Condonation Table"
+  },
+  {
+   "depends_on": "eval:doc.allow_condonation==1",
+   "fieldname": "level_two_authority_section",
+   "fieldtype": "Section Break",
+   "label": "Level Two Authority"
+  },
+  {
+   "default": "",
+   "description": "Email sent to Programme Chair upon new assignment",
+   "fieldname": "l2_assignment_email_template",
+   "fieldtype": "Link",
+   "label": "Assignment Email Template",
+   "options": "Email Template"
+  },
+  {
+   "default": "",
+   "fieldname": "l2_approval_email_template",
+   "fieldtype": "Link",
+   "label": "Approval Email Template",
+   "options": "Email Template"
+  },
+  {
+   "default": "3",
+   "fieldname": "l2_due_days",
+   "fieldtype": "Int",
+   "label": "Due Days",
+   "length": 1,
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_condonation_l2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "",
+   "fieldname": "l2_rejected_email_template",
+   "fieldtype": "Link",
+   "label": "Rejected Email Template",
+   "options": "Email Template"
+  },
+  {
+   "default": "0",
+   "fieldname": "l2_last_assigned_index",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Last Assigned Index"
+  },
+  {
+   "depends_on": "eval:doc.allow_condonation==1",
+   "fieldname": "section_break_condonation_l2_table",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "level_two_authority",
+   "fieldtype": "Table",
+   "label": "Level Two Authority",
+   "options": "Attendance Condonation Table"
+  },
+  {
+   "fieldname": "tab_parent_alert",
+   "fieldtype": "Tab Break",
+   "label": "Parent Absence Alert"
+  },
+  {
+   "fieldname": "parent_alert_note",
+   "fieldtype": "HTML",
+   "label": "Parent Alert Note",
+   "options": "<div style=\"background:#e8e9f0; border-left:4px solid #2b2e4a; border-radius:6px; padding:14px 16px; font-size:.84rem; line-height:1.8; color:#333; margin-bottom:8px\">\n  <strong style=\"color:#2b2e4a; font-size:.9rem\">Parent RFID Absence Alert</strong><br><br>\n  When enabled, SLCM checks every hour whether a student has swiped their RFID card within the configured threshold hours. If no swipe is found, an email alert is automatically sent to all parents/guardians on record.<br><br>\n  <b>Threshold:</b> Hours without any RFID swipe before the alert fires.<br>\n  <b>Active Days:</b> Select the days on which alerts are active. Leave empty for every day.<br>\n  <b>Active Window:</b> Alerts are only sent between the From and To times to avoid off-hour noise.<br>\n  <b>Email Template:</b> Frappe Email Template used for the alert. Variables: <code>student_name</code>, <code>programme</code>, <code>academic_year</code>, <code>last_swipe_time</code>, <code>check_time</code>, <code>threshold_hours</code>.\n</div>"
+  },
+  {
+   "default": "0",
+   "description": "Send an email to parents when the student has not swiped for the configured hours",
+   "fieldname": "enable_parent_rfid_alert",
+   "fieldtype": "Check",
+   "label": "Enable Parent RFID Absence Alert"
+  },
+  {
+   "default": "12",
+   "depends_on": "eval:doc.enable_parent_rfid_alert==1",
+   "description": "Hours without any RFID swipe before alerting parents",
+   "fieldname": "rfid_absence_threshold_hours",
+   "fieldtype": "Int",
+   "label": "Absence Threshold (Hours)",
+   "reqd": 0
+  },
+  {
+   "depends_on": "eval:doc.enable_parent_rfid_alert==1",
+   "description": "Select the days on which the absence alert will fire. Leave empty to alert every day.",
+   "fieldname": "parent_alert_active_days",
+   "fieldtype": "Table MultiSelect",
+   "label": "Active Days",
+   "options": "Attendance Alert Day"
+  },
+  {
+   "depends_on": "eval:doc.enable_parent_rfid_alert==1",
+   "description": "Frappe Email Template used for the parent absence alert email",
+   "fieldname": "parent_alert_email_template",
+   "fieldtype": "Link",
+   "label": "Email Template",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "column_break_parent_alert",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "08:00:00",
+   "depends_on": "eval:doc.enable_parent_rfid_alert==1",
+   "description": "Do not send alerts before this time",
+   "fieldname": "parent_alert_from_time",
+   "fieldtype": "Time",
+   "label": "Alert Window: From"
+  },
+  {
+   "default": "20:00:00",
+   "depends_on": "eval:doc.enable_parent_rfid_alert==1",
+   "description": "Do not send alerts after this time",
+   "fieldname": "parent_alert_to_time",
+   "fieldtype": "Time",
+   "label": "Alert Window: To"
+  },
+  {
+   "fieldname": "class_absence_section",
+   "fieldtype": "Section Break",
+   "label": "Class Absence Notification"
+  },
+  {
+   "default": "0",
+   "description": "Sends a portal notification (bell and push) to the student's parents and to the student when attendance is saved as Absent. Only for today's and yesterday's classes, so imports of older registers send nothing.",
+   "fieldname": "notify_class_absence",
+   "fieldtype": "Check",
+   "label": "Notify when a student is marked absent in class"
+  },
+  {
+   "fieldname": "tab_rfid",
+   "fieldtype": "Tab Break",
+   "label": "RFID Configuration"
+  },
+  {
+   "fieldname": "rfid_general_note",
+   "fieldtype": "HTML",
+   "label": "RFID General Note",
+   "options": "<div style=\"background:#e8e9f0; border-left:4px solid #2b2e4a; border-radius:6px; padding:14px 16px; font-size:.84rem; line-height:1.8; color:#333; margin-bottom:8px\">\n  <strong style=\"color:#2b2e4a; font-size:.9rem\">RFID Attendance — Overview</strong><br><br>\n  Enable RFID to allow student swipe data from physical card readers (installed at classroom gates and terminals) to flow automatically into SLCM.<br><br>\n  <b>Swipe Mode:</b><br>\n  &nbsp;&nbsp;<b>In Only</b> — records the first swipe of the day as entry. Suitable for classrooms where exit is not tracked.<br>\n  &nbsp;&nbsp;<b>In and Out</b> — records both entry and exit swipes. Used when gates track both directions.<br><br>\n  Once enabled, go to <a href=\"/rfid-mapping\" style=\"color:#8b1a1a; font-weight:600\">RFID Card Management</a> to assign cards to students, view unassigned swipes, and perform bulk imports.\n</div>"
+  },
+  {
+   "default": "0",
+   "description": "Enable RFID Attendance features",
+   "fieldname": "enable_rfid",
+   "fieldtype": "Check",
+   "label": "Enable RFID Attendance"
+  },
+  {
+   "default": "In Only",
+   "depends_on": "eval:doc.enable_rfid==1",
+   "description": "Logic mode for RFID processing",
+   "fieldname": "rfid_swipe_mode",
+   "fieldtype": "Select",
+   "label": "RFID Swipe Mode",
+   "options": "In Only\nIn and Out"
+  },
+  {
+   "default": "10",
+   "depends_on": "eval:doc.enable_rfid==1",
+   "description": "How long the 'Activate RFID' window stays open in the Faculty Portal after a faculty member activates it for a session",
+   "fieldname": "rfid_active_window_minutes",
+   "fieldtype": "Int",
+   "label": "RFID Active Window (Minutes)",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.enable_rfid==1",
+   "description": "When on, a tap counts for a class only if the reader is mapped (RFID Device Room Mapping) to the class's Time Table venue on that date. Turn on after every classroom reader is mapped.",
+   "fieldname": "rfid_require_venue_match",
+   "fieldtype": "Check",
+   "label": "Require Venue Match for RFID"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-03 17:32:18.743051",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Attendance Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Programme Chair"
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

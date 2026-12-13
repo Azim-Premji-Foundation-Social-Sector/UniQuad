@@ -1,0 +1,1711 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "format:APP-{YYYY}-{#####}",
+ "creation": "2026-01-07 12:15:38.115590",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "personal_information_tab",
+  "personal_information_section",
+  "candidate_photo",
+  "section_break_otug",
+  "candidate_name",
+  "email",
+  "mobile_number",
+  "nationality",
+  "foriegn_national",
+  "column_break_rrla",
+  "date_of_birth",
+  "alternate_contact",
+  "annual_house_hold_income",
+  "copy_of_passport",
+  "column_break_jgco",
+  "gender",
+  "religion",
+  "id_proof",
+  "father_details_section",
+  "father_name",
+  "father_occupation",
+  "column_break_sddq",
+  "father_mobile",
+  "column_break_kzgm",
+  "father_email",
+  "mother_details_section",
+  "mother_name",
+  "mother_occupation",
+  "column_break_yojx",
+  "mother_mobile",
+  "column_break_icua",
+  "mother_email",
+  "section_break_xznk",
+  "guardian_required",
+  "guardian_details_section",
+  "guardian_name",
+  "guardian_occupation",
+  "column_break_rbqz",
+  "guardian_mobile",
+  "column_break_kdxw",
+  "guardian_email",
+  "address_for_correspondence_section",
+  "correspondence_address",
+  "section_break_kasp",
+  "column_break_mxmh",
+  "country",
+  "state",
+  "column_break_qdem",
+  "city",
+  "column_break_iltt",
+  "pincode",
+  "section_break_rnvz",
+  "rejected_reason",
+  "academic_qualification_tab",
+  "ug_final_year_note",
+  "program_level",
+  "class_x_details_section",
+  "class_x_year_of_completion",
+  "class_x_percentage",
+  "x_country",
+  "column_break_ivlp",
+  "class_x_school",
+  "class_x_cgpa",
+  "column_break_bumu",
+  "class_x_board",
+  "class_x_marksheet",
+  "section_break_vpmz",
+  "class_xii_status",
+  "class_xii_name_of_examination",
+  "class_xii_board",
+  "hsc_group",
+  "column_break_mlet",
+  "class_xii_year_of_completion",
+  "hsc_percentage",
+  "class_xii_marksheet",
+  "class_xii_bonafide",
+  "sample_bonafide_certificate",
+  "column_break_ycmo",
+  "class_xii_school",
+  "if_cgpa_maximum_cgpa_class_xii",
+  "xii_country",
+  "section_break_cmag",
+  "ug_degree_completion",
+  "ug_degree_details",
+  "section_break_cris",
+  "ug_degree_details_column",
+  "pg_degree_details",
+  "section_break_vokh",
+  "national_test_name",
+  "national_test_certificate",
+  "column_break_qiha",
+  "percentage",
+  "section_break_vmys",
+  "phd_proposal",
+  "column_break_nkbo",
+  "proposed_phd_topic",
+  "others_section",
+  "other_degree",
+  "degree_certificate_bonafide",
+  "column_break_hwbd",
+  "other_degree_details",
+  "employment_history_tab",
+  "post_degree_work_experience",
+  "column_break_zqfv",
+  "years_of_work_experience",
+  "eligibility_for_reservation_tab",
+  "information_relating_to_eligibility_for_reservations_section",
+  "whether_scstobc_ncl",
+  "pwd",
+  "pwd_required_test",
+  "karnataka_category",
+  "column_break_nwjz",
+  "caste_certificate",
+  "pwd_certificate",
+  "scribe_allotment",
+  "which_of_the_following_applies_to_you_section",
+  "ka_study_7yrs",
+  "ka_study_7yrs_certificate",
+  "ka_defence_child",
+  "ka_defence_child_certificate",
+  "ka_govt_child",
+  "ka_govt_child_certificate",
+  "ka_ais_child",
+  "ka_ais_child_certificate",
+  "ka_capf_child",
+  "ka_capf_child_certificate",
+  "preference_of_test_center_tab",
+  "section_break_zsrj",
+  "first_preference",
+  "column_break_qnun",
+  "second_preference",
+  "column_break_bcdp",
+  "third_preference",
+  "section_break_qbdb",
+  "test_center_allocation_note",
+  "other_information_tab",
+  "source_of_information",
+  "column_break_jgzl",
+  "please_mention",
+  "section_break_quvd",
+  "authorisation_information",
+  "agreement_to_communications",
+  "agreement_withdrawal_conditions",
+  "application_info_section",
+  "status",
+  "program",
+  "admission_cycle",
+  "user_id",
+  "needs_accommodation",
+  "column_break_rynw",
+  "admission_year",
+  "academic_year",
+  "application_type",
+  "campus",
+  "last_draft_reminder_sent",
+  "last_fee_reminder_sent",
+  "last_admission_fee_reminder_sent_on",
+  "last_confirmation_fee_reminder_sent_on",
+  "section_break_portal",
+  "center_filled",
+  "application_fee_status",
+  "application_fee_amount",
+  "application_fee_paid",
+  "application_fee_balance",
+  "application_fee_excess",
+  "application_fee_refunded",
+  "application_form",
+  "fee_waived_by",
+  "fee_waived_on",
+  "column_break_fcum",
+  "current_stage",
+  "merit_score",
+  "portal_last_login",
+  "submitted_device",
+  "submitted_user_agent",
+  "intake_type",
+  "entrance_test",
+  "intereview",
+  "exempts_entrance_test",
+  "exempts_interview",
+  "connections_tab"
+ ],
+ "fields": [
+  {
+   "fieldname": "application_type",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Application Type"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Auto-set from Program on save",
+   "fieldname": "intake_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Intake Type",
+   "options": "\nInternal Test\nExternal Test\nDirect Merit"
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "reqd": 1
+  },
+  {
+   "fieldname": "personal_information_tab",
+   "fieldtype": "Tab Break",
+   "label": "Student Information"
+  },
+  {
+   "fieldname": "candidate_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Candidate's Full Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "date_of_birth",
+   "fieldtype": "Date",
+   "label": "Date Of Birth",
+   "reqd": 1
+  },
+  {
+   "fieldname": "gender",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Gender",
+   "options": "\nMale\nFemale\nPrefer not to say\nOthers",
+   "reqd": 1
+  },
+  {
+   "fieldname": "mobile_number",
+   "fieldtype": "Phone",
+   "label": "Mobile Number",
+   "reqd": 1
+  },
+  {
+   "fieldname": "alternate_contact",
+   "fieldtype": "Phone",
+   "label": "Alternate Contact Number",
+   "reqd": 1
+  },
+  {
+   "fieldname": "religion",
+   "fieldtype": "Autocomplete",
+   "label": "Religion",
+   "options": "\nHindu\nMuslim\nChristian\nSikh\nBuddhist\nJain\nAtheist / Agnostic / Non-religious\nOther\nPrefer not to say"
+  },
+  {
+   "fieldname": "nationality",
+   "fieldtype": "Autocomplete",
+   "label": "Nationality",
+   "options": "Afghanistan\nAlbania\nAlgeria\nAndorra\nAngola\nAntigua and Barbuda\nArgentina\nArmenia\nAustralia\nAustria\nAzerbaijan\nBahamas\nBahrain\nBangladesh\nBarbados\nBelarus\nBelgium\nBelize\nBenin\nBhutan\nBolivia\nBosnia and Herzegovina\nBotswana\nBrazil\nBrunei\nBulgaria\nBurkina Faso\nBurundi\nCambodia\nCameroon\nCanada\nCape Verde\nCentral African Republic\nChad\nChile\nChina\nColombia\nComoros\nCosta Rica\nC\u00f4te d'Ivoire\nCroatia\nCuba\nCyprus\nCzechia\nDemocratic Republic of the Congo\nDenmark\nDjibouti\nDominica\nDominican Republic\nEcuador\nEgypt\nEl Salvador\nEquatorial Guinea\nEritrea\nEstonia\nEswatini\nEthiopia\nFederated States of Micronesia\nFiji\nFinland\nFrance\nGabon\nThe Gambia\nGeorgia\nGermany\nGhana\nGreece\nGrenada\nGuatemala\nGuinea\nGuinea-Bissau\nGuyana\nHaiti\nHonduras\nHungary\nIceland\nIndia\nIndonesia\nIran\nIraq\nIreland\nIsrael\nItaly\nJamaica\nJapan\nJordan\nKazakhstan\nKenya\nKiribati\nKosovo\nKuwait\nKyrgyzstan\nLaos\nLatvia\nLebanon\nLesotho\nLiberia\nLibya\nLiechtenstein\nLithuania\nLuxembourg\nMadagascar\nMalawi\nMalaysia\nMaldives\nMali\nMalta\nMarshall Islands\nMauritania\nMauritius\nMexico\nMoldova\nMonaco\nMongolia\nMontenegro\nMorocco\nMozambique\nMyanmar\nNamibia\nNauru\nNepal\nNetherlands\nNew Zealand\nNicaragua\nNiger\nNigeria\nNorth Korea\nNorth Macedonia\nNorway\nOman\nPakistan\nPalau\nPalestine\nPanama\nPapua New Guinea\nParaguay\nPeru\nPhilippines\nPoland\nPortugal\nQatar\nRepublic of the Congo\nRomania\nRussia\nRwanda\nSaint Kitts and Nevis\nSaint Lucia\nSaint Vincent and the Grenadines\nSamoa\nSan Marino\nS\u00e3o Tom\u00e9 and Pr\u00edncipe\nSaudi Arabia\nSenegal\nSerbia\nSeychelles\nSierra Leone\nSingapore\nSlovakia\nSlovenia\nSolomon Islands\nSomalia\nSouth Africa\nSouth Korea\nSouth Sudan\nSpain\nSri Lanka\nSudan\nSuriname\nSweden\nSwitzerland\nSyria\nTaiwan\nTajikistan\nTanzania\nThailand\nTimor-Leste\nTogo\nTonga\nTrinidad and Tobago\nTunisia\nT\u00fcrkiye\nTurkmenistan\nTuvalu\nUganda\nUkraine\nUnited Arab Emirates\nUnited Kingdom\nUnited States of America\nUruguay\nUzbekistan\nVanuatu\nVatican City\nVenezuela\nVietnam\nYemen\nZambia\nZimbabwe",
+   "reqd": 1,
+   "sort_options": 1
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "description": "Max 5 MB \u2014 supported formats: png, jpeg, jpg, pdf",
+   "fieldname": "id_proof",
+   "fieldtype": "Attach",
+   "label": "ID Proof (Govt. issued photo ID)",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"No\"",
+   "options": "png,jpeg,jpg,pdf",
+   "show_description_on_click": 1
+  },
+  {
+   "fieldname": "father_name",
+   "fieldtype": "Data",
+   "label": "Father's Name",
+   "mandatory_depends_on": "eval:doc.guardian_required != \"Provide legal guardian details\""
+  },
+  {
+   "fieldname": "father_mobile",
+   "fieldtype": "Phone",
+   "label": "Father's Mobile Number",
+   "mandatory_depends_on": "eval:doc.guardian_required != \"Provide legal guardian details\""
+  },
+  {
+   "fieldname": "father_email",
+   "fieldtype": "Data",
+   "label": "Father's Email",
+   "mandatory_depends_on": "eval:doc.guardian_required != \"Provide legal guardian details\"",
+   "options": "Email"
+  },
+  {
+   "fieldname": "father_occupation",
+   "fieldtype": "Data",
+   "label": "Father's Occupation",
+   "mandatory_depends_on": "eval:doc.guardian_required != \"Provide legal guardian details\""
+  },
+  {
+   "fieldname": "mother_name",
+   "fieldtype": "Data",
+   "label": "Mother's Name",
+   "mandatory_depends_on": "eval:doc.guardian_required != \"Provide legal guardian details\""
+  },
+  {
+   "fieldname": "mother_mobile",
+   "fieldtype": "Phone",
+   "label": "Mother's Mobile Number",
+   "mandatory_depends_on": "eval:doc.guardian_required != \"Provide legal guardian details\""
+  },
+  {
+   "fieldname": "mother_email",
+   "fieldtype": "Data",
+   "label": "Mother's Email",
+   "mandatory_depends_on": "eval:doc.guardian_required != \"Provide legal guardian details\"",
+   "options": "Email"
+  },
+  {
+   "fieldname": "mother_occupation",
+   "fieldtype": "Data",
+   "label": "Mother's Occupation",
+   "mandatory_depends_on": "eval:doc.guardian_required != \"Provide legal guardian details\""
+  },
+  {
+   "default": "Not Applicable",
+   "fieldname": "guardian_required",
+   "fieldtype": "Select",
+   "label": "If details of both the parents are unavailable, enter details of a legal guardian",
+   "options": "Not Applicable\nProvide legal guardian details"
+  },
+  {
+   "depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'",
+   "fieldname": "guardian_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Guardian Name",
+   "mandatory_depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'"
+  },
+  {
+   "depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'",
+   "fieldname": "guardian_mobile",
+   "fieldtype": "Phone",
+   "label": "Guardian Mobile",
+   "mandatory_depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'"
+  },
+  {
+   "depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'",
+   "fieldname": "guardian_email",
+   "fieldtype": "Data",
+   "label": "Guardian Email",
+   "mandatory_depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'",
+   "options": "Email"
+  },
+  {
+   "fieldname": "correspondence_address",
+   "fieldtype": "Small Text",
+   "label": "Address",
+   "reqd": 1
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Country",
+   "options": "Country"
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Link",
+   "label": "State",
+   "options": "State",
+   "reqd": 1
+  },
+  {
+   "fieldname": "pincode",
+   "fieldtype": "Int",
+   "label": "Pincode",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "academic_qualification_tab",
+   "fieldtype": "Tab Break",
+   "label": "Academic Qualification"
+  },
+  {
+   "fieldname": "class_x_year_of_completion",
+   "fieldtype": "Data",
+   "label": "Year Of Completion (Class X)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "class_x_school",
+   "fieldtype": "Data",
+   "label": "School/College/University (Class X)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "class_x_board",
+   "fieldtype": "Data",
+   "label": "Board of  Examination (Class X)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "class_x_percentage",
+   "fieldtype": "Float",
+   "label": "Percentage or CGPA (Class X)",
+   "non_negative": 1,
+   "precision": "2",
+   "reqd": 1
+  },
+  {
+   "fieldname": "class_x_cgpa",
+   "fieldtype": "Float",
+   "label": "If CGPA, Maximum CGPA (Class X)",
+   "precision": "2"
+  },
+  {
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "class_x_marksheet",
+   "fieldtype": "Attach",
+   "label": "Class X Marksheet To Be Uploaded",
+   "reqd": 1
+  },
+  {
+   "fieldname": "class_xii_name_of_examination",
+   "fieldtype": "Data",
+   "label": "Name Of Examination (Class XII/Equivalent \u2014 as per marksheet)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "class_xii_year_of_completion",
+   "fieldtype": "Data",
+   "label": "Year Of Completion (Class XII/Equivalent)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "class_xii_school",
+   "fieldtype": "Data",
+   "label": "School/College/University (Class XII/Equivalent)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "class_xii_board",
+   "fieldtype": "Data",
+   "label": "Board of  Examination (Class XII/Equivalent)",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval: doc.class_xii_status == \"Completed\"",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "class_xii_marksheet",
+   "fieldtype": "Attach",
+   "label": "Class XII Marksheet Certificate To Be Uploaded",
+   "mandatory_depends_on": "eval: doc.class_xii_status == \"Completed\""
+  },
+  {
+   "depends_on": "eval: doc.program_level == \"Postgraduate\" || doc.program_level == \"Research Course\"",
+   "fieldname": "employment_history_tab",
+   "fieldtype": "Tab Break",
+   "label": "Employment History"
+  },
+  {
+   "depends_on": "eval: doc.program_level == \"Postgraduate\" || doc.program_level == \"Research Course\"",
+   "fieldname": "post_degree_work_experience",
+   "fieldtype": "Select",
+   "label": "Do you have any post-degree work experience?",
+   "mandatory_depends_on": "eval: doc.program_level == \"Postgraduate\" || doc.program_level == \"Research Course\"",
+   "options": "\nYes\nNo"
+  },
+  {
+   "depends_on": "eval:doc.post_degree_work_experience === \"Yes\"",
+   "fieldname": "years_of_work_experience",
+   "fieldtype": "Select",
+   "label": "How many years of work experience do you have?",
+   "mandatory_depends_on": "eval:doc.post_degree_work_experience === \"Yes\"",
+   "options": "\n1 to 2 years\n2 to 5 years\n5 years above"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "eligibility_for_reservation_tab",
+   "fieldtype": "Tab Break",
+   "label": "Reservations"
+  },
+  {
+   "depends_on": "eval:doc.whether_scstobc_ncl && doc.whether_scstobc_ncl !== \"General\"",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "caste_certificate",
+   "fieldtype": "Attach",
+   "label": "Category Certificate",
+   "mandatory_depends_on": "eval:doc.whether_scstobc_ncl && doc.whether_scstobc_ncl !== \"General\""
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "pwd",
+   "fieldtype": "Select",
+   "label": "Whether person with disability (PWD)",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"No\"",
+   "options": "\nYes\nNo"
+  },
+  {
+   "depends_on": "eval:doc.pwd === \"Yes\"",
+   "fieldname": "pwd_required_test",
+   "fieldtype": "Select",
+   "label": "Whether scribe required for the test",
+   "mandatory_depends_on": "eval:doc.pwd === \"Yes\"",
+   "options": "\nYes\nNo"
+  },
+  {
+   "depends_on": "eval:doc.pwd_required_test === \"Yes\" && doc.pwd == \"Yes\"",
+   "fieldname": "scribe_allotment",
+   "fieldtype": "Select",
+   "label": "Will you arrange for a scribe yourself or would you require the NLSIU to arrange a scribe for you?",
+   "mandatory_depends_on": "eval:doc.pwd_required_test === \"Yes\"",
+   "options": "\nI require NLSIU to arrange a scribe for me\nI will arrange the scribe for myself"
+  },
+  {
+   "depends_on": "eval:doc.pwd === \"Yes\"",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "pwd_certificate",
+   "fieldtype": "Attach",
+   "label": "PWD Certificate",
+   "mandatory_depends_on": "eval:doc.pwd === \"Yes\""
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "karnataka_category",
+   "fieldtype": "Select",
+   "label": "Whether Karnataka",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"No\"",
+   "options": "\nYes\nNo"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.karnataka_category === \"Yes\"",
+   "fieldname": "ka_study_7yrs",
+   "fieldtype": "Check",
+   "label": "Studied for not less than 7 years in a recognized educational institution in Karnataka",
+   "read_only_depends_on": "eval:doc.ka_defence_child || doc.ka_govt_child || doc.ka_ais_child || doc.ka_capf_child"
+  },
+  {
+   "depends_on": "eval:doc.ka_study_7yrs",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "ka_study_7yrs_certificate",
+   "fieldtype": "Attach",
+   "label": "Certificate",
+   "mandatory_depends_on": "eval:doc.ka_study_7yrs"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.karnataka_category === \"Yes\"",
+   "description": "Child of defence personnel/ex-serviceman, who at the time of joining service, has declared their hometown to be in the State of Karnataka, and who have served or are serving outside Karnataka, corresponding to the candidate\u2019s years of study outside Karnataka",
+   "fieldname": "ka_defence_child",
+   "fieldtype": "Check",
+   "label": "Child of Defence / Ex-Serviceman (Karnataka)",
+   "read_only_depends_on": "eval:doc.ka_study_7yrs || doc.ka_govt_child || doc.ka_ais_child || doc.ka_capf_child"
+  },
+  {
+   "depends_on": "eval:doc.ka_defence_child",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "ka_defence_child_certificate",
+   "fieldtype": "Attach",
+   "label": "Certificate",
+   "mandatory_depends_on": "eval:doc.ka_defence_child"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.karnataka_category === \"Yes\"",
+   "description": "Child of a serving or retired employee belonging to the Karnataka cadre of the All India Services (IAS/IFS/IPS), who has served or is serving outside Karnataka corresponding to the candidate's years of study outside Karnataka",
+   "fieldname": "ka_govt_child",
+   "fieldtype": "Check",
+   "label": "Child of Karnataka cadre AIS employee (IAS/IFS/IPS)",
+   "read_only_depends_on": "eval:doc.ka_study_7yrs || doc.ka_defence_child || doc.ka_ais_child || doc.ka_capf_child"
+  },
+  {
+   "depends_on": "eval:doc.ka_govt_child",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "ka_govt_child_certificate",
+   "fieldtype": "Attach",
+   "label": "Certificate",
+   "mandatory_depends_on": "eval:doc.ka_govt_child"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.karnataka_category === \"Yes\"",
+   "description": "Child of an employee of the Karnataka State Government who has served or are serving outside Karnataka corresponding to the candidate's years of study outside Karnataka.",
+   "fieldname": "ka_ais_child",
+   "fieldtype": "Check",
+   "label": "Child of CAPF employee with Karnataka",
+   "read_only_depends_on": "eval:doc.ka_study_7yrs || doc.ka_defence_child || doc.ka_govt_child || doc.ka_capf_child"
+  },
+  {
+   "depends_on": "eval:doc.ka_ais_child",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "ka_ais_child_certificate",
+   "fieldtype": "Attach",
+   "label": "Certificate",
+   "mandatory_depends_on": "eval:doc.ka_ais_child"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.karnataka_category === \"Yes\"",
+   "description": "Child of a working or retired employee in the Central Armed Police Force service, who upon joining service declared their hometown to be in the State of Karnataka, and who has served or is serving outside Karnataka, corresponding to the candidate's years of study outside Karnataka",
+   "fieldname": "ka_capf_child",
+   "fieldtype": "Check",
+   "label": "Child of Central Armed Police Force employee (Karnataka)",
+   "read_only_depends_on": "eval:doc.ka_study_7yrs || doc.ka_defence_child || doc.ka_govt_child || doc.ka_ais_child"
+  },
+  {
+   "depends_on": "eval:doc.ka_capf_child",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "ka_capf_child_certificate",
+   "fieldtype": "Attach",
+   "label": "Certificate",
+   "mandatory_depends_on": "eval:doc.ka_capf_child"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "preference_of_test_center_tab",
+   "fieldtype": "Tab Break",
+   "label": "Preference Of Test Centre"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "first_preference",
+   "fieldtype": "Link",
+   "label": "First Preference",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"No\"",
+   "options": "Entrance Test City"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "second_preference",
+   "fieldtype": "Link",
+   "label": "Second Preference",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"No\"",
+   "options": "Entrance Test City"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "third_preference",
+   "fieldtype": "Link",
+   "label": "Third Preference",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"No\"",
+   "not_nullable": 1,
+   "options": "Entrance Test City"
+  },
+  {
+   "fieldname": "other_information_tab",
+   "fieldtype": "Tab Break",
+   "label": "Other Information"
+  },
+  {
+   "fieldname": "source_of_information",
+   "fieldtype": "Autocomplete",
+   "label": "Where did you hear about the programme?",
+   "options": "\nEmail\nFacebook\nInstagram\nLinkedIn\nNewspaper Advertisement\nNLSIU Students, Faculty, or Alumni\nNLSIU Website\nX (Twitter)\nYouTube\nOthers",
+   "reqd": 1
+  },
+  {
+   "fieldname": "personal_information_section",
+   "fieldtype": "Section Break",
+   "label": "Personal Information"
+  },
+  {
+   "fieldname": "section_break_otug",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_rrla",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "father_details_section",
+   "fieldtype": "Section Break",
+   "label": "Father's details"
+  },
+  {
+   "fieldname": "column_break_sddq",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "mother_details_section",
+   "fieldtype": "Section Break",
+   "label": "Mother's details"
+  },
+  {
+   "fieldname": "column_break_yojx",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_xznk",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'",
+   "fieldname": "guardian_details_section",
+   "fieldtype": "Section Break",
+   "label": "Guardian Details"
+  },
+  {
+   "depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'",
+   "fieldname": "column_break_rbqz",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'",
+   "fieldname": "column_break_kdxw",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "address_for_correspondence_section",
+   "fieldtype": "Section Break",
+   "label": "Address for Correspondence"
+  },
+  {
+   "fieldname": "section_break_kasp",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_iltt",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval: doc.program_level == \"Postgraduate\" || doc.program_level == \"Research Course\"",
+   "fieldname": "ug_final_year_note",
+   "fieldtype": "HTML",
+   "label": "Undergraduate final year note",
+   "options": "<div style=\"background:#f8f9fa;padding:12px;border-left:4px solid #dc3545\">\n<b>Note:</b> Applicants who are in the final year of their undergraduate programme can also apply.\nThey must upload:\n<ol>\n  <li>Bonafide Certificate from the University/College/Department</li>\n  <li>Transcripts of previous years</li>\n</ol>\n</div>\n"
+  },
+  {
+   "fieldname": "class_x_details_section",
+   "fieldtype": "Section Break",
+   "label": "Class X details"
+  },
+  {
+   "fieldname": "column_break_ivlp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_bumu",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_vpmz",
+   "fieldtype": "Section Break",
+   "label": "Class XII/Equivalent details"
+  },
+  {
+   "fieldname": "column_break_mlet",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_ycmo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "information_relating_to_eligibility_for_reservations_section",
+   "fieldtype": "Section Break",
+   "label": "Information relating to Eligibility for Reservations"
+  },
+  {
+   "depends_on": "eval:doc.karnataka_category === \"Yes\"",
+   "fieldname": "which_of_the_following_applies_to_you_section",
+   "fieldtype": "Section Break",
+   "label": "Which of the following applies to you (Karnataka Category)"
+  },
+  {
+   "fieldname": "column_break_qnun",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_bcdp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_qbdb",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "test_center_allocation_note",
+   "fieldtype": "HTML",
+   "options": "<div style=\"background:#f8f9fa;padding:12px;border-left:4px solid #dc3545;font-size:13px;line-height:1.5\">\n  <strong>Note:</strong>\n  The University reserves the right to allot candidates a test centre other than their first, second, or third preference\n  if it is not logistically feasible to conduct the admissions test at the selected centre(s).\n  The application fee is <strong>non-refundable</strong> in such cases.\n</div>\n"
+  },
+  {
+   "depends_on": "eval:doc.source_of_information === \"Others\"",
+   "fieldname": "please_mention",
+   "fieldtype": "Data",
+   "label": "Please Mention",
+   "mandatory_depends_on": "eval:doc.source_of_information === \"Others\""
+  },
+  {
+   "fieldname": "column_break_jgzl",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_quvd",
+   "fieldtype": "Section Break"
+  },
+  {
+   "description": "Max 1MB - Supported formats png, jpeg, jpg",
+   "fieldname": "candidate_photo",
+   "fieldtype": "Attach Image",
+   "label": "Candidate Photo",
+   "reqd": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Email",
+   "options": "Email",
+   "permlevel": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "application_info_section",
+   "fieldtype": "Section Break",
+   "label": "Application Info"
+  },
+  {
+   "fieldname": "column_break_rynw",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_cmag",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval: doc.program_level == \"Postgraduate\"",
+   "fieldname": "ug_degree_completion",
+   "fieldtype": "Select",
+   "label": "Have you completed your Undergraduate degree",
+   "mandatory_depends_on": "eval: doc.program_level == \"Postgraduate\"",
+   "options": "\nFinal Year of UG Degree\nUG Degree Completed"
+  },
+  {
+   "depends_on": "eval: doc.program_level == \"Postgraduate\" || doc.program_level == \"Research Course\"",
+   "fieldname": "section_break_cris",
+   "fieldtype": "Section Break"
+  },
+  {
+   "depends_on": "eval: doc.program_level == \"Postgraduate\" || doc.program_level == \"Research Course\"",
+   "fieldname": "ug_degree_details",
+   "fieldtype": "Table",
+   "label": "Undergraduate Degree Details",
+   "mandatory_depends_on": "eval: doc.program_level == \"Postgraduate\" || doc.program_level == \"Research Course\"",
+   "options": "UG Degree Detail"
+  },
+  {
+   "fieldname": "annual_house_hold_income",
+   "fieldtype": "Select",
+   "label": "Annual House Hold Income (in INR)",
+   "options": "\n\u20b9 0 - \u20b9 3,00,000\n\u20b9 3,00,001 - \u20b9 8,00,000\n\u20b9 8,00,001 - \u20b9 15,00,000\n\u20b9 15,00,001 - \u20b9 25,00,000\n\u20b9 25,00,001 - \u20b9 50,00,000\nMore than \u20b9 50,00,000",
+   "precision": "2",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_rnvz",
+   "fieldtype": "Section Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "depends_on": "eval:doc.status === \"Rejected\"",
+   "fieldname": "rejected_reason",
+   "fieldtype": "Small Text",
+   "label": "Rejected reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Admission Cycle",
+   "options": "Admission Cycle",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "depends_on": "eval:doc.class_xii_status == \"Completed\"",
+   "fieldname": "hsc_percentage",
+   "fieldtype": "Percent",
+   "label": "Percentage/CGPA obtained (Class XII/Equivalent)",
+   "mandatory_depends_on": "eval:doc.class_xii_status == \"Completed\"",
+   "non_negative": 1,
+   "precision": "2"
+  },
+  {
+   "fieldname": "hsc_group",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "XII Group",
+   "options": "HSC Groups"
+  },
+  {
+   "fieldname": "ug_degree_details_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.program_level == \"Research Course\"",
+   "fieldname": "pg_degree_details",
+   "fieldtype": "Table",
+   "label": "PG Degree Details",
+   "options": "PG Degree Details"
+  },
+  {
+   "fieldname": "national_test_name",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "in_standard_filter": 1,
+   "label": "National Test Name",
+   "options": "National Test"
+  },
+  {
+   "depends_on": "eval:doc.national_test_name",
+   "fieldname": "percentage",
+   "fieldtype": "Percent",
+   "hidden": 1,
+   "label": "National Test Percentage",
+   "mandatory_depends_on": "eval:doc.national_test_name",
+   "non_negative": 1,
+   "precision": "2"
+  },
+  {
+   "depends_on": "eval:doc.national_test_name",
+   "description": "Max 5 MB \u2014 supported formats: png, jpeg, jpg, pdf",
+   "fieldname": "national_test_certificate",
+   "fieldtype": "Attach",
+   "hidden": 1,
+   "label": "National Test Certificate",
+   "mandatory_depends_on": "eval:doc.national_test_name"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "entrance_test",
+   "fieldtype": "Check",
+   "label": "Entrance Test"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "intereview",
+   "fieldtype": "Check",
+   "label": "Interview"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "exempts_entrance_test",
+   "fieldtype": "Check",
+   "label": "Entrance Test Exempted"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "exempts_interview",
+   "fieldtype": "Check",
+   "label": "Interview Exempted"
+  },
+  {
+   "allow_on_submit": 1,
+   "fetch_from": "program.level_of_study",
+   "fieldname": "program_level",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Programme Level",
+   "options": "\nUndergraduate\nPostgraduate\nResearch Course"
+  },
+  {
+   "fieldname": "admission_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Admission Year",
+   "options": "Admission Year",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_portal",
+   "fieldtype": "Section Break",
+   "label": "Portal Status"
+  },
+  {
+   "default": "0",
+   "fieldname": "center_filled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Centre Filled"
+  },
+  {
+   "fieldname": "needs_accommodation",
+   "fieldtype": "Select",
+   "label": "Needs Accommodation",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "application_fee_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Application Fee Status",
+   "options": "Pending\nRequested\nPartially Paid\nPaid\nWaived"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "application_fee_amount",
+   "fieldtype": "Currency",
+   "label": "Application Fee Amount",
+   "permlevel": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "application_fee_paid",
+   "fieldtype": "Currency",
+   "label": "Application Fee Paid",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "application_fee_balance",
+   "fieldtype": "Currency",
+   "label": "Application Fee Balance",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "description": "Paid more than the current fee (after a category change). A Refund Request returns this amount.",
+   "fieldname": "application_fee_excess",
+   "fieldtype": "Currency",
+   "label": "Application Fee Excess",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "0",
+   "fieldname": "application_fee_refunded",
+   "fieldtype": "Currency",
+   "label": "Application Fee Refunded",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "description": "PDF snapshot generated when the application is first submitted. Bulk download uses this file for speed when present.",
+   "fieldname": "application_form",
+   "fieldtype": "Attach",
+   "label": "Application Form (PDF)"
+  },
+  {
+   "depends_on": "eval:doc.application_fee_status=='Waived'",
+   "fieldname": "fee_waived_by",
+   "fieldtype": "Link",
+   "label": "Fee Waived By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.application_fee_status=='Waived'",
+   "fieldname": "fee_waived_on",
+   "fieldtype": "Datetime",
+   "label": "Fee Waived On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "current_stage",
+   "fieldtype": "Link",
+   "label": "Current Stage",
+   "options": "Stages"
+  },
+  {
+   "fieldname": "merit_score",
+   "fieldtype": "Float",
+   "label": "Merit Score",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "portal_last_login",
+   "fieldtype": "Datetime",
+   "label": "Portal Last Login",
+   "read_only": 1
+  },
+  {
+   "description": "Device the applicant used to submit the application, read from the browser when they submitted.",
+   "fieldname": "submitted_device",
+   "fieldtype": "Select",
+   "label": "Submitted From Device",
+   "no_copy": 1,
+   "options": "\nMobile\nTablet\nDesktop",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submitted_user_agent",
+   "fieldtype": "Small Text",
+   "label": "Submitted Browser (User Agent)",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.program_level == \"Research Course\"",
+   "fieldname": "section_break_vmys",
+   "fieldtype": "Section Break",
+   "label": "PhD Details"
+  },
+  {
+   "depends_on": "eval:doc.program_level == \"Research Course\"",
+   "fieldname": "proposed_phd_topic",
+   "fieldtype": "Small Text",
+   "label": "Proposed PhD Topic ",
+   "mandatory_depends_on": "eval:doc.program_level == \"Research Course\""
+  },
+  {
+   "depends_on": "eval:doc.program_level == \"Research Course\"",
+   "fieldname": "phd_proposal",
+   "fieldtype": "Attach",
+   "label": "PhD Proposal Upload",
+   "mandatory_depends_on": "eval:doc.program_level == \"Research Course\""
+  },
+  {
+   "fieldname": "column_break_nkbo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "others_section",
+   "fieldtype": "Section Break",
+   "label": "Others"
+  },
+  {
+   "fieldname": "other_degree",
+   "fieldtype": "Select",
+   "label": "Do you have any other degrees?",
+   "options": "\nYes\nNo"
+  },
+  {
+   "depends_on": "eval: doc.other_degree == \"Yes\"",
+   "fieldname": "other_degree_details",
+   "fieldtype": "Small Text",
+   "label": "Please specify the names of all other degrees",
+   "mandatory_depends_on": "eval: doc.other_degree == \"Yes\""
+  },
+  {
+   "fieldname": "column_break_fcum",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_vokh",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_qiha",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"No\"",
+   "fieldname": "whether_scstobc_ncl",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Candidate Category",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"No\"",
+   "options": "\nGeneral\nOBC-NCL\nST\nSC\nEWS"
+  },
+  {
+   "fieldname": "column_break_mxmh",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_jgco",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_kzgm",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_qdem",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_zqfv",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_nwjz",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_icua",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Application Status",
+   "options": "Applicant Status",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_hwbd",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
+  },
+  {
+   "depends_on": "eval:doc.class_xii_status == \"Completed\"",
+   "fieldname": "if_cgpa_maximum_cgpa_class_xii",
+   "fieldtype": "Float",
+   "label": "If CGPA, maximum CPGA (Class XII/Equivalent)",
+   "precision": "2"
+  },
+  {
+   "default": "0",
+   "description": "I declare that by submitting this form, the information provided is true. I also authorise NLSIU to share all the information with my parents/guardian.\n",
+   "fieldname": "authorisation_information",
+   "fieldtype": "Check",
+   "label": "Authorisation for NLSIU to Share Information"
+  },
+  {
+   "default": "0",
+   "fieldname": "agreement_to_communications",
+   "fieldtype": "Check",
+   "label": " I agree to receive SMS and Email communications from NLSIU."
+  },
+  {
+   "default": "0",
+   "description": "I hereby undertake that the information and documents furnished by me are true to the best of my knowledge and belief. I acknowledge that the submission of incorrect or false information/documents shall result in my disqualification. I acknowledge that my admission is contingent upon my meeting the eligibility criteria.",
+   "fieldname": "agreement_withdrawal_conditions",
+   "fieldtype": "Check",
+   "label": "Agreement on Withdrawal Conditions"
+  },
+  {
+   "fieldname": "user_id",
+   "fieldtype": "Link",
+   "label": "User ID",
+   "options": "User",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "foriegn_national",
+   "fieldtype": "Select",
+   "label": "Are you a foreign national with a valid passport of a country other that India?",
+   "options": "No\nYes"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"Yes\"",
+   "description": "Max 5 MB \u2014 supported formats: png, jpeg, jpg, pdf",
+   "fieldname": "copy_of_passport",
+   "fieldtype": "Attach",
+   "label": "Copy of Passport",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"Yes\"",
+   "options": "png,jpeg,jpg,pdf"
+  },
+  {
+   "fieldname": "section_break_zsrj",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "last_draft_reminder_sent",
+   "fieldtype": "Datetime",
+   "label": "Last Draft Reminder Sent"
+  },
+  {
+   "fieldname": "last_fee_reminder_sent",
+   "fieldtype": "Datetime",
+   "label": "Last Fee Reminder Sent"
+  },
+  {
+   "fieldname": "last_admission_fee_reminder_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Last Admission Fee Reminder Sent On"
+  },
+  {
+   "fieldname": "last_confirmation_fee_reminder_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Last Confirmation Fee Reminder Sent On"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"Yes\"",
+   "fieldname": "x_country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"Yes\"",
+   "options": "Country"
+  },
+  {
+   "depends_on": "eval:doc.foriegn_national == \"Yes\"",
+   "fieldname": "xii_country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "mandatory_depends_on": "eval:doc.foriegn_national == \"Yes\"",
+   "options": "Country"
+  },
+  {
+   "depends_on": "eval: doc.other_degree == \"Yes\"",
+   "description": "Max 5MB - Supported formats png, jpeg, jpg, pdf",
+   "fieldname": "degree_certificate_bonafide",
+   "fieldtype": "Attach",
+   "label": "Degree Certificate",
+   "mandatory_depends_on": "eval: doc.other_degree == \"Yes\"",
+   "options": "png, jpeg, jpg, pdf"
+  },
+  {
+   "default": "Completed",
+   "depends_on": "eval: doc.program_level ==\"Undergraduate\"",
+   "fieldname": "class_xii_status",
+   "fieldtype": "Autocomplete",
+   "label": "Class XII Status",
+   "mandatory_depends_on": "eval: doc.program_level ==\"Undergraduate\"",
+   "options": "Completed\nAppearing"
+  },
+  {
+   "depends_on": "eval:doc.class_xii_status == \"Appearing\"",
+   "fieldname": "sample_bonafide_certificate",
+   "fieldtype": "HTML",
+   "label": "Sample Bonafide Certificate Template",
+   "options": "<a title=\"Download the sample bonafide certificate template\" href=\"https://app.nls.ac.in/files/NLSAT-Bona_Fide_Certificate_Format.docx\" style=\"display:inline-block;padding:5px 8px;background-color:#920C24;color:white;text-decoration:none;border-radius:5px;font-family:Merriweather , sans-serif;text-align:center\" rel=\"noopener noreferrer\">Bonafide Certificate</a><br>"
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City / District / Taluk",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'",
+   "fieldname": "guardian_occupation",
+   "fieldtype": "Data",
+   "label": "Guardian Occupation",
+   "mandatory_depends_on": "eval:doc.guardian_required == 1 || doc.guardian_required === 'Provide legal guardian details'"
+  },
+  {
+   "depends_on": "eval:doc.class_xii_status == \"Appearing\"",
+   "fieldname": "class_xii_bonafide",
+   "fieldtype": "Attach",
+   "label": "Class XII Bonafide Certificate To Be Uploaded",
+   "mandatory_depends_on": "eval: doc.class_xii_status == \"Appearing\""
+  }
+ ],
+ "grid_page_length": 50,
+ "image_field": "candidate_photo",
+ "links": [
+  {
+   "link_doctype": "Applicant Fee Assignment",
+   "link_fieldname": "applicant"
+  },
+  {
+   "link_doctype": "Offer Letter",
+   "link_fieldname": "applicant"
+  },
+  {
+   "link_doctype": "Applicant Payment Receipt",
+   "link_fieldname": "applicant"
+  },
+  {
+   "link_doctype": "Scholarship Application",
+   "link_fieldname": "applicant_id"
+  },
+  {
+   "link_doctype": "Entrance Test Seat Allocation",
+   "link_fieldname": "applicant"
+  },
+  {
+   "link_doctype": "Admission Cancellation",
+   "link_fieldname": "applicant"
+  },
+  {
+   "link_doctype": "Refund Request",
+   "link_fieldname": "applicant"
+  }
+ ],
+ "make_attachments_public": 1,
+ "modified": "2026-12-07 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Applicant",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Eligibility Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "if_owner": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Applicant",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entrance Test Admin",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Offer Letter Admin",
+   "share": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Interview Staff Member",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administrator",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "All",
+   "share": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "import": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "NLSIU Admin",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "NLSIU Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "show_name_in_global_search": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Gray",
+   "title": "Draft"
+  },
+  {
+   "color": "Cyan",
+   "title": "Submitted"
+  },
+  {
+   "color": "Pink",
+   "title": "Submitted and Paid"
+  },
+  {
+   "color": "Green",
+   "title": " Merit Selected"
+  },
+  {
+   "color": "Yellow",
+   "title": "Merit Waitlisted"
+  },
+  {
+   "color": "Red",
+   "title": "Merit Rejected"
+  },
+  {
+   "color": "Green",
+   "title": "Merit Published"
+  },
+  {
+   "color": "Green",
+   "title": "Seat Selected"
+  },
+  {
+   "color": "Yellow",
+   "title": "Seat Waitlisted"
+  },
+  {
+   "color": "Red",
+   "title": "Seat Rejected"
+  },
+  {
+   "color": "Green",
+   "title": "Offer Accepted"
+  },
+  {
+   "color": "Orange",
+   "title": "Offer Declined"
+  },
+  {
+   "color": "Light Blue",
+   "title": "Offer Issued"
+  },
+  {
+   "color": "Red",
+   "title": "Offer Expired"
+  },
+  {
+   "color": "Green",
+   "title": "Exempted Entrance Test And Interview"
+  },
+  {
+   "color": "Light Blue",
+   "title": "Interview Scheduled"
+  },
+  {
+   "color": "Red",
+   "title": "Interview Rejected"
+  },
+  {
+   "color": "Green",
+   "title": "Interview Completed"
+  },
+  {
+   "color": "Green",
+   "title": "Interview Exempted"
+  },
+  {
+   "color": "Green",
+   "title": "Entrance Test Completed"
+  },
+  {
+   "color": "Light Blue",
+   "title": "Entrance Test Allocated"
+  },
+  {
+   "color": "Green",
+   "title": "Entrance Test Exempted"
+  },
+  {
+   "color": "Red",
+   "title": "Entrance Test Rejected"
+  },
+  {
+   "color": "Light Blue",
+   "title": "Entrance Test Scheduled"
+  },
+  {
+   "color": "Purple",
+   "title": "Enrolled"
+  },
+  {
+   "color": "Red",
+   "title": "Withdrawn"
+  },
+  {
+   "color": "Pink",
+   "title": "Confirmation Fee Paid"
+  },
+  {
+   "color": "Pink",
+   "title": "Full Fee Paid"
+  }
+ ],
+ "title_field": "candidate_name",
+ "track_changes": 1,
+ "track_seen": 1,
+ "track_views": 1
+}

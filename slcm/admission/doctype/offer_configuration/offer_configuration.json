@@ -1,0 +1,229 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:OC-{admission_cycle}-{####}",
+ "creation": "2026-02-13 18:22:16.905855",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "admission_cycle",
+  "academic_year",
+  "due_date",
+  "pdf_format",
+  "column_break_sswl",
+  "admission_year",
+  "campus",
+  "fee_structure",
+  "enable_notifications",
+  "is_active",
+  "email_templates_section",
+  "offer_issued_email",
+  "offer_accepted_email",
+  "confirmation_fee_email",
+  "column_break_rcch",
+  "full_fee_email",
+  "offer_rejected_email",
+  "offer_expired_withdraw_email"
+ ],
+ "fields": [
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Admission Cycle",
+   "options": "Admission Cycle",
+   "read_only_depends_on": "eval:doc.is_active == 1",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fieldname": "pdf_format",
+   "fieldtype": "Link",
+   "label": "Offer Letter PDF Format",
+   "options": "Print Format",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_sswl",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Is Active"
+  },
+  {
+   "fetch_from": "admission_cycle.admission_year",
+   "fieldname": "admission_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Admission Year",
+   "options": "Admission Year",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fetch_from": "admission_cycle.academic_year",
+   "fetch_if_empty": 1,
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "fee_structure",
+   "fieldtype": "Table MultiSelect",
+   "in_standard_filter": 1,
+   "label": "Fee Structure",
+   "options": "Fee Structure Child",
+   "reqd": 1
+  },
+  {
+   "description": "Deadline date for offer acceptance",
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "label": "Due Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "offer_accepted_email",
+   "fieldtype": "Link",
+   "label": "Email Template For Offer Accepted",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "offer_rejected_email",
+   "fieldtype": "Link",
+   "label": "Email Template For Offer Rejected",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "confirmation_fee_email",
+   "fieldtype": "Link",
+   "label": "Email Template For Confirmation Fee Paid",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "full_fee_email",
+   "fieldtype": "Link",
+   "label": "Email Template For Full Fee Paid",
+   "options": "Email Template"
+  },
+  {
+   "depends_on": "eval:doc.enable_notifications == 1",
+   "fieldname": "email_templates_section",
+   "fieldtype": "Section Break",
+   "label": "Email Templates"
+  },
+  {
+   "fieldname": "column_break_rcch",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "offer_expired_withdraw_email",
+   "fieldtype": "Link",
+   "label": "Email Template For Offer Expired / Withdrawn",
+   "options": "Email Template"
+  },
+  {
+   "default": "0",
+   "description": "If enabled system will send email and system notification",
+   "fieldname": "enable_notifications",
+   "fieldtype": "Check",
+   "label": "Enable Notifications"
+  },
+  {
+   "fieldname": "offer_issued_email",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Email Template For Offer Issued",
+   "options": "Email Template"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "make_attachments_public": 1,
+ "modified": "2026-10-27 12:41:44.354525",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Offer Configuration",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Offer Letter Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Academic Admin",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

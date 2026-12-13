@@ -1,0 +1,138 @@
+[
+ {
+  "block_modules": [
+   {
+    "module": "Admission"
+   },
+   {
+    "module": "Automation"
+   },
+   {
+    "module": "Contacts"
+   },
+   {
+    "module": "Core"
+   },
+   {
+    "module": "Custom"
+   },
+   {
+    "module": "Email"
+   },
+   {
+    "module": "Geo"
+   },
+   {
+    "module": "Integrations"
+   },
+   {
+    "module": "Payment Gateways"
+   },
+   {
+    "module": "Payments"
+   },
+   {
+    "module": "Printing"
+   },
+   {
+    "module": "SLCM"
+   },
+   {
+    "module": "Workflow"
+   },
+   {
+    "module": "Programme Management"
+   },
+   {
+    "module": "Attendance"
+   },
+   {
+    "module": "Examinations"
+   },
+   {
+    "module": "Faculty Management"
+   },
+   {
+    "module": "Student Services"
+   },
+   {
+    "module": "Fees Management"
+   },
+   {
+    "module": "Campus Support"
+   },
+   {
+    "module": "Master"
+   }
+  ],
+  "docstatus": 0,
+  "doctype": "Module Profile",
+  "modified": "2026-04-20 10:20:26.502880",
+  "module_profile_name": "PACE",
+  "name": "PACE"
+ },
+ {
+  "block_modules": [],
+  "docstatus": 0,
+  "doctype": "Module Profile",
+  "modified": "2026-03-02 10:39:32.982006",
+  "module_profile_name": "Entrance Test Provider",
+  "name": "Entrance Test Provider"
+ },
+ {
+  "block_modules": [
+   {
+    "module": "Contacts"
+   },
+   {
+    "module": "Core"
+   },
+   {
+    "module": "Custom"
+   },
+   {
+    "module": "Automation"
+   },
+   {
+    "module": "Email"
+   },
+   {
+    "module": "Geo"
+   },
+   {
+    "module": "Integrations"
+   },
+   {
+    "module": "Payment Gateways"
+   },
+   {
+    "module": "Payments"
+   },
+   {
+    "module": "Printing"
+   },
+   {
+    "module": "Workflow"
+   },
+   {
+    "module": "Website"
+   },
+   {
+    "module": "Social"
+   }
+  ],
+  "docstatus": 0,
+  "doctype": "Module Profile",
+  "modified": "2026-02-20 15:26:28.192225",
+  "module_profile_name": "Eligibility Admin",
+  "name": "Eligibility Admin"
+ },
+ {
+  "block_modules": [],
+  "docstatus": 0,
+  "doctype": "Module Profile",
+  "modified": "2026-03-01 13:11:56.808542",
+  "module_profile_name": "Entrance Test Admin",
+  "name": "Entrance Test Admin"
+ }
+]
