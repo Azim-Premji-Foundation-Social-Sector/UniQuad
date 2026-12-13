@@ -601,6 +601,8 @@ def apply_defaults():
 					"subject": subject,
 					"use_html": 1,
 					"response_html": with_buttons(body.strip()),
+					# CRM's custom "Enabled" field (default 0) marks it Disabled and hides it in pickers
+					"enabled": 1,
 				}
 			).insert(ignore_permissions=True)  # setup: runs from a patch
 		if not settings.get(field):
