@@ -14,6 +14,7 @@
   "signature",
   "portal_base_url",
   "meeting_platform",
+  "interview_slot_capacity",
   "links_section",
   "faq_url",
   "fee_details_url_ug",
@@ -24,6 +25,16 @@
   "financial_aid_form_url_pg",
   "pm_vidyalaxmi_url",
   "admit_card_undertaking_url",
+  "receipts_section",
+  "receipt_series",
+  "bank_account_holder",
+  "bank_account_number",
+  "bank_account_type",
+  "cb_receipts",
+  "bank_ifsc",
+  "bank_name",
+  "bank_branch",
+  "receipts_help",
   "rules_tab",
   "upload_section",
   "max_upload_size_mb",
@@ -53,6 +64,9 @@
   "cb_automation",
   "xii_reminder_days_before",
   "create_student_on_confirmation",
+  "reminders_section",
+  "reminders_help",
+  "reminder_rules",
   "templates_tab",
   "templates_help",
   "tpl_stage1",
@@ -141,6 +155,14 @@
    "description": "Named in the mails and the portal. Meetings are created in this platform by the office; only the link is pasted into Uniquad."
   },
   {
+   "default": "8",
+   "description": "At most this many candidates share one interview slot and its meeting link (the office plans 7–8). The Slot Sheet and Assign Interview Slots keep to it.",
+   "fieldname": "interview_slot_capacity",
+   "fieldtype": "Int",
+   "label": "Candidates per Interview Slot (max)",
+   "non_negative": 1
+  },
+  {
    "fieldname": "links_section",
    "fieldtype": "Section Break",
    "label": "Links used in mails"
@@ -191,6 +213,57 @@
    "fieldtype": "Data",
    "label": "Admit Card Undertaking Template URL",
    "description": "For candidates whose CLAT Admit Card is not signed by the invigilator. Linked from the note under the admit card on the portal's Documents tab."
+  },
+  {
+   "fieldname": "receipts_section",
+   "fieldtype": "Section Break",
+   "label": "Fee receipts and fee certificate"
+  },
+  {
+   "fieldname": "receipt_series",
+   "fieldtype": "Data",
+   "label": "Receipt No. series",
+   "default": "NLS-RPT-.#####",
+   "description": "Numbering of University Fee receipts, e.g. NLS-RPT-.##### gives NLS-RPT-00001."
+  },
+  {
+   "fieldname": "bank_account_holder",
+   "fieldtype": "Data",
+   "label": "Bank: Account Holder Name"
+  },
+  {
+   "fieldname": "bank_account_number",
+   "fieldtype": "Data",
+   "label": "Bank: Account Number"
+  },
+  {
+   "fieldname": "bank_account_type",
+   "fieldtype": "Data",
+   "label": "Bank: Account Type"
+  },
+  {
+   "fieldname": "cb_receipts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bank_ifsc",
+   "fieldtype": "Data",
+   "label": "Bank: IFSC"
+  },
+  {
+   "fieldname": "bank_name",
+   "fieldtype": "Data",
+   "label": "Bank: Bank Name"
+  },
+  {
+   "fieldname": "bank_branch",
+   "fieldtype": "Data",
+   "label": "Bank: Branch"
+  },
+  {
+   "fieldname": "receipts_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>Shown on the Fee Certificate (fee structure) that every candidate can download from the portal, for remitting the fee (e.g. an education loan).</p>"
   },
   {
    "fieldname": "rules_tab",
@@ -357,6 +430,22 @@
    "label": "Create the Student Master automatically when admission is confirmed"
   },
   {
+   "fieldname": "reminders_section",
+   "fieldtype": "Section Break",
+   "label": "Stage reminders"
+  },
+  {
+   "fieldname": "reminders_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>One row per reminder. Each day at 10:00 a candidate who is in the row's <b>Stage</b> gets the row's Email Template when the day matches: <b>Days after reaching the stage</b> counts from the day they entered the stage; <b>Days before a deadline</b> counts down to the chosen date (0 = on the day). Several days: 7, 3, 1. A candidate gets each reminder once. Rows that are off send nothing. The University Fee reminder above and the Class XII reminder keep working as before.</p>"
+  },
+  {
+   "fieldname": "reminder_rules",
+   "fieldtype": "Table",
+   "label": "Reminder Rules",
+   "options": "CLAT Reminder Rule"
+  },
+  {
    "fieldname": "templates_tab",
    "fieldtype": "Tab Break",
    "label": "Mail Templates"
@@ -495,7 +584,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-11 14:00:00.000000",
+ "modified": "2026-12-13 16:00:00",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

@@ -13,6 +13,7 @@
   "academic_year",
   "cb_allot1",
   "status",
+  "stage_since",
   "admit_card_number",
   "application_number",
   "clat_rank",
@@ -140,6 +141,9 @@
   "fee_category_group",
   "total_fee",
   "housing_fee",
+  "admission_fee",
+  "tuition_fee",
+  "refundable_deposit",
   "less_counselling_fee",
   "less_confirmation_fee",
   "net_fee_payable",
@@ -149,6 +153,8 @@
   "fee_paid_on",
   "payment_mode",
   "payment_reference",
+  "receipt_number",
+  "payment_bank",
   "payment_request",
   "financial_aid_section",
   "applied_pm_vidyalaxmi",
@@ -177,6 +183,9 @@
   "cb_student",
   "cancellation_reason",
   "cancelled_on",
+  "undertakings_tab",
+  "undertakings_help",
+  "undertakings",
   "mails_tab",
   "form_mail_sent_on",
   "form_reminder_sent_on",
@@ -248,9 +257,16 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Allotted\nForm Sent\nForm Submitted\nInterview Scheduled\nReturned for Correction\nProvisionally Accepted\nFee Pending\nFee Paid\nAdmission Confirmed\nEnrolled\nWithdrawn\nCancelled\nRejected",
+   "options": "Allotted\nForm Sent\nForm Submitted\nInterview Scheduled\nReturned for Correction\nProvisionally Verified\nProvisionally Accepted\nFee Pending\nFee Paid\nAdmission Confirmed\nEnrolled\nWithdrawn\nCancelled\nRejected",
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "fieldname": "stage_since",
+   "fieldtype": "Datetime",
+   "label": "In this stage since",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "bold": 1,
@@ -981,6 +997,27 @@
    "description": "The round's Housing Fee when the candidate opted for University accommodation and is eligible; otherwise 0 and it is left out of the Total Fee."
   },
   {
+   "fieldname": "admission_fee",
+   "fieldtype": "Currency",
+   "label": "Admission Fee (one time)",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tuition_fee",
+   "fieldtype": "Currency",
+   "label": "Tuition and Facilities Fee",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refundable_deposit",
+   "fieldtype": "Currency",
+   "label": "Refundable Deposit (one time)",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
    "fieldname": "less_counselling_fee",
    "fieldtype": "Currency",
    "label": "Less: Counselling Registration Fee",
@@ -1040,6 +1077,21 @@
    "fieldtype": "Data",
    "label": "Payment Reference",
    "read_only": 1
+  },
+  {
+   "fieldname": "receipt_number",
+   "fieldtype": "Data",
+   "label": "Receipt No.",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Given when the University Fee is recorded as paid (series set in CLAT Admission Settings)."
+  },
+  {
+   "fieldname": "payment_bank",
+   "fieldtype": "Data",
+   "label": "Bank (offline payment)",
+   "no_copy": 1,
+   "depends_on": "eval:doc.payment_mode=='Offline'"
   },
   {
    "fieldname": "payment_request",
@@ -1202,6 +1254,22 @@
    "read_only": 1
   },
   {
+   "fieldname": "undertakings_tab",
+   "fieldtype": "Tab Break",
+   "label": "Undertakings"
+  },
+  {
+   "fieldname": "undertakings_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>Undertakings the candidate submitted on the portal (CLAT Undertaking list: which ones candidates see, and from when). Set a row to Accepted, or Returned with a remark to ask for a new copy.</p>"
+  },
+  {
+   "fieldname": "undertakings",
+   "fieldtype": "Table",
+   "label": "Undertakings",
+   "options": "CLAT Undertaking Response"
+  },
+  {
    "fieldname": "mails_tab",
    "fieldtype": "Tab Break",
    "label": "Mails"
@@ -1314,7 +1382,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-13 13:15:00.000000",
+ "modified": "2026-12-13 16:00:00",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

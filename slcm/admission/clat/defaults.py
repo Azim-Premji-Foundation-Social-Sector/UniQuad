@@ -588,6 +588,132 @@ TEMPLATES = {
 }
 
 
+# Stage reminders: starter templates (the office replaces the wording) and rules, all switched off
+# until the office sets its own time gaps in CLAT Admission Settings > Automation.
+REMINDER_TEMPLATES = {
+	"CLAT - Interview Reminder": (
+		"Reminder: your online verification interview on {{ fmt_date(doc.interview_date) }}",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is a reminder that your online document verification interview is scheduled on <b>{{ fmt_date(doc.interview_date) }}</b>, <b>{{ doc.interview_time }}</b>.</p>
+<p>Meeting link: {% if doc.meeting_link %}<a href="{{ doc.meeting_link }}">{{ doc.meeting_link | e }}</a>{% endif %}<br>Meeting ID: {{ doc.meeting_id or "-" }} · Passcode: {{ doc.meeting_passcode or "-" }}</p>
+<p>Please join at your slot, wait in the waiting room and keep the originals of all uploaded documents ready.</p>
+"""
+		+ SIGN,
+	),
+	"CLAT - Correction Reminder": (
+		"Reminder: upload the corrected documents by {{ fmt_datetime(doc.correction_deadline) }}",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is a reminder that some of your documents were returned for correction. Please log in to the admission portal and upload clear, valid copies{% if doc.correction_deadline %} by <b>{{ fmt_datetime(doc.correction_deadline) }}</b>{% endif %}, then use Submit Corrected Documents.</p>
+"""
+		+ button("Log in and Upload")
+		+ """<p>Failure to submit valid documents before the deadline may affect your provisional allotment.</p>"""
+		+ SIGN,
+	),
+	"CLAT - Consortium Fee Reminder": (
+		"Reminder: pay the Confirmation Fee on the CLAT Consortium portal",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>Your documents have been provisionally verified. This is a reminder to pay the Confirmation Fee on the CLAT Consortium of NLUs portal{% if round.confirmation_fee_deadline %} by <b>{{ fmt_on(round.confirmation_fee_deadline) }}</b>{% endif %}. Once the Admissions Office has confirmed it, the University Fee payment link will be sent to you.</p>
+"""
+		+ SIGN,
+	),
+	"CLAT - Reporting Day Reminder": (
+		"Reminder: Reporting Day on {{ fmt_date(round.reporting_date) }}",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is a reminder that the Reporting Day is <b>{{ fmt_date(round.reporting_date) }}</b>{% if round.reporting_venue %} at {{ round.reporting_venue | e }}{% endif %}. Please report with at least one parent and the originals of all documents you uploaded.</p>
+"""
+		+ SIGN,
+	),
+}
+REMINDER_RULES = [
+	# stage, timing, deadline, days, template
+	("Form Sent", "Days before a deadline", "Form deadline", "2, 0", "CLAT - Form Reminder"),
+	("Interview Scheduled", "Days before a deadline", "Interview date", "1", "CLAT - Interview Reminder"),
+	(
+		"Returned for Correction",
+		"Days before a deadline",
+		"Correction deadline",
+		"1",
+		"CLAT - Correction Reminder",
+	),
+	(
+		"Provisionally Verified",
+		"Days before a deadline",
+		"Consortium confirmation fee deadline",
+		"1",
+		"CLAT - Consortium Fee Reminder",
+	),
+	("Fee Paid", "Days before a deadline", "Reporting Day", "3", "CLAT - Reporting Day Reminder"),
+]
+
+
+def apply_reminder_defaults(settings) -> bool:
+	"""Starter reminder templates, and the starter rules (off) when the table was never filled."""
+	for name, (subject, body) in REMINDER_TEMPLATES.items():
+		if not frappe.db.exists("Email Template", name):
+			frappe.get_doc(
+				{
+					"doctype": "Email Template",
+					"name": name,
+					"subject": subject,
+					"use_html": 1,
+					"response_html": with_buttons(body.strip()),
+					"enabled": 1,
+				}
+			).insert(ignore_permissions=True)  # setup: runs from a patch
+	if settings.reminder_rules:  # the office's rules (apply_defaults runs only from patches)
+		return False
+	for stage, timing, deadline, days, template in REMINDER_RULES:
+		if frappe.db.exists("Email Template", template):
+			settings.append(
+				"reminder_rules",
+				{
+					"enabled": 0,
+					"stage": stage,
+					"timing": timing,
+					"deadline": deadline,
+					"days": days,
+					"email_template": template,
+					"note": "Starter rule: set the time gap and wording, then switch it on.",
+				},
+			)
+	return True
+
+
+# The undertakings named by the Admissions Office (last year's forms to be attached). Created hidden:
+# candidates see none of them until the office switches "Show to candidates" on (e.g. May 2027).
+UNDERTAKINGS = [
+	("Residence Life Undertaking", "Upload signed copy", 1),
+	("Disciplinary Undertaking", "Upload signed copy", 2),
+	("Medical Fitness Certificate", "Upload signed copy", 3),
+	("Residence Life Application Form", "Upload signed copy", 4),
+	("Anti-Ragging Undertaking", "Upload signed copy", 5),
+]
+
+
+def apply_undertaking_defaults():
+	if not frappe.db.table_exists("CLAT Undertaking"):
+		return
+	for title, response, order in UNDERTAKINGS:
+		if not frappe.db.exists("CLAT Undertaking", title):
+			frappe.get_doc(
+				{
+					"doctype": "CLAT Undertaking",
+					"undertaking_title": title,
+					"enabled": 1,
+					"show_on_portal": 0,
+					"show_from_stage": "Fee Paid onward",
+					"response_type": response,
+					"is_mandatory": 1,
+					"sort_order": order,
+					"content": "<p>Download the form, fill it in, sign it and upload the signed copy.</p>",
+				}
+			).insert(ignore_permissions=True)  # setup: runs from a patch
+
+
 def apply_defaults():
 	"""Create the default Email Templates and fill empty CLAT settings. Safe to run again."""
 	settings = frappe.get_single("CLAT Admission Settings")
@@ -623,6 +749,7 @@ def apply_defaults():
 				},
 			)
 		changed = True
+	changed = apply_reminder_defaults(settings) or changed
 	if not settings.verifier_checklist:
 		settings.verifier_checklist = VERIFIER_CHECKLIST.strip()
 		changed = True

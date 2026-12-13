@@ -20,7 +20,7 @@ const CAD_TONES = { good: '#2F7D4F', bad: '#B42318', action: '#B7651B', neutral:
 const CAD_KIND_COLORS = { allotment: '#920c24', form: '#2b4f7e', mail: '#6B7A8A', verification: '#6d3b8c',
 	fee: '#0f6b63', reporting: '#8a5a00', enrolment: '#2F7D4F', closed: '#B42318' };
 const CAD_STATUS_COLORS = { 'Allotted': '#6B7A8A', 'Form Sent': '#6B7A8A', 'Form Submitted': '#2b4f7e', 'Interview Scheduled': '#6d3b8c',
-	'Returned for Correction': '#B7651B', 'Provisionally Accepted': '#0f6b63', 'Fee Pending': '#8a5a00', 'Fee Paid': '#2F7D4F',
+	'Returned for Correction': '#B7651B', 'Provisionally Verified': '#3b7a8c', 'Provisionally Accepted': '#0f6b63', 'Fee Pending': '#8a5a00', 'Fee Paid': '#2F7D4F',
 	'Admission Confirmed': '#2F7D4F', 'Enrolled': '#2F7D4F', 'Withdrawn': '#B42318', 'Cancelled': '#B42318', 'Rejected': '#B42318' };
 const CAD_SECTIONS = [
 	['overview', __('Overview'), 'grid'],

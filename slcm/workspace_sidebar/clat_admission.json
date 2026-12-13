@@ -74,6 +74,58 @@
   {
    "child": 0,
    "collapsible": 1,
+   "icon": "calendar-clock",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Interview Schedule",
+   "link_to": "CLAT Interview Schedule",
+   "link_type": "Report",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "icon": "receipt-indian-rupee",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Outstanding Fee",
+   "link_to": "CLAT Outstanding Fee",
+   "link_type": "Report",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "icon": "file-signature",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Undertakings",
+   "link_to": "CLAT Undertaking",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "icon": "bell-ring",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Reminder Log",
+   "link_to": "CLAT Reminder Log",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
    "icon": "settings",
    "indent": 0,
    "keep_closed": 0,
@@ -85,7 +137,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-05 13:30:00.000000",
+ "modified": "2026-12-13 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission",

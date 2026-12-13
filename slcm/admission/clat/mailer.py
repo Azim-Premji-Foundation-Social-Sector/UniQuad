@@ -89,6 +89,11 @@ def render_mail(candidate, mail_type: str, extra: dict | None = None) -> tuple[s
 				"No Email Template is set for the {0} mail. Set it in CLAT Admission Settings > Mail Templates."
 			).format(_(MAIL_TYPES[mail_type]["label"]))
 		)
+	return render_template_mail(candidate, template, extra)
+
+
+def render_template_mail(candidate, template: str, extra: dict | None = None) -> tuple[str, str]:
+	"""Subject and body of an Email Template for this candidate (stage mails and stage reminders)."""
 	tpl = frappe.get_cached_doc("Email Template", template)
 	ctx = build_context(candidate, extra)
 	# Email Templates are written by the admissions office (System Manager / Admission Admin), rendered in
@@ -106,7 +111,6 @@ def send_mail(candidate, mail_type: str, extra: dict | None = None) -> None:
 	if not candidate.email:
 		frappe.throw(_("Candidate {0} has no email address.").format(candidate.name))
 
-	settings = get_settings()
 	subject, message = render_mail(candidate, mail_type, extra)
 
 	attachments = []
@@ -120,10 +124,30 @@ def send_mail(candidate, mail_type: str, extra: dict | None = None) -> None:
 		from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
 
 		try:
-			attachments.append({"fname": receipt_file_name(candidate), "fcontent": receipt_pdf(candidate)})
+			# Finance: the Electronic Fee Receipt goes out soon after payment
+			attachments.append(
+				{
+					"fname": receipt_file_name(candidate, "e_receipt"),
+					"fcontent": receipt_pdf(candidate, "e_receipt"),
+				}
+			)
 		except Exception:
 			frappe.log_error(title="CLAT fee receipt PDF", message=frappe.get_traceback())
 
+	_deliver(candidate, subject, message, attachments)
+	candidate.db_set(MAIL_TYPES[mail_type]["stamp"], now_datetime(), update_modified=False)
+
+
+def send_template_mail(candidate, template: str, extra: dict | None = None) -> None:
+	"""Queue a mail from any Email Template (the stage reminders of CLAT Admission Settings)."""
+	if not candidate.email:
+		frappe.throw(_("Candidate {0} has no email address.").format(candidate.name))
+	subject, message = render_template_mail(candidate, template, extra)
+	_deliver(candidate, subject, message)
+
+
+def _deliver(candidate, subject: str, message: str, attachments: list | None = None) -> None:
+	settings = get_settings()
 	sender = None
 	if settings.sender_email_account:
 		sender = frappe.db.get_value("Email Account", settings.sender_email_account, "email_id")
@@ -141,7 +165,6 @@ def send_mail(candidate, mail_type: str, extra: dict | None = None) -> None:
 		reference_doctype=candidate.doctype,
 		reference_name=candidate.name,
 	)
-	candidate.db_set(MAIL_TYPES[mail_type]["stamp"], now_datetime(), update_modified=False)
 
 
 def maybe_send(candidate, mail_type: str, send: bool | None = None, extra: dict | None = None) -> bool:

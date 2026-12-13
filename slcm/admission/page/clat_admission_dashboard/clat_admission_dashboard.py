@@ -177,6 +177,13 @@ CARDS = {
 		None,
 	),
 	# fees
+	"prov_verified": (
+		"Consortium fee to check",
+		{"status": "Provisionally Verified"},
+		"Provisionally verified; check the Consortium confirmation fee, then mark Provisionally Accepted.",
+		"action",
+		None,
+	),
 	"prov_accepted": (
 		"Fee link not sent",
 		{"status": "Provisionally Accepted"},
@@ -348,7 +355,7 @@ BOARD = [
 			{"title": "Fee collected", "cards": ["fee_paid", "fee_pending", "fee_overdue"], "money": True},
 			{"title": "Fee link", "cards": ["prov_accepted", "fee_pending"]},
 			{"title": "Payment mode", "cards": ["fee_online", "fee_offline"]},
-			{"title": "Consortium", "cards": ["confirm_fee"]},
+			{"title": "Consortium", "cards": ["prov_verified", "confirm_fee"]},
 			{"title": "Financial aid", "cards": ["fa_applied", "fa_approved"]},
 			{"title": "Fee default", "cards": ["fee_overdue", "cancelled"]},
 		],
@@ -372,6 +379,7 @@ ACTIONS = [
 	("iv_unslotted", "assign_slots"),
 	("iv_due", None),
 	("deficient", None),
+	("prov_verified", None),
 	("prov_accepted", "send_fee_link"),
 	("fee_overdue", None),
 	("reporting_mail", "send_reporting_mail"),

@@ -416,6 +416,7 @@ def get_portal_data(token: str):
 	r = frappe.get_cached_doc(ROUND, c.admission_round)
 	s = get_settings()
 	from slcm.admission.clat.payment import payment_window
+	from slcm.admission.clat.undertakings import portal_undertakings
 
 	can_pay, pay_reason = payment_window(c)
 	data = {
@@ -516,6 +517,14 @@ def get_portal_data(token: str):
 			"reason": pay_reason,
 			"attempts": _payment_attempts(c.name),
 			"receipt": c.university_fee_status == "Paid",
+			"receipt_number": c.receipt_number,
+			"certificate": bool(c.total_fee),
+			"components": {
+				"admission_fee": c.admission_fee,
+				"tuition_fee": c.tuition_fee,
+				"housing_fee": c.housing_fee,
+				"refundable_deposit": c.refundable_deposit,
+			},
 		}
 		if c.status not in ("Withdrawn", "Cancelled", "Rejected")
 		else None,
@@ -539,6 +548,7 @@ def get_portal_data(token: str):
 				t.strip().lower().lstrip(".") for t in (s.allowed_file_types or "pdf").split(",") if t.strip()
 			],
 		},
+		"undertakings": portal_undertakings(c),
 		"karnataka_min_years": cint(s.karnataka_min_years) or 7,
 		"university_name": s.university_name,
 	}
@@ -636,6 +646,55 @@ def _validate_submission(c):
 			)
 
 
+def save_candidate_file(c, fname: str, content: bytes, field: str | None = None):
+	"""Store an upload as a private File of its own, attached to the candidate."""
+	try:
+		# Every upload is a file of its own, attached to this candidate (audit trail: each version
+		# keeps its own name). Not file_manager.save_file: that reuses the URL of any file with the
+		# same content, and then refuses the Guest access to it when it is another candidate's.
+		f = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": fname,
+				"attached_to_doctype": CANDIDATE,
+				"attached_to_name": c.name,
+				"attached_to_field": field,
+				"is_private": 1,
+				"content": content,  # without it Frappe takes the File for a remote link
+			}
+		)
+		f.flags.new_file = True
+		f.save_file(content=content, ignore_existing_file_check=True)
+		frappe.db.after_rollback.add(f.on_rollback)  # a failed save removes the written file
+		f.flags.copy_from_existing_file = True  # written above: insert only records it
+		f.insert(ignore_permissions=True)  # the candidate (Guest) uploads to their own record
+	except frappe.ValidationError:
+		raise
+	except Exception:
+		# e.g. a damaged PDF that Frappe's file checks cannot parse
+		frappe.throw(_("The file could not be read. Please upload a clear, undamaged copy."))
+	return f
+
+
+def _read_upload(s, filename, filedata) -> tuple[str, bytes]:
+	"""Check an upload from the portal (type, size, content) and return (extension, bytes)."""
+	ext = (os.path.splitext(filename or "")[1] or "").lower().lstrip(".")
+	allowed = [t.strip().lower().lstrip(".") for t in (s.allowed_file_types or "pdf").split(",") if t.strip()]
+	if ext not in allowed:
+		frappe.throw(_("Allowed file types: {0}").format(", ".join(allowed)))
+	try:
+		raw = filedata.split(",", 1)[1] if "," in (filedata or "")[:100] else filedata
+		content = base64.b64decode(raw, validate=True)
+	except Exception:
+		frappe.throw(_("The file could not be read. Please try again."))
+	max_bytes = (cint(s.max_upload_size_mb) or 5) * 1024 * 1024
+	if not content or len(content) > max_bytes:
+		frappe.throw(_("The file must be smaller than {0} MB.").format(cint(s.max_upload_size_mb) or 5))
+	if ext in MAGIC and not content.startswith(MAGIC[ext]):
+		frappe.throw(_("The file does not look like a valid {0}.").format(ext.upper()))
+	return ext, content
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 @rate_limit(limit=40, seconds=60)
 def upload_document(token: str, document_type: str, filename: str, filedata: str):
@@ -654,20 +713,7 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		if not _can_reupload(c, row):
 			frappe.throw(_("Only the documents sent back for correction can be uploaded now."))
 
-	ext = (os.path.splitext(filename or "")[1] or "").lower().lstrip(".")
-	allowed = [t.strip().lower().lstrip(".") for t in (s.allowed_file_types or "pdf").split(",") if t.strip()]
-	if ext not in allowed:
-		frappe.throw(_("Allowed file types: {0}").format(", ".join(allowed)))
-	try:
-		raw = filedata.split(",", 1)[1] if "," in (filedata or "")[:100] else filedata
-		content = base64.b64decode(raw, validate=True)
-	except Exception:
-		frappe.throw(_("The file could not be read. Please try again."))
-	max_bytes = (cint(s.max_upload_size_mb) or 5) * 1024 * 1024
-	if not content or len(content) > max_bytes:
-		frappe.throw(_("The file must be smaller than {0} MB.").format(cint(s.max_upload_size_mb) or 5))
-	if ext in MAGIC and not content.startswith(MAGIC[ext]):
-		frappe.throw(_("The file does not look like a valid {0}.").format(ext.upper()))
+	ext, content = _read_upload(s, filename, filedata)
 
 	# file names only from safe characters: document names like "Caste Certificate (SC / ST / OBC-NCL)" carry "/"
 	label = (
@@ -683,31 +729,7 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 	has_file = bool(c.class_xii_final_marksheet if row is None else row.file)
 	version = earlier + 1 + int(has_file)
 	fname = f"{admit}_{label}{f'_v{version}' if version > 1 else ''}.{ext}"
-	try:
-		# Every upload is a file of its own, attached to this candidate (audit trail: each version
-		# keeps its own name). Not file_manager.save_file: that reuses the URL of any file with the
-		# same content, and then refuses the Guest access to it when it is another candidate's.
-		f = frappe.get_doc(
-			{
-				"doctype": "File",
-				"file_name": fname,
-				"attached_to_doctype": CANDIDATE,
-				"attached_to_name": c.name,
-				"attached_to_field": "class_xii_final_marksheet" if row is None else None,
-				"is_private": 1,
-				"content": content,  # without it Frappe takes the File for a remote link
-			}
-		)
-		f.flags.new_file = True
-		f.save_file(content=content, ignore_existing_file_check=True)
-		frappe.db.after_rollback.add(f.on_rollback)  # a failed save removes the written file
-		f.flags.copy_from_existing_file = True  # written above: insert only records it
-		f.insert(ignore_permissions=True)  # the candidate (Guest) uploads to their own record
-	except frappe.ValidationError:
-		raise
-	except Exception:
-		# e.g. a damaged PDF that Frappe's file checks cannot parse
-		frappe.throw(_("The file could not be read. Please upload a clear, undamaged copy."))
+	f = save_candidate_file(c, fname, content, "class_xii_final_marksheet" if row is None else None)
 
 	if row is None:
 		c.class_xii_final_marksheet = f.file_url
@@ -824,13 +846,16 @@ def _payment_attempts(candidate_name) -> list[dict]:
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
 @rate_limit(limit=20, seconds=60)
-def download_receipt(token: str):
-	"""The candidate's own University Fee receipt (PDF), once the fee is paid."""
+def download_receipt(token: str, kind: str = "e_receipt"):
+	"""The candidate's own fee PDF: the receipts once the fee is paid (kind e_receipt / receipt),
+	the fee certificate (kind certificate) whenever their fee is worked out."""
 	c = _candidate(token)
-	from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
+	from slcm.admission.clat.receipt import FORMATS, receipt_file_name, receipt_pdf
 
-	frappe.response.filename = receipt_file_name(c)
-	frappe.response.filecontent = receipt_pdf(c)
+	if kind not in FORMATS:
+		frappe.throw(_("Unknown fee document."))
+	frappe.response.filename = receipt_file_name(c, kind)
+	frappe.response.filecontent = receipt_pdf(c, kind)
 	frappe.response.type = "download"
 	frappe.response.display_content_as = "attachment"
 
@@ -881,3 +906,10 @@ def verify_fee_payment(token: str, razorpay_payment_id: str, razorpay_order_id: 
 		if not isinstance(v, str) or not re.match(r"^[A-Za-z0-9_]{6,128}$", v):
 			frappe.throw(_("Invalid payment response."))
 	return verify_payment(c, razorpay_payment_id, razorpay_order_id, razorpay_signature)
+
+
+# the Undertakings tab calls these through the portal's API path
+from slcm.admission.clat.undertakings import (  # noqa: E402
+	download_undertaking_template,  # noqa: F401
+	submit_undertaking,  # noqa: F401
+)

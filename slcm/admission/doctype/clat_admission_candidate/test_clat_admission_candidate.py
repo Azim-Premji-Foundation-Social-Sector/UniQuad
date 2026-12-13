@@ -1431,9 +1431,24 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertEqual(cand.portal_open_for_corrections, 0)
 
 		cand.record_verification("Verified")
-		self.assertEqual(cand.status, "Provisionally Accepted")
+		self.assertEqual(cand.status, "Provisionally Verified")
 		self.assertTrue(all(d.verification_status == "Verified" for d in cand.documents if d.is_mandatory))
 		self.assertTrue(cand.acceptance_mail_sent_on)
+
+		# no fee link before the team has checked the Consortium fee
+		with self.assertRaises(frappe.ValidationError):
+			cand.send_fee_link()
+		cand.reload()
+		with self.assertRaises(frappe.ValidationError):
+			cand.mark_provisionally_accepted(add_days(today(), 2))  # a future payment date
+		cand.reload()
+		cand.mark_provisionally_accepted(add_days(today(), -1))
+		self.assertEqual(cand.status, "Provisionally Accepted")
+		self.assertEqual(
+			(cand.confirmation_fee_paid, str(cand.confirmation_fee_paid_on)), (1, str(add_days(today(), -1)))
+		)
+		with self.assertRaises(frappe.ValidationError):
+			cand.mark_provisionally_accepted()  # only from Provisionally Verified
 
 	def test_ask_for_documents_before_submission(self):
 		cand = make_candidate(self.round.name, "900000055")
@@ -1477,6 +1492,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		fill_and_submit(cand)
 		cand.reload()
 		cand.record_verification("Verified")
+		cand.mark_provisionally_accepted()
 		return cand
 
 	def test_fee_link_and_online_payment(self):
@@ -1533,10 +1549,14 @@ class TestCLATAdmission(IntegrationTestCase):
 		frappe.flags.ignore_print_permissions = True
 		try:
 			html = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand)
+			e_html = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand)
 		finally:
 			frappe.flags.ignore_print_permissions = False
-		for text in ("UNIVERSITY FEE RECEIPT", pr.name, cand.admit_card_number, "Online"):
+		for text in ("Fee Receipt", "pay_TEST1", cand.admit_card_number, "Online", cand.receipt_number):
 			self.assertIn(text, html)
+		# the Electronic Fee Receipt: the gateway's payment id is the instrument no.
+		for text in ("ELECTRONIC FEE RECEIPT", "pay_TEST1", cand.receipt_number, "Razorpay"):
+			self.assertIn(text, e_html)
 		frappe.set_user("Administrator")
 
 	def test_receipt_only_when_paid(self):
@@ -1729,3 +1749,434 @@ class TestCLATAdmission(IntegrationTestCase):
 
 		with self.assertRaises(frappe.PermissionError):
 			bulk_action([cand.name], "send_form")
+
+	# ------------------------------------------------------------ interview slots by Excel
+	def _slot_sheet(self, rows):
+		"""An uploaded Slot Sheet (xlsx) with the download's headers."""
+		import io
+
+		from openpyxl import Workbook
+
+		from slcm.admission.clat.interview_slots import HEADERS
+
+		wb = Workbook()
+		ws = wb.active
+		ws.append(HEADERS)
+		for r in rows:
+			ws.append(r)
+		buf = io.BytesIO()
+		wb.save(buf)
+		f = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "slot_sheet.xlsx",
+				"attached_to_doctype": "CLAT Admission Round",
+				"attached_to_name": self.round.name,
+				"is_private": 1,
+				"content": buf.getvalue(),
+			}
+		).insert(ignore_permissions=True)
+		return f.file_url
+
+	def _waiting(self, n, start=500):
+		names = []
+		for i in range(n):
+			c = make_candidate(self.round.name, f"900000{start + i}", rank=start + i)
+			c.db_set({"status": "Form Submitted", "form_submitted_on": now_datetime()})
+			names.append(c.name)
+		return names
+
+	def test_slot_sheet_import_and_assign_all_with_mail(self):
+		from slcm.admission.clat.interview_slots import get_slot_overview, import_slot_sheet
+		from slcm.admission.doctype.clat_admission_round import clat_admission_round as round_module
+
+		day = add_days(today(), 3)
+		ddmmyyyy = "-".join(reversed(str(day).split("-")))
+		names = self._waiting(10)
+		url = self._slot_sheet(
+			[
+				[ddmmyyyy, "10:00", "11:00", 8, "https://zoom.us/j/1001", "100 1", "p1", "Yes", "", 0],
+				[ddmmyyyy, "11:00", "12:00", "", "https://zoom.us/j/1002", "100 2", "p2", "yes", "", 0],
+				[ddmmyyyy, "12:00", "13:00", 8, "", "", "", "Yes", "", 0],  # no meeting yet: skipped
+			]
+		)
+		res = import_slot_sheet(self.round.name, url)
+		self.assertEqual((res["added"], res["updated"], res["skipped"]), (2, 0, 1))
+		self.round.reload()
+		new = [s for s in self.round.interview_slots if s.meeting_link.startswith("https://zoom.us/")]
+		self.assertEqual([(s.capacity, s.waiting_room) for s in new], [(8, 1), (8, 1)])  # blank = the limit
+		self.assertEqual(get_slot_overview(self.round.name)["waiting"], 10)
+
+		# the same sheet again only updates (matched on date + start time)
+		self.assertEqual(import_slot_sheet(self.round.name, url)["updated"], 2)
+
+		# a whole round goes to the background job; run that job here
+		original = round_module.SLOT_SYNC_LIMIT
+		round_module.SLOT_SYNC_LIMIT = 5
+		try:
+			self.assertTrue(self.round.assign_interview_slots(send_mail=1)["queued"])
+		finally:
+			round_module.SLOT_SYNC_LIMIT = original
+		out = round_module.run_slot_assignment(self.round.name, send_mail=1)
+		self.assertEqual((out["assigned"], out["unassigned"], out["failed"]), (10, 0, []))
+
+		links = {}
+		for n in names:
+			c = frappe.get_doc(CANDIDATE, n)
+			self.assertEqual(c.status, "Interview Scheduled")
+			links.setdefault(c.meeting_link, []).append(c.clat_rank)
+		# rank order, each slot within its capacity; each candidate got their own slot's details
+		self.assertEqual(len(links["https://teams.microsoft.com/l/test"]), 1)
+		self.assertEqual(len(links["https://teams.microsoft.com/l/test2"]), 1)
+		self.assertEqual(len(links["https://zoom.us/j/1001"]), 8)
+		self.assertEqual(len(links.get("https://zoom.us/j/1002", [])), 0)  # 1 + 1 + 8 = 10: not needed
+		mails = frappe.get_all(
+			"Email Queue", filters={"reference_name": ["in", names]}, fields=["reference_name", "message"]
+		)
+		self.assertEqual(len({m.reference_name for m in mails}), 10)
+		first = frappe.get_doc(CANDIDATE, names[2])
+		mail = next(m for m in mails if m.reference_name == first.name)
+		self.assertIn(first.meeting_link, mail.message)
+
+	def test_slot_sheet_rejects_bad_rows_and_saves_nothing(self):
+		from slcm.admission.clat.interview_slots import import_slot_sheet
+
+		day = "-".join(reversed(str(add_days(today(), 3)).split("-")))
+		before = len(self.round.interview_slots)
+		url = self._slot_sheet(
+			[
+				[day, "10:00", "11:00", 9, "https://zoom.us/j/2001", "", "", "Yes", "", 0],  # over the limit
+				[day, "11:00", "12:00", 8, "https://zoom.us/j/2002", "", "", "No", "", 0],  # no waiting room
+				[day, "12:00", "13:00", 8, "http://zoom.us/j/2003", "", "", "Yes", "", 0],  # not https
+				[day, "14:00", "15:00", 8, "https://zoom.us/j/2004", "", "", "Yes", "", 0],
+				[
+					day,
+					"15:00",
+					"16:00",
+					8,
+					"https://zoom.us/j/2004",
+					"",
+					"",
+					"Yes",
+					"",
+					0,
+				],  # same link is allowed
+				["31/31/2027", "16:00", "15:00", 8, "https://zoom.us/j/2006", "", "", "Yes", "", 0],
+			]
+		)
+		with self.assertRaises(frappe.ValidationError) as cm:
+			import_slot_sheet(self.round.name, url)
+		msg = str(cm.exception)
+		for row in ("Row 2", "Row 3", "Row 4", "Row 7"):
+			self.assertIn(row, msg)
+		self.assertNotIn("Row 5:", msg)
+		self.assertNotIn("Row 6:", msg)  # slots may share one meeting link
+		self.round.reload()
+		self.assertEqual(len(self.round.interview_slots), before)
+
+		# a slot typed on the form keeps to the limit too
+		self.round.append(
+			"interview_slots",
+			{"slot_date": add_days(today(), 4), "from_time": "10:00", "to_time": "11:00", "capacity": 12},
+		)
+		with self.assertRaises(frappe.ValidationError):
+			self.round.save(ignore_permissions=True)
+
+	def test_slot_sheet_download_has_rows_for_everyone_waiting(self):
+		import io
+
+		from openpyxl import load_workbook
+
+		from slcm.admission.clat.interview_slots import HEADERS, download_slot_sheet
+
+		self.round.db_set(
+			{"verification_from": add_days(today(), 1), "verification_to": add_days(today(), 10)}
+		)
+		self._waiting(20, start=600)  # 2 seats in the round's slots: 18 more -> 3 new rows of 8
+		download_slot_sheet(self.round.name)
+		ws = load_workbook(io.BytesIO(frappe.response.filecontent)).active
+		rows = list(ws.iter_rows(values_only=True))
+		self.assertEqual(list(rows[0]), HEADERS)
+		self.assertEqual(len(rows) - 1, 2 + 3)
+		new = rows[3:]
+		self.assertTrue(all(r[3] == 8 and r[7] == "Yes" and not r[4] for r in new))
+
+	def test_assign_round_slots_from_the_list_needs_write(self):
+		from slcm.admission.clat.interview_slots import assign_round_slots
+
+		self._waiting(2, start=700)
+		frappe.set_user("Guest")
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				assign_round_slots(self.round.name, send_mail=0)
+		finally:
+			frappe.set_user("Administrator")
+		res = assign_round_slots(self.round.name, send_mail=0)
+		self.assertEqual((res["assigned"], res["unassigned"]), (2, 0))
+
+	def test_interview_schedule_report_lists_each_slot_with_its_candidates(self):
+		from slcm.admission.clat.interview_slots import assign_round_slots, import_slot_sheet
+		from slcm.admission.report.clat_interview_schedule.clat_interview_schedule import execute
+
+		day = "-".join(reversed(str(add_days(today(), 3)).split("-")))
+		import_slot_sheet(
+			self.round.name,
+			self._slot_sheet(
+				[
+					[day, "10:00", "11:00", 2, "https://zoom.us/j/3001", "111", "pc", "Yes", "", 0],
+					[day, "11:00", "12:00", 2, "https://zoom.us/j/3001", "111", "pc", "Yes", "", 0],
+				]
+			),
+		)
+		self._waiting(3, start=800)
+		assign_round_slots(self.round.name, send_mail=0)
+
+		_cols, data, _m, _c, summary = execute({"admission_round": self.round.name})
+		slots = [r for r in data if r.get("is_slot")]
+		mine = [r for r in slots if r["meeting_link"] == "https://zoom.us/j/3001"]
+		self.assertEqual(len(mine), 2)
+		self.assertTrue(all(r["seats"].endswith("/ 2") for r in mine))
+		kids = [r for r in data if r.get("indent") == 1 and r.get("meeting_link") == "https://zoom.us/j/3001"]
+		# the "x / 2" counts of the two slots add up to the candidates listed under them
+		self.assertEqual(sum(int(r["seats"].split("/")[0]) for r in mine), len(kids))
+		self.assertTrue(kids)
+		self.assertTrue(all(r["details_ok"] in ("All match", "") for r in mine))
+		self.assertTrue(all(r["details_ok"] == "Yes" for r in kids))
+		self.assertTrue(all(r["mailed"] == "Not sent" for r in kids))
+		self.assertIn("Slot details match", [s["label"] for s in summary])
+
+		frappe.set_user("Guest")
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				execute({"admission_round": self.round.name})
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_assign_round_slots_only_the_ticked_candidates(self):
+		import json
+
+		from slcm.admission.clat.interview_slots import (
+			assign_round_slots,
+			get_slot_overview,
+			import_slot_sheet,
+		)
+
+		day = "-".join(reversed(str(add_days(today(), 3)).split("-")))
+		import_slot_sheet(
+			self.round.name,
+			self._slot_sheet([[day, "10:00", "11:00", 8, "https://zoom.us/j/4001", "", "", "Yes", "", 0]]),
+		)
+		names = self._waiting(5, start=900)
+		done = make_candidate(self.round.name, "900000990", rank=990)  # ticked but not waiting
+		picked = json.dumps([names[1], names[3], done.name])
+
+		o = get_slot_overview(self.round.name, candidates=picked)
+		self.assertEqual((o["selected"], o["selected_waiting"]), (3, 2))
+
+		res = assign_round_slots(self.round.name, send_mail=0, candidates=picked)
+		self.assertEqual((res["assigned"], res["selected"], res["not_waiting"]), (2, 3, 1))
+		dates = {n: frappe.db.get_value("CLAT Admission Candidate", n, "interview_date") for n in names}
+		self.assertEqual({n for n, d in dates.items() if d}, {names[1], names[3]})
+		self.assertFalse(frappe.db.get_value("CLAT Admission Candidate", done.name, "interview_date"))
+
+	# ------------------------------------------------------------------ fee documents (Finance formats)
+	def _paid(self, admit):
+		cand = self._accepted(admit)
+		cand.send_fee_link()
+		cand.action_record_offline_payment(
+			cand.net_fee_payable, f"UTR{admit}", send_mail=0, bank="State Bank"
+		)
+		cand.reload()
+		return cand
+
+	def test_fee_components_receipt_number_and_formats(self):
+		cand = self._paid("900000070")
+		# components from the round's fee row (housing opted in fill_and_submit)
+		self.assertEqual(
+			(cand.admission_fee, cand.tuition_fee, cand.housing_fee, cand.refundable_deposit),
+			(50000, 200000, 60000, 10000),
+		)
+		series = frappe.db.get_single_value("CLAT Admission Settings", "receipt_series") or "NLS-RPT-.#####"
+		self.assertTrue(cand.receipt_number.startswith(series.split(".")[0]))
+		self.assertEqual(cand.payment_bank, "State Bank")
+
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+		html = lambda fmt: frappe.get_print(CANDIDATE, cand.name, fmt, doc=cand, no_letterhead=1)  # noqa: E731
+		e = html("CLAT Electronic Fee Receipt")
+		self.assertIn("ELECTRONIC FEE RECEIPT", e)
+		self.assertIn(cand.receipt_number, e)
+		# tuition net of the fees paid to CLAT (200000 - 30000 - 20000), total = amount paid
+		self.assertIn("1,50,000", e)
+		self.assertIn("State Bank", e)
+		r = html("CLAT Fee Receipt")
+		self.assertIn("Confirmation Fee paid to CLAT", r)
+		self.assertIn("3,20,000", r)  # gross total incl. the CLAT fees
+		cert = html("CLAT Fee Certificate")
+		self.assertIn("FEE CERTIFICATE", cert)
+		self.assertIn("2031-32", cert)  # BA LLB: five academic years
+
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.ValidationError):
+			portal.download_receipt(_tok(cand), kind="something")
+
+	def test_fee_certificate_before_payment(self):
+		cand = self._accepted("900000071")
+		from slcm.admission.clat.receipt import FORMATS
+
+		self.assertTrue(cand.total_fee)
+		frappe.set_user("Guest")
+		data = portal.get_portal_data(_tok(cand))
+		self.assertTrue(data["fee"]["certificate"])
+		self.assertFalse(data["fee"]["receipt"])
+		self.assertIn("certificate", FORMATS)
+
+	def test_outstanding_fee_report(self):
+		from slcm.admission.report.clat_outstanding_fee.clat_outstanding_fee import execute
+
+		unpaid = self._accepted("900000072")
+		paid = self._paid("900000073")
+		_cols, data = execute({"admission_round": self.round.name})
+		ids = {r["student_id"]: r for r in data}
+		self.assertIn(unpaid.name, ids)
+		self.assertNotIn(paid.name, ids)
+		row = ids[unpaid.name]
+		self.assertEqual(row["total"], unpaid.net_fee_payable)
+
+	# ------------------------------------------------------------------ stage reminders
+	def _set_rules(self, rules):
+		settings = frappe.get_single("CLAT Admission Settings")
+		before = [r.as_dict() for r in settings.reminder_rules]
+
+		def restore():
+			s = frappe.get_single("CLAT Admission Settings")
+			s.set("reminder_rules", [])
+			for r in before:
+				s.append(
+					"reminder_rules",
+					{
+						k: r[k]
+						for k in (
+							"enabled",
+							"stage",
+							"timing",
+							"deadline",
+							"days",
+							"email_template",
+							"programme_level",
+							"note",
+						)
+					},
+				)
+			s.flags.ignore_mandatory = True
+			s.save(ignore_permissions=True)
+
+		self.addCleanup(restore)
+		settings.set("reminder_rules", [])
+		for r in rules:
+			settings.append("reminder_rules", r)
+		settings.flags.ignore_mandatory = True
+		settings.save(ignore_permissions=True)
+
+	def test_stage_reminders_go_once(self):
+		from slcm.admission.clat.scheduler import due_stage_reminders, send_stage_reminders
+
+		self.round.db_set({"status": "Active", "form_deadline": add_to_date(now_datetime(), days=2)})
+		frappe.clear_document_cache("CLAT Admission Round", self.round.name)
+		cand = make_candidate(self.round.name, "900000080")
+		cand.send_form(send_mail=0)
+		cand.reload()
+		self.assertEqual(cand.status, "Form Sent")
+		self.assertTrue(cand.stage_since)
+		self._set_rules(
+			[
+				{
+					"enabled": 1,
+					"stage": "Form Sent",
+					"timing": "Days before a deadline",
+					"deadline": "Form deadline",
+					"days": "2",
+					"email_template": "CLAT - Form Reminder",
+				},
+				{
+					"enabled": 1,
+					"stage": "Form Sent",
+					"timing": "Days after reaching the stage",
+					"days": "0",
+					"email_template": "CLAT - Form Reminder",
+				},
+				{
+					"enabled": 0,
+					"stage": "Form Sent",
+					"timing": "Days after reaching the stage",
+					"days": "0",
+					"email_template": "CLAT - Interview Reminder",
+				},
+				{
+					"enabled": 1,
+					"stage": "Fee Pending",
+					"timing": "Days after reaching the stage",
+					"days": "0",
+					"email_template": "CLAT - Form Reminder",
+				},
+			]
+		)
+		mine = lambda: [d for d in due_stage_reminders() if d[0] == cand.name]  # noqa: E731
+		self.assertEqual(
+			sorted(d[2] for d in mine()), [0, 2]
+		)  # two rules on, the off one and other stage skipped
+		send_stage_reminders()
+		self.assertEqual(frappe.db.count("CLAT Reminder Log", {"candidate": cand.name}), 2)
+		self.assertTrue(frappe.db.exists("Email Queue", {"reference_name": cand.name}))
+		self.assertEqual(mine(), [])  # each reminder once
+		frappe.db.delete("CLAT Reminder Log", {"candidate": cand.name})
+
+	# ------------------------------------------------------------------ undertakings
+	def test_undertakings_hidden_until_switched_on(self):
+		from slcm.admission.clat import undertakings
+
+		title = "_Test CLAT Undertaking"
+		if frappe.db.exists("CLAT Undertaking", title):
+			frappe.delete_doc("CLAT Undertaking", title, force=1)
+		u = frappe.get_doc(
+			{
+				"doctype": "CLAT Undertaking",
+				"undertaking_title": title,
+				"show_on_portal": 0,
+				"show_from_stage": "All active candidates",
+				"response_type": "Accept online and upload signed copy",
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.delete_doc, "CLAT Undertaking", title, force=1)
+		cand = make_candidate(self.round.name, "900000090")
+		cand.send_form(send_mail=0)
+		mine = lambda: [x["name"] for x in portal.get_portal_data(_tok(cand))["undertakings"]]  # noqa: E731
+
+		self.assertNotIn(title, mine())  # switched off
+		with self.assertRaises(frappe.PermissionError):
+			undertakings.submit_undertaking(_tok(cand), title, 1, "u.pdf", PDF)
+		u.db_set({"show_on_portal": 1, "visible_from": add_to_date(now_datetime(), days=5)})
+		self.assertNotIn(title, mine())  # not yet
+		u.db_set("visible_from", add_to_date(now_datetime(), days=-1))
+		self.assertIn(title, mine())
+
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.ValidationError):
+			portal.submit_undertaking(_tok(cand), title, 0, "u.pdf", PDF)  # must agree
+		with self.assertRaises(frappe.ValidationError):
+			portal.submit_undertaking(_tok(cand), title, 1)  # and upload
+		portal.submit_undertaking(_tok(cand), title, 1, "u.pdf", PDF)
+		frappe.set_user("Administrator")
+		cand.reload()
+		row = next(r for r in cand.undertakings if r.undertaking == title)
+		self.assertEqual((row.status, row.accepted), ("Submitted", 1))
+		self.assertTrue(row.signed_file)
+		from slcm.admission.clat.documents import candidate_file_urls
+
+		self.assertIn(row.signed_file, candidate_file_urls(cand.name))  # kept for the audit trail
+		# the office accepts it: the candidate cannot replace it any more
+		row.status = "Accepted"
+		cand.save(ignore_permissions=True)
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.ValidationError):
+			portal.submit_undertaking(_tok(cand), title, 1, "u.pdf", PDF)

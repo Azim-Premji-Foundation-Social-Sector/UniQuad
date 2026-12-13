@@ -44,6 +44,8 @@ ALLOWED_FROM = {
 	"record_verification": ("Form Submitted", "Interview Scheduled", "Returned for Correction"),
 	# asking for missing / wrong documents is possible before submission too (the office checks uploads early)
 	"request_documents": ("Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"),
+	# the admission team checks the Consortium confirmation fee by hand, then accepts
+	"mark_provisionally_accepted": ("Provisionally Verified",),
 	"send_fee_link": ("Provisionally Accepted", "Fee Pending"),
 	"record_fee_payment": ("Provisionally Accepted", "Fee Pending"),
 	"mark_reported": ("Fee Paid",),
@@ -107,6 +109,8 @@ class CLATAdmissionCandidate(Document):
 				self.doctype, self.name, ["portal_password_set_on", "portal_last_login"]
 			)
 		self._keep_replaced_files()
+		if self.is_new() or self.has_value_changed("status"):
+			self.stage_since = now_datetime()  # stage reminders count "days after reaching the stage" from here
 		self.email = (self.email or "").strip().lower()
 		self.admit_card_number = str(self.admit_card_number or "").strip()
 		self._validate_unique_in_round()
@@ -311,12 +315,17 @@ class CLATAdmissionCandidate(Document):
 					)
 				)
 			self.total_fee = self.housing_fee = 0
+			self.admission_fee = self.tuition_fee = self.refundable_deposit = 0
 			self.less_counselling_fee = self.less_confirmation_fee = self.net_fee_payable = 0
 			return
 		# the round's Total includes the Housing Fee; it is charged only to candidates who opt for
 		# University accommodation and are eligible for it
 		opted = self.hostel_required == "Yes" and self.accommodation_eligible
 		self.housing_fee = flt(row.housing_fee) if opted else 0
+		# components for the receipts and the fee certificate (Finance: one Zoho ledger each)
+		self.admission_fee = flt(row.admission_fee)
+		self.tuition_fee = flt(row.tuition_fee)
+		self.refundable_deposit = flt(row.refundable_deposit)
 		self.total_fee = flt(row.total_fee) - (0 if opted else flt(row.housing_fee))
 		self.less_counselling_fee = flt(self.counselling_fee_paid) or flt(row.counselling_registration_fee)
 		self.less_confirmation_fee = flt(row.confirmation_fee)
@@ -531,9 +540,11 @@ class CLATAdmissionCandidate(Document):
 				)
 			for d in self.documents:
 				d.correction_requested = 0
-			self.status = "Provisionally Accepted"
+			# Provisionally Accepted comes later, once the team has checked the Consortium fee
+			self.status = "Provisionally Verified"
 			self.portal_open_for_corrections = 0
 			self.save_as_system()
+			# the official "Provisional Verification of Documents" mail (asks for the Consortium fee)
 			mailer.maybe_send(self, "acceptance", send_mail)
 		elif result == "Returned for Correction":
 			self.request_documents(
@@ -544,6 +555,24 @@ class CLATAdmissionCandidate(Document):
 			)
 		else:
 			self._close("Rejected", remarks or deficiency_details or _("Documents not in order"), send_mail)
+
+	def mark_provisionally_accepted(self, paid_on=None):
+		"""After Provisionally Verified: the admission team has checked on the Consortium portal that
+		the candidate paid the confirmation fee. Records that and accepts the candidate."""
+		self._expect("mark_provisionally_accepted")
+		paid_on = getdate(paid_on) if paid_on else (self.confirmation_fee_paid_on or getdate())
+		if getdate(paid_on) > getdate():
+			frappe.throw(_("The Consortium fee payment date cannot be in the future."))
+		self.confirmation_fee_paid = 1
+		self.confirmation_fee_paid_on = paid_on
+		self.status = "Provisionally Accepted"
+		self.save_as_system()
+		self.add_comment(
+			"Info",
+			_("Consortium confirmation fee checked (paid on {0}): Provisionally Accepted.").format(
+				frappe.utils.format_date(paid_on)
+			),
+		)
 
 	def deficiency_suggestion(self) -> str:
 		"""Draft text for the correction mail: rows returned for correction (with their remarks) and
@@ -634,6 +663,10 @@ class CLATAdmissionCandidate(Document):
 			self._expect("record_fee_payment")
 			self.status = "Fee Paid"
 		self.university_fee_status = "Paid"
+		if not self.receipt_number:
+			from frappe.model.naming import make_autoname
+
+			self.receipt_number = make_autoname(get_settings().receipt_series or "NLS-RPT-.#####")
 		self.fee_paid_amount = flt(amount)
 		self.fee_paid_on = get_datetime(paid_on) if paid_on else now_datetime()
 		self.payment_mode = mode
@@ -811,6 +844,11 @@ class CLATAdmissionCandidate(Document):
 		self.check_permission("read")
 		return self.deficiency_suggestion()
 
+	@frappe.whitelist(methods=["POST"])
+	def action_mark_provisionally_accepted(self, paid_on: str | None = None):
+		self.check_permission("write")
+		self.mark_provisionally_accepted(paid_on or None)
+
 	@frappe.whitelist()
 	def action_send_fee_link(self, send_mail: int = 1):
 		self.check_permission("write")
@@ -818,13 +856,19 @@ class CLATAdmissionCandidate(Document):
 
 	@frappe.whitelist()
 	def action_record_offline_payment(
-		self, amount: float, reference: str, paid_on: str | None = None, send_mail: int = 1
+		self,
+		amount: float,
+		reference: str,
+		paid_on: str | None = None,
+		send_mail: int = 1,
+		bank: str | None = None,
 	):
 		self.check_permission("write")
 		if flt(amount) <= 0 or not (reference or "").strip():
 			frappe.throw(_("Amount and payment reference are required."))
 		if self.university_fee_status == "Paid":
 			frappe.throw(_("The University Fee is already recorded as paid."))
+		self.payment_bank = (bank or "").strip()[:140] or None
 		self.record_fee_payment(flt(amount), "Offline", reference.strip(), paid_on, send_mail=cint(send_mail))
 
 	@frappe.whitelist()
@@ -927,6 +971,7 @@ BULK_ACTIONS = {
 		correction_deadline=p.get("correction_deadline") or None,
 	),
 	"mark_confirmation_fee": _bulk_confirmation_fee,
+	"mark_provisionally_accepted": lambda d, p: d.mark_provisionally_accepted(p.get("paid_on") or None),
 	"send_fee_link": lambda d, p: d.send_fee_link(),
 	"send_reporting_mail": lambda d, p: d.send_reporting_mail(),
 	"create_student": lambda d, p: d.create_student(),
@@ -947,6 +992,7 @@ BULK_PARAMS = {
 	),
 	"request_documents": ("deficiency_details", "send_mail", "correction_deadline"),
 	"mark_confirmation_fee": ("paid_on",),
+	"mark_provisionally_accepted": ("paid_on",),
 	"close": ("outcome", "reason", "send_mail"),
 	"resend_mail": ("mail_type",),
 }
@@ -957,6 +1003,7 @@ BULK_LABELS = {
 	"send_interview_mail": "Resend Interview Mail",
 	"request_documents": "Ask for Documents",
 	"mark_confirmation_fee": "Mark Confirmation Fee Paid",
+	"mark_provisionally_accepted": "Mark Provisionally Accepted",
 	"send_fee_link": "Send Fee Payment Link",
 	"send_reporting_mail": "Send Reporting Day Mail",
 	"create_student": "Create Student",

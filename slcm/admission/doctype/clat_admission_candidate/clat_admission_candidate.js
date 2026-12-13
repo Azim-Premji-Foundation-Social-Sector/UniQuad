@@ -3,7 +3,7 @@
 
 const CLAT_STATUS_COLOR = {
 	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
-	"Returned for Correction": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
+	"Returned for Correction": "orange", "Provisionally Verified": "cyan", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
 	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
 };
@@ -116,6 +116,9 @@ function add_stage_buttons(frm) {
 		frm.add_custom_button(s === "Fee Pending" ? __("Resend Fee Payment Link") : __("Send Fee Payment Link"),
 			() => fee_link_action(frm), stage);
 	}
+	if (s === "Provisionally Verified") {
+		frm.add_custom_button(__("Mark Provisionally Accepted"), () => accept_dialog(frm), stage);
+	}
 	if (["Provisionally Accepted", "Fee Pending"].includes(s)) {
 		frm.add_custom_button(__("Record Offline Payment"), () => offline_payment_dialog(frm), stage);
 	}
@@ -186,13 +189,18 @@ function add_mail_buttons(frm) {
 	}, __("Mails"));
 }
 
-// University Fee: the receipt (print format "CLAT Fee Receipt") and every online payment attempt
+// University Fee: the receipts and fee certificate (Finance's formats) and every online payment attempt
 function add_fee_buttons(frm) {
+	const pdf = (format) => {
+		const q = new URLSearchParams({ doctype: frm.doctype, name: frm.doc.name, format, no_letterhead: 1 });
+		window.open(`/api/method/frappe.utils.print_format.download_pdf?${q}`, "_blank");
+	};
 	if (frm.doc.university_fee_status === "Paid") {
-		frm.add_custom_button(__("Fee Receipt (PDF)"), () => {
-			const q = new URLSearchParams({ doctype: frm.doctype, name: frm.doc.name, format: "CLAT Fee Receipt", no_letterhead: 1 });
-			window.open(`/api/method/frappe.utils.print_format.download_pdf?${q}`, "_blank");
-		}, __("Fee"));
+		frm.add_custom_button(__("Electronic Fee Receipt (PDF)"), () => pdf("CLAT Electronic Fee Receipt"), __("Fee"));
+		frm.add_custom_button(__("Fee Receipt (PDF)"), () => pdf("CLAT Fee Receipt"), __("Fee"));
+	}
+	if (frm.doc.total_fee) {
+		frm.add_custom_button(__("Fee Certificate (PDF)"), () => pdf("CLAT Fee Certificate"), __("Fee"));
 	}
 	if (frm.doc.university_fee_status && frm.doc.university_fee_status !== "Not Due") {
 		frm.add_custom_button(__("Payment Attempts"), () =>
@@ -407,6 +415,7 @@ function offline_payment_dialog(frm) {
 		fields: [
 			{ fieldname: "amount", fieldtype: "Currency", options: "INR", label: __("Amount"), reqd: 1, default: frm.doc.net_fee_payable },
 			{ fieldname: "reference", fieldtype: "Data", label: __("Payment Reference (UTR / receipt no.)"), reqd: 1 },
+			{ fieldname: "bank", fieldtype: "Data", label: __("Bank (shown on the receipt)") },
 			{ fieldname: "paid_on", fieldtype: "Datetime", label: __("Paid On"), default: frappe.datetime.now_datetime() },
 			{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the fee received mail"), default: 1 },
 		],
@@ -575,6 +584,26 @@ function request_documents_dialog(frm) {
 	});
 }
 
+// Provisionally Verified → Provisionally Accepted: the team has checked the Consortium confirmation fee.
+function accept_dialog(frm) {
+	const d = new frappe.ui.Dialog({
+		title: __("Mark Provisionally Accepted"),
+		fields: [
+			{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Check on the CLAT Consortium portal that {0} has paid the Confirmation Fee. The fee is recorded as paid and the candidate becomes <b>Provisionally Accepted</b>; the University Fee link can then be sent.", [frappe.utils.escape_html(frm.doc.candidate_name)])}</p>` },
+			{ fieldname: "confirmed", fieldtype: "Check", reqd: 1, label: __("I have checked: the Consortium Confirmation Fee is paid") },
+			{ fieldname: "paid_on", fieldtype: "Date", label: __("Paid on"), reqd: 1,
+				default: frm.doc.confirmation_fee_paid_on || frappe.datetime.get_today() },
+		],
+		primary_action_label: __("Mark Provisionally Accepted"),
+		primary_action(v) {
+			if (!v.confirmed) return frappe.msgprint(__("Tick the check box to confirm the Consortium fee is paid."));
+			d.hide();
+			run(frm, "action_mark_provisionally_accepted", { paid_on: v.paid_on }, __("Provisionally Accepted"));
+		},
+	});
+	d.show();
+}
+
 // Fee link: only after provisional acceptance (process flow, Stage 4 → 6). Otherwise explain the gap.
 function fee_link_action(frm) {
 	const s = frm.doc.status;
@@ -592,6 +621,7 @@ function fee_link_action(frm) {
 		"Form Submitted": [__("Verify the documents first (interview, then Record Verification → Yes)."), __("Record Verification"), () => verification_dialog(frm)],
 		"Interview Scheduled": [__("Record the verification result first. Choose Yes to accept the documents."), __("Record Verification"), () => verification_dialog(frm)],
 		"Returned for Correction": [__("Waiting for corrected documents. Record Verification → Yes once they are in order."), __("Record Verification"), () => verification_dialog(frm)],
+		"Provisionally Verified": [__("Documents are verified. Check on the CLAT Consortium portal that the candidate paid the Confirmation Fee, then mark them Provisionally Accepted."), __("Mark Provisionally Accepted"), () => accept_dialog(frm)],
 	}[s] || [__("Not possible at this stage."), null, null];
 	const d = new frappe.ui.Dialog({
 		title: __("Fee link not available yet"),

@@ -16,8 +16,8 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 | 1. Form released (D) | AAD | **Import Allotment List** (Consortium CSV / XLSX), then **Send Admission Forms** | Allotted → Form Sent |
 | 2. Form and upload (by D+1 14:00) | Candidate | Portal link from the mail: form, Karnataka schooling, documents, declarations, **Submit**. The office can chase late candidates with **Send Form Reminder** (candidate form, list) or **Send Reminders** on the round's *Waiting for the form* step / the dashboard | Form Submitted |
 | 3. Online verification (D+1 to D+3) | AAD | **Assign Interview Slots** (rank order, slot capacity) sends the Teams mail. The verifier works through the checklist on the Verification tab, then **Record Verification** | Interview Scheduled |
-| Decision: documents in order? | Verifier | Yes → acceptance mail. No → correction mail; the portal reopens for corrections. Reject → cancellation mail | Provisionally Accepted / Returned for Correction / Rejected |
-| 4. Provisional acceptance (by D+8) | AAD | The acceptance mail goes out with the Record Verification step | Provisionally Accepted |
+| Decision: documents in order? | Verifier | Yes → "Provisional Verification of Documents" mail (asks for the Consortium Confirmation Fee). No → correction mail; the portal reopens for corrections. Reject → cancellation mail | Provisionally Verified / Returned for Correction / Rejected |
+| 4. Provisional acceptance (by D+8) | AAD | The team checks on the Consortium portal that the Confirmation Fee is paid, then **Mark Provisionally Accepted** (form, or list bulk action with the paid-on date); records the Consortium fee as paid. No mail. Only from Provisionally Verified; the fee link needs Provisionally Accepted | Provisionally Accepted |
 | 5. Confirmation Fee (Consortium) | Candidate | Not collected here. Record it with **Confirmation Fee paid to the Consortium** and **Consortium Status** (Freeze / Float / Exit), or re-import the Consortium list | — |
 | 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays by Razorpay on the portal. Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
 | 6A. Financial aid | FA committee | Handled by the office only: the portal shows no financial aid question or links (2026-12-11). The office records the status and decision on the Fees tab. The portal still asks about the PM Vidyalaxmi loan | — |
@@ -44,6 +44,30 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission** (under Admission).
 
 ## Rules built in
+
+- **Interview slots by Excel** (2026-12-13), for a whole round (~450 candidates): Round → Interview
+  Slots tab, three steps. (1) **Slot Sheet** (`clat/interview_slots.py`): the round's slots plus
+  enough new rows (Mon–Sat, 10:00–17:00 hourly, inside the verification window) for everyone
+  waiting, at most *Candidates per Interview Slot (max)* (Settings, default 8) per slot. (2) The
+  office creates a Zoom meeting **with the Waiting Room on** for each row (slots may share one
+  link, e.g. a recurring meeting), pastes link / Meeting ID /
+  Passcode, enters Yes under Waiting Room and uploads. Every row is checked (date DD-MM-YYYY,
+  HH:MM times, capacity 1–8, full https link, Waiting Room Yes, verifier in the team, no repeated
+  date + start time); one bad row and nothing is saved. Slots are added or updated on date + start
+  time, never removed; a slot whose candidates already got its link cannot change link or time.
+  Rows without a link are skipped. (3) **Assign & Email** fills the slots in rank order and mails
+  each candidate their own slot's date, time, link, Meeting ID and Passcode. Above 40 candidates
+  it runs as a background job (commits as it goes) and notifies the user; a 450-candidate local
+  run took about 18 s with mails queued. Slots without the Waiting Room ticked are not used.
+  The same three steps are on the **Candidates list → CLAT Bulk Actions → Interview Slots
+  (Excel)…** (round taken from the list's Round filter; `assign_round_slots` runs the round's
+  Assign & Email with the same permission checks). Rows ticked on the list limit Assign & Email
+  to those candidates (only the ones waiting for a slot; the rest are reported and left alone).
+  **Report CLAT Interview Schedule** (dialog "View uploaded slots", round form "Interview
+  Schedule"): one row per slot (date · time, candidates / seats, mails sent, link, Meeting ID,
+  passcode, waiting room) with its candidates under it; "Slot Details Updated" shows whether each
+  candidate carries the slot's link. Candidates come from `frappe.get_list`, so a verifier sees
+  only their own.
 
 - **Document audit trail** (2026-12-13): an uploaded document is never replaced or deleted. A
   re-upload (after *Returned for Correction*, or a change on the desk) is a new file of its own
@@ -225,6 +249,37 @@ The flow uses the existing Razorpay setup (`SLCM Payment Request`, reference = t
   complete CLAT payments, because `CLAT Admission Candidate` is now one of the admission
   reference doctypes in `slcm/api/service/razorpay_utils.py`.
 - Offline receipts: **Record Offline Payment** (amount, UTR / receipt number).
+
+## Fee documents, stage reminders, undertakings (2026-12-13)
+
+From the Admissions Office meeting notes and the Finance requirements sheet.
+
+- **Fee by category**: the round's Fee Table (General / OBC-BC-EWS-PwD / SC-ST, Housing only when
+  accommodation is opted) now also stores the components on the candidate: Admission Fee, Tuition and
+  Facilities Fee, Housing Fee, Refundable Deposit (Finance: one Zoho ledger each). SC/ST pay the
+  lower Refundable Deposit (18,800 vs 23,700 in the 2027-28 certificates).
+- **Receipt No.**: given when the fee is recorded as paid, series `receipt_series` in Settings
+  (default `NLS-RPT-.#####`, the same counter as SLCM's Fee Receipt, so numbers never repeat).
+- **Print formats** (Finance's drafts): *CLAT Electronic Fee Receipt* (at payment, mailed with the
+  Fee received mail; the fees paid to CLAT are adjusted against Tuition), *CLAT Fee Receipt*
+  (gross, with the Confirmation and Counselling fees paid to CLAT), *CLAT Fee Certificate* (fee per
+  academic year, 5 years BA LLB / 1 year LLM, with the University bank account from Settings; any
+  candidate whose fee is worked out). All three on the candidate (Fee menu) and the portal Fee tab.
+- **Report CLAT Outstanding Fee**: Finance's student-wise format (components + total), unpaid only.
+- **Stage reminders**: Settings > Automation > Reminder Rules (CLAT Reminder Rule): stage, *days
+  before a deadline* (form, correction, interview, Consortium fee, University Fee, reporting, Class
+  XII) or *days after reaching the stage* (`stage_since`, set when the status changes), days list,
+  Email Template, programme. Daily job (10:00) sends each once; CLAT Reminder Log keeps what went.
+  Five starter rules and four starter templates ship **switched off** until the office gives the gaps
+  and wording. The University Fee and Class XII reminders keep their own settings.
+- **Undertakings**: CLAT Undertaking (form to download, text, response: upload signed copy / accept
+  online / both, mandatory, programme, which candidates: Fee Paid onward by default). Candidates see
+  one only when **Show to candidates** is on and the optional **Show from** date has come. Answers go
+  to the candidate's Undertakings tab (CLAT Undertaking Response: Submitted / Accepted / Returned with
+  a remark); signed copies are protected like documents. Five undertakings from the notes ship hidden,
+  without forms (to be attached).
+- Not done (needs Finance input): offline payment details entered by students, fee collection and
+  Zoho upload reports (NLSAT formats), financial-aid fee waiver.
 
 ## Access
 

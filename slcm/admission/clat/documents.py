@@ -29,6 +29,13 @@ def candidate_file_urls(candidate_name: str) -> set[str]:
 			pluck="file",
 		)
 	)
+	urls.update(
+		frappe.get_all(
+			"CLAT Undertaking Response",
+			filters={"parenttype": CANDIDATE, "parent": candidate_name, "signed_file": ["is", "set"]},
+			pluck="signed_file",
+		)
+	)
 	xii = frappe.db.get_value(CANDIDATE, candidate_name, "class_xii_final_marksheet")
 	if xii:
 		urls.add(xii)

@@ -21,16 +21,16 @@ from slcm.admission.clat import CANDIDATE, ROUND
 
 TAG = "DEMO-"
 DEMO = " (Demo)"
-# BA LLB: the NLSIU notification's fee table; LLM: demo figures (no LLM notification at hand)
+# Finance fee certificates 2027-28 (BA LLB and LLM have the same components; SC/ST: lower deposit)
 UG_FEES = [
 	("SC/ST", 13900, 318200, 132800, 18800, 20000, 20000),
 	("OBC/BC/EWS/PwD", 13900, 318200, 132800, 23700, 20000, 20000),
 	("General", 13900, 318200, 132800, 23700, 30000, 20000),
 ]
 PG_FEES = [
-	("SC/ST", 13900, 240000, 60000, 18800, 20000, 20000),
-	("OBC/BC/EWS/PwD", 13900, 240000, 60000, 23700, 20000, 20000),
-	("General", 13900, 240000, 60000, 23700, 30000, 20000),
+	("SC/ST", 13900, 318200, 132800, 18800, 20000, 20000),
+	("OBC/BC/EWS/PwD", 13900, 318200, 132800, 23700, 20000, 20000),
+	("General", 13900, 318200, 132800, 23700, 30000, 20000),
 ]
 # list -> days from today: (published, form deadline, verification from, verification to, fee opens)
 LISTS = {"First": (-10, -9, -9, -7, -3), "Second": (-3, -1, -1, 2, 4), "Third": (0, 2, 2, 4, 7)}
@@ -64,6 +64,7 @@ ORDER = [
 	"Form Submitted",
 	"Interview Scheduled",
 	"Returned for Correction",
+	"Provisionally Verified",
 	"Provisionally Accepted",
 	"Fee Pending",
 	"Fee Paid",
@@ -310,15 +311,18 @@ def create():
 				doc.record_verification("Verified", remarks="All documents in order.", send_mail=0)
 			if target >= 6:
 				doc.reload()
-				doc.send_fee_link(send_mail=0)
+				doc.mark_provisionally_accepted()
 			if target >= 7:
 				doc.reload()
-				doc.action_record_offline_payment(doc.net_fee_payable, f"NEFT{admit}", send_mail=0)
+				doc.send_fee_link(send_mail=0)
 			if target >= 8:
+				doc.reload()
+				doc.action_record_offline_payment(doc.net_fee_payable, f"NEFT{admit}", send_mail=0)
+			if target >= 9:
 				doc.reload()
 				mandatory = [d.name for d in doc.documents if d.file and d.is_mandatory]
 				doc.mark_reported(1, 1, "Originals verified.", mandatory, "Suresh Kumar", "Father")
-			if target >= 9:
+			if target >= 10:
 				doc.reload()
 				if doc.status == "Admission Confirmed":
 					doc.create_student()

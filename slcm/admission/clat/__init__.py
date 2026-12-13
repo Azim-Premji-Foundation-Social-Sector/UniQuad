@@ -4,7 +4,8 @@
 
 Flow (see spec/admission/clat-admission.md):
   Allotted -> Form Sent -> Form Submitted -> Interview Scheduled
-    -> Provisionally Accepted | Returned for Correction | Rejected
+    -> Provisionally Verified | Returned for Correction | Rejected
+    -> Provisionally Accepted (office checked the Consortium confirmation fee)
     -> Fee Pending -> Fee Paid -> Admission Confirmed -> Enrolled
   Withdrawn / Cancelled / Rejected close a candidate.
 """

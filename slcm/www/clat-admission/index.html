@@ -398,6 +398,10 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				attention: !s.reporting.reported_on && !!s.reporting.date, body: () => reportingCard(s) } : null,
 			s.xii_upload_open ? { key: "xii", label: "Class XII", badge: s.xii_uploaded ? "✓" : "Due", attention: !s.xii_uploaded,
 				body: () => xiiCard(s) } : null,
+			(s.undertakings || []).length ? { key: "undertakings", label: "Undertakings",
+				badge: `${s.undertakings.filter((u) => u.status !== "Pending" && u.status !== "Returned").length}/${s.undertakings.length}`,
+				attention: s.undertakings.some((u) => u.mandatory && (u.status === "Pending" || u.status === "Returned")),
+				body: () => undertakingsCard(s) } : null,
 			{ key: "help", label: "Help", body: () => helpCard(s) },
 		].filter(Boolean);
 	}
@@ -478,7 +482,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 	function processBar(s, p, tabKeys) {
 		const at = {
 			"Allotted": 0, "Form Sent": 0, "Form Submitted": 1, "Interview Scheduled": 1, "Returned for Correction": 1,
-			"Provisionally Accepted": 2, "Fee Pending": 3, "Fee Paid": 4, "Admission Confirmed": 5, "Enrolled": 5,
+			"Provisionally Verified": 2, "Provisionally Accepted": 3, "Fee Pending": 3, "Fee Paid": 4, "Admission Confirmed": 5, "Enrolled": 5,
 		}[p.status];
 		if (at === undefined) return null;
 		const r = s.round;
@@ -488,7 +492,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				? `${s.interview.status === "Rescheduled" ? "Rescheduled: " : ""}${fmtShort(s.interview.date)} · ${interviewTime(s.interview)}`
 				: p.status === "Returned for Correction" ? "Returned for correction"
 				: p.form_submitted_on ? "Slot will be emailed to you" : "Scheduled after you submit the form", "interview"],
-			["Documents verified", "Provisional acceptance"],
+			["Documents verified", p.status === "Provisionally Verified" ? "Pay the Consortium Confirmation Fee" : "Provisional verification"],
 			["University Fee", s.fee && s.fee.status === "Paid" ? "Paid" : r.fee_deadline ? `By ${fmtDT(r.fee_deadline)}` : "Payment", s.fee ? "fee" : null],
 			["Reporting", s.reporting && s.reporting.reported_on ? `Reported ${fmtDate(s.reporting.reported_on)}` : r.reporting_date ? fmtDate(r.reporting_date) : "On campus", s.reporting ? "reporting" : null],
 		];
@@ -498,7 +502,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				if (tab && tabKeys && !tabKeys.has(tab)) tab = null;   // only a link when the tab is shown
 				const state_ = i < at ? "done" : i === at ? "now" : "todo";
 				// a finished step shows its outcome, not the "what happens next" hint
-				if (i < at && i > 0 && label !== "University Fee") note = { "Online interview": "Completed", "Documents verified": "Provisionally accepted" }[label] || "Done";
+				if (i < at && i > 0 && label !== "University Fee") note = { "Online interview": "Completed", "Documents verified": "Provisionally verified" }[label] || "Done";
 				// a step with its own tab (the interview) opens it
 				const text = tab
 					? h("button", { type: "button", class: "ca-vstep-link", onclick: () => { showTab(tab); window.scrollTo({ top: 0, behavior: "smooth" }); } },
@@ -523,7 +527,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 		const order = ["Form", "Verification", "Accepted", "Fee", "Reporting"];
 		const at = {
 			"Allotted": 0, "Form Sent": 0, "Form Submitted": 1, "Interview Scheduled": 1, "Returned for Correction": 1,
-			"Provisionally Accepted": 2, "Fee Pending": 3, "Fee Paid": 4, "Admission Confirmed": 5, "Enrolled": 5,
+			"Provisionally Verified": 2, "Provisionally Accepted": 2, "Fee Pending": 3, "Fee Paid": 4, "Admission Confirmed": 5, "Enrolled": 5,
 		}[p.status];
 		return h("section", { class: "ca-card" },
 			h("h2", {}, p.candidate_name),
@@ -567,9 +571,13 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			out.push(h("div", { class: "ca-alert ok" }, h("b", {}, "✓ Form submitted"),
 				h("div", {}, `Submitted on ${fmtDT(p.form_submitted_on)}. You will receive your interview slot by email.`)));
 		}
+		if (p.status === "Provisionally Verified") {
+			out.push(h("div", { class: "ca-alert ok" }, h("b", {}, "Your documents are provisionally verified."),
+				h("div", {}, "Pay the Confirmation Fee on the CLAT Consortium portal. Once the Admissions Office has confirmed it, you will be provisionally accepted and the University Fee payment link will be sent to you separately.")));
+		}
 		if (p.status === "Provisionally Accepted") {
-			out.push(h("div", { class: "ca-alert ok" }, h("b", {}, "Your documents are provisionally accepted."),
-				h("div", {}, "Pay the Confirmation Fee on the CLAT Consortium portal. The University Fee payment link will be sent to you separately.")));
+			out.push(h("div", { class: "ca-alert ok" }, h("b", {}, "You are provisionally accepted."),
+				h("div", {}, "Your Consortium Confirmation Fee has been confirmed. The University Fee payment link will be sent to you separately.")));
 		}
 		if (["Fee Paid", "Admission Confirmed", "Enrolled"].includes(p.status) && s.round.reporting_date) {
 			out.push(h("div", { class: "ca-alert info" }, h("b", {}, "Reporting Day: " + fmtDate(s.round.reporting_date)),
@@ -999,6 +1007,56 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 			s.editable ? nextButton("submit", s.corrections_only ? "Next: Submit Corrected Documents →" : "Next: Submit →") : null);
 	}
 
+	// Undertakings (Residence Life, Anti-Ragging ...): download the form, sign, upload; or agree online
+	function undertakingsCard(s) {
+		const chip = { Pending: "warn", Submitted: "", Accepted: "ok", Returned: "bad" };
+		const items = s.undertakings.map((u) => {
+			const done = u.status === "Accepted";
+			let agree = null, file = null;
+			const box = u.accept && !done ? h("label", { style: "display:flex;gap:8px;align-items:flex-start;margin-top:8px" },
+				agree = h("input", { type: "checkbox", checked: !!u.accepted }), h("span", {}, "I have read and agree to this undertaking.")) : null;
+			const pick = u.upload && !done ? h("div", { style: "margin-top:8px" },
+				h("div", { class: "ca-muted" }, u.file_name ? `Uploaded: ${u.file_name}. Choose a file to replace it.` : "Upload the signed copy:"),
+				file = h("input", { type: "file", accept: s.upload.types.map((t) => "." + t).join(",") })) : null;
+			const submit = !done ? h("button", { class: "ca-btn", type: "button", style: "margin-top:10px", onclick: () => submitUndertaking(u, agree, file) },
+				u.status === "Pending" ? "Submit" : "Submit again") : null;
+			return h("div", { class: "ca-card", style: "margin-bottom:12px" },
+				h("div", { style: "display:flex;justify-content:space-between;gap:8px;align-items:center" },
+					h("h3", { style: "margin:0" }, u.title, u.mandatory ? "" : " (optional)"),
+					h("span", { class: "ca-chip " + (chip[u.status] || "") }, u.status === "Submitted" ? "Submitted, to be checked" : u.status)),
+				u.remarks ? h("div", { class: "ca-alert bad", style: "margin-top:8px" }, h("b", {}, "Returned: "), u.remarks) : null,
+				u.text ? h("div", { style: "white-space:pre-wrap;margin-top:8px" }, u.text) : null,
+				u.has_template ? h("div", { style: "margin-top:8px" }, h("a", { class: "ca-btn sec ca-btn-sm",
+					href: API + "download_undertaking_template?" + new URLSearchParams({ token, undertaking: u.name }) }, "Download the form")) : null,
+				u.submitted_on ? h("div", { class: "ca-muted", style: "margin-top:6px" }, `Last submitted ${fmtDT(u.submitted_on)}`) : null,
+				box, pick, submit);
+		});
+		return h("section", { class: "ca-card" }, h("h2", {}, "Undertakings"),
+			h("p", { class: "ca-muted" }, "Download each form, sign it and upload the signed copy (or agree online where asked). The Admissions Office checks each one."),
+			items);
+	}
+	function submitUndertaking(u, agree, fileInput) {
+		const accept = agree ? (agree.checked ? 1 : 0) : 0;
+		if (u.accept && !accept) return alert("Tick the box to agree to the undertaking.");
+		const f = fileInput && fileInput.files && fileInput.files[0];
+		const send = async (filename, filedata) => {
+			try {
+				toast("Submitting...");
+				await call("submit_undertaking", { token, undertaking: u.name, accept, filename, filedata });
+				await load(true); activeTab = "undertakings"; render();
+				toast("Submitted.");
+			} catch (e) { alert(e.message); }
+		};
+		if (!u.upload) return send(null, null);
+		if (!f) return alert("Choose the signed copy to upload.");
+		const ext = (f.name.split(".").pop() || "").toLowerCase();
+		if (!state.upload.types.includes(ext)) return alert("Allowed file types: " + state.upload.types.join(", "));
+		if (f.size > state.upload.max_mb * 1024 * 1024) return alert(`The file must be smaller than ${state.upload.max_mb} MB.`);
+		const reader = new FileReader();
+		reader.onload = () => send(f.name, reader.result);
+		reader.readAsDataURL(f);
+	}
+
 	function upload(docType, file) {
 		if (!file) return;
 		const ext = (file.name.split(".").pop() || "").toLowerCase();
@@ -1098,19 +1156,30 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 	}
 	function feeCard(s) {
 		const f = s.fee;
-		const rows = [["Total Fee", money(f.total_fee)],
-			["University Accommodation", f.accommodation === "Yes" && f.housing_fee ? "Opted (Housing Fee " + money(f.housing_fee) + " included)"
+		const comp = f.components || {};
+		const rows = [
+			["Admission Fee (one time)", money(comp.admission_fee)],
+			["Tuition and Facilities Fee", money(comp.tuition_fee)],
+			["Housing Fee", f.accommodation === "Yes" && f.housing_fee ? money(f.housing_fee)
 				: f.accommodation === "No" ? "Not opted (no Housing Fee)" : "Not chosen yet (answer it on the Application Form)"],
-			["Less: Counselling Registration Fee", "- " + money(f.less_counselling_fee)],
-			["Less: Confirmation Fee", "- " + money(f.less_confirmation_fee)]];
+			["Refundable Deposit (one time)", money(comp.refundable_deposit)],
+			["Total Fee", money(f.total_fee)],
+			["Less: Counselling Registration Fee paid to CLAT", "- " + money(f.less_counselling_fee)],
+			["Less: Confirmation Fee paid to CLAT", "- " + money(f.less_confirmation_fee)]];
+		const doc = (kind, label, primary) => h("a", { class: "ca-btn" + (primary ? "" : " sec"), style: "margin:4px 6px 0 0",
+			href: API + "download_receipt?" + new URLSearchParams({ token, kind }) }, label);
+		const downloads = h("div", { style: "margin-top:12px" },
+			f.receipt ? doc("e_receipt", "Electronic Fee Receipt (PDF)", true) : null,
+			f.receipt ? doc("receipt", "Fee Receipt (PDF)") : null,
+			f.certificate ? doc("certificate", "Fee Certificate (PDF)") : null,
+			f.certificate ? h("div", { class: "ca-muted", style: "margin-top:6px" }, "The Fee Certificate shows the fee for every year of the programme and the University's bank account (for an education loan).") : null);
 		const attempts = f.attempts || [];
 		const pending = attempts.find((a) => a.status === "Pending");
 		let action;
 		if (f.status === "Paid") {
 			action = h("div", { class: "ca-alert ok" },
 				h("b", {}, `Paid ${money(f.paid_amount)} on ${fmtDT(f.paid_on)}`),
-				h("div", {}, "Reference: " + (f.reference || "-")),
-				f.receipt ? h("div", { style: "margin-top:10px" }, h("a", { class: "ca-btn", href: API + "download_receipt?" + new URLSearchParams({ token }) }, "Download fee receipt (PDF)")) : null);
+				h("div", {}, "Reference: " + (f.reference || "-") + (f.receipt_number ? " · Receipt No. " + f.receipt_number : "")));
 		} else if (f.can_pay) {
 			action = h("div", { class: "ca-actions" },
 				h("button", { class: "ca-btn", type: "button", onclick: pay }, pending || attempts.length ? `Pay ${money(f.net_fee_payable)} again` : `Pay ${money(f.net_fee_payable)}`),
@@ -1141,7 +1210,7 @@ border-radius:8px;padding:10px 12px;margin-bottom:14px}
 				rows.map(([k, v]) => h("tr", {}, h("td", {}, k), h("td", {}, v))),
 				h("tr", { class: "total" }, h("td", {}, "Net Fee Payable"), h("td", {}, money(f.net_fee_payable)))),
 			s.round.fee_deadline ? h("p", { class: "ca-muted" }, `Pay by ${fmtDT(s.round.fee_deadline)}. Candidates who Freeze must pay by this date.`) : null,
-			action, history);
+			action, downloads, history);
 	}
 
 
