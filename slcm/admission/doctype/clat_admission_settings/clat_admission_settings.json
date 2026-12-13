@@ -35,6 +35,11 @@
   "bank_name",
   "bank_branch",
   "zoho_bank_account",
+  "fee_documents_section",
+  "fee_doc_letterhead",
+  "fee_doc_footer",
+  "cb_fee_documents",
+  "fee_doc_signature",
   "receipts_help",
   "rules_tab",
   "upload_section",
@@ -275,6 +280,32 @@
    "fieldtype": "Data",
    "label": "Zoho Bank Account (bank transfers)",
    "description": "The Zoho Books bank account name of this account, used for offline (bank transfer) CLAT fees in the Fee Payment Zoho Journal Upload. Empty = the NLSAT bank account in Zoho Journal Settings."
+  },
+  {
+   "fieldname": "fee_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Fee documents (letterhead and signature)",
+   "description": "Images on the Fee Certificate, Fee Receipt and Electronic Fee Receipt, as in Finance's templates."
+  },
+  {
+   "fieldname": "fee_doc_letterhead",
+   "fieldtype": "Attach Image",
+   "label": "Letterhead (top)"
+  },
+  {
+   "fieldname": "fee_doc_footer",
+   "fieldtype": "Attach Image",
+   "label": "Footer line (bottom)"
+  },
+  {
+   "fieldname": "cb_fee_documents",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fee_doc_signature",
+   "fieldtype": "Attach Image",
+   "label": "Signature and seal (Chief Finance Officer)",
+   "description": "Printed on the Fee Certificate and the Fee Receipt. Upload it as a private file. Without it these show 'computer generated, does not require signature/seal'."
   },
   {
    "fieldname": "receipts_help",
@@ -662,7 +693,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-13 22:45:00.000000",
+ "modified": "2026-12-13 23:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",
