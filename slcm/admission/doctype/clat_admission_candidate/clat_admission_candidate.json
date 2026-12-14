@@ -165,6 +165,7 @@
   "net_fee_payable",
   "cb_fee",
   "university_fee_status",
+  "offline_received",
   "fee_paid_amount",
   "fee_paid_on",
   "payment_mode",
@@ -1180,6 +1181,15 @@
    "read_only": 1
   },
   {
+   "description": "Bank transfers the office accepted so far (CLAT Offline Payment). The fee is booked as paid when they reach the Net Fee Payable.",
+   "fieldname": "offline_received",
+   "fieldtype": "Currency",
+   "label": "Received by bank transfer",
+   "no_copy": 1,
+   "options": "INR",
+   "read_only": 1
+  },
+  {
    "fieldname": "fee_paid_amount",
    "fieldtype": "Currency",
    "label": "Amount Paid",
@@ -1517,7 +1527,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-14 21:00:00.000000",
+ "modified": "2026-12-15 02:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

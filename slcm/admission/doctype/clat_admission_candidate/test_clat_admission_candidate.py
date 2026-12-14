@@ -2102,9 +2102,149 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.mark_provisionally_accepted()
 		return cand
 
+	def _send_transfer(self, cand, utr, amount):
+		frappe.set_user("Guest")
+		try:
+			return portal.submit_offline_payment(
+				_tok(cand),
+				{
+					"payment_date": today(),
+					"utr": utr,
+					"amount": amount,
+					"account_holder_name": "Ravi Kumar",
+					"bank_name": "SBI",
+					"ifsc": "SBIN0001234",
+				},
+				"proof.pdf",
+				PDF,
+			)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_fee_paid_in_parts_by_bank_transfer(self):
+		"""A candidate pays in parts: several transfers, each checked by the office; the fee is booked
+		as paid when the accepted ones reach the Net Fee Payable."""
+		from slcm.admission.report.clat_outstanding_fee.clat_outstanding_fee import execute as outstanding
+
+		cand = self._accepted("900000074")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "PARTUTR%"]})
+		net = cand.net_fee_payable
+		first, rest = 100000, net - 100000
+
+		data = self._send_transfer(cand, "PARTUTR0001", first)
+		fee = data["fee"]
+		self.assertEqual((fee["offline"]["pending"], fee["offline"]["can_send"]), (first, rest))
+		self.assertTrue(fee["can_submit_offline"])  # another transfer while the first is checked
+		self.assertFalse(fee["can_pay"])  # no online payment on top of a transfer awaiting approval
+		with self.assertRaisesRegex(frappe.ValidationError, "more than the fee still to be covered"):
+			self._send_transfer(cand, "PARTUTR0002", rest + 1000)
+
+		# the office accepts the first part: not paid yet, balance due
+		one = frappe.get_doc("CLAT Offline Payment", {"utr": "PARTUTR0001"})
+		pos = one.fee_position()
+		self.assertEqual((pos["completes"], pos["balance_after"]), (False, rest))
+		res = one.accept(send_mail=0)
+		self.assertEqual((res["complete"], res["balance"]), (False, rest))
+		cand.reload()
+		self.assertEqual(
+			(cand.university_fee_status, cand.status, cand.offline_received),
+			("Pending", "Fee Pending", first),
+		)
+		self.assertFalse(cand.receipt_number)
+		frappe.set_user("Guest")
+		fee = portal.get_portal_data(_tok(cand))["fee"]
+		frappe.set_user("Administrator")
+		self.assertEqual((fee["offline"]["accepted"], fee["offline"]["balance"]), (first, rest))
+		self.assertFalse(fee["can_pay"])
+		self.assertIn("by bank transfer", fee["reason"])
+		row = next(
+			r for r in outstanding({"admission_round": self.round.name})[1] if r["student_id"] == cand.name
+		)
+		self.assertEqual((row["received"], row["balance"]), (first, rest))
+
+		# the office's own "Record offline payment" can't book a part as the whole fee
+		with self.assertRaisesRegex(frappe.ValidationError, "leaves"):
+			cand.action_record_offline_payment(rest - 1000, "NEFT-X", send_mail=0)
+
+		# second part: completes the fee
+		self._send_transfer(cand, "PARTUTR0003", rest)
+		two = frappe.get_doc("CLAT Offline Payment", {"utr": "PARTUTR0003"})
+		self.assertTrue(two.fee_position()["completes"])
+		res = two.accept(send_mail=0)
+		self.assertTrue(res["complete"])
+		cand.reload()
+		self.assertEqual(
+			(cand.university_fee_status, cand.status, cand.fee_paid_amount, cand.payment_mode),
+			("Paid", "Fee Paid", net, "Offline"),
+		)
+		self.assertEqual(cand.payment_reference, "PARTUTR0001, PARTUTR0003")
+		self.assertEqual(cand.payment_bank, "SBI")
+		self.assertTrue(cand.receipt_number)
+		frappe.set_user("Guest")
+		fee = portal.get_portal_data(_tok(cand))["fee"]
+		frappe.set_user("Administrator")
+		self.assertFalse(fee["can_submit_offline"])
+
+		# details accepted after the fee is paid would book it twice: refused (reject them instead)
+		extra = frappe.get_doc(
+			{
+				"doctype": "CLAT Offline Payment",
+				"candidate": cand.name,
+				"payment_date": today(),
+				"utr": "PARTUTR0009",
+				"amount": 5000,
+				"account_holder_name": "Ravi",
+				"bank_name": "SBI",
+				"ifsc": "SBIN0001234",
+				"proof": one.proof,
+			}
+		).insert(ignore_permissions=True)
+		self.assertTrue(extra.fee_position()["already_paid"])
+		with self.assertRaisesRegex(frappe.ValidationError, "already paid"):
+			extra.accept(send_mail=0)
+
+	def test_record_offline_payment_counts_accepted_parts(self):
+		"""Finance records the rest of a fee paid partly by accepted transfers: both make up the fee."""
+		cand = self._accepted("900000075")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "RESTUTR%"]})
+		self._send_transfer(cand, "RESTUTR0001", 60000)
+		frappe.get_doc("CLAT Offline Payment", {"utr": "RESTUTR0001"}).accept(send_mail=0)
+		cand.reload()
+		cand.action_record_offline_payment(
+			cand.net_fee_payable - 60000, "NEFT-REST", send_mail=0, bank="HDFC"
+		)
+		cand.reload()
+		self.assertEqual((cand.university_fee_status, cand.fee_paid_amount), ("Paid", cand.net_fee_payable))
+		self.assertEqual((cand.payment_reference, cand.payment_bank), ("RESTUTR0001, NEFT-REST", "SBI, HDFC"))
+		# correcting the transfer later swaps only its details; the directly recorded balance stays
+		part = frappe.get_doc("CLAT Offline Payment", {"utr": "RESTUTR0001"})
+		part.update({"utr": "RESTUTR0009", "bank_name": "Canara", "amount": 61000}).save()
+		cand.reload()
+		self.assertEqual(
+			(cand.payment_reference, cand.payment_bank, cand.fee_paid_amount),
+			("RESTUTR0009, NEFT-REST", "Canara, HDFC", cand.net_fee_payable + 1000),
+		)
+		part.reload()
+		part.amount = 50000  # the direct part does not cover the rest: unpaid again, noted on the candidate
+		part.save()
+		cand.reload()
+		self.assertEqual(
+			(cand.university_fee_status, cand.offline_received, cand.payment_reference),
+			("Pending", 50000, None),
+		)
+		self.assertTrue(
+			frappe.db.exists(
+				"Comment",
+				{"reference_name": cand.name, "content": ["like", "%NEFT-REST%set back to unpaid%"]},
+			)
+		)
+
 	def test_office_corrects_offline_payment_details(self):
 		"""Admission Admin corrects a candidate's bank transfer details while it is open; other staff
-		can't; nothing changes after Accept; the office app never creates, deletes or bulk-edits them."""
+		can't; after Accept the corrections reach the booked fee; the office app never creates, deletes
+		or bulk-edits them."""
 		from slcm.admission.clat import office
 
 		cand = self._accepted("900000065")
@@ -2177,18 +2317,104 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			doc.save()
 
-		# accepted with the corrected details; then locked
+		# accepted with the corrected details
 		doc = frappe.get_doc("CLAT Offline Payment", name)
 		doc.accept(send_mail=0)
 		cand.reload()
 		self.assertEqual(
 			(cand.payment_reference, cand.fee_paid_amount), ("HDFC0000FIX222", cand.net_fee_payable)
 		)
+		receipt = cand.receipt_number
+		# still corrected after Accept: the fee booked on the candidate (and so the receipts) follows
+		self.assertFalse(
+			{f["fieldname"]: f for f in office.get_record_meta("offline-payments")["fields"]}["utr"].get(
+				"read_only"
+			)
+		)
 		doc.reload()
-		doc.bank_name = "Changed"
-		with self.assertRaisesRegex(frappe.ValidationError, "already Accepted"):
+		doc.update(
+			{"utr": "HDFC0000FIX333", "bank_name": "State Bank", "payment_date": add_days(today(), -2)}
+		).save()
+		cand.reload()
+		self.assertEqual(
+			(cand.payment_reference, cand.payment_bank, getdate(cand.fee_paid_on), cand.receipt_number),
+			("HDFC0000FIX333", "State Bank", getdate(add_days(today(), -2)), receipt),
+		)
+		self.assertEqual(cand.university_fee_status, "Paid")
+		# the bank statement shows less: the fee is set back to unpaid, the balance is due again
+		doc.reload()
+		doc.amount = 239
+		doc.save()
+		cand.reload()
+		self.assertEqual(
+			(cand.university_fee_status, cand.status, cand.offline_received, cand.fee_paid_amount),
+			("Pending", "Fee Pending", 239, 0),
+		)
+		self.assertFalse(cand.payment_reference or cand.payment_mode or cand.fee_paid_on)
+		self.assertEqual(cand.receipt_number, receipt)  # kept for the booking again
+		self.assertEqual(portal._offline_position(cand)["balance"], cand.net_fee_payable - 239)
+		# corrected back up: booked again, same receipt number
+		doc.reload()
+		doc.amount = cand.net_fee_payable + 500
+		doc.save()
+		cand.reload()
+		self.assertEqual(
+			(cand.university_fee_status, cand.status, cand.fee_paid_amount, cand.receipt_number),
+			("Paid", "Fee Paid", cand.net_fee_payable + 500, receipt),
+		)
+		# once the candidate has moved on from Fee Paid the fee can't be un-booked
+		frappe.db.set_value(CANDIDATE, cand.name, "status", "Admission Confirmed")
+		doc.reload()
+		doc.amount = 239
+		with self.assertRaisesRegex(frappe.ValidationError, "already Admission Confirmed"):
 			doc.save()
+		frappe.db.set_value(CANDIDATE, cand.name, "status", "Fee Paid")
+		# the Admission Officer still can't
+		frappe.set_user(_user("clat-ofp-officer@example.com", "Admission Officer"))
+		doc = frappe.get_doc("CLAT Offline Payment", name)
+		doc.utr = "HDFC0000FIX999"
+		doc.save()
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "payment_reference"), "HDFC0000FIX333")
 		frappe.set_user("Administrator")
+
+	def test_office_corrects_accepted_part_transfers(self):
+		"""Corrections to accepted part payments update what was received; one that makes the transfers
+		cover the fee books it; a rejected transfer stays as it was answered."""
+		cand = self._accepted("900000076")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "PARTFIX%"]})
+		self._send_transfer(cand, "PARTFIX0001", 60000)
+		part = frappe.get_doc("CLAT Offline Payment", {"utr": "PARTFIX0001"})
+		part.accept(send_mail=0)
+		cand.reload()
+		self.assertEqual((cand.offline_received, cand.university_fee_status), (60000, "Pending"))
+
+		part.reload()
+		part.amount = 70000
+		part.save()
+		cand.reload()
+		self.assertEqual((cand.offline_received, cand.university_fee_status), (70000, "Pending"))
+
+		part.reload()
+		part.amount = cand.net_fee_payable
+		part.save()
+		cand.reload()
+		self.assertEqual(
+			(cand.university_fee_status, cand.fee_paid_amount, cand.payment_reference, cand.status),
+			("Paid", cand.net_fee_payable, "PARTFIX0001", "Fee Paid"),
+		)
+		self.assertTrue(cand.receipt_number)
+
+		# rejected: locked
+		other = self._accepted("900000077")
+		other.send_fee_link()
+		self._send_transfer(other, "PARTFIX0002", 1000)
+		rej = frappe.get_doc("CLAT Offline Payment", {"utr": "PARTFIX0002"})
+		rej.reject("Not in the bank statement", send_mail=0)
+		rej.reload()
+		rej.bank_name = "Changed"
+		with self.assertRaisesRegex(frappe.ValidationError, "already Rejected"):
+			rej.save()
 
 	def test_admin_sets_fee_by_hand(self):
 		"""Admission Admin can edit the fee amounts (Edit fee by hand); other staff can't; a paid fee is locked."""

@@ -41,6 +41,7 @@ import UnderlineTabs from "../common/UnderlineTabs.vue";
 import { computed, useSlots, watch } from "vue";
 import { evalCondition, isReadOnly, isRequired, isVisible, layout } from "../../utils/fields";
 import FieldInput from "./FieldInput.vue";
+import { useFetchFrom } from "../../composables/useFetchFrom";
 
 const props = defineProps({
 	meta: { type: Object, required: true }, // office.get_record_meta
@@ -48,6 +49,8 @@ const props = defineProps({
 	isNew: { type: Boolean, default: false },
 });
 const doc = defineModel({ type: Object, required: true });
+// Link → fetch_from fields (e.g. a round's Programme Level from its CLAT Programme)
+useFetchFrom(computed(() => props.meta), doc, computed(() => props.isNew));
 
 const SKIP = new Set(["HTML", "Button", "Image", "Fold", "Heading"]);
 // A page can replace any field (HTML ones included) with its own block: slot "field-<fieldname>"

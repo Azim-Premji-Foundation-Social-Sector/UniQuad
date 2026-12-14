@@ -144,6 +144,10 @@ def late_correction_open(doc) -> bool:
 	)
 
 
+def _money(v) -> str:
+	return frappe.format_value(flt(v), {"fieldtype": "Currency", "options": "INR"})
+
+
 # fee amounts the Admissions Office can set by hand (fee_set_by_hand; permlevel 1 in the DocType)
 MANUAL_FEE_FIELDS = (
 	"admission_fee",
@@ -1231,13 +1235,171 @@ class CLATAdmissionCandidate(Document):
 		send_mail: int = 1,
 		bank: str | None = None,
 	):
+		"""Finance records the (rest of the) fee received outside the portal. Bank transfers the office
+		already accepted count too: together they must reach the Net Fee Payable (a part payment comes
+		from the candidate's bank transfer details on the portal)."""
 		self.check_permission("write")
-		if flt(amount) <= 0 or not (reference or "").strip():
-			frappe.throw(_("Amount and payment reference are required."))
+		from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import TOLERANCE, _join
+
+		amount, reference = flt(amount), (reference or "").strip()
 		if self.university_fee_status == "Paid":
 			frappe.throw(_("The University Fee is already recorded as paid."))
-		self.payment_bank = (bank or "").strip()[:140] or None
-		self.record_fee_payment(flt(amount), "Offline", reference.strip(), paid_on, send_mail=cint(send_mail))
+		parts = self._accepted_transfers()
+		received = sum(flt(r.amount) for r in parts)
+		if amount < 0 or (amount == 0 and not received) or not reference:
+			frappe.throw(_("Amount and payment reference are required."))
+		balance = flt(self.net_fee_payable) - received
+		if received + amount < flt(self.net_fee_payable) - TOLERANCE:
+			frappe.throw(
+				_(
+					"{0} leaves {1} of the University Fee unpaid (balance {2}). Record the full balance; a part payment is sent by the candidate as bank transfer details on the portal and accepted under Offline Payments."
+				).format(_money(amount), _money(balance - amount), _money(balance))
+			)
+		self.offline_received = received
+		self.payment_bank = _join([r.bank_name for r in parts] + [(bank or "").strip()]) or None
+		self.record_fee_payment(
+			received + amount,
+			"Offline",
+			_join([r.utr for r in parts] + [reference]),
+			paid_on,
+			send_mail=cint(send_mail),
+		)
+
+	def _accepted_transfers(self):
+		return frappe.get_all(
+			"CLAT Offline Payment",
+			filters={"candidate": self.name, "status": "Accepted"},
+			fields=["name", "amount", "utr", "bank_name", "payment_date"],
+			order_by="payment_date asc, creation asc",
+		)
+
+	def book_offline_transfers(self, send_mail: int = 1, accepted=None) -> dict:
+		"""After the office accepted a bank transfer: add up the accepted transfers; when they reach the
+		Net Fee Payable the University Fee is booked as paid (receipt, fee received mail), otherwise it
+		is a part payment and the balance stays due (the candidate can send the next transfer)."""
+		from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import TOLERANCE, _join
+
+		parts = self._accepted_transfers()
+		received = sum(flt(r.amount) for r in parts)
+		net = flt(self.net_fee_payable)
+		if accepted:
+			self.add_comment(
+				"Info",
+				_(
+					"Offline payment {0} accepted (UTR {1}, {2}). Received by bank transfer: {3} of {4}."
+				).format(accepted.name, accepted.utr, _money(accepted.amount), _money(received), _money(net)),
+			)
+		if net > 0 and received >= net - TOLERANCE:
+			self.offline_received = received
+			self.payment_bank = _join(r.bank_name for r in parts) or None
+			self.record_fee_payment(
+				received,
+				"Offline",
+				_join(r.utr for r in parts),
+				str(max(r.payment_date for r in parts)),
+				send_mail=send_mail,
+			)
+			return {
+				"complete": True,
+				"received": received,
+				"balance": 0,
+				"message": _("Payment accepted. The University Fee is booked as paid."),
+			}
+		self.db_set("offline_received", received)
+		balance = max(net - received, 0)
+		return {
+			"complete": False,
+			"received": received,
+			"balance": balance,
+			"message": _("Part payment accepted: {0} received, balance {1} still due.").format(
+				_money(received), _money(balance)
+			),
+		}
+
+	def resync_offline_transfers(self, corrected, before):
+		"""The office corrected an accepted bank transfer (`corrected`, `before` = its old values): carry
+		the change to the fee booked on this candidate, so the receipts show the corrected details.
+		Runs as a consequence of a permitted save of the transfer, so it writes with db_set."""
+		from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import TOLERANCE, _join
+
+		parts = self._accepted_transfers()
+		received = sum(flt(r.amount) for r in parts)
+		net = flt(self.net_fee_payable)
+		if self.university_fee_status != "Paid":
+			if net > 0 and received >= net - TOLERANCE:
+				# the corrected amount completes the fee: book it as accepting would have
+				result = self.book_offline_transfers(send_mail=1)
+				frappe.msgprint(_("The accepted transfers now cover the fee. {0}").format(result["message"]))
+			else:
+				self.db_set("offline_received", received)
+			return
+		if self.payment_mode != "Offline":
+			self.db_set("offline_received", received)
+			return
+		old = [before if r.name == corrected.name else r for r in parts]
+		direct = max(flt(self.fee_paid_amount) - sum(flt(r.amount) for r in old), 0)
+		if received + direct < net - TOLERANCE:
+			# the bank statement shows less: the fee is not paid after all, the balance is due again
+			# (CLATOfflinePayment refuses this once the candidate has moved on from Fee Paid)
+			self.add_comment(
+				"Info",
+				_(
+					"Accepted offline payment {0} corrected to {1}: payments received come to {2} of {3}. The University Fee booked as paid ({4}, {5}) is set back to unpaid."
+				).format(
+					corrected.name,
+					_money(corrected.amount),
+					_money(received + direct),
+					_money(net),
+					_money(self.fee_paid_amount),
+					self.payment_reference,
+				),
+			)
+			# the receipt number is kept: it is reused when the fee is booked again
+			self.db_set(
+				{
+					"university_fee_status": "Pending",
+					"status": "Fee Pending",
+					"offline_received": received,
+					"fee_paid_amount": 0,
+					"fee_paid_on": None,
+					"payment_mode": None,
+					"payment_reference": None,
+					"payment_bank": None,
+				}
+			)
+			frappe.msgprint(
+				_("The University Fee is set back to unpaid: balance {0} is due.").format(
+					_money(net - received)
+				)
+			)
+			return
+		values = {"offline_received": received}
+		if set((self.payment_reference or "").split(", ")) == {r.utr for r in old}:
+			# booked from the bank transfers alone: rebuild from them
+			values.update(
+				payment_reference=_join(r.utr for r in parts),
+				payment_bank=_join(r.bank_name for r in parts) or None,
+				fee_paid_amount=received,
+				fee_paid_on=get_datetime(str(max(getdate(r.payment_date) for r in parts))),
+			)
+		else:
+			# Finance recorded the balance directly too: swap only this transfer's details
+			def swap(text, old_value, new_value):
+				items = [new_value if t == old_value else t for t in (text or "").split(", ")]
+				return _join(items) or None
+
+			values.update(
+				payment_reference=swap(self.payment_reference, before.utr, corrected.utr),
+				payment_bank=swap(self.payment_bank, before.bank_name, corrected.bank_name),
+				fee_paid_amount=flt(self.fee_paid_amount) + flt(corrected.amount) - flt(before.amount),
+			)
+		self.db_set(values)
+		self.add_comment(
+			"Info",
+			_(
+				"Accepted offline payment {0} corrected by the office: the fee payment details are updated."
+			).format(corrected.name),
+		)
 
 	@frappe.whitelist()
 	def action_send_reporting_mail(self):

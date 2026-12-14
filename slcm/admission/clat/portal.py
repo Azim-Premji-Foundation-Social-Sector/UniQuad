@@ -457,6 +457,7 @@ def get_portal_data(token: str):
 	from slcm.admission.clat.undertakings import portal_undertakings
 
 	can_pay, pay_reason = payment_window(c)
+	offline = _offline_position(c)
 	data = {
 		"candidate": {f: c.get(f) for f in FORM_FIELDS},
 		# given by the Consortium: shown greyed out, not editable (save_form ignores them)
@@ -560,7 +561,8 @@ def get_portal_data(token: str):
 			"reason": pay_reason,
 			"attempts": _payment_attempts(c.name),
 			"offline_payments": _offline_payments(c.name),
-			"can_submit_offline": _can_submit_offline(c),
+			"offline": offline,
+			"can_submit_offline": _can_submit_offline(c, offline),
 			"receipt": c.university_fee_status == "Paid",
 			"receipt_number": c.receipt_number,
 			"certificate": bool(c.total_fee),
@@ -831,13 +833,27 @@ def _offline_payments(candidate_name) -> list[dict]:
 	]
 
 
-def _can_submit_offline(c) -> bool:
-	"""Fee link sent and unpaid, and nothing already waiting for the office's check."""
-	return (
-		c.status == "Fee Pending"
-		and c.university_fee_status in ("Pending", "Overdue")
-		and not frappe.db.exists(OFFLINE, {"candidate": c.name, "status": "Pending Verification"})
-	)
+def _offline_position(c) -> dict:
+	"""Bank transfers so far: accepted, awaiting approval, and how much more can still be sent. A fee
+	can be paid in parts (e.g. an education loan paid out in instalments): each transfer is sent on
+	its own; the fee is booked as paid when the accepted ones reach the Net Fee Payable."""
+	from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import offline_totals
+
+	t = offline_totals(c.name)
+	net = flt(c.net_fee_payable)
+	return {
+		"accepted": t["accepted"],
+		"pending": t["pending"],
+		"balance": max(net - t["accepted"], 0),
+		"can_send": max(net - t["accepted"] - t["pending"], 0),
+	}
+
+
+def _can_submit_offline(c, position: dict | None = None) -> bool:
+	"""Fee link sent and unpaid, and some of the fee not yet covered by transfers sent."""
+	if c.status != "Fee Pending" or c.university_fee_status not in ("Pending", "Overdue"):
+		return False
+	return (position or _offline_position(c))["can_send"] >= 1
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
@@ -846,15 +862,23 @@ def submit_offline_payment(token: str, data: dict | str, filename: str, filedata
 	"""Finance: a candidate who paid by bank transfer enters the payment details and the proof. The
 	office checks them against the bank statement and accepts (fee booked) or rejects them."""
 	c = _candidate(token)
-	if not _can_submit_offline(c):
+	position = _offline_position(c)
+	if not _can_submit_offline(c, position):
 		frappe.throw(
 			_(
-				"Payment details can be sent while your University Fee is due and no earlier details are being checked."
+				"Payment details can be sent while your University Fee is due and not yet covered by the transfers you sent."
 			)
 		)
 	data = frappe.parse_json(data) if isinstance(data, str) else (data or {})
 	if not isinstance(data, dict):
 		frappe.throw(_("Invalid payment details."))
+	# each transfer on its own; together they may not go over the fee
+	if flt(data.get("amount")) > position["can_send"] + 0.5:
+		frappe.throw(
+			_(
+				"The amount is more than the fee still to be covered ({0}). Enter the amount of this one transfer."
+			).format(frappe.format_value(position["can_send"], {"fieldtype": "Currency", "options": "INR"}))
+		)
 	ext, content = _read_upload(get_settings(), filename, filedata)
 	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "")[:20] or "clat"
 	f = save_candidate_file(

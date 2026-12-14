@@ -102,12 +102,14 @@ export function changedFields(before, after, fields) {
 
 const isEmpty = (v) => (Array.isArray(v) ? !v.length : v === null || v === undefined || String(v).trim() === "");
 
-/** Required fields left empty (visible ones only), as labels. */
+/** Required fields left empty (visible, user-filled ones only), as labels. */
 export function missingRequired(fields, doc, children) {
 	const missing = [];
 	for (const f of fields) {
 		if (!f.fieldname || !isVisible(f, doc)) continue;
-		if (isRequired(f, doc) && f.fieldtype !== "Check" && isEmpty(doc[f.fieldname])) missing.push(f.label || f.fieldname);
+		// a read-only fetched field is set by the server on save (fetch_from), not by the user
+		const serverSet = !!f.read_only && !!f.fetch_from;
+		if (!serverSet && isRequired(f, doc) && f.fieldtype !== "Check" && isEmpty(doc[f.fieldname])) missing.push(f.label || f.fieldname);
 		if (f.fieldtype === "Table" && Array.isArray(doc[f.fieldname])) {
 			doc[f.fieldname].forEach((row, i) => {
 				for (const cf of children?.[f.options] || []) {

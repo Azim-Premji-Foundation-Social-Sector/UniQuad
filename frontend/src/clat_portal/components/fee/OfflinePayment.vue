@@ -23,12 +23,18 @@
 			</div>
 			<p v-if="p.remarks" class="mt-1 text-ink-red-4">Reason: {{ p.remarks }}</p>
 		</div>
+		<!-- paying in parts: where the candidate stands -->
+		<p v-if="position && (position.accepted || position.pending)" class="text-p-sm text-ink-gray-8">
+			Received {{ money(position.accepted) }}<template v-if="position.pending"> · awaiting approval {{ money(position.pending) }}</template>
+			· balance {{ money(position.balance) }}<template v-if="canSubmit"> · you can still send details for {{ money(position.can_send) }}</template>
+		</p>
 		<template v-if="canSubmit">
 			<p class="text-p-sm text-ink-gray-6">
 				Transfer the Net Fee Payable to the University's bank account (see the Fee Structure), then send the details below with
 				the bank's proof of payment. The Admissions Office checks them and emails you the receipt.
+				Paid in parts (e.g. a loan paid out in instalments)? Send the details of each transfer separately.
 			</p>
-			<Button v-if="!open" icon-left="lucide-landmark" label="Enter bank transfer details" @click="open = true" />
+			<Button v-if="!open" icon-left="lucide-landmark" :label="payments.length ? 'Add another bank transfer' : 'Enter bank transfer details'" @click="openForm" />
 			<form v-else class="grid gap-3 rounded-4 border border-outline-gray-2 p-3 sm:grid-cols-2" @submit.prevent="send">
 				<FormControl v-model="d.payment_date" type="date" label="Date of payment" required :max="today" />
 				<FormControl v-model="d.utr" label="Transaction ID / UTR number" required />
@@ -60,7 +66,8 @@ import { submitOfflinePayment } from "../../stores/portal";
 const props = defineProps({
 	payments: { type: Array, default: () => [] }, // [{ name, payment_date, utr, amount, bank_name, status, remarks }]
 	canSubmit: { type: Boolean, default: false },
-	amount: { type: Number, default: 0 }, // the Net Fee Payable, as the default amount
+	amount: { type: Number, default: 0 }, // what is still to be covered, as the default amount
+	position: { type: Object, default: null }, // { accepted, pending, balance, can_send }
 });
 const today = new Date().toISOString().slice(0, 10);
 const open = ref(false);
@@ -70,6 +77,13 @@ const d = reactive({ payment_date: "", utr: "", amount: props.amount ? String(pr
 const tone = (s) => ({ Accepted: "green", Rejected: "red" })[s] || "gray";
 const label = (s) => ({ Accepted: "Approved" })[s] || s; // "Pending Verification" shows as "Awaiting approval" above
 const payments = computed(() => props.payments);
+
+// a fresh form for each transfer, with what is still to be covered as the amount
+function openForm() {
+	Object.assign(d, { payment_date: "", utr: "", amount: props.amount ? String(props.amount) : "", account_holder_name: "", bank_name: "", ifsc: "" });
+	file.value = null;
+	open.value = true;
+}
 
 async function send() {
 	if (!file.value) return notify.error("Attach the proof of payment.");
