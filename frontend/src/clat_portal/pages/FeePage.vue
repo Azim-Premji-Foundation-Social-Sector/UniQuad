@@ -4,9 +4,9 @@
 		<div class="overflow-hidden rounded-4 border border-outline-gray-1">
 			<table class="w-full text-base">
 				<tbody class="divide-y divide-outline-gray-1">
-					<tr v-for="[k, v, minus] in rows" :key="k">
-						<td class="px-3 py-2 text-ink-gray-7">{{ k }}</td>
-						<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums" :class="minus ? 'text-ink-gray-6' : 'text-ink-gray-8'">{{ v }}</td>
+					<tr v-for="r in rows" :key="r.key">
+						<td class="px-3 py-2" :class="r.sub ? 'pl-7 text-p-sm text-ink-gray-6' : r.total ? 'text-base-semibold text-ink-gray-8' : 'text-ink-gray-7'">{{ r.label }}</td>
+						<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums" :class="r.less ? 'text-ink-gray-6' : r.total ? 'text-base-semibold text-ink-gray-8' : 'text-ink-gray-8'">{{ r.value }}</td>
 					</tr>
 					<!-- paid, or part paid by bank transfer: the fee, what was received and what is left -->
 					<template v-if="paid || received > 0">
@@ -14,11 +14,16 @@
 							<td class="px-3 py-2 text-base-semibold text-ink-gray-8">Net Fee</td>
 							<td class="whitespace-nowrap px-3 py-2 text-right text-base-semibold tabular-nums text-ink-gray-8">{{ money(f.net_fee_payable) }}</td>
 						</tr>
-						<tr>
-							<td class="px-3 py-2 text-ink-gray-7">{{ paid ? "Less: Amount Paid" : "Less: Received by bank transfer" }}</td>
-							<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink-gray-6">- {{ money(received) }}</td>
+						<!-- paid: the amount paid stands out (bold, a little larger) -->
+						<tr v-if="paid" class="bg-surface-green-1">
+							<td class="px-3 py-2.5 text-lg-semibold text-ink-gray-9">Less: Amount Paid</td>
+							<td class="whitespace-nowrap px-3 py-2.5 text-right text-lg-semibold tabular-nums text-ink-green-7">{{ less(received) }}</td>
 						</tr>
-						<tr :class="balance > 0 ? 'bg-clat-accent-soft' : 'bg-surface-green-1'">
+						<tr v-else>
+							<td class="px-3 py-2 text-ink-gray-7">Less: Received by bank transfer</td>
+							<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink-gray-6">{{ less(received) }}</td>
+						</tr>
+						<tr :class="balance > 0 ? 'bg-clat-accent-soft' : ''">
 							<td class="px-3 py-2.5 text-base-semibold text-ink-gray-9">Balance Payable</td>
 							<td class="whitespace-nowrap px-3 py-2.5 text-right text-lg-semibold tabular-nums" :class="balance > 0 ? 'text-clat-accent' : 'text-ink-green-7'">{{ money(balance) }}</td>
 						</tr>
@@ -33,10 +38,20 @@
 		<p v-if="s.round.fee_deadline && !paid" class="mt-2 text-p-sm text-ink-gray-5">Pay by {{ fmtDT(s.round.fee_deadline) }}. Candidates who Freeze must pay by this date.</p>
 
 		<div class="mt-4">
-			<Alert v-if="paid" theme="green" :title="`Paid ${money(f.paid_amount)} on ${fmtDT(f.paid_on)}`"
-				:description="`Reference: ${f.reference || '-'}${f.receipt_number ? ' · Receipt No. ' + f.receipt_number : ''}`" />
+			<template v-if="paid">
+				<Alert theme="green" :title="`Paid ${money(f.paid_amount)} on ${fmtDT(f.paid_on)}`"
+					:description="`Reference: ${f.reference || '-'}${f.receipt_number ? ' · Receipt No. ' + f.receipt_number : ''}`" />
+				<!-- the receipt goes with the payment it is for (also on the payment's row below, and emailed) -->
+				<div v-if="f.receipt" class="mt-3">
+					<Button variant="solid" icon-left="lucide-file-down" label="Fee Receipt (PDF)" :href="doc('receipt')" />
+					<p class="mt-2 text-p-sm text-ink-gray-5">
+						This document may be submitted to the bank upon disbursement of the educational loan or retained for future reference.
+						It was also emailed to you when the payment was received.
+					</p>
+				</div>
+			</template>
 			<div v-else-if="f.can_pay" class="flex flex-wrap gap-2">
-				<Button variant="solid" size="md" icon-left="lucide-credit-card" :label="`Pay ${money(f.net_fee_payable)}${retry ? ' again' : ''}`" :loading="paying" @click="pay" />
+				<Button variant="solid" size="md" icon-left="lucide-credit-card" :label="`Pay ${money(f.net_fee_payable)}`" :loading="paying" @click="pay" />
 				<Button v-if="pending" size="md" label="Check payment status" icon-left="lucide-refresh-cw" :loading="checking" @click="check" />
 			</div>
 			<Alert v-else-if="!f.stage_open" theme="blue" :title="`When can I pay? ${f.reason || 'Payment opens later in the process.'}`"
@@ -48,32 +63,25 @@
 			</template>
 		</div>
 
-		<div v-if="f.receipt || f.certificate" class="mt-5 border-t border-outline-gray-1 pt-4">
-			<div class="grid gap-4 sm:grid-cols-2">
-				<div v-if="f.certificate">
-					<Button icon-left="lucide-file-down" label="Fee Structure (PDF)" :href="doc('certificate')" />
-					<p class="mt-2 text-p-sm text-ink-gray-5">
-						Please note that this document may be used for educational loan purposes, as it outlines the fee structure for the entire duration of the programme.
-					</p>
-				</div>
-				<div v-if="f.receipt">
-					<!-- the Electronic Fee Receipt is not offered here (it goes with the fee received mail) -->
-					<Button variant="solid" icon-left="lucide-file-down" label="Fee Receipt (PDF)" :href="doc('receipt')" />
-					<p class="mt-2 text-p-sm text-ink-gray-5">
-						This document may be submitted to the bank upon disbursement of the educational loan or retained for future reference.
-					</p>
-				</div>
-			</div>
+		<!-- every candidate whose fee is worked out, paid or not (the receipt is with the payment above) -->
+		<div v-if="f.certificate" class="mt-5 border-t border-outline-gray-1 pt-4">
+			<Button icon-left="lucide-file-down" label="Fee Structure (PDF)" :href="doc('certificate')" />
+			<p class="mt-2 text-p-sm text-ink-gray-5">
+				Please note that this document may be used for educational loan purposes, as it outlines the fee structure for the entire duration of the programme.
+			</p>
 		</div>
+		<!-- bank transfers stay listed once the fee is paid: they are the candidate's payment history -->
 		<OfflinePayment
-			v-if="f.status !== 'Paid' && (f.can_submit_offline || (f.offline_payments || []).length)"
+			v-if="f.can_submit_offline || (f.offline_payments || []).length"
 			class="mt-6 border-t border-outline-gray-1 pt-4"
 			:payments="f.offline_payments || []"
 			:can-submit="!!f.can_submit_offline"
 			:amount="f.offline ? f.offline.can_send : f.net_fee_payable || 0"
 			:position="f.offline || null"
+			:paid="paid"
+			:receipt-url="f.receipt ? doc('receipt') : ''"
 		/>
-		<FeeAttempts v-if="attempts.length" class="mt-6" :attempts="attempts" />
+		<FeeAttempts v-if="attempts.length" class="mt-6" :attempts="attempts" :receipt-url="f.receipt ? doc('receipt') : ''" />
 	</SectionCard>
 	<StepFooter />
 </template>
@@ -100,28 +108,34 @@ const received = computed(() => (paid.value ? f.value.paid_amount : f.value.offl
 // whole rupees, so paise rounding never shows a balance of ₹0.00x
 const balance = computed(() => Math.max(Math.round((f.value.net_fee_payable || 0) - received.value), 0));
 const pending = computed(() => attempts.value.find((a) => a.status === "Pending"));
-// "Pay … again" only after an attempt that did not go through (newest first). A request opened and
-// closed without paying stays "Pending" and is reused by the next Pay: that is not a retry.
-const retry = computed(() => ["Failed", "Cancelled"].includes(attempts.value[0]?.status));
 const notice = computed(() => (portal.payNotice && f.value.status !== "Paid" ? portal.payNotice : null));
 const paying = ref(false);
 const checking = ref(false);
 const doc = (kind) => fileLinks.receipt(portal.token, kind);
 
+// a deduction, as Finance writes it: the amount in brackets
+const less = (v) => `(${money(v)})`;
+const WAIVER = "less University Financial Aid Fee Waiver";
+
 const rows = computed(() => {
 	const c = f.value.components || {};
+	const aid = f.value.aid || {};
+	const waived = (aid.tuition_fee || 0) + (aid.housing_fee || 0);
 	// a Housing Fee is charged only with accommodation (or when the office set the fee by hand)
 	const housing = f.value.housing_fee ? money(f.value.housing_fee)
 		: f.value.accommodation === "No" ? "Not opted (no Housing Fee)" : "Not chosen yet (answer it on the Application Form)";
+	// University Financial Aid: a fee waiver shown against the component it reduces
+	const waiver = (key, v) => (v ? [{ key, label: WAIVER, value: less(v), sub: true, less: true }] : []);
 	return [
-		["Admission Fee (one time)", money(c.admission_fee)],
-		["Tuition and Facilities Fee", money(c.tuition_fee)],
-		["Housing Fee", housing],
-		["Refundable Deposit (one time)", money(c.refundable_deposit)],
-		["Total Fee", money(f.value.total_fee)],
-		["Less: Counselling Registration Fee paid to CLAT", "- " + money(f.value.less_counselling_fee), true],
-		["Less: Confirmation Fee paid to CLAT", "- " + money(f.value.less_confirmation_fee), true],
-		...(f.value.less_financial_aid ? [["Less: University Financial Aid", "- " + money(f.value.less_financial_aid), true]] : []),
+		{ key: "admission", label: "Admission Fee (one time)", value: money(c.admission_fee) },
+		{ key: "tuition", label: "Tuition and Facilities Fee", value: money(c.tuition_fee) },
+		...waiver("tuition-aid", aid.tuition_fee),
+		{ key: "housing", label: "Housing Fee", value: housing },
+		...waiver("housing-aid", aid.housing_fee),
+		{ key: "deposit", label: "Refundable Deposit (one time)", value: money(c.refundable_deposit) },
+		{ key: "total", label: waived ? "Total Fee (after fee waiver)" : "Total Fee", value: money((f.value.total_fee || 0) - waived), total: true },
+		{ key: "counselling", label: "Less: Counselling Registration Fee paid to CLAT", value: less(f.value.less_counselling_fee), less: true },
+		{ key: "confirmation", label: "Less: Confirmation Fee paid to CLAT", value: less(f.value.less_confirmation_fee), less: true },
 	];
 });
 

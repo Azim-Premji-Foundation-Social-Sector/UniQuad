@@ -9,7 +9,7 @@ export const statusTheme = (s) => STATUS_THEME[s] || "gray";
 
 // CLAT Offline Payment status as the candidate and the Offline Payments Report show it
 // (the stored values stay Pending Verification / Accepted / Rejected)
-const OFFLINE_LABEL = { "Pending Verification": "Awaiting approval", Accepted: "Approved" };
+const OFFLINE_LABEL = { "Pending Verification": "Awaiting Approval", Accepted: "Approved" };
 export const offlineLabel = (s) => OFFLINE_LABEL[s] || s;
 export const offlineTheme = (s) => ({ Accepted: "green", Rejected: "red" })[s] || "amber";
 

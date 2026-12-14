@@ -51,8 +51,10 @@ DEFAULT_E_RECEIPT_REMARKS = (
 	"University Fee, CLAT {{ clat_year }} counselling ({{ allotment_list }} Allotment List), AY {{ academic_year }}."
 	"{% if clat_fees %} Confirmation Fee and Counselling Registration Fee paid to CLAT ({{ amt(clat_fees) }})"
 	" are adjusted against the Tuition and Facilities fee.{% endif %}"
-	"{% if financial_aid %} University Financial Aid ({{ amt(financial_aid) }}) is adjusted against the"
-	" Tuition and Facilities fee.{% endif %}"
+	"{% if aid_tuition %} University Financial Aid Fee Waiver ({{ amt(aid_tuition) }}) is adjusted against"
+	" the Tuition and Facilities fee.{% endif %}"
+	"{% if aid_housing %} University Financial Aid Fee Waiver ({{ amt(aid_housing) }}) is adjusted against"
+	" the Housing fee.{% endif %}"
 )
 
 
@@ -74,6 +76,12 @@ def remarks_context(candidate) -> dict:
 		"clat_fees": frappe.utils.flt(candidate.less_counselling_fee)
 		+ frappe.utils.flt(candidate.less_confirmation_fee),
 		"financial_aid": frappe.utils.flt(candidate.less_financial_aid),
+		# University Financial Aid by component (fee waiver on Tuition and Facilities / Housing)
+		"aid_tuition": frappe.utils.flt(candidate.less_aid_tuition_fee),
+		"aid_housing": frappe.utils.flt(candidate.less_aid_housing_fee),
+		"programme": "One year LL.M"
+		if candidate.programme_level == "PG"
+		else "five years B.A., LL.B (Hons.)",
 		"amount_paid": frappe.utils.flt(candidate.fee_paid_amount),
 		"payment_mode": candidate.payment_mode or "",
 		"amt": _amt,
@@ -91,15 +99,28 @@ DEFAULT_FEE_RECEIPT_REMARKS = (
 	" These amounts will be transferred to the University from CLAT once the admission process is"
 	" completed.{% endif %}"
 )
-# receipt kind → (Settings field, default template)
+# Fee Structure: the paragraph under "For Education Loan Purpose" and the line above the bank account
+# (Finance sends the final wording; until then, the wording the Fee Structure always had)
+DEFAULT_FEE_STRUCTURE_INTRO = (
+	"This is to certify that {{ candidate_name }} (admit card number : {{ doc.admit_card_number }},"
+	" application number : {{ doc.application_number or '-' }}) has applied for {{ programme }} programme"
+	" for the Academic Year (AY) {{ academic_year }} in this University and is required to pay following fee."
+)
+DEFAULT_FEE_STRUCTURE_BANK_NOTE = (
+	"The amount sanctioned towards fees may be remitted to the University bank account provided below:"
+)
+# template kind → (Settings field, default template)
 REMARKS = {
 	"e_receipt": ("e_receipt_remarks", DEFAULT_E_RECEIPT_REMARKS),
 	"receipt": ("fee_receipt_remarks", DEFAULT_FEE_RECEIPT_REMARKS),
+	"structure_intro": ("fee_structure_intro", DEFAULT_FEE_STRUCTURE_INTRO),
+	"structure_bank": ("fee_structure_bank_note", DEFAULT_FEE_STRUCTURE_BANK_NOTE),
 }
 
 
 def clat_receipt_remarks(candidate, kind: str = "e_receipt") -> str:
-	"""Jinja method for the CLAT receipts: the Settings remarks template rendered for this candidate.
+	"""Jinja method for the CLAT fee documents: the Settings template of this kind (REMARKS) rendered for
+	this candidate.
 	A template that fails never breaks the receipt (or the fee received mail): the default is used."""
 	field, default = REMARKS[kind]
 	template = (frappe.db.get_single_value("CLAT Admission Settings", field) or "").strip()

@@ -15,7 +15,7 @@
 					v-if="portal.token"
 					type="button"
 					class="clat-topbtn flex items-center gap-1.5 rounded-4 px-3 py-1.5 text-sm-medium"
-					@click="logout"
+					@click="confirmLogout"
 				>
 					<span class="lucide-log-out size-4" aria-hidden="true" />
 					Log out
@@ -26,5 +26,5 @@
 </template>
 
 <script setup>
-import { boot, logout, portal } from "../../stores/portal";
+import { boot, confirmLogout, portal } from "../../stores/portal";
 </script>

@@ -553,6 +553,8 @@ def get_portal_data(token: str):
 			"less_counselling_fee": c.less_counselling_fee,
 			"less_confirmation_fee": c.less_confirmation_fee,
 			"less_financial_aid": c.less_financial_aid,
+			# University Financial Aid fee waiver, shown against its own component
+			"aid": {"tuition_fee": c.less_aid_tuition_fee, "housing_fee": c.less_aid_housing_fee},
 			"net_fee_payable": c.net_fee_payable,
 			"paid_amount": c.fee_paid_amount,
 			"paid_on": c.fee_paid_on,

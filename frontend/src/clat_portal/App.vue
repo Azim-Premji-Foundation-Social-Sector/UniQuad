@@ -10,7 +10,7 @@
 						<ErrorMessage :message="portal.loadError" />
 						<div class="mt-4 flex gap-2">
 							<Button variant="solid" label="Try again" icon-left="lucide-refresh-cw" :loading="portal.loading" @click="open" />
-							<Button label="Log out" @click="logout" />
+							<Button label="Log out" @click="confirmLogout" />
 						</div>
 					</SectionCard>
 				</div>
@@ -36,7 +36,7 @@ import TopBar from "./components/layout/TopBar.vue";
 import PortalLayout from "./layouts/PortalLayout.vue";
 import PortalSkeleton from "./components/layout/PortalSkeleton.vue";
 import { ensureAllowedRoute, router } from "./router";
-import { boot, load, logout, portal } from "./stores/portal";
+import { boot, confirmLogout, load, portal } from "./stores/portal";
 import { notify } from "../shared/clat/notify";
 
 async function open() {

@@ -2,8 +2,8 @@
 	<!-- Finance: candidates who paid by bank transfer enter the payment details and the proof; the
 	     Admissions Office checks them against the bank statement (fee_portal.submit_offline_payment). -->
 	<div class="space-y-3">
-		<h3 class="text-base-semibold text-ink-gray-9">Paid by bank transfer (NEFT / RTGS / IMPS)?</h3>
-		<div class="rounded-4 border border-outline-amber-2 bg-surface-amber-1 p-3 text-p-sm text-ink-gray-8">
+		<h3 class="text-base-semibold text-ink-gray-9">{{ paid ? "Bank transfers" : "Paid by bank transfer (NEFT / RTGS / IMPS)?" }}</h3>
+		<div v-if="!paid" class="rounded-4 border border-outline-amber-2 bg-surface-amber-1 p-3 text-p-sm text-ink-gray-8">
 			<div class="mb-1 font-semibold">Important Notes:</div>
 			<ol class="list-decimal space-y-1 pl-5">
 				<li>The fee payment status will continue to be reflected as Unpaid until the payment details for the entire fee amount payable have been submitted and updated in the system.</li>
@@ -18,13 +18,16 @@
 		<div v-for="p in payments" :key="p.name" class="rounded-4 border border-outline-gray-1 p-3 text-p-sm">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<span class="text-ink-gray-8">{{ money(p.amount) }} · UTR {{ p.utr }} · {{ fmtDate(p.payment_date) }} · {{ p.bank_name }}</span>
-				<span v-if="p.status === 'Pending Verification'" class="awaiting rounded-full px-3 py-1 text-base font-bold">Awaiting approval</span>
-				<Badge v-else :theme="tone(p.status)" size="lg" :label="label(p.status)" />
+				<div class="flex items-center gap-3">
+					<a v-if="paid && receiptUrl && p.status === 'Accepted'" :href="receiptUrl" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />Fee Receipt</a>
+					<span v-if="p.status === 'Pending Verification'" class="awaiting rounded-full px-3 py-1 text-base font-bold">Awaiting Approval</span>
+					<Badge v-else :theme="tone(p.status)" size="lg" :label="label(p.status)" />
+				</div>
 			</div>
 			<p v-if="p.remarks" class="mt-1 text-ink-red-4">Reason: {{ p.remarks }}</p>
 		</div>
 		<!-- paying in parts: where the candidate stands -->
-		<p v-if="position && (position.accepted || position.pending)" class="text-p-sm text-ink-gray-8">
+		<p v-if="!paid && position && (position.accepted || position.pending)" class="text-p-sm text-ink-gray-8">
 			Received {{ money(position.accepted) }}<template v-if="position.pending"> · awaiting approval {{ money(position.pending) }}</template>
 			· balance {{ money(position.balance) }}<template v-if="canSubmit"> · you can still send details for {{ money(position.can_send) }}</template>
 		</p>
@@ -68,6 +71,8 @@ const props = defineProps({
 	canSubmit: { type: Boolean, default: false },
 	amount: { type: Number, default: 0 }, // what is still to be covered, as the default amount
 	position: { type: Object, default: null }, // { accepted, pending, balance, can_send }
+	paid: { type: Boolean, default: false }, // fee paid: only the history, no notes or form
+	receiptUrl: { type: String, default: "" }, // the Fee Receipt, once the fee is paid
 });
 const today = new Date().toISOString().slice(0, 10);
 const open = ref(false);
@@ -75,7 +80,7 @@ const busy = ref(false);
 const file = ref(null);
 const d = reactive({ payment_date: "", utr: "", amount: props.amount ? String(props.amount) : "", account_holder_name: "", bank_name: "", ifsc: "" });
 const tone = (s) => ({ Accepted: "green", Rejected: "red" })[s] || "gray";
-const label = (s) => ({ Accepted: "Approved" })[s] || s; // "Pending Verification" shows as "Awaiting approval" above
+const label = (s) => ({ Accepted: "Approved" })[s] || s; // "Pending Verification" shows as "Awaiting Approval" above
 const payments = computed(() => props.payments);
 
 // a fresh form for each transfer, with what is still to be covered as the amount
@@ -101,7 +106,7 @@ async function send() {
 </script>
 
 <style scoped>
-/* Awaiting approval: orange, bigger and bold so the candidate sees the payment is not approved yet */
+/* Awaiting Approval: orange, bigger and bold so the candidate sees the payment is not approved yet */
 .awaiting {
 	color: #c2410c;
 	background: #ffedd5;
