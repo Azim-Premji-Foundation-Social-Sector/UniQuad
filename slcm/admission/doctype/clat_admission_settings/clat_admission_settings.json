@@ -41,6 +41,7 @@
   "fee_doc_signature",
   "receipts_help",
   "e_receipt_remarks",
+  "fee_receipt_remarks",
   "rules_tab",
   "upload_section",
   "max_upload_size_mb",
@@ -301,6 +302,12 @@
    "fieldtype": "Small Text",
    "label": "E-Receipt Remarks",
    "description": "The Remarks line of the Electronic Fee Receipt, worked out for each candidate. Empty = Finance's default wording. You can use: {{ clat_year }}, {{ academic_year }} (e.g. 2027-28), {{ allotment_list }}, {{ candidate_name }}, {{ payment_mode }}, {{ amt(clat_fees) }} (Confirmation + Counselling Registration Fee paid to CLAT), {{ amt(financial_aid) }}, {{ amt(amount_paid) }}, any candidate field as {{ doc.fieldname }}, and conditions such as {% if clat_fees %}…{% endif %}. Default: University Fee, CLAT {{ clat_year }} counselling ({{ allotment_list }} Allotment List), AY {{ academic_year }}.{% if clat_fees %} Confirmation Fee and Counselling Registration Fee paid to CLAT ({{ amt(clat_fees) }}) are adjusted against the Tuition and Facilities fee.{% endif %}"
+  },
+  {
+   "fieldname": "fee_receipt_remarks",
+   "fieldtype": "Small Text",
+   "label": "Fee Receipt Remarks",
+   "description": "The note under the table of the Fee Receipt, worked out for each candidate. Empty = Finance's default wording: {% if clat_fees %}The Confirmation fee and Counselling registration fee are paid to CLAT directly. These amounts will be transferred to the University from CLAT once the admission process is completed.{% endif %} Same placeholders as E-Receipt Remarks."
   },
   {
    "fieldname": "rules_tab",
@@ -595,7 +602,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-14 23:30:00.000000",
+ "modified": "2026-12-15 00:30:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

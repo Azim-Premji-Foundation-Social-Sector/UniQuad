@@ -2895,6 +2895,62 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "E-Receipt Remarks"):
 			settings.save()
 
+	def test_fee_receipt_aid_total_layout_and_remarks(self):
+		"""Fee Receipt: rows only for charged fees, financial aid comes off so the rows add up to the
+		Total, Payment Date / Reference line, the computer-generated line at the bottom, and remarks from
+		Settings."""
+		saved = {
+			f: frappe.db.get_single_value("CLAT Admission Settings", f)
+			for f in ("fee_receipt_remarks", "fee_doc_signature")
+		}
+		for f, v in saved.items():
+			self.addCleanup(frappe.db.set_single_value, "CLAT Admission Settings", f, v)
+			frappe.db.set_single_value("CLAT Admission Settings", f, "")
+		cand = self._accepted("900000072")
+		cand.hostel_required = "No"  # no Housing Fee
+		cand.financial_aid_status, cand.financial_aid_amount = "Approved", 50000
+		cand.save()
+		cand.send_fee_link()
+		cand.action_record_offline_payment(cand.net_fee_payable, "UTR900000072", send_mail=0, bank="Canara")
+		cand.reload()
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+
+		def receipt():
+			return frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
+
+		def amt(v):
+			return frappe.utils.fmt_money(v, precision=0, currency=None)
+
+		r = receipt()
+		self.assertNotIn("Housing Fee", r)
+		self.assertIn(f'Less: University Financial Aid (fee waiver)</td><td class="n">- {amt(50000)}', r)
+		# rows add up: admission + (tuition - CLAT fees) + deposit + CLAT fees - aid = total - aid
+		paid_total = cand.total_fee - cand.less_financial_aid
+		self.assertEqual(
+			paid_total, cand.fee_paid_amount + cand.less_counselling_fee + cand.less_confirmation_fee
+		)
+		self.assertIn(f'<td>Total</td><td class="n">{amt(paid_total)}</td>', r)
+		self.assertIn("Payment Date: ", r)
+		self.assertIn("Payment Mode: Offline · Payment Reference: UTR900000072 · Bank: Canara", r)
+		self.assertIn(
+			"*** This is a computer generated receipt, hence it does not require signature/seal. ***", r
+		)
+		self.assertIn("These amounts will be transferred to the University from CLAT", r)  # default remarks
+
+		frappe.db.set_single_value(
+			"CLAT Admission Settings",
+			"fee_receipt_remarks",
+			"Received {{ amt(amount_paid) }} for AY {{ academic_year }}.",
+		)
+		r = receipt()
+		self.assertIn(f"Received {amt(cand.fee_paid_amount)} for AY 2027-28.", r)
+		self.assertNotIn("transferred to the University from CLAT", r)
+		settings = frappe.get_doc("CLAT Admission Settings")
+		settings.fee_receipt_remarks = "{{ unclosed"
+		with self.assertRaisesRegex(frappe.ValidationError, "Fee Receipt Remarks"):
+			settings.save()
+
 	def test_fee_components_receipt_number_and_formats(self):
 		cand = self._paid("900000070")
 		# components from the programme's fee structure row (housing opted in fill_and_submit)

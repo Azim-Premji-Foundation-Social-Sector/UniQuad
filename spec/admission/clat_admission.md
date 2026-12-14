@@ -791,9 +791,19 @@ From the Admissions Office's review of the portal Fee step.
   `{{ payment_mode }}`, `{{ amt(clat_fees) }}`, `{{ amt(financial_aid) }}`, `{{ amt(amount_paid) }}`,
   `{{ doc.<field> }}`, and `{% if … %}` conditions. A template with a syntax mistake is refused on save;
   one that fails when printed is logged (Error Log "CLAT e-receipt remarks") and the receipt prints with
-  the default wording. Jinja method `clat_e_receipt_remarks` (`slcm/admission/clat/receipt.py`).
+  the default wording. Jinja method `clat_receipt_remarks(doc, kind)` (`slcm/admission/clat/receipt.py`).
+- **Fee Receipt** (2026-12-15): rows only for the fees the candidate is charged (Admission, Tuition,
+  Housing, Refundable Deposit, Confirmation Fee and Counselling Registration Fee paid to CLAT). University
+  Financial Aid is a **Less** row (shown as "- amount") and the **Total is the fee less the aid**, so the
+  rows add up (before, the aid was listed as a plus row under a Total without it). The payment line reads
+  *Receipt No. · Payment Date · Payment Mode · Payment Reference · Bank*. Its note comes from Settings →
+  **Fee Receipt Remarks** (same placeholders; empty = Finance's wording about the CLAT fees, shown only
+  when there are CLAT fees). Without a signature image, "\*\*\* This is a computer generated receipt…
+  \*\*\*" is centred at the bottom, as on the Electronic Fee Receipt.
+- **Both receipts, online payments**: Payment Reference is the gateway's payment id (Razorpay or
+  Easebuzz) and Bank is that gateway (the Electronic Fee Receipt said "Razorpay" for Easebuzz payments).
 
-**Tests**: `test_e_receipt_layout_and_remarks`, `test_office_corrects_offline_payment_details`, `test_admin_sets_fee_by_hand` (Admission Officer can't, Admission Admin can, totals, untick,
+**Tests**: `test_fee_receipt_aid_total_layout_and_remarks`, `test_e_receipt_layout_and_remarks`, `test_office_corrects_offline_payment_details`, `test_admin_sets_fee_by_hand` (Admission Officer can't, Admission Admin can, totals, untick,
 paid lock, office meta read-only flags) and the report labels/filter in `test_offline_payment_from_portal`
 (test_clat_admission_candidate); Playwright `slcm/tests/clat/ui/clat_fee_documents_offline.spec.js`.
 

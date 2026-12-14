@@ -85,13 +85,27 @@ def render_remarks(template: str, candidate) -> str:
 	return frappe.render_template(template, remarks_context(candidate)).strip()  # nosemgrep: frappe-ssti
 
 
-def clat_e_receipt_remarks(candidate) -> str:
-	"""Jinja method for the CLAT Electronic Fee Receipt: Settings → E-Receipt Remarks rendered for this
-	candidate. A template that fails never breaks the receipt: the default wording is used instead."""
-	template = (frappe.db.get_single_value("CLAT Admission Settings", "e_receipt_remarks") or "").strip()
+# Fee Receipt remarks when Settings → Fee Receipt Remarks is empty (Finance's wording)
+DEFAULT_FEE_RECEIPT_REMARKS = (
+	"{% if clat_fees %}The Confirmation fee and Counselling registration fee are paid to CLAT directly."
+	" These amounts will be transferred to the University from CLAT once the admission process is"
+	" completed.{% endif %}"
+)
+# receipt kind → (Settings field, default template)
+REMARKS = {
+	"e_receipt": ("e_receipt_remarks", DEFAULT_E_RECEIPT_REMARKS),
+	"receipt": ("fee_receipt_remarks", DEFAULT_FEE_RECEIPT_REMARKS),
+}
+
+
+def clat_receipt_remarks(candidate, kind: str = "e_receipt") -> str:
+	"""Jinja method for the CLAT receipts: the Settings remarks template rendered for this candidate.
+	A template that fails never breaks the receipt (or the fee received mail): the default is used."""
+	field, default = REMARKS[kind]
+	template = (frappe.db.get_single_value("CLAT Admission Settings", field) or "").strip()
 	if template:
 		try:
 			return render_remarks(template, candidate)
 		except Exception:
-			frappe.log_error(title="CLAT e-receipt remarks", message=frappe.get_traceback())
-	return render_remarks(DEFAULT_E_RECEIPT_REMARKS, candidate)
+			frappe.log_error(title=f"CLAT {kind} remarks", message=frappe.get_traceback())
+	return render_remarks(default, candidate)
