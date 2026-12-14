@@ -19,6 +19,7 @@ CANDIDATE = "CLAT Admission Candidate"
 # linked masters pull in ERPNext (Fiscal Year) and clash with this site's data
 IGNORE_TEST_RECORD_DEPENDENCIES = [
 	"CLAT Admission Round",
+	"CLAT Programme",  # made by apply_defaults / the tests (BA LLB, LLM)
 	"Programme",
 	"Academic Year",
 	"User",
@@ -76,7 +77,7 @@ TEST_FEES = [
 ]
 
 
-# the site's own Settings fee structure, taken before a test first changes it: cleanup_test_data
+# the site's own programme fee structures, taken before a test first changes them: cleanup_test_data
 # commits, so it puts these rows back instead of leaving the test fees on the site
 _SITE_FEES = None
 
@@ -84,24 +85,34 @@ _SITE_FEES = None
 def _restore_site_fees():
 	if _SITE_FEES is None:
 		return
-	frappe.db.delete("CLAT Round Fee", {"parenttype": "CLAT Admission Settings"})
+	frappe.db.delete("CLAT Round Fee", {"parenttype": "CLAT Programme"})
 	for row in _SITE_FEES:
 		frappe.get_doc({"doctype": "CLAT Round Fee", **row}).db_insert()
-	frappe.clear_document_cache("CLAT Admission Settings", "CLAT Admission Settings")
+	for name in frappe.get_all("CLAT Programme", pluck="name"):
+		frappe.clear_document_cache("CLAT Programme", name)
+
+
+def programme_for_level(level: str = "UG") -> str:
+	"""The default CLAT Programme of a level (BA LLB / LLM), made when missing."""
+	from slcm.admission.clat import default_programme
+	from slcm.admission.clat.defaults import apply_programme_defaults
+
+	apply_programme_defaults()
+	return default_programme(level)
 
 
 def set_test_fees(level: str = "UG", rows: list | None = None):
-	"""The programme's fee structure in CLAT Admission Settings (rolled back with the test)."""
+	"""The fee structure of the level's CLAT Programme (rolled back with the test)."""
 	global _SITE_FEES
 	if _SITE_FEES is None:
 		_SITE_FEES = frappe.get_all(
-			"CLAT Round Fee", filters={"parenttype": "CLAT Admission Settings"}, fields=["*"]
+			"CLAT Round Fee",
+			filters={"parenttype": "CLAT Programme", "parent": ["not like", "_Test CLAT%"]},
+			fields=["*"],
 		)
-	settings = frappe.get_single("CLAT Admission Settings")
-	settings.set(
-		"fee_structure_pg" if level == "PG" else "fee_structure_ug", [dict(r) for r in rows or TEST_FEES]
-	)
-	settings.save(ignore_permissions=True)
+	programme = frappe.get_doc("CLAT Programme", programme_for_level(level))
+	programme.set("fee_structure", [dict(r) for r in rows or TEST_FEES])
+	programme.save(ignore_permissions=True)
 
 
 def make_round(**kw):
@@ -222,6 +233,10 @@ def cleanup_test_data():
 		_cleanup_candidates(cands)
 	for n in frappe.get_all("CLAT Admission Round", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("CLAT Admission Round", n, force=1, ignore_permissions=True)
+	for n in frappe.get_all("CLAT Programme", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
+		frappe.delete_doc("CLAT Programme", n, force=1, ignore_permissions=True)
+	for n in frappe.get_all("Email Template", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
+		frappe.delete_doc("Email Template", n, force=1, ignore_permissions=True)
 	_restore_site_fees()
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- test cleanup of rows another hook already committed
 
@@ -541,34 +556,100 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Fee Structure"):
 			sc.compute_fee()
 
-	def test_settings_fee_structure_totals_and_duplicates(self):
-		settings = frappe.get_single("CLAT Admission Settings")
-		row = settings.fee_structure_ug[0]
+	def test_programme_fee_structure_totals_and_duplicates(self):
+		programme = frappe.get_doc("CLAT Programme", self.round.clat_programme)
+		row = programme.fee_structure[0]
 		self.assertEqual((row.total_fee, row.net_payable), (320000, 320000 - 30000 - 20000))
-		settings.append("fee_structure_ug", {"fee_category": row.fee_category})
+		programme.append("fee_structure", {"fee_category": row.fee_category})
 		with self.assertRaisesRegex(frappe.ValidationError, "appears twice"):
-			settings.save(ignore_permissions=True)
+			programme.save(ignore_permissions=True)
 
-	def test_settings_fee_change_refreshes_unpaid_candidates(self):
-		from slcm.admission.doctype.clat_admission_settings.clat_admission_settings import (
-			_fee_fingerprint,
+	def test_programme_fee_change_refreshes_unpaid_candidates(self):
+		from slcm.admission.doctype.clat_programme.clat_programme import (
+			fee_fingerprint,
 			refresh_candidate_fees,
 		)
 
 		cand = make_candidate(self.round.name, "900000028")
-		before = frappe.get_single("CLAT Admission Settings")
+		ug, pg = programme_for_level("UG"), programme_for_level("PG")
+		set_test_fees("PG")
+		before_ug, before_pg = frappe.get_doc("CLAT Programme", ug), frappe.get_doc("CLAT Programme", pg)
 		set_test_fees("UG", [{**r, "tuition_fee": 250000} for r in TEST_FEES])
-		after = frappe.get_single("CLAT Admission Settings")
-		self.assertNotEqual(
-			_fee_fingerprint(before, "fee_structure_ug"), _fee_fingerprint(after, "fee_structure_ug")
-		)
-		self.assertEqual(
-			_fee_fingerprint(before, "fee_structure_pg"), _fee_fingerprint(after, "fee_structure_pg")
-		)
-		refresh_candidate_fees("UG")
+		self.assertNotEqual(fee_fingerprint(before_ug), fee_fingerprint(frappe.get_doc("CLAT Programme", ug)))
+		self.assertEqual(fee_fingerprint(before_pg), fee_fingerprint(frappe.get_doc("CLAT Programme", pg)))
+		refresh_candidate_fees(ug)
 		cand.reload()
 		self.assertEqual(cand.tuition_fee, 250000)
 		self.assertEqual(cand.total_fee, 320000 - 60000 + 50000)
+
+	def test_new_programme_needs_no_code_change(self):
+		"""A third programme is a CLAT Programme record: its rounds use its level, fees, mails and name."""
+		from slcm.admission.clat import mailer
+		from slcm.admission.clat.verifiers import get_verifier_board
+
+		form_tpl = frappe.get_doc(
+			{
+				"doctype": "Email Template",
+				"name": "_Test CLAT New Programme Form",
+				"subject": "Allotment to {{ programme_name }}",
+				"use_html": 1,
+				"response_html": "<p>Dear {{ doc.candidate_name }}, {{ programme_name }}: {{ fee_details_url }} / {{ financial_aid_form_url }}</p>",
+			}
+		).insert(ignore_permissions=True)
+		programme = frappe.get_doc(
+			{
+				"doctype": "CLAT Programme",
+				"short_name": "_Test CLAT BBA LLB",
+				"programme_name": "B.B.A., LL.B. (Hons.)",
+				"programme_level": "UG",
+				"fee_details_url": "https://example.com/bba-fees",
+				"tpl_form": form_tpl.name,
+				"fee_structure": [{**r, "tuition_fee": 111000} for r in TEST_FEES],
+			}
+		).insert(ignore_permissions=True)
+		rnd = make_round(round_title=f"_Test CLAT {self._testMethodName} BBA", clat_programme=programme.name)
+		self.assertEqual(rnd.programme_level, "UG")  # from the programme
+		cand = make_candidate(rnd.name, "900000029")
+		self.assertEqual(cand.clat_programme, programme.name)
+		self.assertEqual(cand.tuition_fee, 111000)  # its own fee structure, not BA LLB's
+		self.assertEqual(cand.total_fee, 50000 + 111000 + 10000)  # housing not opted
+
+		subject, body = mailer.render_mail(cand, "form")
+		self.assertEqual(subject, "Allotment to B.B.A., LL.B. (Hons.)")
+		self.assertIn("https://example.com/bba-fees", body)
+		# no form URL of its own: the one in Settings
+		aid = frappe.db.get_single_value("CLAT Admission Settings", "financial_aid_form_url") or ""
+		self.assertIn(f"/ {aid}</p>", body)
+		# a per-programme mail it has no template for says which programme to fix
+		with self.assertRaisesRegex(frappe.ValidationError, programme.name):
+			mailer.render_mail(cand, "acceptance")
+		self.assertEqual(get_verifier_board(rnd.name)["programme"], programme.name)
+
+		# the level follows the programme
+		programme.reload()
+		programme.programme_level = "PG"
+		programme.save(ignore_permissions=True)
+		from slcm.admission.doctype.clat_programme.clat_programme import sync_programme_level
+
+		sync_programme_level(programme.name)
+		self.assertEqual(frappe.db.get_value("CLAT Admission Round", rnd.name, "programme_level"), "PG")
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "programme_level"), "PG")
+
+		# a disabled programme takes no new round; its existing rounds keep working
+		programme.reload()
+		programme.enabled = 0
+		programme.save(ignore_permissions=True)
+		with self.assertRaisesRegex(frappe.ValidationError, "disabled"):
+			make_round(round_title=f"_Test CLAT {self._testMethodName} BBA 2", clat_programme=programme.name)
+		rnd.reload()
+		rnd.save(ignore_permissions=True)
+
+	def test_round_with_only_a_level_gets_that_levels_programme(self):
+		from slcm.admission.clat import default_programme
+
+		pg = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		self.assertEqual(pg.clat_programme, default_programme("PG"))
+		self.assertEqual(self.round.clat_programme, default_programme("UG"))
 
 	# ------------------------------------------------------------------ portal
 	def test_portal_rejects_bad_token(self):

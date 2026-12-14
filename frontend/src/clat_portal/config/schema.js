@@ -81,7 +81,7 @@ export function formSchema(profile) {
 		pg
 			? {
 					title: "Law degree (LL.B.)",
-					note: "LL.M. admission requires a completed law undergraduate degree. Upload the degree certificate, or the provisional degree certificate if the degree certificate is not issued yet, with your transcript.",
+					note: `${profile.programme_name || "LL.M."} admission requires a completed law undergraduate degree. Upload the degree certificate, or the provisional degree certificate if the degree certificate is not issued yet, with your transcript.`,
 					fields: [
 						["llb_degree", "Law undergraduate degree", "select",
 							["LL.B. (3-year)", "Integrated LL.B. (5-year, e.g. B.A., LL.B.)"], 1],

@@ -86,7 +86,11 @@ class ClatAdmissionDashboard {
 			this.meta = meta;
 			CAD_LIST_FILTERS.forEach(k => this.ms[k].set_options(meta.options[k] || []));
 			const saved = this.read_saved() || {};
-			CAD_LIST_FILTERS.forEach(k => this.ms[k].set_value(saved[k] || []));
+			// keep only values still offered (a removed round, or a saved UG/PG from before programmes)
+			CAD_LIST_FILTERS.forEach(k => {
+				const known = new Set((meta.options[k] || []).map(o => o.value));
+				this.ms[k].set_value((saved[k] || []).filter(v => known.has(v)));
+			});
 			this.load(this.current_filters());
 		}).catch(() => this.fail());
 	}
@@ -157,7 +161,7 @@ class ClatAdmissionDashboard {
 						<div class="cad-f"><label>${__('To')}</label><input type="date" id="cad-to"></div>
 						${ms('rounds', __('Round'), __('All rounds'))}
 						${ms('years', __('CLAT year'), __('All years'))}
-						${ms('levels', __('Programme'), __('BA LLB and LLM'))}
+						${ms('levels', __('Programme'), __('All programmes'))}
 						${ms('categories', __('Allotted category'), __('All categories'))}
 						${ms('genders', __('Gender'), __('All genders'))}
 						${ms('statuses', __('Status'), __('All statuses'))}
@@ -564,7 +568,7 @@ class ClatAdmissionDashboard {
 		const date = (v) => v ? this.esc(this.fmt_date(v)) : '—';
 		const body = rows.map(x => `<tr>
 			<td class="cad-st-name"><button class="cad-cell-link" data-focus-round="${this.esc(x.name)}">${this.esc(x.name)}</button>
-				<small class="cad-muted">${this.esc(x.programme_level === 'PG' ? __('LLM') : __('BA LLB'))} · ${this.esc(x.allotment_list || '')} ${__('list')}</small></td>
+				<small class="cad-muted">${this.esc(x.clat_programme || '')} · ${this.esc(x.allotment_list || '')} ${__('list')}</small></td>
 			<td>${this.status_pill(x.status === 'Active' ? '' : x.status) || `<span class="cad-pill" style="--c:${CAD_TONES.good}">${__('Active')}</span>`}</td>
 			<td class="cad-st-n cad-st-tot">${num(x.total, 'total', x.name)}</td>
 			<td class="cad-st-n">${num(x.form_submitted, 'form_submitted', x.name)}</td>

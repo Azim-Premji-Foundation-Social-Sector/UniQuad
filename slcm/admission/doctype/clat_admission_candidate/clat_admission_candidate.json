@@ -8,6 +8,7 @@
  "field_order": [
   "allotment_tab",
   "admission_round",
+  "clat_programme",
   "programme_level",
   "programme",
   "academic_year",
@@ -230,10 +231,18 @@
    "search_index": 1
   },
   {
+   "fetch_from": "admission_round.clat_programme",
+   "fieldname": "clat_programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "CLAT Programme",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
    "fetch_from": "admission_round.programme_level",
    "fieldname": "programme_level",
    "fieldtype": "Select",
-   "in_standard_filter": 1,
    "label": "Programme Level",
    "options": "\nUG\nPG",
    "read_only": 1
@@ -242,7 +251,7 @@
    "fetch_from": "admission_round.programme",
    "fieldname": "programme",
    "fieldtype": "Link",
-   "label": "Programme",
+   "label": "SLCM Programme",
    "options": "Programme",
    "read_only": 1
   },
@@ -1451,7 +1460,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-13 22:30:00.000000",
+ "modified": "2026-12-14 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

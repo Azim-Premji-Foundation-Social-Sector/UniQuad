@@ -1,6 +1,6 @@
 """Annexure-I undertaking (as in the admission notification): a candidate whose qualifying examination
 result is pending downloads it filled with their name and admit card number, signs it and uploads it
-as "Class XII Declaration and Signed Undertaking (Annexure-I)". BA LLB: Class XII; LL.M.: LL.B."""
+as "Class XII Declaration and Signed Undertaking (Annexure-I)". UG programmes: Class XII; PG: LL.B."""
 
 import frappe
 from frappe.utils import escape_html, format_date
@@ -29,7 +29,11 @@ terms of marks and/or fail to submit {exam} marksheet and/or certificate by {dea
 
 
 def annexure_pdf(candidate) -> bytes:
+	from slcm.admission.clat import programme_of
+
 	pg = candidate.programme_level == "PG"
+	programme = programme_of(candidate)
+	name = (programme.programme_name if programme else "") or ("LL.M." if pg else "B.A., LL.B. (Hons.)")
 	deadline = frappe.db.get_value(ROUND, candidate.admission_round, "class_xii_deadline")
 	deadline = format_date(deadline, "MMMM d, yyyy") if deadline else "the date notified by the University"
 	if pg:
@@ -37,14 +41,14 @@ def annexure_pdf(candidate) -> bytes:
 		first = (
 			"This is to inform you that I have not written the LLB Examination/have not received the marksheet "
 			"and/or certificate of my LL.B. examination, which is the qualifying examination for admission to "
-			"the LL.M. Programme of your University."
+			f"the {name} Programme of your University."
 		)
 	else:
 		exam, exam_upper, attain = "Class XII", "CLASS XII", "meet"
 		first = (
 			"This is to inform you that I have not appeared for my Class XII examination/results of my Class XII "
 			"examination is yet to be declared. I acknowledge that the Class XII examination is the qualifying "
-			"examination for admission to the 5 year integrated B.A. LL.B. (Hons.) Programme of your University."
+			f"examination for admission to the {name} Programme of your University."
 		)
 	html = HTML.format(
 		exam=exam,

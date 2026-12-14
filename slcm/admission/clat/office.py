@@ -56,6 +56,7 @@ def get_boot() -> dict:
 		"verifier_scoped": is_verifier_scoped(),
 		"statuses": [s for s in statuses if s],
 		"rounds": _rounds() if can_round else [],
+		"programmes": _programmes(),
 		"mail_types": [{"value": k, "label": _(v["label"])} for k, v in MAIL_TYPES.items()],
 		"records": {k: bool(frappe.has_permission(v["doctype"], "read")) for k, v in RECORDS.items()},
 		"reports": [r for r in REPORTS if _report_allowed(r)],
@@ -73,10 +74,22 @@ def _report_allowed(name):
 	return frappe.db.exists("Report", name) and frappe.get_doc("Report", name).is_permitted()
 
 
+def _programmes():
+	"""CLAT Programmes for the app's pickers and labels (enabled first)."""
+	if not frappe.has_permission("CLAT Programme", "read"):
+		return []
+	return frappe.get_list(
+		"CLAT Programme",
+		fields=["name", "programme_name", "programme_level", "enabled"],
+		order_by="enabled desc, creation asc",
+		limit_page_length=100,
+	)
+
+
 def _rounds():
 	return frappe.get_list(
 		ROUND,
-		fields=["name", "status", "programme_level", "clat_year"],
+		fields=["name", "status", "clat_programme", "programme_level", "clat_year"],
 		order_by="creation desc",
 		limit_page_length=200,
 	)
@@ -131,6 +144,7 @@ def get_overview(admission_round: str | None = None) -> dict:
 RECORDS = {
 	"candidates": {"doctype": CANDIDATE},
 	"rounds": {"doctype": ROUND},
+	"programmes": {"doctype": "CLAT Programme"},
 	"undertakings": {"doctype": "CLAT Undertaking"},
 	"mail-templates": {"doctype": "Email Template", "filters": [["name", "like", "CLAT - %"]]},
 	"payments": {

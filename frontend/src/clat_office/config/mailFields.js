@@ -8,7 +8,7 @@ export const MAIL_FIELDS = [
 		["Candidate name", "{{ doc.candidate_name | e }}"],
 		["CLAT Admit Card number", "{{ doc.admit_card_number }}"],
 		["CLAT rank", "{{ doc.clat_rank }}"],
-		["Programme (B.A., LL.B. (Hons.) / LL.M.)", "{{ programme_name }}"],
+		["Programme name (set on the candidate's programme)", "{{ programme_name }}"],
 	] },
 	{ group: "Round and dates", items: [
 		["CLAT year", "{{ round.clat_year }}"],

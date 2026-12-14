@@ -45,12 +45,13 @@ def mark_consortium_fields(candidate, fields) -> None:
 	candidate.consortium_fields = "\n".join(f for f in CONSORTIUM_FORM_FIELDS if f in given)
 
 
-# Each mail: the settings field(s) holding its Email Template (UG, PG) and the candidate
-# field stamped when it goes out.
+# Each mail: the field holding its Email Template and the candidate field stamped when it goes out.
+# "per_programme": the field is on the candidate's CLAT Programme, not on CLAT Admission Settings.
 MAIL_TYPES = {
 	"form": {
 		"label": "Admission Form",
-		"template": ("tpl_form_ug", "tpl_form_pg"),
+		"template": "tpl_form",
+		"per_programme": True,
 		"stamp": "form_mail_sent_on",
 	},
 	"form_reminder": {
@@ -70,12 +71,14 @@ MAIL_TYPES = {
 	},
 	"acceptance": {
 		"label": "Provisional Acceptance",
-		"template": ("tpl_acceptance_ug", "tpl_acceptance_pg"),
+		"template": "tpl_acceptance",
+		"per_programme": True,
 		"stamp": "acceptance_mail_sent_on",
 	},
 	"fee": {
 		"label": "University Fee Payment",
-		"template": ("tpl_fee_ug", "tpl_fee_pg"),
+		"template": "tpl_fee",
+		"per_programme": True,
 		"stamp": "fee_mail_sent_on",
 	},
 	"fee_reminder": {
@@ -119,17 +122,53 @@ MAIL_TYPES = {
 FEE_GROUP_SC_ST = "SC/ST"
 FEE_GROUP_RESERVED = "OBC/BC/EWS/PwD"
 FEE_GROUP_GENERAL = "General"
-# programme level -> CLAT Admission Settings table with that programme's fee structure
-FEE_TABLES = {"UG": "fee_structure_ug", "PG": "fee_structure_pg"}
+PROGRAMME = "CLAT Programme"
 
 
 def get_settings():
 	return frappe.get_cached_doc(SETTINGS)
 
 
-def fee_structure(programme_level: str | None) -> list:
-	"""Fee rows (one per category group) of a programme, from CLAT Admission Settings."""
-	return get_settings().get(FEE_TABLES["PG" if programme_level == "PG" else "UG"]) or []
+def default_programme(programme_level: str | None) -> str | None:
+	"""The first CLAT Programme of a level (enabled ones first): for a round saved with only a level,
+	as older callers do."""
+	rows = frappe.get_all(
+		PROGRAMME,
+		filters={"programme_level": "PG" if programme_level == "PG" else "UG"},
+		fields=["name"],
+		order_by="enabled desc, creation asc",
+		limit=1,
+	)
+	return rows[0].name if rows else None
+
+
+def get_programme(name: str | None):
+	"""The CLAT Programme record (cached), or None."""
+	if not name or not frappe.db.exists(PROGRAMME, name):
+		return None
+	return frappe.get_cached_doc(PROGRAMME, name)
+
+
+def programme_of(doc):
+	"""The CLAT Programme of a candidate (its round's: the round decides, even before the candidate
+	is saved again after a change) or of a round; else the default programme of its level."""
+	name = None
+	if doc.get("admission_round"):
+		name = frappe.db.get_value(ROUND, doc.admission_round, "clat_programme")
+	name = name or doc.get("clat_programme")
+	return get_programme(name or default_programme(doc.get("programme_level")))
+
+
+def programme_label(doc) -> str:
+	"""Short name of the candidate's / round's programme (BA LLB, LLM, ...)."""
+	p = programme_of(doc)
+	return p.name if p else ""
+
+
+def fee_structure(programme: str | None) -> list:
+	"""Fee rows (one per category group) of a CLAT Programme."""
+	p = get_programme(programme)
+	return (p.fee_structure or []) if p else []
 
 
 VERTICALS = ("General", "EWS", "OBC", "SC", "ST")

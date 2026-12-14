@@ -62,8 +62,23 @@ def _active_notifications():
 	)
 
 
+def _level_labels() -> dict:
+	"""UG / PG as candidates know them: the names of that level's enabled programmes."""
+	labels = {}
+	# internal lookup of public programme names
+	for p in frappe.get_all(
+		"CLAT Programme",
+		filters={"enabled": 1},
+		fields=["name", "programme_name", "programme_level"],
+		order_by="creation asc",
+	):
+		labels.setdefault(p.programme_level, []).append(p.programme_name or p.name)
+	return {lvl: " / ".join(names) for lvl, names in labels.items()}
+
+
 def public_documents(level: str | None = None) -> list[dict]:
-	"""What the portal lists: [{id, title, description, level, date, file_type}], no file paths."""
+	"""What the portal lists: [{id, title, description, level, level_label, date, file_type}], no
+	file paths."""
 	level = _level(level)
 	out = [
 		{
@@ -90,6 +105,9 @@ def public_documents(level: str | None = None) -> list[dict]:
 		for r in rows
 		if _for(r.programme_level, level)
 	]
+	labels = _level_labels()
+	for d in out:
+		d["level_label"] = labels.get(d["level"], d["level"]) if d["level"] != "All" else ""
 	return out
 
 

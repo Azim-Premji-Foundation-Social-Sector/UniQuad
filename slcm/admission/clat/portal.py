@@ -32,6 +32,7 @@ from slcm.admission.clat import (
 	XII_FINAL_LABEL,
 	consortium_locked_fields,
 	get_settings,
+	programme_of,
 )
 
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{30,64}$")
@@ -456,7 +457,7 @@ def get_portal_data(token: str):
 			"is_pwd": c.is_pwd,
 			"is_karnataka_student": c.is_karnataka_student,
 			"programme_level": c.programme_level,
-			"programme_name": "LL.M." if c.programme_level == "PG" else "B.A., LL.B. (Hons.)",
+			"programme_name": _programme_name(c),
 			"status": portal_status(c),
 			"form_submitted_on": c.form_submitted_on,
 		},
@@ -566,7 +567,7 @@ def get_portal_data(token: str):
 		"links": {
 			"admissions_email": s.admissions_email,
 			"faq_url": s.faq_url,
-			"fee_details_url": s.fee_details_url_pg if c.programme_level == "PG" else s.fee_details_url_ug,
+			"fee_details_url": (programme_of(c) or frappe._dict()).fee_details_url,
 			"pm_vidyalaxmi_url": s.pm_vidyalaxmi_url,
 			"admit_card_undertaking_url": s.admit_card_undertaking_url,
 		},
@@ -643,6 +644,12 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 	return get_portal_data(token)
 
 
+def _programme_name(c) -> str:
+	"""The candidate's programme as candidates see it (CLAT Programme → Programme Name in Mails)."""
+	p = programme_of(c)
+	return (p.programme_name or p.name) if p else ""
+
+
 def _validate_submission(c):
 	missing = [c.meta.get_label(f) for f in REQUIRED_ON_SUBMIT if not c.get(f)]
 	if c.programme_level == "PG":
@@ -650,8 +657,8 @@ def _validate_submission(c):
 		if c.llb_year and cint(c.llb_year) > now_datetime().year:
 			frappe.throw(
 				_(
-					"LLM admission needs a completed law degree: the LLB year of completion cannot be in the future."
-				)
+					"{0} admission needs a completed law degree: the LLB year of completion cannot be in the future."
+				).format(_programme_name(c) or "LL.M.")
 			)
 	if c.class_xii_status == "Passed" and not c.class_xii_board:
 		missing.append(c.meta.get_label("class_xii_board"))

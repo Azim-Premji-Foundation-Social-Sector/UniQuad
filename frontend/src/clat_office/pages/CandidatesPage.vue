@@ -52,7 +52,7 @@
 							<td class="py-2 pr-3">
 								<RouterLink :to="{ name: 'candidate', params: { name: c.name }, query: { tab: 'edit' } }" class="block hover:underline" @click.stop>
 									<span class="text-base-medium text-ink-gray-9">{{ c.candidate_name }}</span>
-									<span class="block text-sm tabular-nums text-ink-gray-5">{{ c.admit_card_number }} · {{ c.programme_level === "PG" ? "LLM" : "BA LLB" }}</span>
+									<span class="block text-sm tabular-nums text-ink-gray-5">{{ c.admit_card_number }} · {{ c.clat_programme }}</span>
 								</RouterLink>
 							</td>
 							<td class="px-2 py-2 text-right tabular-nums">{{ c.clat_rank || "—" }}</td>

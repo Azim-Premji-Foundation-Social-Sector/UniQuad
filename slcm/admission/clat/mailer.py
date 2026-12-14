@@ -1,18 +1,21 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
-"""Stage mails for CLAT candidates, rendered from the Email Templates chosen in CLAT Admission Settings."""
+"""Stage mails for CLAT candidates, rendered from the Email Templates chosen in CLAT Admission Settings
+(and, for the mails that differ per programme, on the candidate's CLAT Programme)."""
 
 import frappe
 from frappe import _
 from frappe.utils import fmt_money, format_date, format_datetime, get_datetime, get_url, now_datetime
 
-from slcm.admission.clat import MAIL_TYPES, ROUND, get_settings, portal_url
+from slcm.admission.clat import MAIL_TYPES, ROUND, get_settings, portal_url, programme_of
 
 
-def _template_name(mail_type: str, programme_level: str) -> str | None:
-	spec = MAIL_TYPES[mail_type]["template"]
-	field = spec if isinstance(spec, str) else (spec[1] if programme_level == "PG" else spec[0])
-	return get_settings().get(field)
+def _template_name(mail_type: str, candidate) -> str | None:
+	spec = MAIL_TYPES[mail_type]
+	if spec.get("per_programme"):
+		programme = programme_of(candidate)
+		return programme.get(spec["template"]) if programme else None
+	return get_settings().get(spec["template"])
 
 
 def _clock(dt) -> str:
@@ -53,19 +56,16 @@ def _public_notification_url(file_url: str | None) -> str:
 def build_context(candidate, extra: dict | None = None) -> dict:
 	settings = get_settings()
 	round_doc = frappe.get_cached_doc(ROUND, candidate.admission_round)
-	programme_name = "LL.M." if candidate.programme_level == "PG" else "B.A., LL.B. (Hons.)"
+	programme = programme_of(candidate) or frappe._dict()
 	ctx = {
 		"doc": candidate,
 		"round": round_doc,
 		"settings": settings,
-		"programme_name": programme_name,
+		"programme": programme,
+		"programme_name": programme.programme_name or programme.name or "",
 		"portal_link": portal_url(),
-		"financial_aid_form_url": (settings.financial_aid_form_url_pg or settings.financial_aid_form_url)
-		if candidate.programme_level == "PG"
-		else settings.financial_aid_form_url,
-		"fee_details_url": settings.fee_details_url_pg
-		if candidate.programme_level == "PG"
-		else settings.fee_details_url_ug,
+		"financial_aid_form_url": programme.financial_aid_form_url or settings.financial_aid_form_url or "",
+		"fee_details_url": programme.fee_details_url or "",
 		"notification_url": _public_notification_url(round_doc.notification),
 		# the office's style: "January 08, 2026" and "1400 hours, January 08, 2026"
 		"fmt_date": lambda d: format_date(d, "MMMM dd, yyyy") if d else "",
@@ -82,8 +82,15 @@ def build_context(candidate, extra: dict | None = None) -> dict:
 
 
 def render_mail(candidate, mail_type: str, extra: dict | None = None) -> tuple[str, str]:
-	template = _template_name(mail_type, candidate.programme_level)
+	template = _template_name(mail_type, candidate)
 	if not template:
+		if MAIL_TYPES[mail_type].get("per_programme"):
+			programme = programme_of(candidate)
+			frappe.throw(
+				_("No Email Template is set for the {0} mail of {1}. Set it on the CLAT Programme.").format(
+					_(MAIL_TYPES[mail_type]["label"]), programme.name if programme else _("this programme")
+				)
+			)
 		frappe.throw(
 			_(
 				"No Email Template is set for the {0} mail. Set it in CLAT Admission Settings > Mail Templates."

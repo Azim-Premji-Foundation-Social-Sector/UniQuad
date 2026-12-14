@@ -1,0 +1,225 @@
+{
+ "actions": [],
+ "autoname": "field:short_name",
+ "creation": "2026-12-14 18:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "short_name",
+  "programme_name",
+  "cb_main",
+  "programme_level",
+  "programme",
+  "enabled",
+  "fees_section",
+  "fees_help",
+  "fee_structure",
+  "mails_section",
+  "tpl_form",
+  "tpl_acceptance",
+  "cb_mails",
+  "tpl_fee",
+  "links_section",
+  "fee_details_url",
+  "cb_links",
+  "financial_aid_form_url"
+ ],
+ "fields": [
+  {
+   "fieldname": "short_name",
+   "fieldtype": "Data",
+   "label": "Short Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "How the office app, round titles and reports name the programme, e.g. BA LLB, LLM. It becomes the record's name and cannot be changed later.",
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "programme_name",
+   "fieldtype": "Data",
+   "label": "Programme Name in Mails",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The full name candidates see in mails, on the portal and in the Annexure-I undertaking, e.g. B.A., LL.B. (Hons.). Mail templates use it as {{ programme_name }}."
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "programme_level",
+   "fieldtype": "Select",
+   "label": "Level",
+   "options": "UG\nPG",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "UG: Class XII is the qualifying exam and outstation students get on-campus housing. PG: a completed LLB is required and housing is off-campus, only if available. Document requirements, undertakings, portal documents and reminder rules set to UG or PG apply to every programme of that level."
+  },
+  {
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "label": "SLCM Programme",
+   "options": "Programme",
+   "unique": 1,
+   "description": "The Programme a confirmed candidate's Student Master gets. New rounds of this programme start with it."
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "in_list_view": 1,
+   "description": "Only enabled programmes can be picked for a new round. Existing rounds keep working."
+  },
+  {
+   "fieldname": "fees_section",
+   "fieldtype": "Section Break",
+   "label": "Fee Structure"
+  },
+  {
+   "fieldname": "fees_help",
+   "fieldtype": "HTML",
+   "label": "Fee Help",
+   "options": "<p class='text-muted small'>One row per category group, used by every round of this programme. Total Fee and Net Fee Payable fill in on save: Net = Total - Counselling Registration Fee - Confirmation Fee (both already paid to the Consortium). Fees are provisional and subject to ratification. A change here recalculates the fee of every candidate of this programme who has not paid yet.</p>"
+  },
+  {
+   "fieldname": "fee_structure",
+   "fieldtype": "Table",
+   "label": "Fee Structure",
+   "options": "CLAT Round Fee"
+  },
+  {
+   "fieldname": "mails_section",
+   "fieldtype": "Section Break",
+   "label": "Mails for this programme",
+   "description": "The other CLAT mails are the same for every programme: set them in CLAT Admission Settings → Mail Templates."
+  },
+  {
+   "fieldname": "tpl_form",
+   "fieldtype": "Link",
+   "label": "Admission Form Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_acceptance",
+   "fieldtype": "Link",
+   "label": "Provisional Acceptance Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "cb_mails",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_fee",
+   "fieldtype": "Link",
+   "label": "University Fee Payment Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "links_section",
+   "fieldtype": "Section Break",
+   "label": "Links used in mails and on the portal"
+  },
+  {
+   "fieldname": "fee_details_url",
+   "fieldtype": "Data",
+   "label": "Fee Details URL"
+  },
+  {
+   "fieldname": "cb_links",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "financial_aid_form_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid Application Form URL",
+   "description": "Empty = the one in CLAT Admission Settings."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-14 18:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Programme",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Admission Admin",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Admission Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "AAD",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Admission Officer",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "AAD Staff",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "slcm_FINO Officer",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "CLAT Correction Reviewer",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "programme_name",
+ "show_title_field_in_link": 0,
+ "track_changes": 1
+}

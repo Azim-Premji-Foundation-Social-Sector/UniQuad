@@ -9,6 +9,7 @@
   "clat_year",
   "allotment_list",
   "cb_round1",
+  "clat_programme",
   "programme_level",
   "programme",
   "academic_year",
@@ -88,21 +89,34 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "UG = BA LLB (Hons), PG = LLM",
+   "fieldname": "clat_programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "CLAT Programme",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Fees, the programme's mails and links come from this CLAT Programme."
+  },
+  {
+   "description": "From the programme: UG or PG rules (documents, undertakings, reminders).",
    "fieldname": "programme_level",
    "fieldtype": "Select",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Programme Level",
    "options": "UG\nPG",
-   "reqd": 1
+   "reqd": 1,
+   "fetch_from": "clat_programme.programme_level",
+   "read_only": 1
   },
   {
    "fieldname": "programme",
    "fieldtype": "Link",
-   "label": "Programme",
+   "label": "SLCM Programme",
    "options": "Programme",
-   "reqd": 1
+   "reqd": 1,
+   "fetch_from": "clat_programme.programme",
+   "fetch_if_empty": 1
   },
   {
    "fieldname": "academic_year",
@@ -342,7 +356,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-14 13:30:00.000000",
+ "modified": "2026-12-14 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",

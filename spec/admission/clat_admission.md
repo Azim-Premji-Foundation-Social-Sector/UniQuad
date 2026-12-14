@@ -12,7 +12,7 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 
 | Stage (process flow) | Who | In SLCM | Candidate status after |
 |---|---|---|---|
-| 0. Preparation | AAD / Finance | Create a **CLAT Admission Round**: D-dates, Teams slots, notification PDF. Check **CLAT Admission Settings**, including its **Fee Structure** | — |
+| 0. Preparation | AAD / Finance | Create a **CLAT Admission Round**: D-dates, Teams slots, notification PDF. Check **CLAT Admission Settings** and the round's **CLAT Programme** (fee structure, programme mails) | — |
 | 1. Form released (D) | AAD | **Import Allotment List** (Consortium CSV / XLSX), then **Send Admission Forms** | Allotted → Form Sent |
 | 2. Form and upload (by D+1 14:00) | Candidate | Portal link from the mail: form, Karnataka schooling, documents, declarations, **Submit**. The office can chase late candidates with **Send Form Reminder** (candidate form, list) or **Send Reminders** on the round's *Waiting for the form* step / the dashboard | Form Submitted |
 | 3. Online verification (D+1 to D+3) | AAD | **Assign Interview Slots** (rank order, slot capacity) sends the Teams mail. The verifier works through the checklist on the Verification tab, then **Record Verification** | Interview Scheduled |
@@ -33,11 +33,12 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 
 | DocType | What it is |
 |---|---|
-| CLAT Admission Settings (single) | University details, links used in mails, upload limits, verification rules, verifier checklist, **document requirements**, automation, **fee structure per programme and payment gateway**, one **Email Template per mail** |
-| CLAT Admission Round | One Consortium list for one programme: CLAT year, list (First, Second, …), UG/PG, Programme, Academic Year, all D-dates, Teams slots (fees come from Settings) |
+| CLAT Admission Settings (single) | University details, links used in mails, upload limits, verification rules, verifier checklist, **document requirements**, automation, **payment gateway**, one **Email Template per mail** shared by every programme |
+| CLAT Programme (2026-12-14) | One programme admitted through CLAT (BA LLB, LLM, …): short name, name in mails, level UG / PG, SLCM Programme, enabled, **fee structure**, its Admission Form / Provisional Acceptance / University Fee mails, fee details and financial aid form links. See *Programmes as records* below |
+| CLAT Admission Round | One Consortium list for one programme: CLAT year, list (First, Second, …), **CLAT Programme** (level and SLCM Programme follow it), Academic Year, all D-dates, Teams slots (fees come from the programme) |
 | CLAT Admission Candidate | One allotted candidate (one row of the old master sheet): allotment, form, documents, verification, fees, reporting, mail log |
 | CLAT Document Requirement | Settings rows: document, UG/PG/Both, *required when* (Always, Category SC/ST/OBC, EWS, PwD, Karnataka Student, Class XII Appearing, LLB Awaiting Result, …), mandatory, guidance |
-| CLAT Round Fee | Fee structure rows per category group (SC/ST, OBC/BC/EWS/PwD, General); Settings tables *Fee Structure (BA LLB)* and *Fee Structure (LLM)* |
+| CLAT Round Fee | Fee structure rows per category group (SC/ST, OBC/BC/EWS/PwD, General); the *Fee Structure* table of each CLAT Programme |
 | CLAT Interview Slot | Date, time, capacity, Teams link, meeting ID, passcode, verifier |
 | CLAT Candidate Document / Schooling | Candidate child tables |
 | CLAT Document Version | Candidate child table *Earlier Uploads (Audit Trail)*: every file a newer upload replaced |
@@ -156,7 +157,7 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   SC/ST. It is OBC/BC/EWS/PwD for OBC, EWS or PwD, and General otherwise.
   **Net = Total − Counselling Registration Fee − Confirmation Fee.** The candidate's own *Counselling Fee
   Paid* from the Consortium list is used when present, otherwise the fee structure's figure.
-  Fees follow the programme's fee structure in Settings until paid (a background job recalculates
+  Fees follow the CLAT Programme's fee structure until paid (a background job recalculates
   unpaid candidates of rounds that are not Closed when it changes).
 - **Accommodation**: not eligible when the Admit Card address is in Bengaluru.
 - **Parents and guardian** (2026-12-11, replaces the 2026-12-07 "any one of father, mother or local
@@ -204,15 +205,15 @@ one tab per stage):
 
 | Draft tab | Template | Sent when |
 |---|---|---|
-| BA LLB Welcome email | CLAT - Admission Form (BA LLB) | Send Admission Form |
-| LLM Welcome Email | CLAT - Admission Form (LLM) | Send Admission Form |
+| BA LLB Welcome email | CLAT - Admission Form (BA LLB), set on CLAT Programme *BA LLB* | Send Admission Form |
+| LLM Welcome Email | CLAT - Admission Form (LLM), set on CLAT Programme *LLM* | Send Admission Form |
 | Reminder to fill the details | CLAT - Form Reminder | Send Form Reminder / Send Reminders (Form Sent only) |
 | Docs submission acknowledgement | CLAT - Form Received | Candidate submits the form |
 | Document Returned for correction | CLAT - Returned for Correction | Return for Correction / Record Verification → No |
 | Receipt of Corrected Documents | CLAT - Corrections Received | Candidate submits corrections |
 | Online Interview | CLAT - Interview Schedule | Schedule Interview / Assign Interview Slots |
-| Provisional Verification of documents (BA LLB / LLM) | CLAT - Provisional Acceptance (BA LLB) / (LLM) | Record Verification → Yes |
-| University fees email (BA LLB / LLM) | CLAT - University Fee Payment (BA LLB) / (LLM) | Send Fee Payment Link |
+| Provisional Verification of documents (BA LLB / LLM) | CLAT - Provisional Acceptance (BA LLB) / (LLM), set on each CLAT Programme | Record Verification → Yes |
+| University fees email (BA LLB / LLM) | CLAT - University Fee Payment (BA LLB) / (LLM), set on each CLAT Programme | Send Fee Payment Link |
 
 The fee reminder, fee received, cancellation, reporting day and Class XII reminder have no 2027
 draft and keep the earlier wording. Deliberate differences from the drafts:
@@ -545,8 +546,9 @@ Public files on the candidate portal: FAQs, brochure, fee structure, Admission N
   "Admission Notification – <round>", with its date and the round's level. Draft and Closed rounds
   are not listed.
 - **Login page** (`/clat-admission`, before login): a **Documents & notices** card beside the login
-  form (below it on a phone), with Download per row and All / B.A., LL.B. / LL.M. buttons when both
-  levels have documents. No documents → no card.
+  form (below it on a phone), with Download per row and All / UG / PG buttons when both
+  levels have documents. Since 2026-12-14 the UG / PG buttons and row labels are the names of that level's enabled
+  CLAT Programmes (e.g. *B.A., LL.B. (Hons.)*), sent by the server as `level_label`. No documents → no card.
 - **After login:** Helpdesk → the same list for the candidate's programme (their level + All), above
   Useful links (the FAQ link and the other Settings links stay as they are).
 - **Security:** guest GET endpoints, rate-limited per IP: `portal.list_public_documents(level)`
@@ -607,6 +609,9 @@ Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admiss
 
 ## Fee structure in Settings (2026-12-14)
 
+> Superseded the same day by *Programmes as records*: the fee structure is now on each CLAT
+> Programme. Kept for the history of the patch.
+
 The fee table moved from each round to **CLAT Admission Settings → Fee Structure**, so the office
 enters it once per programme instead of on every round.
 
@@ -628,3 +633,78 @@ enters it once per programme instead of on every round.
   its gateway) into Settings when the Settings table is empty. The old round rows stay in the
   database, unused. Fees are per programme, not per CLAT year: update the structure when the new
   year's notification is published, after closing the previous year's rounds.
+
+## Programmes as records (2026-12-14)
+
+CLAT admission started with two fixed programmes, BA LLB (UG) and LLM (PG), wired into the code and
+into pairs of Settings fields. A programme is now a **CLAT Programme** record, so a new programme
+needs no code change: add the record, fill it in, start a round.
+
+**Adding a programme** (office app → *Programmes* → New Programme, or desk → CLAT Programme):
+
+1. **Short Name** (e.g. *BBA LLB*): the record's name, used in round titles, the office app,
+   reports and the dashboard filter. Set once; it cannot be changed later.
+2. **Programme Name in Mails** (e.g. *B.B.A., LL.B. (Hons.)*): what candidates see in mails
+   (`{{ programme_name }}`), on the portal and in the Annexure-I undertaking.
+3. **Level** UG or PG. The level carries the rules that differ between UG and PG: Class XII vs LLB as the
+   qualifying exam (portal form, Annexure-I), on-campus vs off-campus housing, LLB required to submit,
+   Student Master *Level of Study*. Document requirements, undertakings, portal documents and stage
+   reminder rules set to UG or PG apply to every programme of that level.
+4. **SLCM Programme**: the Programme a confirmed candidate's Student Master gets; a new round starts with it.
+5. **Fee Structure**: one row per category group (same table and rules as before).
+6. **Mails for this programme**: Admission Form, Provisional Acceptance and University Fee Payment
+   mails (Email Templates). Copy an existing "CLAT - …" template under Mail Templates and change its
+   wording first. Every other CLAT mail is shared and stays in Settings → Mail Templates.
+7. **Fee Details URL** and **Financial Aid Application Form URL** (empty = the one in Settings).
+8. Then create a round and pick the programme (*New round* in the import dialog offers the enabled
+   programmes; the round title becomes `CLAT <year> - <Short Name> - <list> List`).
+
+**Rules**
+
+- A round's **Programme** (`clat_programme`, required) sets its *Programme Level*; its *SLCM
+  Programme* defaults from the programme. A round saved with only a level (older callers, the demo
+  data) gets that level's first programme. A disabled programme cannot start a new round; its
+  existing rounds keep working.
+- Candidates carry the round's programme (`clat_programme`, fetched) next to the level.
+- Fees, the three programme mails and the two links come from the candidate's programme
+  (`slcm.admission.clat.programme_of`). A missing programme mail says which programme to fix.
+- Changing a programme's fee structure re-saves its unpaid candidates in rounds that are not
+  Closed (as before). Changing its level updates its rounds and re-saves their open candidates
+  (background job `sync_programme_level`), so document rules follow.
+- A programme used by a round or candidate cannot be deleted (Frappe link check).
+- Office app: new **Programmes** sidebar item (generic list and form); Settings → Fee Structure lists the
+  programmes with links; Rounds, the round page, Candidates and the candidate page show the
+  programme's short name. Desk dashboard: the *Programme* filter and breakdown use CLAT Programme;
+  saved filters with UG / PG are dropped once. Reports *CLAT Outstanding Fee* and *CLAT Fee
+  Collection*: the *Programme* filter is a CLAT Programme link (an older `programme_level` filter
+  still works).
+- Access: System Manager, Admission Admin and Admission Manager edit programmes; AAD, Admission
+  Officer, AAD Staff, slcm_FINO Officer and CLAT Correction Reviewer read them.
+
+**Removed from CLAT Admission Settings**: Fee Structure (BA LLB) / (LLM), Admission Form, Provisional
+Acceptance and University Fee Payment Mail (BA LLB) / (LLM), Fee Details URL (BA LLB) / (LLM),
+Financial Aid Application Form URL (LLM), and the hidden per-programme verifier lists (verifier
+teams have been on each round since 2026-12-13). *Financial Aid Application Form URL* stays as the
+default for every programme.
+
+**Shared mail wording to check when adding a programme**: the default *CLAT - Form Received* text
+says "5-year" before the programme name for every UG candidate, and *CLAT - Reporting Day* promises
+on-campus housing to eligible UG candidates. Edit those templates if the new programme differs.
+
+**Patch** `clat_programmes` (post model sync, safe to run twice): creates *BA LLB* and *LLM* when
+missing (a site with rounds or saved CLAT settings), moves the Settings values above onto them (a
+value already on a programme is kept), links every round to the first programme of its level and
+every candidate to its round's programme, then deletes the old Settings values. Fresh sites get
+both programmes from `apply_defaults` (`apply_programme_defaults`).
+
+**Tests**: `test_new_programme_needs_no_code_change`, `test_round_with_only_a_level_gets_that_levels_programme`,
+`test_programme_fee_structure_totals_and_duplicates`, `test_programme_fee_change_refreshes_unpaid_candidates`
+(test_clat_admission_candidate); `test_programmes_patch_moves_settings_values_to_programmes`,
+`test_programmes_patch_creates_a_missing_programme` (test_clat_patches); Playwright
+`slcm/tests/clat/ui/clat_fee_structure.spec.js` (Settings → programmes, Programmes list and form, New round
+programme picker, round shows its programme).
+
+**Deployment**: `bench --site <site> migrate` (runs `clat_programmes`), `bench build --app slcm`
+(office and portal build output is not in git), restart. Then check each programme's fee structure,
+mails and SLCM Programme under *Programmes*; set the LLM programme's *SLCM Programme* if no LLM round
+existed yet.

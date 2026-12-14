@@ -99,9 +99,8 @@ class TestCLATPatchOrder(IntegrationTestCase):
 		from slcm.patches.v2_0 import clat_fee_structure_to_settings as patch
 
 		settings_dt = "CLAT Admission Settings"
-		settings = frappe.get_single(settings_dt)
-		settings.set("fee_structure_ug", [])
-		settings.save(ignore_permissions=True)
+		# the settings table this older patch fills is gone from the DocType: its rows are written raw
+		frappe.db.delete("CLAT Round Fee", {"parenttype": settings_dt, "parentfield": "fee_structure_ug"})
 		frappe.db.set_single_value(settings_dt, "payment_gateway", None)
 		# a round's fee table as the older release stored it
 		for i, (cat, total) in enumerate((("General", 900), ("SC/ST", 700)), start=1):
@@ -146,3 +145,122 @@ class TestCLATPatchOrder(IntegrationTestCase):
 			),
 			900,
 		)
+
+	# ------------------------------------------------------------------ clat_programmes
+	def _old_settings(self, values: dict):
+		"""Per-programme values as CLAT Admission Settings stored them before CLAT Programme."""
+		settings_dt = "CLAT Admission Settings"
+		for field, value in values.items():
+			frappe.db.sql("delete from `tabSingles` where doctype=%s and field=%s", (settings_dt, field))
+			frappe.db.sql(
+				"insert into `tabSingles` (doctype, field, value) values (%s, %s, %s)",
+				(settings_dt, field, value),
+			)
+		for i, (cat, adm, cr) in enumerate((("General", 1000, 100), ("SC/ST", 800, 50)), start=1):
+			frappe.get_doc(
+				{
+					"doctype": "CLAT Round Fee",
+					"parenttype": settings_dt,
+					"parent": settings_dt,
+					"parentfield": "fee_structure_pg",
+					"idx": i,
+					"fee_category": cat,
+					"admission_fee": adm,
+					"counselling_registration_fee": cr,
+				}
+			).db_insert()
+		frappe.get_doc(
+			{
+				"doctype": "CLAT Verifier",
+				"parenttype": settings_dt,
+				"parent": settings_dt,
+				"parentfield": "verifiers_ug",
+				"idx": 1,
+				"user": "Administrator",
+			}
+		).db_insert()
+
+	def _assert_old_settings_removed(self):
+		settings_dt = "CLAT Admission Settings"
+		self.assertFalse(
+			frappe.db.sql(
+				"select field from `tabSingles` where doctype=%s and field in ('tpl_fee_pg', 'fee_details_url_pg', 'financial_aid_form_url_pg', 'tpl_form_pg')",
+				settings_dt,
+			)
+		)
+		self.assertFalse(
+			frappe.db.exists("CLAT Round Fee", {"parenttype": settings_dt, "parentfield": "fee_structure_pg"})
+		)
+		self.assertFalse(
+			frappe.db.exists("CLAT Verifier", {"parenttype": settings_dt, "parentfield": "verifiers_ug"})
+		)
+
+	def test_programmes_patch_moves_settings_values_to_programmes(self):
+		from slcm.patches.v2_0 import clat_programmes as patch
+
+		pg = frappe.db.exists("CLAT Programme", "LLM") or frappe.db.get_value(
+			"CLAT Programme", {"programme_level": "PG"}, "name", order_by="creation asc"
+		)
+		fee_tpl = frappe.db.get_value("Email Template", {"name": ["like", "CLAT - %"]}, "name")
+		keep_tpl = frappe.db.get_value("Email Template", {"name": ["!=", fee_tpl]}, "name")
+		frappe.db.delete("CLAT Round Fee", {"parenttype": "CLAT Programme", "parent": pg})
+		frappe.db.set_value(
+			"CLAT Programme",
+			pg,
+			{"tpl_fee": None, "tpl_form": keep_tpl, "fee_details_url": None, "financial_aid_form_url": None},
+		)
+		self._old_settings(
+			{
+				"tpl_fee_pg": fee_tpl,
+				"tpl_form_pg": "an older choice",
+				"fee_details_url_pg": "https://example.com/llm-fees",
+				"financial_aid_form_url_pg": "https://example.com/llm-aid",
+			}
+		)
+		# a round and candidate from before the programme link
+		cand = make_candidate(self.round.name, admit="900000702")
+		frappe.db.set_value("CLAT Admission Round", self.round.name, "clat_programme", None)
+		frappe.db.set_value(CANDIDATE, cand.name, "clat_programme", None)
+
+		patch.execute()
+		patch.execute()  # safe to run twice
+
+		doc = frappe.get_doc("CLAT Programme", pg)
+		self.assertEqual(doc.tpl_fee, fee_tpl)
+		self.assertEqual(doc.tpl_form, keep_tpl)  # a value already on the programme is kept
+		self.assertEqual(doc.fee_details_url, "https://example.com/llm-fees")
+		self.assertEqual(doc.financial_aid_form_url, "https://example.com/llm-aid")
+		self.assertEqual(
+			[(r.fee_category, r.total_fee, r.net_payable) for r in doc.fee_structure],
+			[("General", 1000, 900), ("SC/ST", 800, 750)],
+		)
+		self._assert_old_settings_removed()
+		ug = frappe.db.get_value("CLAT Admission Round", self.round.name, "clat_programme")
+		self.assertEqual(frappe.db.get_value("CLAT Programme", ug, "programme_level"), "UG")
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "clat_programme"), ug)
+
+	def test_programmes_patch_creates_a_missing_programme(self):
+		from slcm.patches.v2_0 import clat_programmes as patch
+
+		frappe.db.savepoint("clat_programmes_patch")
+		try:
+			# a site from before CLAT Programme: no PG programme yet, the LLM values in Settings
+			for name in frappe.get_all("CLAT Programme", {"programme_level": "PG"}, pluck="name"):
+				frappe.db.delete("CLAT Round Fee", {"parenttype": "CLAT Programme", "parent": name})
+				frappe.db.delete("CLAT Programme", name)
+			self._old_settings({"fee_details_url_pg": "https://example.com/llm-fees"})
+
+			patch.execute()
+			patch.execute()
+
+			self.assertEqual(
+				frappe.get_all("CLAT Programme", {"programme_level": "PG"}, pluck="name"), ["LLM"]
+			)
+			doc = frappe.get_doc("CLAT Programme", "LLM")
+			self.assertEqual((doc.programme_name, doc.enabled), ("LL.M.", 1))
+			self.assertEqual(doc.fee_details_url, "https://example.com/llm-fees")
+			self.assertEqual(len(doc.fee_structure), 2)
+			self._assert_old_settings_removed()
+		finally:
+			frappe.db.rollback(save_point="clat_programmes_patch")
+			frappe.clear_cache(doctype="CLAT Programme")

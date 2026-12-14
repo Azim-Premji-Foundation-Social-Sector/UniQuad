@@ -29,6 +29,7 @@ from slcm.admission.clat import (
 	mark_consortium_fields,
 	parse_verifiers,
 	portal_url,
+	programme_of,
 	seat_reservation,
 	verifier_options,
 )
@@ -408,17 +409,20 @@ class CLATAdmissionCandidate(Document):
 	def compute_fee(self, silent: bool = False):
 		group = fee_category_group(self)
 		self.fee_category_group = group
-		row = level = None
+		row = programme = None
 		if self.admission_round:
-			# one fee structure per programme, kept in CLAT Admission Settings
-			level = frappe.db.get_value(ROUND, self.admission_round, "programme_level")
-			row = next((r for r in fee_structure(level) if r.fee_category == group), None)
+			# one fee structure per programme, kept on the round's CLAT Programme
+			programme = programme_of(self)
+			row = next(
+				(r for r in fee_structure(programme.name if programme else None) if r.fee_category == group),
+				None,
+			)
 		if not row:
 			if not silent:
 				frappe.throw(
 					_(
-						"The {0} fee structure has no row for {1}. Add it in CLAT Admission Settings → Fee Structure."
-					).format(_("LLM") if level == "PG" else _("BA LLB"), group)
+						"The {0} fee structure has no row for {1}. Add it on the CLAT Programme → Fee Structure."
+					).format(programme.name if programme else _("programme's"), group)
 				)
 			self.total_fee = self.housing_fee = 0
 			self.admission_fee = self.tuition_fee = self.refundable_deposit = 0

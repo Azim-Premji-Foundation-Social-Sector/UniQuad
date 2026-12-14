@@ -23,7 +23,9 @@ def execute(filters=None):
 	}
 	if filters.admission_round:
 		conditions["admission_round"] = filters.admission_round
-	if filters.programme_level:
+	if filters.clat_programme:
+		conditions["clat_programme"] = filters.clat_programme
+	if filters.programme_level:  # older saved filters
 		conditions["programme_level"] = filters.programme_level
 	if filters.status:
 		conditions["status"] = filters.status

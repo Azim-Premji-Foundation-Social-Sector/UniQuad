@@ -753,6 +753,43 @@ def apply_undertaking_defaults():
 			).insert(ignore_permissions=True)  # setup: runs from a patch
 
 
+# The two programmes CLAT admission started with. A fresh site gets them (with their mails); further
+# programmes are added as CLAT Programme records by the office.
+DEFAULT_PROGRAMMES = {
+	"BA LLB": {"programme_name": "B.A., LL.B. (Hons.)", "programme_level": "UG"},
+	"LLM": {"programme_name": "LL.M.", "programme_level": "PG"},
+}
+# TEMPLATES keys of the mails that differ per programme -> (default programme, CLAT Programme field)
+PROGRAMME_TEMPLATES = {
+	"tpl_form_ug": ("BA LLB", "tpl_form"),
+	"tpl_form_pg": ("LLM", "tpl_form"),
+	"tpl_acceptance_ug": ("BA LLB", "tpl_acceptance"),
+	"tpl_acceptance_pg": ("LLM", "tpl_acceptance"),
+	"tpl_fee_ug": ("BA LLB", "tpl_fee"),
+	"tpl_fee_pg": ("LLM", "tpl_fee"),
+}
+
+
+def apply_programme_defaults():
+	"""A site with no CLAT Programme yet gets BA LLB and LLM; the default programmes' empty mail fields
+	get their default templates. Programmes the office removed are not brought back."""
+	if not frappe.db.table_exists("CLAT Programme"):
+		return  # an older patch running before the DocType is synced
+	if not frappe.db.count("CLAT Programme"):
+		for name, values in DEFAULT_PROGRAMMES.items():
+			frappe.get_doc({"doctype": "CLAT Programme", "short_name": name, "enabled": 1, **values}).insert(
+				ignore_permissions=True  # setup: runs from a patch
+			)
+	for key, (programme, field) in PROGRAMME_TEMPLATES.items():
+		template = TEMPLATES[key][0]
+		if (
+			frappe.db.exists("CLAT Programme", programme)
+			and frappe.db.exists("Email Template", template)
+			and not frappe.db.get_value("CLAT Programme", programme, field)
+		):
+			frappe.db.set_value("CLAT Programme", programme, field, template)
+
+
 def apply_defaults():
 	"""Create the default Email Templates and fill empty CLAT settings. Safe to run again."""
 	settings = frappe.get_single("CLAT Admission Settings")
@@ -770,9 +807,10 @@ def apply_defaults():
 					"enabled": 1,
 				}
 			).insert(ignore_permissions=True)  # setup: runs from a patch
-		if not settings.get(field):
+		if field not in PROGRAMME_TEMPLATES and not settings.get(field):
 			settings.set(field, name)
 			changed = True
+	apply_programme_defaults()
 
 	if not settings.document_requirements:
 		for doc_type, applies_to, when, mandatory, guidance in DOCUMENT_REQUIREMENTS:

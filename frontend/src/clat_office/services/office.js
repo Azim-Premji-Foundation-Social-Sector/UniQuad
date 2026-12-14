@@ -10,7 +10,7 @@ const SLOTS = "slcm.admission.clat.interview_slots.";
 const BULK_MAIL = "slcm.admission.clat.bulk_mail.";
 
 export const LIST_FIELDS = [
-	"name", "candidate_name", "admit_card_number", "clat_rank", "allotted_category", "programme_level",
+	"name", "candidate_name", "admit_card_number", "clat_rank", "allotted_category", "clat_programme", "programme_level",
 	"admission_round", "status", "interview_date", "interview_time", "university_fee_status", "net_fee_payable", "modified",
 ];
 
@@ -44,7 +44,7 @@ export const officeApi = {
 	 *  verifier teams and the fixed dates copied from the latest round of the same programme; the
 	 *  form / verification / fee dates from D. The server checks create permission and the round rules. */
 	createRound: async (values, datesFromD) => {
-		const latest = (await getList(ROUND, { fields: ["name"], filters: { programme_level: values.programme_level }, orderBy: "creation desc", limit: 1 })).rows[0];
+		const latest = (await getList(ROUND, { fields: ["name"], filters: { clat_programme: values.clat_programme }, orderBy: "creation desc", limit: 1 })).rows[0];
 		const base = latest ? await getDoc(ROUND, latest.name) : {};
 		const rows = (list) => (list || []).map(({ name, parent, parentfield, parenttype, idx, creation, modified, modified_by, owner, docstatus, doctype, ...r }) => r);
 		const copy = {};

@@ -2,7 +2,7 @@
 	<div>
 		<PageHeader
 			:title="name"
-			:subtitle="round.data ? `${round.data.programme_level === 'PG' ? 'LLM' : 'BA LLB'} · CLAT ${round.data.clat_year} · ${round.data.status}` : ''"
+			:subtitle="round.data ? `${round.data.clat_programme || ''} · CLAT ${round.data.clat_year} · ${round.data.status}` : ''"
 			:crumbs="[{ label: 'Master', to: { name: 'rounds' } }, { label: name }]"
 		>
 			<template #actions>

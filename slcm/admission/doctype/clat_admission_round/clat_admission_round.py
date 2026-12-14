@@ -15,10 +15,31 @@ SLOT_SYNC_LIMIT = 40
 
 class CLATAdmissionRound(Document):
 	def validate(self):
+		self._apply_programme()
 		self._validate_dates()
 		self._validate_slots()
 		if not self.certificate_reference_date and self.list_published_on:
 			self.certificate_reference_date = get_datetime(self.list_published_on).date()
+
+	def _apply_programme(self):
+		"""Level and SLCM Programme come from the CLAT Programme. A round saved with only a level
+		(older callers) gets that level's first programme."""
+		from slcm.admission.clat import default_programme, get_programme
+
+		if not self.clat_programme:
+			self.clat_programme = default_programme(self.programme_level)
+		if not self.clat_programme:
+			frappe.throw(_("Add the programme as a CLAT Programme first, then pick it on the round."))
+		programme = get_programme(self.clat_programme)
+		if not programme:
+			frappe.throw(_("CLAT Programme {0} not found.").format(self.clat_programme))
+		if self.is_new() and not programme.enabled:
+			frappe.throw(
+				_("CLAT Programme {0} is disabled: enable it to start a new round.").format(programme.name)
+			)
+		self.programme_level = programme.programme_level
+		if not self.programme and programme.programme:
+			self.programme = programme.programme
 
 	def _validate_dates(self):
 		pairs = [
@@ -619,5 +640,5 @@ def get_round_summary(round_name: str) -> dict:
 			"count": len(round_doc.interview_slots),
 			"capacity": sum(r.capacity or 0 for r in round_doc.interview_slots),
 		},
-		"fee_rows": len(fee_structure(round_doc.programme_level)),
+		"fee_rows": len(fee_structure(round_doc.clat_programme)),
 	}

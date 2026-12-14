@@ -159,14 +159,20 @@ def _upload_all(doc, pdf):
 		row.uploaded_on = now_datetime()
 
 
-def _demo_fee_structure(level: str):
-	"""The programme's fee structure in CLAT Admission Settings, when it has none yet."""
-	settings = frappe.get_single("CLAT Admission Settings")
-	field = "fee_structure_ug" if level == "UG" else "fee_structure_pg"
-	if settings.get(field):
-		return
-	settings.set(
-		field,
+def _demo_programme(level: str) -> str:
+	"""The CLAT Programme of a level (the defaults make BA LLB and LLM), with a fee structure."""
+	from slcm.admission.clat import default_programme
+	from slcm.admission.clat.defaults import apply_programme_defaults
+
+	apply_programme_defaults()
+	name = default_programme(level)
+	if not name:
+		frappe.throw(f"No {level} CLAT Programme for the demo data.")
+	programme = frappe.get_doc("CLAT Programme", name)
+	if programme.fee_structure:
+		return name
+	programme.set(
+		"fee_structure",
 		[
 			{
 				"fee_category": c,
@@ -180,26 +186,29 @@ def _demo_fee_structure(level: str):
 			for c, a, t, h, d, cr, cf in (UG_FEES if level == "UG" else PG_FEES)
 		],
 	)
-	settings.payment_gateway = settings.payment_gateway or "Razorpay"
-	settings.save(ignore_permissions=True)  # demo setup
+	programme.save(ignore_permissions=True)  # demo setup
+	settings = frappe.get_single("CLAT Admission Settings")
+	if not settings.payment_gateway:
+		settings.payment_gateway = "Razorpay"
+		settings.save(ignore_permissions=True)  # demo setup
+	return name
 
 
 def _demo_round(level: str, listname: str) -> str:
-	"""The demo round of a programme and allotment list (made once, with schedule; fees in Settings)."""
-	prog = "BA LLB" if level == "UG" else "LLM"
+	"""The demo round of a programme and allotment list (made once, with schedule; fees on the programme)."""
+	prog = _demo_programme(level)
 	title = f"CLAT 2027 - {prog} - {listname} List{DEMO}"
 	if frappe.db.exists(ROUND, title):
 		return title
 	pub, form_end, ver_from, ver_to, fee_open = LISTS[listname]
 	day = lambda n, hm="14:00:00": f"{add_days(today(), n)} {hm}"  # noqa: E731
-	_demo_fee_structure(level)
 	doc = frappe.get_doc(
 		{
 			"doctype": ROUND,
 			"round_title": title,
 			"clat_year": 2027,
 			"allotment_list": listname,
-			"programme_level": level,
+			"clat_programme": prog,
 			"programme": "BALLB" if level == "UG" else "DEMO-LLM",
 			"academic_year": "AY 2027 - 2028",
 			"status": "Active",
@@ -235,14 +244,12 @@ def _demo_round(level: str, listname: str) -> str:
 
 
 def _team(level):
-	"""The demo verifiers of a programme: from a round of that level with an Interview Verifiers team,
-	else the older per-programme lists kept in the settings."""
+	"""The demo verifiers of a programme: from a round of that level with an Interview Verifiers team."""
 	for r in frappe.get_all("CLAT Admission Round", filters={"programme_level": level}, pluck="name"):
 		team = verifier_team(r)
 		if team:
 			return team
-	s = frappe.get_single("CLAT Admission Settings")
-	return [r.user for r in (s.verifiers_pg if level == "PG" else s.verifiers_ug) or []]
+	return []
 
 
 def _demo_reviewer():

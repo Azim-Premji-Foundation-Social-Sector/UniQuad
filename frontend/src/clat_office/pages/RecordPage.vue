@@ -40,11 +40,11 @@ const section = computed(() => sectionFor(props.recordKey));
 const back = computed(() => section.value.route || { name: "records", params: { recordKey: props.recordKey } });
 
 function onDeleted() {
-	if (props.recordKey === "rounds") loadBoot();
+	if (["rounds", "programmes"].includes(props.recordKey)) loadBoot();
 	router.push(back.value);
 }
 function onSaved(saved) {
-	if (props.recordKey === "rounds") loadBoot(); // round pickers list the new round
+	if (["rounds", "programmes"].includes(props.recordKey)) loadBoot(); // round / programme pickers list the new one
 	if (props.name !== "new" || !saved) return;
 	const detail = section.value.detail;
 	router.replace(detail ? { name: detail, params: { name: saved } } : { name: "record", params: { recordKey: props.recordKey, name: saved } });

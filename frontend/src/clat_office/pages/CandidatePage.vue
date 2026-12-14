@@ -5,7 +5,7 @@
 			<template #meta>
 				<p v-if="d" class="mt-1 text-sm text-ink-gray-6">
 					Admit card <b class="tabular-nums">{{ d.admit_card_number }}</b> · Rank {{ d.clat_rank || "—" }} · {{ d.allotted_category || "—" }} ·
-					{{ d.programme_level === "PG" ? "LLM" : "BA LLB" }} ·
+					{{ d.clat_programme }} ·
 					<RouterLink v-if="can('rounds')" :to="{ name: 'round', params: { name: d.admission_round } }" class="text-clat-accent hover:underline">{{ d.admission_round }}</RouterLink>
 					<template v-else>{{ d.admission_round }}</template>
 				</p>

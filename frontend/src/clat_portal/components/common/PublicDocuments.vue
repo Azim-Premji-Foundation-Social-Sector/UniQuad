@@ -23,7 +23,7 @@
 				<div class="min-w-0 flex-1">
 					<p class="break-words text-base-medium text-ink-gray-9">{{ d.title }}</p>
 					<p class="text-p-sm text-ink-gray-5">
-						{{ [d.level !== "All" ? levelLabel(d.level) : "", d.date ? fmtDate(d.date) : "", d.file_type ? d.file_type.toUpperCase() : ""].filter(Boolean).join(" · ") }}
+						{{ [d.level !== "All" ? d.level_label || d.level : "", d.date ? fmtDate(d.date) : "", d.file_type ? d.file_type.toUpperCase() : ""].filter(Boolean).join(" · ") }}
 					</p>
 					<p v-if="d.description" class="mt-0.5 break-words text-p-sm text-ink-gray-7">{{ d.description }}</p>
 				</div>
@@ -55,7 +55,8 @@ const props = defineProps({
 });
 
 const docs = usePublicDocuments(() => props.level);
-const levelLabel = (l) => ({ UG: "B.A., LL.B.", PG: "LL.M." })[l] || l;
+// UG / PG as candidates know them: the server names the programmes of each level (level_label)
+const levelLabel = (l) => (docs.data || []).find((d) => d.level === l && d.level_label)?.level_label || l;
 
 // UG / PG buttons only when both levels have documents (login page only)
 const shown = ref("All");

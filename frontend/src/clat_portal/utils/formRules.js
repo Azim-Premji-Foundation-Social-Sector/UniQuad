@@ -110,7 +110,7 @@ export function validateSubmission(state, draft, locked) {
 		const msg = fieldError(f, draft, locked);
 		if (msg && !errors[f]) errors[f] = msg;
 	}
-	if (p.programme_level === "PG" && Number(draft.llb_year) > THIS_YEAR) errors.llb_year = "LL.M. admission needs a completed law degree";
+	if (p.programme_level === "PG" && Number(draft.llb_year) > THIS_YEAR) errors.llb_year = `${p.programme_name || "LL.M."} admission needs a completed law degree`;
 	if (draft.class_xii_status === "Passed" && !str(draft.class_xii_board)) errors.class_xii_board = "Required when Class XII is Passed";
 	if (draft.is_bengaluru_resident === "Yes" && draft.hostel_required === "Yes") {
 		errors.hostel_required = "Bengaluru residents are not given University accommodation: choose No";

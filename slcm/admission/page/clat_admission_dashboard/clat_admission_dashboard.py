@@ -396,7 +396,7 @@ GROUP_FIELDS = {
 	"category": "Category",
 	"gender": "Gender",
 	"state": "State",
-	"programme_level": "Programme",
+	"clat_programme": "Programme",
 	"hostel_required": "Hostel",
 	"status": "Status",
 }
@@ -447,7 +447,7 @@ def _readable_rounds(extra=None) -> list[dict]:
 	return frappe.get_list(
 		ROUND,
 		filters=extra or {},
-		fields=["name", "status", "programme_level", "clat_year", "allotment_list"],
+		fields=["name", "status", "clat_programme", "clat_year", "allotment_list"],
 		order_by="clat_year desc, creation desc",
 		limit_page_length=500,
 	)
@@ -480,8 +480,11 @@ def _base(filters) -> list:
 			names = [n for n in names if n in in_years] if names else in_years
 		out.append([CANDIDATE, "admission_round", "in", names or [""]])
 
+	# "levels" (the page's Programme filter): CLAT Programme names
+	picked = _pick(f.get("levels"), set(_programmes()), "levels")
+	if picked:
+		out.append([CANDIDATE, "clat_programme", "in", picked])
 	for key, field in (
-		("levels", "programme_level"),
 		("categories", "allotted_category"),
 		("genders", "gender"),
 		("statuses", "status"),
@@ -490,6 +493,11 @@ def _base(filters) -> list:
 		if picked:
 			out.append([CANDIDATE, field, "in", picked])
 	return out
+
+
+def _programmes() -> list[str]:
+	# programme names only (labels for the filter); access to candidates is checked by the callers
+	return frappe.get_all("CLAT Programme", order_by="creation asc", pluck="name")
 
 
 def _card_filters(key: str, base: list) -> list:
@@ -538,7 +546,7 @@ def get_meta():
 				{"value": r.name, "label": r.name + ("" if r.status == "Active" else f" ({_(r.status)})")}
 				for r in rounds
 			],
-			"levels": opt(["UG", "PG"], {"UG": _("BA LLB (UG)"), "PG": _("LLM (PG)")}),
+			"levels": opt(_programmes()),
 			"years": opt(sorted({str(r.clat_year) for r in rounds if r.clat_year}, reverse=True)),
 			"categories": opt(_options("allotted_category")),
 			"genders": opt(_options("gender")),
@@ -718,7 +726,7 @@ def export_table(
 	flt_, or_filters, sort, order = _table_args(filters, card, extra, search, sort, order)
 	cols = [c for c in COLUMNS] + [
 		{"field": "mobile", "label": "Mobile"},
-		{"field": "programme_level", "label": "Programme"},
+		{"field": "clat_programme", "label": "Programme"},
 		{"field": "gender", "label": "Gender"},
 		{"field": "net_fee_payable", "label": "Net fee payable"},
 		{"field": "student", "label": "Student"},
@@ -866,6 +874,7 @@ def get_timeline(name: str):
 			"id": doc.name,
 			"round": doc.admission_round,
 			"level": doc.programme_level,
+			"programme": doc.clat_programme,
 			"status": doc.status,
 			"rank": doc.clat_rank,
 			"category": doc.allotted_category,
@@ -945,7 +954,7 @@ def _rounds_overview(base) -> list[dict]:
 		fields=[
 			"name",
 			"status",
-			"programme_level",
+			"clat_programme",
 			"allotment_list",
 			"clat_year",
 			"fee_deadline",

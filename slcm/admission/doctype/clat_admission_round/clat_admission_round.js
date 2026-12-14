@@ -112,7 +112,7 @@ function render_summary(frm) {
 		// ── setup checklist ──
 		const setup = [
 			[!!frm.doc.notification, __("Admission Notification attached"), __("It goes with the form mail."), "notification"],
-			[!!s.fee_rows, __("Fee Structure filled"), __("Fee links need it. Set it in CLAT Admission Settings."), "@settings"],
+			[!!s.fee_rows, __("Fee Structure filled"), __("Fee links need it. Set it on the round's CLAT Programme."), "@programme"],
 			[!!slots.count, __("Interview slots added"), __("Needed before assigning interviews."), "interview_slots"],
 			[frm.doc.status === "Active", __("Round is Active"), __("Daily reminders and fee checks run only for Active rounds."), "status"],
 		];
@@ -324,8 +324,8 @@ function render_summary(frm) {
 		$w.on("click.clat", "[data-import]", () => import_dialog(frm));
 		$w.on("click.clat", "[data-goto]", (e) => {
 			const field = e.currentTarget.dataset.goto;
-			// the fee structure lives in CLAT Admission Settings, one per programme
-			if (field === "@settings") frappe.set_route("Form", "CLAT Admission Settings");
+			// the fee structure lives on the round's CLAT Programme
+			if (field === "@programme") frappe.set_route("Form", "CLAT Programme", frm.doc.clat_programme);
 			else frm.scroll_to_field(field);
 		});
 	});
