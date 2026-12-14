@@ -1,6 +1,7 @@
 // Cross-page state of the CLAT portal: the candidate's session token, the record from
 // get_portal_data, the form draft every tab shares (Form, Submit), and the login screen.
 // A plain reactive store, as the Student Portal: one piece of shared state, so no Pinia.
+import { dialog } from "frappe-ui";
 import { reactive } from "vue";
 import { AUTH_METHODS, authApi, portalApi } from "../services/clat";
 import { allFields, DECLARATIONS } from "../config/schema";
@@ -192,12 +193,48 @@ export async function logout() {
 	const token = portal.token;
 	setToken("");
 	portal.state = null;
+	if (!token) return; // the session already ended (sessionEnded showed the login)
 	try {
 		await authApi.logout(token);
 	} catch {
 		/* already gone */
 	}
 	showAuth("admit", "You have logged out.", true);
+}
+
+/** Typed on the form but not saved yet (only while the form can still be changed). */
+export function hasUnsavedChanges() {
+	const s = portal.state;
+	if (!s?.editable || s.corrections_only) return false;
+	return JSON.stringify(portal.draft) !== JSON.stringify(buildDraft(s));
+}
+
+let logoutAsked = false; // one popup at a time, however often Log out is clicked
+
+/** Log out after the candidate confirms; warns when the form has unsaved changes. */
+export function confirmLogout() {
+	if (logoutAsked || !portal.token) return;
+	logoutAsked = true;
+	const unsaved = hasUnsavedChanges();
+	dialog.confirm({
+		title: "Log out?",
+		message: unsaved
+			? "You have changes on the application form that are not saved. They will be lost if you log out now. Click Cancel and then Save draft to keep them."
+			: "You will need your CLAT Admit Card number and password to log in again.",
+		theme: unsaved ? "amber" : undefined,
+		icon: "lucide-log-out",
+		confirmLabel: "Log out",
+		onConfirm: async () => {
+			try {
+				await logout();
+			} finally {
+				logoutAsked = false;
+			}
+		},
+		onCancel: () => {
+			logoutAsked = false;
+		},
+	});
 }
 
 // What the candidate typed survives a session that ends mid-form (kept only in this browser tab).

@@ -383,6 +383,11 @@ opened first follow the record (`composables/useTabs.js`), and old `#tab` links 
 The backend (`slcm.admission.clat.portal`) is unchanged: `services/clat.js` is the only file naming
 its methods. The session token stays in the browser tab (`sessionStorage`, same key as before, so a
 signed-in tab stays signed in); a 403 outside login shows the login again and keeps the typed form.
+**Log out asks first** (2026-12-14): both Log out buttons (top bar, and the "could not open your
+record" card) open a "Log out?" popup (`confirmLogout` in `stores/portal.js`); Cancel, Esc or the
+close button keep the session. When the form has typed changes not yet saved, the popup warns that
+they will be lost (amber). Clicking Log out again while the popup is open opens no second one.
+Test: `slcm/tests/clat/ui/clat_portal_logout.spec.js` (logout endpoint stubbed).
 Form rules (`utils/formRules.js`) are the same as `form_rules.py` / `_validate_submission`; the
 server checks them again. Deployment needs `bench build --app slcm` (the build output is not in git).
 

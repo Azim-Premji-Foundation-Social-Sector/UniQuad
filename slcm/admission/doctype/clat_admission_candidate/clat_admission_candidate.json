@@ -161,6 +161,8 @@
   "refundable_deposit",
   "less_counselling_fee",
   "less_confirmation_fee",
+  "less_aid_tuition_fee",
+  "less_aid_housing_fee",
   "less_financial_aid",
   "net_fee_payable",
   "cb_fee",
@@ -177,6 +179,8 @@
   "applied_pm_vidyalaxmi",
   "financial_aid_status",
   "cb_fa",
+  "aid_tuition_fee",
+  "aid_housing_fee",
   "financial_aid_amount",
   "financial_aid_remarks",
   "admission_tab",
@@ -1154,10 +1158,10 @@
   {
    "fieldname": "less_financial_aid",
    "fieldtype": "Currency",
-   "label": "Less: University Financial Aid",
+   "label": "Less: University Financial Aid Fee Waiver",
    "options": "INR",
    "read_only": 1,
-   "description": "The approved financial aid (fee waiver), taken off while the fee is unpaid."
+   "description": "Both fee waivers together, taken off while the fee is unpaid."
   },
   {
    "bold": 1,
@@ -1262,9 +1266,10 @@
    "depends_on": "eval:doc.financial_aid_status=='Approved'",
    "fieldname": "financial_aid_amount",
    "fieldtype": "Currency",
-   "label": "Financial Aid Approved",
+   "label": "Financial Aid Approved (total)",
    "options": "INR",
-   "description": "With University Financial Aid = Approved, this amount is taken off the Net Fee Payable (fee waiver) while the fee is unpaid. Approved after payment, it is reimbursed."
+   "description": "Fee Waiver: Tuition and Facilities + Fee Waiver: Housing. Approved while the fee is unpaid, it comes off the Net Fee Payable; approved after payment, it is reimbursed.",
+   "read_only": 1
   },
   {
    "fieldname": "financial_aid_remarks",
@@ -1523,11 +1528,47 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"
+  },
+  {
+   "depends_on": "eval:doc.financial_aid_status=='Approved'",
+   "fieldname": "aid_tuition_fee",
+   "fieldtype": "Currency",
+   "label": "Fee Waiver: Tuition and Facilities Fee",
+   "options": "INR",
+   "non_negative": 1,
+   "description": "University Financial Aid on the Tuition and Facilities Fee (after the fees paid to CLAT). Not more than that fee."
+  },
+  {
+   "depends_on": "eval:doc.financial_aid_status=='Approved'",
+   "fieldname": "aid_housing_fee",
+   "fieldtype": "Currency",
+   "label": "Fee Waiver: Housing Fee",
+   "options": "INR",
+   "non_negative": 1,
+   "description": "University Financial Aid on the Housing Fee. Only for a candidate charged the Housing Fee; not more than that fee."
+  },
+  {
+   "fieldname": "less_aid_tuition_fee",
+   "fieldtype": "Currency",
+   "label": "Less: Fee Waiver on Tuition and Facilities",
+   "options": "INR",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The tuition waiver taken off while the fee is unpaid (kept as it was once the fee is paid)."
+  },
+  {
+   "fieldname": "less_aid_housing_fee",
+   "fieldtype": "Currency",
+   "label": "Less: Fee Waiver on Housing",
+   "options": "INR",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The housing waiver taken off while the fee is unpaid (0 when no Housing Fee is charged)."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-15 02:00:00.000000",
+ "modified": "2026-12-15 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
