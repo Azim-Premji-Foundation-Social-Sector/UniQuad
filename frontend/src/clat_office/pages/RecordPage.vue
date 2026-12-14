@@ -13,8 +13,8 @@
 			@saved="onSaved"
 			@deleted="onDeleted"
 		>
-			<template v-if="recordKey === 'offline-payments'" #actions="{ doc }">
-				<OfflinePaymentActions v-if="doc" :doc="doc" :can-write="can('write')" @changed="refreshKey++" />
+			<template v-if="recordKey === 'offline-payments'" #actions="{ doc, dirty }">
+				<OfflinePaymentActions v-if="doc" :doc="doc" :dirty="dirty" :can-write="can('write')" @changed="refreshKey++" />
 			</template>
 		</RecordEditor>
 	</div>

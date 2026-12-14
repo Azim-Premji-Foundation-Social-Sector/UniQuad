@@ -33,14 +33,23 @@
 		</div>
 
 		<div v-if="f.receipt || f.certificate" class="mt-5 border-t border-outline-gray-1 pt-4">
-			<div class="flex flex-wrap gap-2">
-				<Button v-if="f.receipt" variant="solid" icon-left="lucide-file-down" label="Electronic Fee Receipt (PDF)" :href="doc('e_receipt')" />
-				<Button v-if="f.receipt" icon-left="lucide-file-down" label="Fee Receipt (PDF)" :href="doc('receipt')" />
-				<Button v-if="f.certificate" icon-left="lucide-file-down" label="Fee Certificate (PDF)" :href="doc('certificate')" />
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div v-if="f.certificate">
+					<Button icon-left="lucide-file-down" label="Fee Structure (PDF)" :href="doc('certificate')" />
+					<p class="mt-2 text-p-sm text-ink-gray-5">
+						Please note that this document may be used for educational loan purposes, as it outlines the fee structure for the entire duration of the programme.
+					</p>
+				</div>
+				<div v-if="f.receipt">
+					<div class="flex flex-wrap gap-2">
+						<Button variant="solid" icon-left="lucide-file-down" label="Electronic Fee Receipt (PDF)" :href="doc('e_receipt')" />
+						<Button icon-left="lucide-file-down" label="Fee Receipt (PDF)" :href="doc('receipt')" />
+					</div>
+					<p class="mt-2 text-p-sm text-ink-gray-5">
+						This document may be submitted to the bank upon disbursement of the educational loan or retained for future reference.
+					</p>
+				</div>
 			</div>
-			<p v-if="f.certificate" class="mt-2 text-p-sm text-ink-gray-5">
-				The Fee Certificate shows the fee for every year of the programme and the University's bank account (for an education loan).
-			</p>
 		</div>
 		<OfflinePayment
 			v-if="f.status !== 'Paid' && (f.can_submit_offline || (f.offline_payments || []).length)"
@@ -78,7 +87,8 @@ const doc = (kind) => fileLinks.receipt(portal.token, kind);
 
 const rows = computed(() => {
 	const c = f.value.components || {};
-	const housing = f.value.accommodation === "Yes" && f.value.housing_fee ? money(f.value.housing_fee)
+	// a Housing Fee is charged only with accommodation (or when the office set the fee by hand)
+	const housing = f.value.housing_fee ? money(f.value.housing_fee)
 		: f.value.accommodation === "No" ? "Not opted (no Housing Fee)" : "Not chosen yet (answer it on the Application Form)";
 	return [
 		["Admission Fee (one time)", money(c.admission_fee)],

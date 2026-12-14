@@ -20,7 +20,7 @@
 					<span v-if="!isNew && state.doc.modified" class="hidden text-xs text-ink-gray-5 sm:inline">Last changed {{ fmtDT(state.doc.modified) }}</span>
 				</div>
 				<div class="flex flex-wrap gap-2">
-					<slot name="actions" :doc="state.doc" :set="setValues" />
+					<slot name="actions" :doc="state.doc" :set="setValues" :dirty="dirty" />
 					<Button v-if="canDelete" theme="red" variant="subtle" icon-left="lucide-trash-2" label="Delete" @click="askDelete" />
 					<Button v-if="!readOnly && dirty && !isNew" label="Discard" @click="discard" />
 					<Button v-if="!readOnly" variant="solid" icon-left="lucide-save" :label="isNew ? 'Create' : 'Save'" :loading="state.saving" :disabled="!dirty" @click="onSave" />

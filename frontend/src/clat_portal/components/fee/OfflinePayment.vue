@@ -3,16 +3,29 @@
 	     Admissions Office checks them against the bank statement (fee_portal.submit_offline_payment). -->
 	<div class="space-y-3">
 		<h3 class="text-base-semibold text-ink-gray-9">Paid by bank transfer (NEFT / RTGS / IMPS)?</h3>
+		<div class="rounded-4 border border-outline-amber-2 bg-surface-amber-1 p-3 text-p-sm text-ink-gray-8">
+			<div class="mb-1 font-semibold">Important Notes:</div>
+			<ol class="list-decimal space-y-1 pl-5">
+				<li>The fee payment status will continue to be reflected as Unpaid until the payment details for the entire fee amount payable have been submitted and updated in the system.</li>
+				<li>The University may require 3-4 working days to verify the transaction and approve the payment.</li>
+				<li>The offline payment facility is available exclusively to candidates who have availed an educational loan.</li>
+				<li>
+					Candidates who are not availing an educational loan but are unable to make the payment online are requested to
+					<RouterLink :to="{ name: 'helpdesk' }" class="font-medium text-clat-accent underline">raise a support ticket</RouterLink> for assistance.
+				</li>
+			</ol>
+		</div>
 		<div v-for="p in payments" :key="p.name" class="rounded-4 border border-outline-gray-1 p-3 text-p-sm">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<span class="text-ink-gray-8">{{ money(p.amount) }} · UTR {{ p.utr }} · {{ fmtDate(p.payment_date) }} · {{ p.bank_name }}</span>
-				<Badge :theme="tone(p.status)" :label="label(p.status)" />
+				<span v-if="p.status === 'Pending Verification'" class="awaiting rounded-full px-3 py-1 text-base font-bold">Awaiting approval</span>
+				<Badge v-else :theme="tone(p.status)" size="lg" :label="label(p.status)" />
 			</div>
 			<p v-if="p.remarks" class="mt-1 text-ink-red-4">Reason: {{ p.remarks }}</p>
 		</div>
 		<template v-if="canSubmit">
 			<p class="text-p-sm text-ink-gray-6">
-				Transfer the Net Fee Payable to the University's bank account (see the Fee Certificate), then send the details below with
+				Transfer the Net Fee Payable to the University's bank account (see the Fee Structure), then send the details below with
 				the bank's proof of payment. The Admissions Office checks them and emails you the receipt.
 			</p>
 			<Button v-if="!open" icon-left="lucide-landmark" label="Enter bank transfer details" @click="open = true" />
@@ -39,6 +52,7 @@
 <script setup>
 import { Badge, Button, FormControl } from "frappe-ui";
 import { computed, reactive, ref } from "vue";
+import { RouterLink } from "vue-router";
 import { fmtDate, money } from "../../../shared/clat/format";
 import { errorMessage, notify } from "../../../shared/clat/notify";
 import { submitOfflinePayment } from "../../stores/portal";
@@ -53,8 +67,8 @@ const open = ref(false);
 const busy = ref(false);
 const file = ref(null);
 const d = reactive({ payment_date: "", utr: "", amount: props.amount ? String(props.amount) : "", account_holder_name: "", bank_name: "", ifsc: "" });
-const tone = (s) => ({ Accepted: "green", Rejected: "red" })[s] || "orange";
-const label = (s) => ({ "Pending Verification": "Being checked" })[s] || s;
+const tone = (s) => ({ Accepted: "green", Rejected: "red" })[s] || "gray";
+const label = (s) => ({ Accepted: "Approved" })[s] || s; // "Pending Verification" shows as "Awaiting approval" above
 const payments = computed(() => props.payments);
 
 async function send() {
@@ -71,3 +85,11 @@ async function send() {
 	}
 }
 </script>
+
+<style scoped>
+/* Awaiting approval: orange, bigger and bold so the candidate sees the payment is not approved yet */
+.awaiting {
+	color: #c2410c;
+	background: #ffedd5;
+}
+</style>

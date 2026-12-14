@@ -5,8 +5,10 @@
 		<Button v-if="proof" :href="proof" target="_blank" icon-left="lucide-file-search" label="View proof" />
 		<Button v-if="doc.candidate" icon-left="lucide-user" label="Candidate" :route="{ name: 'candidate', params: { name: doc.candidate }, query: { tab: 'fees' } }" />
 		<template v-if="doc.status === 'Pending Verification' && canWrite">
-			<Button variant="solid" theme="green" icon-left="lucide-check" label="Accept" @click="acceptOpen = true" />
-			<Button variant="subtle" theme="red" icon-left="lucide-x" label="Reject" @click="rejectOpen = true" />
+			<!-- Accept / Reject act on the saved details: save a correction first -->
+			<span v-if="dirty" class="text-xs text-ink-gray-5">Save the changes to accept or reject</span>
+			<Button variant="solid" theme="green" icon-left="lucide-check" label="Accept" :disabled="dirty" @click="acceptOpen = true" />
+			<Button variant="subtle" theme="red" icon-left="lucide-x" label="Reject" :disabled="dirty" @click="rejectOpen = true" />
 		</template>
 		<FormDialog
 			v-model:open="acceptOpen"
@@ -43,6 +45,7 @@ import FormDialog from "../common/FormDialog.vue";
 const props = defineProps({
 	doc: { type: Object, required: true }, // a CLAT Offline Payment
 	canWrite: { type: Boolean, default: false },
+	dirty: { type: Boolean, default: false }, // unsaved edits on the form
 });
 const emit = defineEmits(["changed"]);
 const acceptOpen = ref(false);

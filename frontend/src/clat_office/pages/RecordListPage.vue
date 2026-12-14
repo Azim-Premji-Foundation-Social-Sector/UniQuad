@@ -107,7 +107,7 @@ const exporting = ref(false);
 const columns = computed(() => (meta.value ? listColumns(meta.value.fields).filter((c) => c.fieldname !== meta.value.title_field) : []));
 const filters = computed(() => (meta.value ? filterFields(meta.value.fields) : []));
 const titleLabel = computed(() => meta.value?.fields.find((f) => f.fieldname === meta.value.title_field)?.label || "Name");
-const canSelect = computed(() => !!(meta.value?.can.delete || meta.value?.can.write));
+const canSelect = computed(() => !!(meta.value?.can.delete || meta.value?.can.bulk_edit));
 const activeFilters = computed(() => !!search.value || Object.values(filterValues).some((v) => v !== "" && v !== ANY && v !== null && v !== undefined));
 const allSelected = computed(() => rows.value.length > 0 && rows.value.every((r) => selected.value.includes(r.name)));
 

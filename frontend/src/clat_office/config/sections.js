@@ -50,7 +50,7 @@ export const REPORTS = [
 			{ fieldname: "from_date", label: "Payment From", fieldtype: "Date" },
 			{ fieldname: "to_date", label: "Payment To", fieldtype: "Date" },
 			ROUND_FILTER,
-			{ fieldname: "status", label: "Status", fieldtype: "Select", options: "\nPending Verification\nAccepted\nRejected" },
+			{ fieldname: "status", label: "Status", fieldtype: "Select", options: "\nAwaiting approval\nApproved\nRejected" },
 		],
 	},
 ];
