@@ -7,12 +7,10 @@ import { session } from "../stores/session";
 const LINKS = {
 	announcement: { name: "communication" },
 	attendance: { name: "attendance" },
-	condonation: { name: "attendance", query: { tab: "condonation" } },
 };
 const ICONS = {
 	announcement: "lucide-megaphone",
 	attendance: "lucide-clipboard-clock",
-	condonation: "lucide-file-pen-line",
 };
 
 let pending = null;

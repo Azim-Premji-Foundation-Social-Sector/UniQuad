@@ -124,7 +124,7 @@ const accountOptions = computed(() => [
 	},
 ]);
 
-// "Needs attention" in the bell: pending attendance and condonation requests, worked out live.
+// "Needs attention" in the bell: pending attendance, worked out live.
 // (Announcements arrive as stored notifications now, so they aren't repeated here.)
 onMounted(() => setTimeout(loadNotifications, 500));
 const attention = computed(() =>
