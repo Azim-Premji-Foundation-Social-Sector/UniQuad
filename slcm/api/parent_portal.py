@@ -158,6 +158,7 @@ def _attendance_alerts(student_name, threshold):
 		names = class_course_names(r.class_name for r in rows)
 		return [
 			{
+				"class_name": r.class_name,
 				"course_name": names.get(r.class_name) or r.course or r.class_name,
 				"pct": round(flt(r.attendance_percentage), 1),
 			}

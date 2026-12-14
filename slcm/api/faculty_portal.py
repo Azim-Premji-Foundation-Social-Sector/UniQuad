@@ -35,7 +35,7 @@ def get_boot() -> dict:
 @frappe.whitelist(methods=["GET"])
 def get_faculty_notifications() -> dict:
     """Navbar bell: Faculty Announcements for this faculty member (newest 10, Urgent first), plus
-    pending attendance and condonation requests. `pending_sessions` feeds the sidebar pill and is
+    pending attendance. `pending_sessions` feeds the sidebar pill and is
     the same count as the dashboard's Attendance Tasks."""
     from slcm.faculty_portal.announcements import visible_announcements
     from slcm.faculty_portal.tasks import task_counts
@@ -62,25 +62,6 @@ def get_faculty_notifications() -> dict:
             "priority": "Important" if pending > 2 else "Normal",
             "subtitle": _("Mark attendance for completed sessions"),
         })
-
-    if co_names and frappe.get_meta("Student Attendance Condonation").has_field("faculty_recommendation"):
-        cond_pending = frappe.db.count(
-            "Student Attendance Condonation",
-            filters={
-                "class_name": ["in", co_names],
-                "final_status": "Pending",
-                "faculty_recommendation": ["in", ["", None, "Pending"]],
-                "docstatus": ["<", 2],
-            },
-        )
-        if cond_pending:
-            notifications.append({
-                "type": "condonation",
-                "title": _("{0} condonation request(s) pending").format(cond_pending),
-                "category": _("Condonation"),
-                "priority": "Important",
-                "subtitle": _("Awaiting your recommendation"),
-            })
 
     return {
         "notifications": notifications,
@@ -595,8 +576,10 @@ def get_my_venue_bookings() -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_venue_types() -> list:
+    from slcm.slcm.doctype.venue_type.venue_type import allowed_venue_types
+
     require_faculty()
-    return frappe.get_all("Venue Type", pluck="name", order_by="name asc", ignore_permissions=True)
+    return allowed_venue_types()
 
 
 @frappe.whitelist(methods=["POST"])

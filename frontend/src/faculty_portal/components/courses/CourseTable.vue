@@ -34,7 +34,7 @@
 					<td class="px-4 py-2.5">
 						<div class="flex justify-end gap-1">
 							<Button size="sm" variant="ghost" icon="lucide-user-check" aria-label="Attendance" title="Attendance" :route="{ name: 'attendance', query: { class_name: c.name } }" />
-							<Button size="sm" variant="ghost" icon="lucide-graduation-cap" aria-label="Grades" title="Grades" :route="{ name: 'marks', query: { course: c.course, academic_term: c.academic_term } }" />
+							<Button v-if="session.menu.marks" size="sm" variant="ghost" icon="lucide-graduation-cap" aria-label="Grades" title="Grades" :route="{ name: 'marks', query: { course: c.course, academic_term: c.academic_term } }" />
 							<Button size="sm" variant="ghost" icon="lucide-info" aria-label="Details" title="Details" @click="$emit('details', c)" />
 						</div>
 					</td>

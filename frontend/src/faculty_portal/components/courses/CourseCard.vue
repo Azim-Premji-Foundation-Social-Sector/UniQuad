@@ -44,14 +44,19 @@
 				<span class="lucide-triangle-alert size-3.5" aria-hidden="true" />{{ course.pending_sessions }} session{{ course.pending_sessions === 1 ? "" : "s" }} pending attendance
 			</p>
 		</div>
-		<div class="grid grid-cols-3 border-t border-fp-border">
+		<div class="grid border-t border-fp-border" :class="session.menu.marks ? 'grid-cols-3' : 'grid-cols-2'">
 			<RouterLink :to="{ name: 'attendance', query: { class_name: course.name } }" class="flex items-center justify-center gap-1.5 py-2.5 text-sm-medium text-ink-gray-7 hover:bg-fp-accent-soft hover:text-fp-accent">
 				<span class="lucide-user-check size-4" aria-hidden="true" />Attendance
 			</RouterLink>
-			<RouterLink :to="{ name: 'marks', query: { course: course.course, academic_term: course.academic_term } }" class="flex items-center justify-center gap-1.5 border-x border-fp-border py-2.5 text-sm-medium text-ink-gray-7 hover:bg-fp-accent-soft hover:text-fp-accent">
+			<RouterLink v-if="session.menu.marks" :to="{ name: 'marks', query: { course: course.course, academic_term: course.academic_term } }" class="flex items-center justify-center gap-1.5 border-x border-fp-border py-2.5 text-sm-medium text-ink-gray-7 hover:bg-fp-accent-soft hover:text-fp-accent">
 				<span class="lucide-graduation-cap size-4" aria-hidden="true" />Grades
 			</RouterLink>
-			<button type="button" class="flex items-center justify-center gap-1.5 py-2.5 text-sm-medium text-ink-gray-7 hover:bg-fp-accent-soft hover:text-fp-accent" @click="$emit('details')">
+			<button
+				type="button"
+				class="flex items-center justify-center gap-1.5 py-2.5 text-sm-medium text-ink-gray-7 hover:bg-fp-accent-soft hover:text-fp-accent"
+				:class="session.menu.marks ? '' : 'border-l border-fp-border'"
+				@click="$emit('details')"
+			>
 				<span class="lucide-info size-4" aria-hidden="true" />Details
 			</button>
 		</div>

@@ -8,7 +8,6 @@ const M = "slcm.api.faculty_portal.";
 export const attendanceApi = {
 	// reads (call during setup)
 	page: () => useCall({ url: method(M + "get_attendance_page"), immediate: true }),
-	condonation: () => useCall({ url: method(M + "get_condonation_requests"), immediate: false }),
 
 	// imperative (event handlers)
 	roster: (session) => getMethod(M + "get_session_students", { session_name: session }),
@@ -23,6 +22,4 @@ export const attendanceApi = {
 			participation: participation ? JSON.stringify(participation) : "",
 		}),
 	activateRfid: (session) => postMethod(M + "activate_session_rfid", { session_name: session }),
-	recommend: (name, recommendation, remarks) =>
-		postMethod(M + "save_condonation_recommendation", { doc_name: name, recommendation, remarks }),
 };

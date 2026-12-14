@@ -5,9 +5,11 @@ import App from "./App.vue";
 import { router } from "./router";
 import { session } from "./stores/session";
 import { applyTheme } from "./utils/theme";
+import { attention } from "./composables/useAttention";
+import { ATTENTION_KEY } from "../shared/notifications/attention";
 import "./index.css";
 import "../shared/notifications/notifications.css";
 
 applyTheme(session.settings);
 
-createApp(App).use(router).mount("#parent-portal");
+createApp(App).use(router).provide(ATTENTION_KEY, attention).mount("#parent-portal");

@@ -15,7 +15,7 @@ export const PENDING_LABELS = {
 };
 export const STATUS_OPTIONS = ["Active", "Marked", "Pending", "Upcoming", "Cancelled", "Postponed"];
 const PAGE_SIZE = 10;
-const TABS = ["att", "cp", "oh", "condonation"];
+const TABS = ["att", "cp", "oh"];
 
 function asList(value) {
 	if (!value) return [];

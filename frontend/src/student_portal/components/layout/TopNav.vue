@@ -60,7 +60,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Dropdown } from "frappe-ui";
 import NotificationBell from "../../../shared/notifications/NotificationBell.vue";
-import { loadAttention } from "../../composables/useNotifications";
+import { attention, loadAttention } from "../../composables/useNotifications";
 import { session } from "../../stores/session";
 import { firstSection } from "../../router";
 import { confirmSignOut } from "../../composables/useSignOut";
@@ -126,19 +126,10 @@ const accountOptions = computed(() => [
 	},
 ]);
 
-// "Needs attention" in the bell: what the student should act on now, worked out live.
-// (Announcements arrive as stored notifications, so they aren't repeated here.)
+// "Needs attention" in the bell (and on the Notifications page): see composables/useNotifications.js.
+// (Announcements arrive as stored notifications, so they aren't repeated there.)
 onMounted(() => {
 	syncThemeColor();
 	setTimeout(loadAttention, 500);
 });
-const attention = computed(() =>
-	(session.attention.items || []).map((x) => ({
-		title: x.title,
-		subtitle: x.subtitle,
-		icon: x.icon,
-		tone: x.priority === "Urgent" ? "danger" : x.priority === "Important" || x.priority === "High" ? "warning" : "info",
-		to: x.link,
-	})),
-);
 </script>

@@ -26,7 +26,7 @@
 				<div class="flex items-center justify-between gap-2 border-b border-outline-gray-2 px-4 py-3">
 					<span class="text-base font-semibold text-ink-gray-9">Notifications</span>
 					<button
-						v-if="feed.state.unread"
+						v-if="feed.state.unread || unseenAttention.length"
 						type="button"
 						class="nt-accent-text text-sm font-semibold hover:underline"
 						:disabled="busy"
@@ -45,15 +45,19 @@
 								<RouterLink
 									:to="a.to"
 									class="flex items-center gap-3 rounded-4 px-2 py-2 hover:bg-surface-gray-1"
-									@click="close()"
+									@click="openAttention(a, close)"
 								>
 									<span class="flex size-8 shrink-0 items-center justify-center rounded-4" :class="a.tone === 'danger' ? 'nt-tone-danger' : a.tone === 'warning' ? 'nt-tone-warning' : 'nt-tone-accent'">
 										<span :class="[a.icon || 'lucide-info', 'size-4']" aria-hidden="true" />
 									</span>
 									<span class="min-w-0 flex-1">
-										<span class="block text-sm font-medium text-ink-gray-9">{{ a.title }}</span>
+										<span class="block text-sm text-ink-gray-9" :class="seen.isSeen(a) ? 'font-medium' : 'font-semibold'">{{ a.title }}</span>
 										<span v-if="a.subtitle" class="block text-xs text-ink-gray-5">{{ a.subtitle }}</span>
 									</span>
+									<template v-if="!seen.isSeen(a)">
+										<span class="nt-dot size-2 shrink-0 rounded-full" aria-hidden="true" />
+										<span class="sr-only">Unread</span>
+									</template>
 									<span class="lucide-chevron-right size-4 text-ink-gray-4" aria-hidden="true" />
 								</RouterLink>
 							</li>
@@ -98,6 +102,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { Popover, toast } from "frappe-ui";
 import NotificationRow from "./NotificationRow.vue";
+import { useAttentionSeen } from "./attention";
 import { useNotificationFeed } from "./feed";
 import { withoutId } from "./display";
 
@@ -112,11 +117,13 @@ const props = defineProps({
 
 const router = useRouter();
 const feed = useNotificationFeed(props.portal);
+const seen = useAttentionSeen(props.portal);
+const unseenAttention = computed(() => seen.unseen(props.attention));
 const open = ref(false);
 const busy = ref(false);
 
-// Badge: unread notifications; with none unread, the live alerts (amber) as before
-const badge = computed(() => feed.state.unread || props.attention.length);
+// Badge: unread notifications; with none unread, the live alerts not yet opened (amber)
+const badge = computed(() => feed.state.unread || unseenAttention.value.length);
 const label = computed(() => {
 	const parts = [];
 	if (feed.state.unread) parts.push(`${feed.state.unread} unread`);
@@ -139,6 +146,8 @@ watch(open, (isOpen) => isOpen && feed.refresh());
 onMounted(() => feed.refresh());
 
 async function markAll() {
+	seen.markSeen(props.attention);
+	if (!feed.state.unread) return;
 	busy.value = true;
 	try {
 		await feed.markAllRead();
@@ -147,6 +156,11 @@ async function markAll() {
 	} finally {
 		busy.value = false;
 	}
+}
+
+function openAttention(item, close) {
+	close();
+	seen.markSeen([item]);
 }
 
 function openItem(item, close) {

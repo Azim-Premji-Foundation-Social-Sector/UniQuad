@@ -15,6 +15,7 @@ frappe.listview_settings["Student Master"] = {
 		add_download_slip_button(listview);
 		add_generate_student_id_button(listview);
 		add_bulk_section_upload_button(listview);
+		add_photo_upload_button(listview);
 		add_student_map_button(listview);
 		add_remove_rfid_button(listview);
 		add_parent_login_invite_button(listview);
@@ -892,6 +893,13 @@ function add_remove_rfid_button(listview) {
 function add_bulk_section_upload_button(listview) {
 	listview.page.add_inner_button(__("Bulk Upload Section"), function () {
 		show_bulk_section_upload_dialog(listview);
+	}, ACTION_GROUP);
+}
+
+function add_photo_upload_button(listview) {
+	// Photos named by Student ID (public/js/student_photo_upload.js)
+	listview.page.add_inner_button(__("Upload Photos"), function () {
+		slcm.student_photos.open(listview);
 	}, ACTION_GROUP);
 }
 

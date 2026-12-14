@@ -75,11 +75,16 @@ async function download(purpose) {
 		notify.error("Please select an Academic Year.");
 		return;
 	}
+	// Open the tab now, inside the click: browsers block window.open after an await.
+	const tab = window.open("", "_blank");
 	busy.value = purpose;
 	try {
 		const name = await certificateApi.generate(purpose, academicYearValue.value);
-		window.location.href = certificateApi.downloadUrl(name);
+		const url = certificateApi.downloadUrl(name);
+		if (tab) tab.location.href = url;
+		else window.location.href = url; // pop-ups blocked: open in this tab instead
 	} catch (err) {
+		tab?.close();
 		notify.error(err);
 	} finally {
 		busy.value = "";

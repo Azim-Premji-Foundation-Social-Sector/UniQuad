@@ -78,7 +78,7 @@ app_include_js = [
     "/assets/slcm/js/tree_route_filters.js?v=1",
     # Multi-step dialogs: a progress card over the dialog while a request
     # runs, and Esc going back one view before closing
-    "/assets/slcm/js/slcm_dialog.js?v=1",
+    "/assets/slcm/js/slcm_dialog.js?v=2",
 ]
 app_include_css = ["/assets/slcm/css/sidebar_toggle.css?v=6"]
 
@@ -105,8 +105,8 @@ doctype_list_js = {
     "Fee Demand": "public/js/bulk_upload_template.js",
     "Fee Refund": "public/js/bulk_upload_template.js",
     "Student Credit Note": "public/js/bulk_upload_template.js",
-    # Action → Enroll step-by-step wizard
-    "Student Master": "public/js/enrollment_wizard.js",
+    # Action → Enroll step-by-step wizard; Action → Upload Photos
+    "Student Master": ["public/js/enrollment_wizard.js", "public/js/student_photo_upload.js"],
     # Create Class → Courses table (with faculty) and Add / Remove Students
     "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
     # Bulk Time Table and Combine Class dialogs (also loaded by the Time Table page),
@@ -447,15 +447,14 @@ fixtures = [
             ["doc_type", "not in", ["HD Ticket Type", "HD Ticket"]]
         ]
     },
+    # Venue Type is deliberately NOT a fixture: its Allowed Roles are set per site, and fixtures
+    # are force-imported on every migrate (would wipe them).
     # --- Transcript Print Format ---
     # "Applicant Application Form" is deliberately NOT a fixture: its HTML is maintained in the
     # Print Format UI per site, and fixtures are force-imported on every migrate (would overwrite it).
     {
         "doctype": "Print Format",
         "filters": [["name", "in", ["Student Transcript", "Seat Allocation Result Notification","NLSAT Offer Letter", "Applicant Application Form"]]]
-    },
-    {
-        "doctype": "Venue Type",
     },
 ]
 

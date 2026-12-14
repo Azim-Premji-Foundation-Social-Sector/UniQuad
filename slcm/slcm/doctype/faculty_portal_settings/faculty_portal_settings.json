@@ -63,6 +63,8 @@
   "layout_density",
   "show_faculty_id_sidebar",
   "show_department_sidebar",
+  "navigation_menus_section",
+  "menu_grades",
   "tab_features",
   "html_features_note",
   "dashboard_section",
@@ -570,6 +572,19 @@
    "label": "Show Department in Sidebar"
   },
   {
+   "description": "Choose which menu items are visible in the faculty portal sidebar.",
+   "fieldname": "navigation_menus_section",
+   "fieldtype": "Section Break",
+   "label": "Navigation Menus"
+  },
+  {
+   "default": "1",
+   "description": "Show the Grades menu item. When off, faculty can't open the Grades page or its grade links.",
+   "fieldname": "menu_grades",
+   "fieldtype": "Check",
+   "label": "Grades"
+  },
+  {
    "fieldname": "tab_features",
    "fieldtype": "Tab Break",
    "label": "Dashboard Features"
@@ -1051,7 +1066,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-10 13:20:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Faculty Portal Settings",

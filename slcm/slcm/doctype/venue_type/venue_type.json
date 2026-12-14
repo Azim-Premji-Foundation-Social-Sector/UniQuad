@@ -8,7 +8,9 @@
  "engine": "InnoDB",
  "field_order": [
   "venue_type_name",
-  "is_active"
+  "is_active",
+  "section_break_roles",
+  "allowed_roles"
  ],
  "fields": [
   {
@@ -24,12 +26,24 @@
    "fieldname": "is_active",
    "fieldtype": "Check",
    "label": "Is Active"
+  },
+  {
+   "fieldname": "section_break_roles",
+   "fieldtype": "Section Break",
+   "label": "Who Can Book"
+  },
+  {
+   "description": "Only users with one of these roles see this venue type when booking. Leave empty to allow everyone.",
+   "fieldname": "allowed_roles",
+   "fieldtype": "Table",
+   "label": "Allowed Roles",
+   "options": "Venue Allowed Role"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-13 11:52:37.984787",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Venue Type",

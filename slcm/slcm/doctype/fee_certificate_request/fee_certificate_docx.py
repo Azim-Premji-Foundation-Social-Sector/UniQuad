@@ -139,7 +139,7 @@ def build_certificate_docx(ctx):
 	body = doc.add_paragraph()
 	body.alignment = WD_ALIGN_PARAGRAPH.RIGHT
 	_spacing(body, after=6)
-	_style(body.add_run(ctx["generation_date"]))
+	_style(body.add_run("Date: " + ctx["generation_date"]))
 
 	title = doc.add_paragraph()
 	title.alignment = WD_ALIGN_PARAGRAPH.CENTER
