@@ -1,6 +1,7 @@
 // The bell's "Needs attention" list (upcoming exams, results, attendance shortfall, leave and
 // grade appeal updates). Loaded once after the first paint; pages that change one of these
 // (e.g. a grade appeal) can call loadAttention() again.
+import { computed } from "vue";
 import { studentPortalApi } from "../services/studentPortal";
 import { session } from "../stores/session";
 
@@ -37,3 +38,16 @@ export function loadAttention() {
 		.finally(() => (pending = null));
 	return pending;
 }
+
+// "Needs attention" in the bell and on the Notifications page. The server's id carries the status
+// (e.g. "leave:LV-0001:Approved"), so a status change shows as unread again.
+export const attention = computed(() =>
+	(session.attention.items || []).map((x) => ({
+		key: x.id,
+		title: x.title,
+		subtitle: x.subtitle,
+		icon: x.icon,
+		tone: x.priority === "Urgent" ? "danger" : x.priority === "Important" || x.priority === "High" ? "warning" : "info",
+		to: x.link,
+	})),
+);

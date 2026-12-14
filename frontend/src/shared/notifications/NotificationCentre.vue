@@ -7,7 +7,7 @@
 				<p class="mt-0.5 text-p-sm text-ink-gray-5">Everything sent to you here, newest first.</p>
 			</div>
 			<div class="flex flex-wrap gap-2">
-				<Button :disabled="!feed.state.unread || busy" @click="markAll">
+				<Button :disabled="!(feed.state.unread || unseenAttention.length) || busy" @click="markAll">
 					<template #prefix><span class="lucide-check-check size-4" aria-hidden="true" /></template>
 					Mark all as read
 				</Button>
@@ -18,7 +18,7 @@
 			</div>
 		</div>
 
-		<div class="flex gap-1 overflow-x-auto border-b border-outline-gray-2" role="tablist" aria-label="Show">
+		<div class="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-outline-gray-2" role="tablist" aria-label="Show">
 			<button
 				v-for="t in tabs"
 				:key="t.key"
@@ -34,10 +34,10 @@
 		</div>
 
 		<div class="flex flex-wrap gap-2">
-			<label class="flex min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-4 border border-outline-gray-2 bg-surface-base px-2.5 focus-within:ring-2 focus-within:ring-outline-gray-3">
+			<label class="flex h-9 min-w-0 flex-[1_1_14rem] items-center gap-2 rounded-4 border border-outline-gray-2 bg-surface-base px-2.5 focus-within:ring-2 focus-within:ring-outline-gray-3">
 				<span class="lucide-search size-4 text-ink-gray-4" aria-hidden="true" />
 				<span class="sr-only">Search notifications</span>
-				<input v-model="search" type="search" placeholder="Search notifications" class="h-8 min-w-0 flex-1 border-0 bg-transparent p-0 text-sm focus:ring-0" autocomplete="off" />
+				<input v-model="search" type="search" placeholder="Search notifications" class="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm focus:ring-0" autocomplete="off" />
 			</label>
 			<label class="min-w-0 flex-[0_1_14rem]">
 				<span class="sr-only">Category</span>
@@ -64,7 +64,7 @@
 			<p class="text-p-sm text-ink-gray-6">{{ error }}</p>
 			<Button @click="load(true)">Try again</Button>
 		</div>
-		<div v-else-if="!items.length" class="flex flex-col items-center gap-2 rounded-6 border border-dashed border-outline-gray-3 px-4 py-12 text-center">
+		<div v-else-if="!groups.length" class="flex flex-col items-center gap-2 rounded-6 border border-dashed border-outline-gray-3 px-4 py-12 text-center">
 			<span :class="[filtered ? 'lucide-search-x' : status === 'unread' ? 'lucide-check-check' : 'lucide-bell-off', 'size-7 text-ink-gray-4']" aria-hidden="true" />
 			<p class="text-base font-medium text-ink-gray-8">{{ filtered ? "Nothing matches these filters" : status === "unread" ? "You're all caught up" : "No notifications yet" }}</p>
 			<Button v-if="filtered" variant="ghost" @click="clearFilters">Clear filters</Button>
@@ -73,6 +73,25 @@
 			<section v-for="g in groups" :key="g.label" class="flex flex-col gap-2">
 				<h2 class="text-2xs font-semibold uppercase tracking-wider text-ink-gray-5">{{ g.label }}</h2>
 				<ul class="overflow-hidden rounded-6 border border-outline-gray-2 bg-surface-base">
+					<!-- Live alerts (also in the bell): worked out by the portal, not stored, so no row actions.
+					     Opening one marks it read in this browser (see attention.js). -->
+					<li v-for="(a, i) in g.attention" :key="`attention-${i}`" class="border-b border-outline-gray-1 last:border-b-0" :class="seen.isSeen(a) ? '' : 'nt-unread-row'">
+						<RouterLink :to="a.to" class="flex items-start gap-3 py-3 pl-4 pr-4 hover:bg-surface-gray-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3" @click="seen.markSeen([a])">
+							<span class="flex size-9 shrink-0 items-center justify-center rounded-5" :class="ATTENTION_TONES[a.tone] || ATTENTION_TONES.info">
+								<span :class="[a.icon || 'lucide-info', 'size-[18px]']" aria-hidden="true" />
+							</span>
+							<span class="min-w-0 flex-1">
+								<span class="block text-2xs font-medium text-ink-gray-5">Needs attention</span>
+								<span class="mt-0.5 block text-sm text-ink-gray-9" :class="seen.isSeen(a) ? 'font-medium' : 'font-semibold'">{{ a.title }}</span>
+								<span v-if="a.subtitle" class="mt-0.5 block break-words text-p-sm text-ink-gray-6">{{ a.subtitle }}</span>
+							</span>
+							<template v-if="!seen.isSeen(a)">
+								<span class="nt-dot mt-2 size-2 shrink-0 rounded-full" aria-hidden="true" />
+								<span class="sr-only">Unread</span>
+							</template>
+							<span class="lucide-chevron-right mt-2.5 size-4 shrink-0 text-ink-gray-4" aria-hidden="true" />
+						</RouterLink>
+					</li>
 					<NotificationRow v-for="item in g.items" :key="item.name" :item="item" @open="openItem" @toggle-read="toggleRead" @dismiss="dismiss" />
 				</ul>
 			</section>
@@ -89,6 +108,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { Button, toast } from "frappe-ui";
 import NotificationRow from "./NotificationRow.vue";
+import { useAttention, useAttentionSeen } from "./attention";
 import { useNotificationFeed } from "./feed";
 import { dayGroup, withoutId } from "./display";
 
@@ -100,6 +120,8 @@ const props = defineProps({
 const PAGE = 20;
 const router = useRouter();
 const feed = useNotificationFeed(props.portal);
+const attention = useAttention();
+const seen = useAttentionSeen(props.portal);
 const tabs = [
 	{ key: "all", label: "All" },
 	{ key: "unread", label: "Unread" },
@@ -118,8 +140,17 @@ const busy = ref(false);
 const categories = ref([]);
 
 const filtered = computed(() => !!(category.value || since.value || search.value.trim()));
+const ATTENTION_TONES = { danger: "nt-tone-danger", warning: "nt-tone-warning", info: "nt-tone-accent" };
+const unseenAttention = computed(() => seen.unseen(attention.value));
+// Live alerts need action now: listed first under Today, by the tab's read state; hidden while filtering
+const liveAttention = computed(() => {
+	if (filtered.value) return [];
+	if (status.value === "unread") return unseenAttention.value;
+	if (status.value === "read") return attention.value.filter(seen.isSeen);
+	return attention.value;
+});
 const groups = computed(() => {
-	const out = [];
+	const out = liveAttention.value.length ? [{ label: "Today", attention: liveAttention.value, items: [] }] : [];
 	for (const item of items.value) {
 		const label = dayGroup(item.creation);
 		let g = out[out.length - 1];
@@ -183,6 +214,8 @@ function clearFilters() {
 }
 
 async function markAll() {
+	seen.markSeen(attention.value);
+	if (!feed.state.unread) return;
 	busy.value = true;
 	try {
 		ownChanges++;

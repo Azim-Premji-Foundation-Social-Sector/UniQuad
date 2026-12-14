@@ -1,5 +1,6 @@
 // Navbar notifications, shared by the bell and the sidebar's Attendance pill. Loaded once after
 // the first paint and again after attendance is saved (the pending count changes).
+import { computed } from "vue";
 import { facultyPortalApi } from "../services/facultyPortal";
 import { session } from "../stores/session";
 
@@ -38,3 +39,17 @@ export function loadNotifications() {
 		.finally(() => (pending = null));
 	return pending;
 }
+
+// "Needs attention" in the bell and on the Notifications page: pending attendance, worked out live.
+// (Announcements arrive as stored notifications, so they aren't repeated here.)
+export const attention = computed(() =>
+	(session.notifications.items || [])
+		.filter((x) => x.type !== "announcement")
+		.map((x) => ({
+			title: x.title,
+			subtitle: x.subtitle,
+			icon: x.icon,
+			tone: x.priority === "Urgent" ? "danger" : x.priority === "Important" ? "warning" : "info",
+			to: x.to,
+		})),
+);
