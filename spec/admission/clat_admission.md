@@ -361,7 +361,7 @@ server checks them again. Deployment needs `bench build --app slcm` (the build o
 
 **Office app (Vue, 2026-12-13).** Admission staff do all CLAT work at `/clat-office`
 (`frontend/src/clat_office`, host page `slcm/www/clat-office.html`), set in Merriweather with a
-sidebar: Dashboard, Candidates, Rounds, Payments, the Interview Schedule and Outstanding Fee reports,
+sidebar: Dashboard, Candidates, Master (the rounds; renamed from Rounds 2026-12-14, URL still `/clat-office/rounds`), Payments, the Interview Schedule and Outstanding Fee reports,
 Undertakings, Mail Templates, Reminder Log and Settings. Candidates and Rounds keep their own pages
 (stage actions, document checks, interview slots, verifier board, allotment import, master sheet,
 "Fill dates from D") plus an "Edit all fields" / "Edit round" form with Save and Delete. Every other

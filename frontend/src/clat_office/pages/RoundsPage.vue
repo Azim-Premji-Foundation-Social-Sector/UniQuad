@@ -1,6 +1,6 @@
 <template>
 	<div>
-		<PageHeader title="Rounds" subtitle="Allotment-list rounds and their candidates">
+		<PageHeader title="Master" subtitle="Allotment-list rounds and their candidates">
 			<template #actions>
 				<Button icon-left="lucide-list" label="List view" :route="{ name: 'records', params: { recordKey: 'rounds' } }" />
 				<Button v-if="can('round_create')" variant="solid" icon-left="lucide-plus" label="New round" :route="{ name: 'record', params: { recordKey: 'rounds', name: 'new' } }" />

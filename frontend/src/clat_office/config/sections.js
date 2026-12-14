@@ -3,7 +3,7 @@
 export const SECTIONS = [
 	{ group: "Admissions", key: "dashboard", label: "Dashboard", icon: "lucide-layout-dashboard", route: { name: "dashboard" }, always: true },
 	{ group: "Admissions", key: "candidates", label: "Candidates", singular: "Candidate", icon: "lucide-users", route: { name: "candidates" }, detail: "candidate", match: ["candidates", "candidate"] },
-	{ group: "Admissions", key: "rounds", label: "Rounds", singular: "Round", icon: "lucide-calendar-range", route: { name: "rounds" }, detail: "round", match: ["rounds", "round"], description: "Allotment-list rounds" },
+	{ group: "Admissions", key: "rounds", label: "Master", singular: "Round", icon: "lucide-calendar-range", route: { name: "rounds" }, detail: "round", match: ["rounds", "round"], description: "Allotment-list rounds" },
 	{ group: "Admissions", key: "offline-payments", label: "Offline Payments", singular: "Offline Payment", icon: "lucide-landmark", description: "Bank transfer details candidates sent with their proof: check them and accept or reject" },
 	{ group: "Admissions", key: "payments", label: "Payments", singular: "Payment", icon: "lucide-indian-rupee", description: "Online and recorded fee payments of CLAT candidates (view only)" },
 	{ group: "Setup", key: "undertakings", label: "Undertakings", singular: "Undertaking", icon: "lucide-file-signature", description: "Forms candidates sign and upload once you switch them on" },

@@ -3,7 +3,7 @@
 		<PageHeader
 			:title="name"
 			:subtitle="round.data ? `${round.data.programme_level === 'PG' ? 'LLM' : 'BA LLB'} · CLAT ${round.data.clat_year} · ${round.data.status}` : ''"
-			:crumbs="[{ label: 'Rounds', to: { name: 'rounds' } }, { label: name }]"
+			:crumbs="[{ label: 'Master', to: { name: 'rounds' } }, { label: name }]"
 		>
 			<template #actions>
 				<Button icon-left="lucide-users" label="Candidates" :route="{ name: 'candidates', query: { round: name } }" />
