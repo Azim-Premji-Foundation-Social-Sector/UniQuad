@@ -105,8 +105,8 @@ doctype_list_js = {
     "Fee Demand": "public/js/bulk_upload_template.js",
     "Fee Refund": "public/js/bulk_upload_template.js",
     "Student Credit Note": "public/js/bulk_upload_template.js",
-    # Action → Enroll step-by-step wizard
-    "Student Master": "public/js/enrollment_wizard.js",
+    # Action → Enroll step-by-step wizard; Action → Upload Photos
+    "Student Master": ["public/js/enrollment_wizard.js", "public/js/student_photo_upload.js"],
     # Create Class → Courses table (with faculty) and Add / Remove Students
     "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
     # Bulk Time Table and Combine Class dialogs (also loaded by the Time Table page),
