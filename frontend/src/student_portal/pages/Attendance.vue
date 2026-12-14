@@ -12,13 +12,24 @@
 				<KpiTile label="Exam eligible" icon="lucide-shield-check" :value="String(data.stats.eligible ?? 0)" :sub="`of ${data.stats.total} courses`" />
 			</section>
 
-			<div v-if="data.stats.below > 0" class="sp-card flex items-start gap-2.5 border-sp-danger px-4 py-3 text-sm font-semibold text-sp-danger" role="alert">
-				<span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true" />
-				{{ plural(data.stats.below, "course") }} below {{ threshold }}% attendance
-			</div>
-
-			<div class="sp-scroll-x">
-				<TabButtons v-model="tab" :options="TABS" />
+			<!-- Underlined tab bar: the active view is clear at a glance -->
+			<div class="sp-card sp-scroll-x px-2">
+				<div class="flex min-w-max gap-1" role="tablist" aria-label="Attendance views" @keydown="onTabKey">
+					<button
+						v-for="t in TABS"
+						:id="`att-tab-${t.value}`"
+						:key="t.value"
+						type="button"
+						role="tab"
+						:aria-selected="tab === t.value"
+						:tabindex="tab === t.value ? 0 : -1"
+						class="-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-base-medium transition-colors"
+						:class="tab === t.value ? 'border-sp-accent text-sp-accent' : 'border-transparent text-ink-gray-6 hover:text-ink-gray-9'"
+						@click="tab = t.value"
+					>
+						<span :class="[t.iconLeft, 'size-4 shrink-0']" aria-hidden="true" />{{ t.label }}
+					</button>
+				</div>
 			</div>
 
 			<template v-if="tab === 'overview'">
@@ -69,7 +80,6 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { TabButtons } from "frappe-ui";
 import PageHeader from "../components/common/PageHeader.vue";
 import PageSkeleton from "../components/common/PageSkeleton.vue";
 import LoadError from "../components/common/LoadError.vue";
@@ -82,7 +92,7 @@ import ParticipationTab from "../components/attendance/ParticipationTab.vue";
 import SessionDialog from "../components/attendance/SessionDialog.vue";
 import { academicsApi } from "../services/academics";
 import { session } from "../stores/session";
-import { percent, plural } from "../utils/format";
+import { percent } from "../utils/format";
 
 const page = academicsApi.attendance();
 const data = computed(() => page.data);
@@ -100,6 +110,16 @@ const tab = computed({
 	get: () => (TABS.some((t) => t.value === route.query.tab) ? route.query.tab : "overview"),
 	set: (v) => router.replace({ query: { ...route.query, tab: v === "overview" ? undefined : v } }),
 });
+
+// Arrow keys move between tabs (WAI-ARIA tabs pattern)
+function onTabKey(e) {
+	const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+	if (!step) return;
+	const i = TABS.findIndex((t) => t.value === tab.value);
+	const next = TABS[(i + step + TABS.length) % TABS.length].value;
+	tab.value = next;
+	document.getElementById(`att-tab-${next}`)?.focus();
+}
 
 const day = reactive({ date: "", data: null });
 function openDay(date, info) {

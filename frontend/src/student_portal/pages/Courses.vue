@@ -14,13 +14,8 @@
 			</div>
 
 			<section v-for="s in data.sections" :key="s.key" class="space-y-3" :aria-labelledby="`term-${s.key}`">
-				<div class="sp-card flex items-center gap-3 px-4 py-3 sm:px-5">
-					<span class="lucide-graduation-cap size-6 shrink-0 text-sp-accent" aria-hidden="true" />
-					<div class="min-w-0">
-						<h2 :id="`term-${s.key}`" class="text-lg text-ink-gray-9">{{ s.term_label }}</h2>
-						<p class="text-sm text-ink-gray-5">{{ s.academic_year }}</p>
-					</div>
-				</div>
+				<!-- Only the course cards are shown; the term heading stays for screen readers -->
+				<h2 :id="`term-${s.key}`" class="sr-only">{{ s.term_label }} · {{ s.academic_year }}</h2>
 				<CourseCard v-for="c in s.courses" :key="c.class_name || c.course || c.course_name" :course="c" />
 			</section>
 

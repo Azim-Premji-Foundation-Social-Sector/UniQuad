@@ -9,7 +9,7 @@
 				<div class="text-xl-semibold text-ink-gray-9">{{ c.course_name }}</div>
 				<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
 					<StatusBadge :status="courseStatus(c)" />
-					<span class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-6">{{ row.r.exam_name }}</span>
+					<span class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-6">{{ row.r.term || row.r.exam_name }}</span>
 				</div>
 			</div>
 		</template>

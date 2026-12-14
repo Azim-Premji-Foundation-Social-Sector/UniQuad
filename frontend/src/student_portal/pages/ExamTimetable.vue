@@ -2,8 +2,10 @@
 	<div class="space-y-4">
 		<PageHeader
 			title="Exam Timetable"
-			description="Your end-term and re-exam papers: date, time and your room. Quizzes, projects and submission deadlines are on Assessment Schedule."
-		/>
+			description="Your end-term and re-exam papers for the current term: date, time and your room. Quizzes, projects and submission deadlines are on Assessment Schedule."
+		>
+			<template v-if="data?.term" #actions><TermChip :term="data.term" /></template>
+		</PageHeader>
 		<PageSkeleton v-if="page.loading && !data" :blocks="['kpi-2', 'table-5']" what="the exam timetable" />
 		<LoadError v-else-if="page.error && !data" what="your exam timetable" :error="page.error" :loading="page.loading" @retry="page.reload()" />
 
@@ -16,7 +18,11 @@
 			</section>
 
 			<div v-if="!data.plans.length" class="sp-card">
-				<EmptyState icon="lucide-calendar-x" title="No exam timetable yet" description="Your exam dates appear here once the Examinations Office publishes the timetable." />
+				<EmptyState
+					icon="lucide-calendar-x"
+					title="No exam timetable for this term yet"
+					description="Your exam dates for the current term appear here once the Examinations Office publishes the timetable."
+				/>
 			</div>
 			<TimetablePlan v-for="p in data.plans" :key="p.name" :plan="p" />
 		</template>
@@ -30,6 +36,7 @@ import PageSkeleton from "../components/common/PageSkeleton.vue";
 import LoadError from "../components/common/LoadError.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import KpiTile from "../components/common/KpiTile.vue";
+import TermChip from "../components/common/TermChip.vue";
 import TimetablePlan from "../components/exams/TimetablePlan.vue";
 import { examsApi } from "../services/exams";
 
