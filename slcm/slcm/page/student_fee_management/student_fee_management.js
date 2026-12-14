@@ -604,7 +604,7 @@ class StudentFeeManagement {
 				}
 				return frappe.msgprint({ title: __("Download failed"), indicator: "red", message: sfm_esc(msg || __("Could not download the failed rows.")) });
 			}
-			const name = (/filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "") || [])[1] || "failed rows.csv";
+			const name = (/filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "") || [])[1] || "failed rows.xlsx";
 			const url = URL.createObjectURL(await res.blob());
 			const a = Object.assign(document.createElement("a"), { href: url, download: decodeURIComponent(name) });
 			document.body.appendChild(a);

@@ -105,7 +105,11 @@ def get_records(data_import):
 
 
 def _error_text(log):
-	"""The readable reason a Data Import row failed: its messages, else the last line of the traceback."""
+	"""The readable reason a Data Import row failed.
+
+	The row's own messages when it has them (validation errors, shown to users as is). Without any, the last line
+	of the traceback: a Frappe exception keeps only its message, anything else is a code error, not bad data.
+	"""
 	import json
 
 	messages = log.messages or "[]"
@@ -122,25 +126,21 @@ def _error_text(log):
 		msg = m.get("message") if isinstance(m, dict) else m
 		if msg:
 			texts.append(frappe.utils.strip_html(str(msg)).strip())
-	if not any(texts) and log.exception:
-		texts.append(str(log.exception).strip().splitlines()[-1])
-	return " | ".join(t for t in texts if t) or _("Unknown error")
+	texts = [t for t in texts if t]
+	if texts:
+		return " | ".join(dict.fromkeys(texts))
+
+	last = (str(log.exception or "").strip().splitlines() or [""])[-1].strip()
+	if not last:
+		return _("Unknown error")
+	exc, _sep, detail = last.partition(": ")
+	if exc.startswith("frappe.exceptions.") and detail:
+		return frappe.utils.strip_html(detail).strip()
+	return _("System error, not a problem in this row: ask support to check it ({0})").format(last)
 
 
-@frappe.whitelist(methods=["POST"])
-def download_failed_rows(data_import: str):
-	"""CSV of the rows an upload could not import, as uploaded, plus an "Import Error" column.
-
-	The extra column does not match any field, so Data Import ignores it: the file can be fixed and imported again.
-	"""
-	_check_access()
-	di = frappe.get_doc("Data Import", data_import)
-	di.check_permission("read")
-	if di.reference_doctype not in BULK_DOCTYPES:
-		frappe.throw(_("{0} is not a fee bulk upload.").format(data_import))
-	if not di.import_file:
-		frappe.throw(_("The uploaded file of {0} is no longer available.").format(data_import))
-
+def _failed_rows(di):
+	"""{row number in the uploaded file: error text} for every row the import could not save."""
 	errors = {}
 	for log in frappe.get_all(
 		"Data Import Log",
@@ -151,20 +151,153 @@ def download_failed_rows(data_import: str):
 		text = _error_text(log)
 		for idx in frappe.parse_json(log.row_indexes or "[]") or []:
 			errors.setdefault(cint(idx), text)
-	if not errors:
-		frappe.throw(_("{0} has no failed rows.").format(data_import))
+	return errors
+
+
+def _put(ws, row, col, value):
+	"""Write a cell as data: a text that starts with "=" stays text, never a formula."""
+	cell = ws.cell(row=row, column=col, value=value)
+	if isinstance(value, str) and value.startswith("="):
+		cell.data_type = "s"
+	return cell
+
+
+def _failed_rows_workbook(di, errors):
+	from collections import Counter
+
+	from openpyxl import Workbook
+	from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+	from openpyxl.utils import get_column_letter
 
 	import_file = di.get_importer().import_file
 	header = [col.header_title for col in import_file.columns]
-	rows = [[*header, _("Import Error")]]
-	for r in import_file.data:
-		if r.row_number in errors:
-			data = list(r.data)[: len(header)]
-			rows.append([*data, *[""] * (len(header) - len(data)), errors[r.row_number]])
+	failed = [r for r in import_file.data if r.row_number in errors]
 
-	from frappe.utils.csvutils import build_csv_response
+	bold = Font(bold=True)
+	white_bold = Font(bold=True, color="FFFFFF")
+	head_fill = PatternFill("solid", fgColor="1F3864")
+	err_head_fill = PatternFill("solid", fgColor="C00000")
+	err_fill = PatternFill("solid", fgColor="FDE9E7")
+	thin = Side(style="thin", color="D9D9D9")
+	box = Border(left=thin, right=thin, top=thin, bottom=thin)
+	top_wrap = Alignment(vertical="top", wrap_text=True)
+	top = Alignment(vertical="top")
 
-	build_csv_response(rows, _("{0} failed rows").format(_(di.reference_doctype)))
+	wb = Workbook()
+	ws = wb.active  # Data Import reads the active sheet: keep the rows here so the file imports again as is
+	ws.title = _("Failed Rows")[:31]
+
+	# Row No. and Import Error come first so the reason is seen without scrolling; neither matches a field,
+	# so Data Import ignores both when the fixed file is imported again.
+	columns = [_("Row No."), _("Import Error"), *header]
+	for c, title in enumerate(columns, 1):
+		cell = _put(ws, 1, c, title)
+		cell.font = white_bold
+		cell.fill = err_head_fill if c <= 2 else head_fill
+		cell.alignment = Alignment(vertical="center", wrap_text=True)
+		cell.border = box
+	ws.row_dimensions[1].height = 30
+
+	widths = [len(str(t)) for t in columns]
+	for i, r in enumerate(failed, 2):
+		data = list(r.data)[: len(header)]
+		values = [r.row_number, errors[r.row_number], *data, *[None] * (len(header) - len(data))]
+		for c, value in enumerate(values, 1):
+			cell = _put(ws, i, c, value)
+			cell.border = box
+			cell.alignment = top_wrap if c == 2 else top
+			if c == 2:
+				cell.fill = err_fill
+				cell.font = Font(color="9C0006")
+			elif c == 1:
+				cell.font = bold
+			if c > 2 and value not in (None, ""):
+				widths[c - 1] = max(widths[c - 1], len(str(value)))
+
+	ws.column_dimensions["A"].width = 9
+	ws.column_dimensions["B"].width = 60
+	for c in range(3, len(columns) + 1):
+		ws.column_dimensions[get_column_letter(c)].width = min(max(widths[c - 1] + 2, 10), 40)
+	ws.freeze_panes = "C2"
+	ws.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{max(len(failed) + 1, 1)}"
+
+	# Summary: what the upload was and which errors to fix, most frequent first
+	sm = wb.create_sheet(_("Summary")[:31])
+	imported = frappe.db.count("Data Import Log", {"data_import": di.name, "success": 1})
+	_put(sm, 1, 1, _("Failed rows of {0}").format(di.name)).font = Font(bold=True, size=13)
+	facts = [
+		(_("Type"), _(di.reference_doctype)),
+		(_("Uploaded by"), frappe.utils.get_fullname(di.owner)),
+		(_("Uploaded on"), frappe.utils.format_datetime(di.creation)),
+		(_("File"), (di.import_file or "").rsplit("/", 1)[-1]),
+		(_("Status"), _(di.status or "")),
+		(_("Rows in file"), len(import_file.data)),
+		(_("Imported"), imported),
+		(_("Failed"), len(failed)),
+	]
+	for i, (label, value) in enumerate(facts, 3):
+		_put(sm, i, 1, label).font = bold
+		_put(sm, i, 2, value).alignment = Alignment(horizontal="left")
+
+	r0 = len(facts) + 4
+	for c, title in enumerate((_("Error"), _("Rows"), _("Row numbers")), 1):
+		cell = _put(sm, r0, c, title)
+		cell.font = white_bold
+		cell.fill = head_fill
+		cell.border = box
+	by_error = Counter(errors[r.row_number] for r in failed)
+	for i, (text, count) in enumerate(by_error.most_common(), r0 + 1):
+		rows = ", ".join(str(r.row_number) for r in failed if errors[r.row_number] == text)
+		for c, value in enumerate((text, count, rows), 1):
+			cell = _put(sm, i, c, value)
+			cell.border = box
+			cell.alignment = top_wrap
+	note = r0 + len(by_error) + 2
+	_put(
+		sm,
+		note,
+		1,
+		_(
+			"How to fix: correct the rows on the Failed Rows sheet, save the file, and import it again from "
+			"Student Fee Management > Bulk Upload. The Row No. and Import Error columns are ignored on import."
+		),
+	).alignment = top_wrap
+	sm.merge_cells(start_row=note, start_column=1, end_row=note, end_column=3)
+	sm.row_dimensions[note].height = 45
+	sm.column_dimensions["A"].width = 70
+	sm.column_dimensions["B"].width = 28
+	sm.column_dimensions["C"].width = 30
+
+	from io import BytesIO
+
+	out = BytesIO()
+	wb.save(out)
+	return out.getvalue()
+
+
+@frappe.whitelist(methods=["POST"])
+def download_failed_rows(data_import: str):
+	"""Excel file of the rows an upload could not import, with the reason for each and a summary sheet.
+
+	The first sheet holds the failed rows as uploaded, led by Row No. and Import Error. Neither matches a field, so
+	Data Import ignores them: the file can be fixed and imported again as is.
+	"""
+	_check_access()
+	di = frappe.get_doc("Data Import", data_import)
+	di.check_permission("read")
+	if di.reference_doctype not in BULK_DOCTYPES:
+		frappe.throw(_("{0} is not a fee bulk upload.").format(data_import))
+	if not di.import_file:
+		frappe.throw(_("The uploaded file of {0} is no longer available.").format(data_import))
+
+	errors = _failed_rows(di)
+	if not errors:
+		frappe.throw(_("{0} has no failed rows.").format(data_import))
+
+	title = _("{0} failed rows").format(_(di.reference_doctype))
+	frappe.response["filename"] = f"{title} - {frappe.utils.formatdate(di.creation, 'dd-MM-yyyy')}.xlsx"
+	frappe.response["filecontent"] = _failed_rows_workbook(di, errors)
+	frappe.response["type"] = "binary"
 
 
 # ── Delete (reverse) ─────────────────────────────────────────────────────────
