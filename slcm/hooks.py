@@ -443,15 +443,14 @@ fixtures = [
             ["doc_type", "not in", ["HD Ticket Type", "HD Ticket"]]
         ]
     },
+    # Venue Type is deliberately NOT a fixture: its Allowed Roles are set per site, and fixtures
+    # are force-imported on every migrate (would wipe them).
     # --- Transcript Print Format ---
     # "Applicant Application Form" is deliberately NOT a fixture: its HTML is maintained in the
     # Print Format UI per site, and fixtures are force-imported on every migrate (would overwrite it).
     {
         "doctype": "Print Format",
         "filters": [["name", "in", ["Student Transcript", "Seat Allocation Result Notification","NLSAT Offer Letter", "Applicant Application Form"]]]
-    },
-    {
-        "doctype": "Venue Type",
     },
 ]
 

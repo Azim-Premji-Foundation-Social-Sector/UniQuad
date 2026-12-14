@@ -595,8 +595,10 @@ def get_my_venue_bookings() -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_venue_types() -> list:
+    from slcm.slcm.doctype.venue_type.venue_type import allowed_venue_types
+
     require_faculty()
-    return frappe.get_all("Venue Type", pluck="name", order_by="name asc", ignore_permissions=True)
+    return allowed_venue_types()
 
 
 @frappe.whitelist(methods=["POST"])

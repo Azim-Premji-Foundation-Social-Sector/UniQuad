@@ -6,8 +6,21 @@
 				<span class="lucide-info mt-0.5 size-4 shrink-0 text-sp-info" aria-hidden="true" />
 				All bookings are reviewed by the administration. Select the venue type and attendees first to load available rooms.
 			</p>
+			<!-- Venue Types are limited by role (Venue Type > Allowed Roles); none may be open to this student -->
+			<p v-if="!venueTypes.length" class="flex items-start gap-2 rounded-4 bg-sp-warning-soft px-3 py-2 text-p-sm text-sp-warning" role="status">
+				<span class="lucide-circle-alert mt-0.5 size-4 shrink-0" aria-hidden="true" />
+				No venue types are open for you to book. Please contact the administration office.
+			</p>
 			<div class="grid gap-4 sm:grid-cols-2">
-				<FormControl v-model="f.form.venue_type" type="select" label="Venue Type" required :options="typeOptions" :error="f.errors.venue_type" />
+				<FormControl
+					v-model="f.form.venue_type"
+					type="select"
+					label="Venue Type"
+					required
+					:options="typeOptions"
+					:disabled="!venueTypes.length"
+					:error="f.errors.venue_type"
+				/>
 				<FormControl
 					v-model="f.form.attendees"
 					type="number"
