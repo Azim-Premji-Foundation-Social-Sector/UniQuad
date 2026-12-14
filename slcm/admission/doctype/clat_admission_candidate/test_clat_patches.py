@@ -94,3 +94,55 @@ class TestCLATPatchOrder(IntegrationTestCase):
 				"CLAT Candidate Document", {"parent": cand.name, "verification_status": "Deficient"}
 			)
 		)
+
+	def test_fee_structure_moves_from_round_to_settings(self):
+		from slcm.patches.v2_0 import clat_fee_structure_to_settings as patch
+
+		settings_dt = "CLAT Admission Settings"
+		settings = frappe.get_single(settings_dt)
+		settings.set("fee_structure_ug", [])
+		settings.save(ignore_permissions=True)
+		frappe.db.set_single_value(settings_dt, "payment_gateway", None)
+		# a round's fee table as the older release stored it
+		for i, (cat, total) in enumerate((("General", 900), ("SC/ST", 700)), start=1):
+			frappe.get_doc(
+				{
+					"doctype": "CLAT Round Fee",
+					"parenttype": "CLAT Admission Round",
+					"parent": self.round.name,
+					"parentfield": "fees",
+					"idx": i,
+					"fee_category": cat,
+					"admission_fee": total,
+					"total_fee": total,
+					"net_payable": total - 100,
+				}
+			).db_insert()
+
+		patch.execute()
+		patch.execute()  # safe to run twice
+
+		rows = frappe.get_all(
+			"CLAT Round Fee",
+			filters={"parenttype": settings_dt, "parentfield": "fee_structure_ug"},
+			fields=["fee_category", "total_fee", "net_payable"],
+			order_by="idx asc",
+		)
+		self.assertEqual(
+			[(r.fee_category, r.total_fee, r.net_payable) for r in rows],
+			[("General", 900, 800), ("SC/ST", 700, 600)],
+		)
+		self.assertTrue(frappe.db.get_single_value(settings_dt, "payment_gateway"))
+		# a fee structure already in Settings is kept
+		frappe.db.set_value(
+			"CLAT Round Fee", {"parent": self.round.name, "fee_category": "General"}, "total_fee", 1
+		)
+		patch.execute()
+		self.assertEqual(
+			frappe.db.get_value(
+				"CLAT Round Fee",
+				{"parenttype": settings_dt, "parentfield": "fee_structure_ug", "fee_category": "General"},
+				"total_fee",
+			),
+			900,
+		)

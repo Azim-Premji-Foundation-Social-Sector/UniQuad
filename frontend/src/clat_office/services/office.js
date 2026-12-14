@@ -40,7 +40,7 @@ export const officeApi = {
 	roundSummary: async (name) => (await docMethod(ROUND, name, "get_summary", {}, { post: false })).result,
 	runStageAction: async (name, action) => (await docMethod(ROUND, name, "run_stage_action", { action })).result,
 
-	/** A new round (Candidates → Import allotment list → New round): programme, academic year, fee table,
+	/** A new round (Candidates → Import allotment list → New round): programme, academic year,
 	 *  verifier teams and the fixed dates copied from the latest round of the same programme; the
 	 *  form / verification / fee dates from D. The server checks create permission and the round rules. */
 	createRound: async (values, datesFromD) => {
@@ -56,7 +56,6 @@ export const officeApi = {
 			...values,
 			...datesFromD(values),
 			status: "Active",
-			fees: rows(base.fees),
 			interview_verifier_team: rows(base.interview_verifier_team),
 			document_verifier_team: rows(base.document_verifier_team),
 			correction_reviewer_team: rows(base.correction_reviewer_team),

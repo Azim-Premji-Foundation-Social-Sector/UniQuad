@@ -119,10 +119,17 @@ MAIL_TYPES = {
 FEE_GROUP_SC_ST = "SC/ST"
 FEE_GROUP_RESERVED = "OBC/BC/EWS/PwD"
 FEE_GROUP_GENERAL = "General"
+# programme level -> CLAT Admission Settings table with that programme's fee structure
+FEE_TABLES = {"UG": "fee_structure_ug", "PG": "fee_structure_pg"}
 
 
 def get_settings():
 	return frappe.get_cached_doc(SETTINGS)
+
+
+def fee_structure(programme_level: str | None) -> list:
+	"""Fee rows (one per category group) of a programme, from CLAT Admission Settings."""
+	return get_settings().get(FEE_TABLES["PG" if programme_level == "PG" else "UG"]) or []
 
 
 VERTICALS = ("General", "EWS", "OBC", "SC", "ST")

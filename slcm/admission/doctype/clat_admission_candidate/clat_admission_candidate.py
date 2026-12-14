@@ -23,6 +23,7 @@ from slcm.admission.clat import (
 	XII_FINAL_LABEL,
 	check_verifier,
 	fee_category_group,
+	fee_structure,
 	get_settings,
 	mailer,
 	mark_consortium_fields,
@@ -407,16 +408,17 @@ class CLATAdmissionCandidate(Document):
 	def compute_fee(self, silent: bool = False):
 		group = fee_category_group(self)
 		self.fee_category_group = group
-		row = None
+		row = level = None
 		if self.admission_round:
-			round_doc = frappe.get_cached_doc(ROUND, self.admission_round)
-			row = next((r for r in round_doc.fees if r.fee_category == group), None)
+			# one fee structure per programme, kept in CLAT Admission Settings
+			level = frappe.db.get_value(ROUND, self.admission_round, "programme_level")
+			row = next((r for r in fee_structure(level) if r.fee_category == group), None)
 		if not row:
 			if not silent:
 				frappe.throw(
-					_("Round {0} has no fee row for {1}. Add it on the round's Fee Table.").format(
-						self.admission_round, group
-					)
+					_(
+						"The {0} fee structure has no row for {1}. Add it in CLAT Admission Settings → Fee Structure."
+					).format(_("LLM") if level == "PG" else _("BA LLB"), group)
 				)
 			self.total_fee = self.housing_fee = 0
 			self.admission_fee = self.tuition_fee = self.refundable_deposit = 0
@@ -918,7 +920,7 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_(
 					"Net Fee Payable is zero: Total Fee {0} minus Counselling Registration Fee {1} minus Confirmation Fee {2}. "
-					"Check the {3} row of the round's Fee Table (the counselling fee is what the candidate paid "
+					"Check the {3} row of the Fee Structure in CLAT Admission Settings (the counselling fee is what the candidate paid "
 					"the Consortium, from the allotment list)."
 				).format(
 					money(self.total_fee),

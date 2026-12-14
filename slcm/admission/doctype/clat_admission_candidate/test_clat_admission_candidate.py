@@ -45,7 +45,67 @@ def _pdf() -> str:
 PDF = _pdf()
 
 
+TEST_FEES = [
+	{
+		"fee_category": "General",
+		"admission_fee": 50000,
+		"tuition_fee": 200000,
+		"housing_fee": 60000,
+		"refundable_deposit": 10000,
+		"counselling_registration_fee": 30000,
+		"confirmation_fee": 20000,
+	},
+	{
+		"fee_category": "OBC/BC/EWS/PwD",
+		"admission_fee": 50000,
+		"tuition_fee": 200000,
+		"housing_fee": 60000,
+		"refundable_deposit": 10000,
+		"counselling_registration_fee": 20000,
+		"confirmation_fee": 20000,
+	},
+	{
+		"fee_category": "SC/ST",
+		"admission_fee": 50000,
+		"tuition_fee": 200000,
+		"housing_fee": 60000,
+		"refundable_deposit": 5000,
+		"counselling_registration_fee": 20000,
+		"confirmation_fee": 20000,
+	},
+]
+
+
+# the site's own Settings fee structure, taken before a test first changes it: cleanup_test_data
+# commits, so it puts these rows back instead of leaving the test fees on the site
+_SITE_FEES = None
+
+
+def _restore_site_fees():
+	if _SITE_FEES is None:
+		return
+	frappe.db.delete("CLAT Round Fee", {"parenttype": "CLAT Admission Settings"})
+	for row in _SITE_FEES:
+		frappe.get_doc({"doctype": "CLAT Round Fee", **row}).db_insert()
+	frappe.clear_document_cache("CLAT Admission Settings", "CLAT Admission Settings")
+
+
+def set_test_fees(level: str = "UG", rows: list | None = None):
+	"""The programme's fee structure in CLAT Admission Settings (rolled back with the test)."""
+	global _SITE_FEES
+	if _SITE_FEES is None:
+		_SITE_FEES = frappe.get_all(
+			"CLAT Round Fee", filters={"parenttype": "CLAT Admission Settings"}, fields=["*"]
+		)
+	settings = frappe.get_single("CLAT Admission Settings")
+	settings.set(
+		"fee_structure_pg" if level == "PG" else "fee_structure_ug", [dict(r) for r in rows or TEST_FEES]
+	)
+	settings.save(ignore_permissions=True)
+
+
 def make_round(**kw):
+	set_test_fees(kw.get("programme_level", "UG"))
 	programme = frappe.db.get_value("Programme", {}, "name")
 	doc = frappe.get_doc(
 		{
@@ -62,35 +122,6 @@ def make_round(**kw):
 			"fee_deadline": add_to_date(now_datetime(), days=10),
 			"reporting_date": add_days(today(), 30),
 			"class_xii_deadline": add_days(today(), 200),
-			"fees": [
-				{
-					"fee_category": "General",
-					"admission_fee": 50000,
-					"tuition_fee": 200000,
-					"housing_fee": 60000,
-					"refundable_deposit": 10000,
-					"counselling_registration_fee": 30000,
-					"confirmation_fee": 20000,
-				},
-				{
-					"fee_category": "OBC/BC/EWS/PwD",
-					"admission_fee": 50000,
-					"tuition_fee": 200000,
-					"housing_fee": 60000,
-					"refundable_deposit": 10000,
-					"counselling_registration_fee": 20000,
-					"confirmation_fee": 20000,
-				},
-				{
-					"fee_category": "SC/ST",
-					"admission_fee": 50000,
-					"tuition_fee": 200000,
-					"housing_fee": 60000,
-					"refundable_deposit": 5000,
-					"counselling_registration_fee": 20000,
-					"confirmation_fee": 20000,
-				},
-			],
 			"interview_slots": [
 				{
 					"slot_date": add_days(today(), 1),
@@ -206,6 +237,7 @@ def cleanup_test_data():
 		frappe.delete_doc("File", n, force=1, ignore_permissions=True, delete_permanently=True)
 	for n in frappe.get_all("CLAT Admission Round", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("CLAT Admission Round", n, force=1, ignore_permissions=True)
+	_restore_site_fees()
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- test cleanup of rows another hook already committed
 
 
@@ -482,6 +514,57 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn("Class XII Marksheet", [d.document_type for d in blr.documents if d.is_mandatory])
 		pwd = make_candidate(self.round.name, "900000022", horizontal_category="PWD*")
 		self.assertEqual(pwd.fee_category_group, "OBC/BC/EWS/PwD")
+
+	def test_fee_comes_from_settings_fee_structure(self):
+		"""Rounds carry no fee table: every round of a programme uses the Settings fee structure."""
+		self.assertFalse(frappe.get_meta("CLAT Admission Round").has_field("fees"))
+		second = make_round(round_title=f"_Test CLAT {self._testMethodName} 2")
+		a = make_candidate(self.round.name, "900000024")
+		b = make_candidate(second.name, "900000025")
+		self.assertEqual(a.net_fee_payable, b.net_fee_payable)
+		self.assertEqual(a.total_fee, 320000 - 60000)  # not opted for housing
+		# the LLM structure is separate: a PG candidate uses its own rows
+		pg_round = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		set_test_fees("PG", [{**r, "tuition_fee": 100000} for r in TEST_FEES])
+		pg = make_candidate(pg_round.name, "900000026")
+		a.reload()
+		self.assertEqual(a.tuition_fee, 200000)  # BA LLB untouched
+		self.assertEqual(pg.total_fee, 50000 + 100000 + 10000)
+		# a programme with no row for the candidate's group: fee stays empty, sending the link fails
+		set_test_fees("UG", [r for r in TEST_FEES if r["fee_category"] != "SC/ST"])
+		sc = make_candidate(self.round.name, "900000027", category="SC", allotted_category="SC")
+		self.assertEqual(sc.net_fee_payable, 0)
+		with self.assertRaisesRegex(frappe.ValidationError, "Fee Structure"):
+			sc.compute_fee()
+
+	def test_settings_fee_structure_totals_and_duplicates(self):
+		settings = frappe.get_single("CLAT Admission Settings")
+		row = settings.fee_structure_ug[0]
+		self.assertEqual((row.total_fee, row.net_payable), (320000, 320000 - 30000 - 20000))
+		settings.append("fee_structure_ug", {"fee_category": row.fee_category})
+		with self.assertRaisesRegex(frappe.ValidationError, "appears twice"):
+			settings.save(ignore_permissions=True)
+
+	def test_settings_fee_change_refreshes_unpaid_candidates(self):
+		from slcm.admission.doctype.clat_admission_settings.clat_admission_settings import (
+			_fee_fingerprint,
+			refresh_candidate_fees,
+		)
+
+		cand = make_candidate(self.round.name, "900000028")
+		before = frappe.get_single("CLAT Admission Settings")
+		set_test_fees("UG", [{**r, "tuition_fee": 250000} for r in TEST_FEES])
+		after = frappe.get_single("CLAT Admission Settings")
+		self.assertNotEqual(
+			_fee_fingerprint(before, "fee_structure_ug"), _fee_fingerprint(after, "fee_structure_ug")
+		)
+		self.assertEqual(
+			_fee_fingerprint(before, "fee_structure_pg"), _fee_fingerprint(after, "fee_structure_pg")
+		)
+		refresh_candidate_fees("UG")
+		cand.reload()
+		self.assertEqual(cand.tuition_fee, 250000)
+		self.assertEqual(cand.total_fee, 320000 - 60000 + 50000)
 
 	# ------------------------------------------------------------------ portal
 	def test_portal_rejects_bad_token(self):
@@ -2416,7 +2499,7 @@ class TestCLATAdmission(IntegrationTestCase):
 
 	def test_fee_components_receipt_number_and_formats(self):
 		cand = self._paid("900000070")
-		# components from the round's fee row (housing opted in fill_and_submit)
+		# components from the programme's fee structure row (housing opted in fill_and_submit)
 		self.assertEqual(
 			(cand.admission_fee, cand.tuition_fee, cand.housing_fee, cand.refundable_deposit),
 			(50000, 200000, 60000, 10000),

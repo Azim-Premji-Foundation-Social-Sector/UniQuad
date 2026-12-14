@@ -81,6 +81,12 @@
   "reminders_section",
   "reminders_help",
   "reminder_rules",
+  "fees_tab",
+  "fees_help",
+  "fee_structure_ug",
+  "fee_structure_pg",
+  "payment_section",
+  "payment_gateway",
   "templates_tab",
   "templates_help",
   "tpl_stage1",
@@ -549,6 +555,42 @@
    "options": "CLAT Reminder Rule"
   },
   {
+   "fieldname": "fees_tab",
+   "fieldtype": "Tab Break",
+   "label": "Fee Structure"
+  },
+  {
+   "fieldname": "fees_help",
+   "fieldtype": "HTML",
+   "label": "Fee Help",
+   "options": "<p class='text-muted small'>One fee structure per programme, used by every round of that programme. Total Fee and Net Fee Payable fill in on save: Net = Total - Counselling Registration Fee - Confirmation Fee (both already paid to the Consortium). Fees are provisional and subject to ratification. A change here recalculates the fee of every candidate who has not paid yet.</p>"
+  },
+  {
+   "fieldname": "fee_structure_ug",
+   "fieldtype": "Table",
+   "label": "Fee Structure (BA LLB)",
+   "options": "CLAT Round Fee"
+  },
+  {
+   "fieldname": "fee_structure_pg",
+   "fieldtype": "Table",
+   "label": "Fee Structure (LLM)",
+   "options": "CLAT Round Fee"
+  },
+  {
+   "fieldname": "payment_section",
+   "fieldtype": "Section Break",
+   "label": "Online payment"
+  },
+  {
+   "default": "Razorpay",
+   "fieldname": "payment_gateway",
+   "fieldtype": "Link",
+   "label": "Payment Gateway",
+   "options": "Payment Gateway",
+   "description": "Gateway for the University Fee payment link."
+  },
+  {
    "fieldname": "templates_tab",
    "fieldtype": "Tab Break",
    "label": "Mail Templates"
@@ -693,7 +735,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-13 23:00:00.000000",
+ "modified": "2026-12-14 13:45:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

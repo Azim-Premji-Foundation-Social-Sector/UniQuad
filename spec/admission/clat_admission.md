@@ -12,7 +12,7 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 
 | Stage (process flow) | Who | In SLCM | Candidate status after |
 |---|---|---|---|
-| 0. Preparation | AAD / Finance | Create a **CLAT Admission Round**: D-dates, fee table, Teams slots, notification PDF. Check **CLAT Admission Settings** | — |
+| 0. Preparation | AAD / Finance | Create a **CLAT Admission Round**: D-dates, Teams slots, notification PDF. Check **CLAT Admission Settings**, including its **Fee Structure** | — |
 | 1. Form released (D) | AAD | **Import Allotment List** (Consortium CSV / XLSX), then **Send Admission Forms** | Allotted → Form Sent |
 | 2. Form and upload (by D+1 14:00) | Candidate | Portal link from the mail: form, Karnataka schooling, documents, declarations, **Submit**. The office can chase late candidates with **Send Form Reminder** (candidate form, list) or **Send Reminders** on the round's *Waiting for the form* step / the dashboard | Form Submitted |
 | 3. Online verification (D+1 to D+3) | AAD | **Assign Interview Slots** (rank order, slot capacity) sends the Teams mail. The verifier works through the checklist on the Verification tab, then **Record Verification** | Interview Scheduled |
@@ -33,11 +33,11 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 
 | DocType | What it is |
 |---|---|
-| CLAT Admission Settings (single) | University details, links used in mails, upload limits, verification rules, verifier checklist, **document requirements**, automation, one **Email Template per mail** |
-| CLAT Admission Round | One Consortium list for one programme: CLAT year, list (First, Second, …), UG/PG, Programme, Academic Year, all D-dates, fee table, Teams slots |
+| CLAT Admission Settings (single) | University details, links used in mails, upload limits, verification rules, verifier checklist, **document requirements**, automation, **fee structure per programme and payment gateway**, one **Email Template per mail** |
+| CLAT Admission Round | One Consortium list for one programme: CLAT year, list (First, Second, …), UG/PG, Programme, Academic Year, all D-dates, Teams slots (fees come from Settings) |
 | CLAT Admission Candidate | One allotted candidate (one row of the old master sheet): allotment, form, documents, verification, fees, reporting, mail log |
 | CLAT Document Requirement | Settings rows: document, UG/PG/Both, *required when* (Always, Category SC/ST/OBC, EWS, PwD, Karnataka Student, Class XII Appearing, LLB Awaiting Result, …), mandatory, guidance |
-| CLAT Round Fee | Fee table rows per category group (SC/ST, OBC/BC/EWS/PwD, General) |
+| CLAT Round Fee | Fee structure rows per category group (SC/ST, OBC/BC/EWS/PwD, General); Settings tables *Fee Structure (BA LLB)* and *Fee Structure (LLM)* |
 | CLAT Interview Slot | Date, time, capacity, Teams link, meeting ID, passcode, verifier |
 | CLAT Candidate Document / Schooling | Candidate child tables |
 | CLAT Document Version | Candidate child table *Earlier Uploads (Audit Trail)*: every file a newer upload replaced |
@@ -151,8 +151,9 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
 - **Fee**: the category group is SC/ST if the candidate's category or allotted category is
   SC/ST. It is OBC/BC/EWS/PwD for OBC, EWS or PwD, and General otherwise.
   **Net = Total − Counselling Registration Fee − Confirmation Fee.** The candidate's own *Counselling Fee
-  Paid* from the Consortium list is used when present, otherwise the round's figure.
-  Fees follow the round's fee table until paid (a background job recalculates on change).
+  Paid* from the Consortium list is used when present, otherwise the fee structure's figure.
+  Fees follow the programme's fee structure in Settings until paid (a background job recalculates
+  unpaid candidates of rounds that are not Closed when it changes).
 - **Accommodation**: not eligible when the Admit Card address is in Bengaluru.
 - **Parents and guardian** (2026-12-11, replaces the 2026-12-07 "any one of father, mother or local
   guardian" rule): the father's and mother's name, mobile and email are required to submit. The
@@ -255,7 +256,7 @@ The flow uses the existing Razorpay setup (`SLCM Payment Request`, reference = t
 
 From the Admissions Office meeting notes and the Finance requirements sheet.
 
-- **Fee by category**: the round's Fee Table (General / OBC-BC-EWS-PwD / SC-ST, Housing only when
+- **Fee by category**: the programme's fee structure (General / OBC-BC-EWS-PwD / SC-ST, Housing only when
   accommodation is opted) now also stores the components on the candidate: Admission Fee, Tuition and
   Facilities Fee, Housing Fee, Refundable Deposit (Finance: one Zoho ledger each). SC/ST pay the
   lower Refundable Deposit (18,800 vs 23,700 in the 2027-28 certificates).
@@ -442,7 +443,7 @@ link-only portal before). The mails link to this login page; the link alone open
 ## Open points for the office
 
 - Housing fee for Bengaluru residents: the notification gives one fee table for everyone, and
-  the system charges it as published. Change the fee table if residents should not pay housing.
+  the system charges it as published. Change the fee structure if residents should not pay housing.
 - The correction mail is new. The 2026 notification has no route back after a failed verification.
 - Confirmation Fee status comes from the Consortium, either by re-importing its list (column
   *Confirmation Fee*) or by ticking it on the candidate.
@@ -552,3 +553,24 @@ Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admiss
 2. `bench --site <site> migrate` (runs `clat_helpdesk_team`).
 3. `bench build --app slcm` (the Vue apps' build output is not in git), then restart.
 4. Add the agents to **CLAT Admission Team**.
+
+## Fee structure in Settings (2026-12-14)
+
+The fee table moved from each round to **CLAT Admission Settings → Fee Structure**, so the office
+enters it once per programme instead of on every round.
+
+- **Fee Structure (BA LLB)** is used by every UG round, **Fee Structure (LLM)** by every PG round.
+  Rows and columns are the same as the old round Fee Table (CLAT Round Fee). Total Fee and Net Fee
+  Payable are worked out on save; the same category group twice is refused.
+- **Payment Gateway** (default Razorpay) moved to the same tab; the University Fee payment link uses it.
+- Saving a changed fee structure queues a job that re-saves every unpaid candidate of that
+  programme in rounds that are not **Closed**, so their fee follows the new figures. A candidate who
+  fails to save is logged (Error Log "CLAT fee refresh failed") and the rest go on.
+- A candidate whose group has no row gets no fee; sending the fee link says which programme's fee
+  structure is missing the row.
+- Rounds no longer have a Fee Table tab. The round's setup checklist shows *Fee Structure filled*
+  from Settings, and its *Set up* button opens Settings. New rounds no longer copy fees.
+- Patch `clat_fee_structure_to_settings` copies the latest round's fee table of each programme (and
+  its gateway) into Settings when the Settings table is empty. The old round rows stay in the
+  database, unused. Fees are per programme, not per CLAT year: update the structure when the new
+  year's notification is published, after closing the previous year's rounds.

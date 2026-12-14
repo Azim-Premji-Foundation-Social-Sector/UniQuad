@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_datetime, now_datetime
 
-from slcm.admission.clat import CANDIDATE, ROUND
+from slcm.admission.clat import CANDIDATE, ROUND, get_settings
 
 PR = "SLCM Payment Request"
 
@@ -57,7 +57,7 @@ def create_order(candidate) -> dict:
 	if not ok:
 		frappe.throw(reason)
 	amount = flt(candidate.net_fee_payable)
-	gateway = frappe.db.get_value(ROUND, candidate.admission_round, "payment_gateway") or "Razorpay"
+	gateway = get_settings().payment_gateway or "Razorpay"
 
 	pr = None
 	pr_name = _latest_pr(candidate.name)

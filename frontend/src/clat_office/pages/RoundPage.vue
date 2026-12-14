@@ -63,7 +63,7 @@ const router = useRouter();
 const summary = useAsync(() => officeApi.roundSummary(props.name));
 const round = useAsync(() => officeApi.round(props.name));
 // URL ?tab= ↔ the form's Tab Break (the first tab has none: "_main"); old links (overview, edit) open Details
-const TABS = ["details", "schedule", "fees", "slots", "verifiers", "reporting"];
+const TABS = ["details", "schedule", "slots", "verifiers", "reporting"];
 const OLD = { overview: "details", edit: "details" };
 const route = useRoute();
 if (OLD[route.query.tab]) router.replace({ query: { ...route.query, tab: undefined } });

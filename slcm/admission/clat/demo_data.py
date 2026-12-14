@@ -159,15 +159,40 @@ def _upload_all(doc, pdf):
 		row.uploaded_on = now_datetime()
 
 
+def _demo_fee_structure(level: str):
+	"""The programme's fee structure in CLAT Admission Settings, when it has none yet."""
+	settings = frappe.get_single("CLAT Admission Settings")
+	field = "fee_structure_ug" if level == "UG" else "fee_structure_pg"
+	if settings.get(field):
+		return
+	settings.set(
+		field,
+		[
+			{
+				"fee_category": c,
+				"admission_fee": a,
+				"tuition_fee": t,
+				"housing_fee": h,
+				"refundable_deposit": d,
+				"counselling_registration_fee": cr,
+				"confirmation_fee": cf,
+			}
+			for c, a, t, h, d, cr, cf in (UG_FEES if level == "UG" else PG_FEES)
+		],
+	)
+	settings.payment_gateway = settings.payment_gateway or "Razorpay"
+	settings.save(ignore_permissions=True)  # demo setup
+
+
 def _demo_round(level: str, listname: str) -> str:
-	"""The demo round of a programme and allotment list (made once, with schedule and fee table)."""
+	"""The demo round of a programme and allotment list (made once, with schedule; fees in Settings)."""
 	prog = "BA LLB" if level == "UG" else "LLM"
 	title = f"CLAT 2027 - {prog} - {listname} List{DEMO}"
 	if frappe.db.exists(ROUND, title):
 		return title
 	pub, form_end, ver_from, ver_to, fee_open = LISTS[listname]
 	day = lambda n, hm="14:00:00": f"{add_days(today(), n)} {hm}"  # noqa: E731
-	fees = UG_FEES if level == "UG" else PG_FEES
+	_demo_fee_structure(level)
 	doc = frappe.get_doc(
 		{
 			"doctype": ROUND,
@@ -190,19 +215,6 @@ def _demo_round(level: str, listname: str) -> str:
 			"reporting_venue": "NLSIU Campus, Bengaluru",
 			"orientation_date": "2027-06-30",
 			"class_xii_deadline": "2027-09-30",
-			"payment_gateway": "Razorpay",
-			"fees": [
-				{
-					"fee_category": c,
-					"admission_fee": a,
-					"tuition_fee": t,
-					"housing_fee": h,
-					"refundable_deposit": d,
-					"counselling_registration_fee": cr,
-					"confirmation_fee": cf,
-				}
-				for c, a, t, h, d, cr, cf in fees
-			],
 			"interview_verifier_team": [{"user": u} for u in _team(level)],
 			"interview_slots": [
 				{

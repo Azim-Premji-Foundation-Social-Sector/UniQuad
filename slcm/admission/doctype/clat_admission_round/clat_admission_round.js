@@ -17,7 +17,6 @@ frappe.ui.form.on("CLAT Admission Round", {
 			clat_form_theme(frm, "round", {
 				__details: ["file-text", "#920C24"],
 				schedule_tab: ["calendar-days", "#920C24"],
-				fees_tab: ["indian-rupee", "#920C24"],
 				slots_tab: ["video", "#920C24"],
 				verifiers_tab: ["users", "#920C24"],
 				reporting_tab: ["school", "#920C24"],
@@ -78,18 +77,6 @@ frappe.ui.form.on("CLAT Admission Round", {
 	},
 });
 
-frappe.ui.form.on("CLAT Round Fee", {
-	admission_fee: calc_fee_row, tuition_fee: calc_fee_row, housing_fee: calc_fee_row,
-	refundable_deposit: calc_fee_row, counselling_registration_fee: calc_fee_row, confirmation_fee: calc_fee_row,
-});
-
-function calc_fee_row(frm, cdt, cdn) {
-	const r = locals[cdt][cdn];
-	const total = flt(r.admission_fee) + flt(r.tuition_fee) + flt(r.housing_fee) + flt(r.refundable_deposit);
-	frappe.model.set_value(cdt, cdn, "total_fee", total);
-	frappe.model.set_value(cdt, cdn, "net_payable", Math.max(total - flt(r.counselling_registration_fee) - flt(r.confirmation_fee), 0));
-}
-
 const STEP_CONFIRM = {
 	send_form: __("Send the admission form mail to every Allotted candidate?"),
 	await_form: __("Send the form reminder to every candidate who has not submitted the admission form yet?"),
@@ -125,7 +112,7 @@ function render_summary(frm) {
 		// ── setup checklist ──
 		const setup = [
 			[!!frm.doc.notification, __("Admission Notification attached"), __("It goes with the form mail."), "notification"],
-			[!!s.fee_rows, __("Fee Table filled"), __("Fee links need it."), "fees"],
+			[!!s.fee_rows, __("Fee Structure filled"), __("Fee links need it. Set it in CLAT Admission Settings."), "@settings"],
 			[!!slots.count, __("Interview slots added"), __("Needed before assigning interviews."), "interview_slots"],
 			[frm.doc.status === "Active", __("Round is Active"), __("Daily reminders and fee checks run only for Active rounds."), "status"],
 		];
@@ -335,7 +322,12 @@ function render_summary(frm) {
 		$w.on("click.clat", "[data-status]", (e) =>
 			frappe.set_route("List", "CLAT Admission Candidate", { admission_round: frm.doc.name, status: e.currentTarget.dataset.status }));
 		$w.on("click.clat", "[data-import]", () => import_dialog(frm));
-		$w.on("click.clat", "[data-goto]", (e) => frm.scroll_to_field(e.currentTarget.dataset.goto));
+		$w.on("click.clat", "[data-goto]", (e) => {
+			const field = e.currentTarget.dataset.goto;
+			// the fee structure lives in CLAT Admission Settings, one per programme
+			if (field === "@settings") frappe.set_route("Form", "CLAT Admission Settings");
+			else frm.scroll_to_field(field);
+		});
 	});
 }
 
