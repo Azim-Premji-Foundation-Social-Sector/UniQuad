@@ -46,6 +46,19 @@ def _pdf() -> str:
 PDF = _pdf()
 
 
+def _pdf_bytes(size: int = 200) -> bytes:
+	"""A blank PDF; another size gives other bytes (Frappe reuses the file of identical content)."""
+	import io
+
+	from pypdf import PdfWriter
+
+	w = PdfWriter()
+	w.add_blank_page(width=size, height=size)
+	buf = io.BytesIO()
+	w.write(buf)
+	return buf.getvalue()
+
+
 TEST_FEES = [
 	{
 		"fee_category": "General",
@@ -1178,7 +1191,31 @@ class TestCLATAdmission(IntegrationTestCase):
 				},
 				1,
 			)
+		# LLM concentration preferences: all four needed on submit, each concentration once
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, {"llb_year": now_datetime().year - 1}, 1)
+		self.assertIn("Concentration Preference 1", str(e.exception))
+		with self.assertRaisesRegex(frappe.ValidationError, "different concentration"):
+			portal.save_form(
+				tok,
+				{"concentration_preference_1": "Public Law", "concentration_preference_2": "Public Law"},
+				0,
+			)
+		prefs = ("Public Law", "Law and Technology", "Commercial Law", "General Stream")
+		portal.save_form(tok, {f"concentration_preference_{i}": v for i, v in enumerate(prefs, 1)}, 0)
 		frappe.set_user("Administrator")
+		cand.reload()
+		self.assertEqual(
+			tuple(cand.get(f"concentration_preference_{i}") for i in range(1, 5)),
+			prefs,
+		)
+		# a BA LLB candidate cannot set them
+		ug = make_candidate(self.round.name, "900000398")
+		ug.send_form()
+		frappe.set_user("Guest")
+		portal.save_form(_tok(ug), {"concentration_preference_1": "Public Law"}, 0)
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.get_value(CANDIDATE, ug.name, "concentration_preference_1"))
 
 		# University accommodation: the Housing Fee only when opted in
 		cand.reload()
@@ -2065,6 +2102,149 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.mark_provisionally_accepted()
 		return cand
 
+	def test_office_corrects_offline_payment_details(self):
+		"""Admission Admin corrects a candidate's bank transfer details while it is open; other staff
+		can't; nothing changes after Accept; the office app never creates, deletes or bulk-edits them."""
+		from slcm.admission.clat import office
+
+		cand = self._accepted("900000065")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "HDFC0000FIX%"]})
+		form = {
+			"payment_date": today(),
+			"utr": "HDFC0000FIX111",
+			"amount": cand.net_fee_payable - 1,
+			"account_holder_name": "Ravi Kumar",
+			"bank_name": "HDFC",
+			"ifsc": "HDFC0000361",
+		}
+		frappe.set_user("Guest")
+		portal.submit_offline_payment(_tok(cand), form, "proof.pdf", PDF)
+		frappe.set_user("Administrator")
+		name = frappe.db.get_value("CLAT Offline Payment", {"candidate": cand.name})
+
+		# Admission Officer: sees the details, can't change them (Frappe puts them back)
+		frappe.set_user(_user("clat-ofp-officer@example.com", "Admission Officer"))
+		meta = office.get_record_meta("offline-payments")
+		fields = {f["fieldname"]: f for f in meta["fields"]}
+		self.assertTrue(fields["utr"].get("read_only"))
+		self.assertTrue(fields["office_remarks"].get("read_only"))
+		self.assertTrue(meta["can"]["write"])  # Accept / Reject
+		self.assertFalse(meta["can"]["create"] or meta["can"]["delete"] or meta["can"]["bulk_edit"])
+		doc = frappe.get_doc("CLAT Offline Payment", name)
+		doc.utr = "HDFC0000FIX999"
+		doc.save()
+		self.assertEqual(frappe.db.get_value("CLAT Offline Payment", name, "utr"), "HDFC0000FIX111")
+		with self.assertRaises(frappe.PermissionError):
+			office.bulk_update("offline-payments", [name], "bank_name", "X")
+		with self.assertRaises(frappe.PermissionError):
+			office.bulk_delete("offline-payments", [name])
+
+		# Admission Admin: corrects them (checked like the portal's), logged on the payment
+		admin = _user("clat-ofp-admin@example.com", "Admission Admin")
+		frappe.set_user(admin)
+		fields = {f["fieldname"]: f for f in office.get_record_meta("offline-payments")["fields"]}
+		self.assertFalse(fields["utr"].get("read_only"))
+		doc = frappe.get_doc("CLAT Offline Payment", name)
+		doc.ifsc = "sbin0001234"
+		with self.assertRaisesRegex(frappe.ValidationError, "IFSC"):
+			doc.update({"ifsc": "BAD"}).save()
+		doc.reload()
+		doc.update({"utr": "hdfc0000fix222", "amount": cand.net_fee_payable, "ifsc": "sbin0001234"})
+		doc.save()
+		self.assertEqual((doc.utr, doc.ifsc), ("HDFC0000FIX222", "SBIN0001234"))
+		self.assertTrue(
+			frappe.db.exists(
+				"Comment",
+				{
+					"reference_doctype": "CLAT Offline Payment",
+					"reference_name": name,
+					"content": ["like", "%corrected%"],
+				},
+			)
+		)
+		# a proof uploaded in the office app is linked to the payment (Frappe's attach_files_to_document),
+		# so other staff can open it
+		f = frappe.get_doc(
+			{"doctype": "File", "file_name": "new-proof.pdf", "content": _pdf_bytes(300), "is_private": 1}
+		).insert()
+		doc.proof = f.file_url
+		doc.save()
+		self.assertEqual(frappe.db.get_value("File", f.name, "attached_to_name"), name)
+		# whose payment it is never changes
+		other = make_candidate(self.round.name, "900000066")
+		doc.candidate = other.name
+		with self.assertRaises(frappe.ValidationError):
+			doc.save()
+
+		# accepted with the corrected details; then locked
+		doc = frappe.get_doc("CLAT Offline Payment", name)
+		doc.accept(send_mail=0)
+		cand.reload()
+		self.assertEqual(
+			(cand.payment_reference, cand.fee_paid_amount), ("HDFC0000FIX222", cand.net_fee_payable)
+		)
+		doc.reload()
+		doc.bank_name = "Changed"
+		with self.assertRaisesRegex(frappe.ValidationError, "already Accepted"):
+			doc.save()
+		frappe.set_user("Administrator")
+
+	def test_admin_sets_fee_by_hand(self):
+		"""Admission Admin can edit the fee amounts (Edit fee by hand); other staff can't; a paid fee is locked."""
+		from slcm.admission.clat.office import get_record_meta
+
+		cand = self._accepted("900000064")
+		self.assertEqual(
+			(cand.total_fee, cand.net_fee_payable), (320000, 270000)
+		)  # fee structure, with housing
+
+		# Admission Officer writes the candidate but not the fee amounts (permlevel 1): they are put back
+		officer = _user("clat-fee-officer@example.com", "Admission Officer")
+		frappe.set_user(officer)
+		meta = {f["fieldname"]: f for f in get_record_meta("candidates")["fields"]}
+		self.assertTrue(meta["tuition_fee"].get("read_only"))
+		self.assertIn("fee_set_by_hand", meta)  # still shown to them
+		doc = frappe.get_doc(CANDIDATE, cand.name)
+		doc.fee_set_by_hand, doc.tuition_fee = 1, 1
+		doc.save()
+		doc.reload()
+		self.assertEqual((doc.fee_set_by_hand, doc.tuition_fee, doc.net_fee_payable), (0, 200000, 270000))
+
+		# Admission Admin sets it by hand: kept, Total and Net added up from it
+		admin = _user("clat-fee-admin@example.com", "Admission Admin")
+		frappe.set_user(admin)
+		meta = {f["fieldname"]: f for f in get_record_meta("candidates")["fields"]}
+		self.assertFalse(meta["tuition_fee"].get("read_only"))
+		doc = frappe.get_doc(CANDIDATE, cand.name)
+		doc.fee_set_by_hand, doc.tuition_fee, doc.housing_fee = 1, 150000, 5000
+		doc.save()
+		self.assertEqual(
+			(doc.total_fee, doc.net_fee_payable), (50000 + 150000 + 5000 + 10000, 215000 - 50000)
+		)
+		doc.tuition_fee = -1
+		with self.assertRaisesRegex(frappe.ValidationError, "negative"):
+			doc.save()
+		doc.reload()
+		doc.save()  # a later save keeps the amounts set by hand
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "tuition_fee"), 150000)
+		# unticked: back to the fee structure
+		doc.fee_set_by_hand = 0
+		doc.save()
+		self.assertEqual((doc.tuition_fee, doc.housing_fee, doc.net_fee_payable), (200000, 60000, 270000))
+
+		# paid: the amounts are locked
+		frappe.set_user("Administrator")
+		cand.reload()
+		cand.send_fee_link(send_mail=0)
+		cand.record_fee_payment(cand.net_fee_payable, "Offline", "UTR-HAND-1", send_mail=0)
+		frappe.set_user(admin)
+		doc = frappe.get_doc(CANDIDATE, cand.name)
+		doc.fee_set_by_hand, doc.tuition_fee = 1, 1000
+		with self.assertRaisesRegex(frappe.ValidationError, "already paid"):
+			doc.save()
+		frappe.set_user("Administrator")
+
 	def test_financial_aid_waiver_reduces_net_fee(self):
 		cand = self._accepted("900000062")
 		due = cand.net_fee_payable
@@ -2143,7 +2323,12 @@ class TestCLATAdmission(IntegrationTestCase):
 		from slcm.admission.report.clat_offline_payments.clat_offline_payments import execute as offline
 
 		_cols, rows = offline({"admission_round": self.round.name})
-		self.assertEqual({r.status for r in rows if r.candidate == cand.name}, {"Accepted", "Rejected"})
+		# shown as the candidate sees it: Awaiting approval / Approved / Rejected
+		self.assertEqual({r.status for r in rows if r.candidate == cand.name}, {"Approved", "Rejected"})
+		_cols, rows = offline({"admission_round": self.round.name, "status": "Approved"})
+		self.assertEqual([r.utr for r in rows if r.candidate == cand.name], ["SBIN0000UTR99999"])
+		_cols, rows = offline({"admission_round": self.round.name, "status": "Awaiting approval"})
+		self.assertFalse([r for r in rows if r.candidate == cand.name])
 		cols, rows, *_ = collection({"admission_round": self.round.name})
 		mine = [r for r in rows if r.application_number == cand.admit_card_number]
 		self.assertEqual([(r.description, r.amount_paid) for r in mine], [("offline", cand.fee_paid_amount)])
@@ -2656,6 +2841,125 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.reload()
 		return cand
 
+	def test_e_receipt_layout_and_remarks(self):
+		"""Electronic Fee Receipt: Payment Reference / Payment Date, no row for a fee not charged, the
+		computer-generated line at the bottom, and remarks from Settings (default when empty or broken)."""
+		key = "e_receipt_remarks"
+		saved = frappe.db.get_single_value("CLAT Admission Settings", key)
+		self.addCleanup(frappe.db.set_single_value, "CLAT Admission Settings", key, saved)
+		frappe.db.set_single_value("CLAT Admission Settings", key, "")
+		cand = self._accepted("900000071")
+		cand.hostel_required = "No"  # no Housing Fee
+		cand.save()
+		cand.send_fee_link()
+		cand.action_record_offline_payment(cand.net_fee_payable, "UTR900000071", send_mail=0, bank="SBI")
+		cand.reload()
+		self.assertEqual(cand.housing_fee, 0)
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+
+		def receipt():
+			return frappe.get_print(
+				CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1
+			)
+
+		e = receipt()
+		self.assertIn("Payment Reference :", e)
+		self.assertIn("Payment Date :", e)
+		self.assertNotIn("Instrument", e)
+		self.assertNotIn("Housing Fee", e)  # not charged: no row
+		self.assertIn("Refundable Deposit", e)
+		self.assertIn(
+			"*** This is a computer generated receipt, hence it does not require signature/seal. ***", e
+		)
+		self.assertIn('class="nf-foot"', e)  # at the bottom of the page
+		# default remarks: worked out for the candidate
+		self.assertIn("Allotment List), AY 2027-28.", e)
+		self.assertIn("are adjusted against the Tuition and Facilities fee.", e)
+		# the old Jinja name still works (a format cached by a running worker during a deploy)
+		from slcm.admission.clat import receipt as receipts
+
+		self.assertIn(
+			"slcm.admission.clat.receipt.clat_e_receipt_remarks", frappe.get_hooks("jinja")["methods"]
+		)
+		self.assertEqual(
+			receipts.clat_e_receipt_remarks(cand), receipts.clat_receipt_remarks(cand, "e_receipt")
+		)
+
+		# the office's own wording, with the candidate's values
+		frappe.db.set_single_value(
+			"CLAT Admission Settings",
+			key,
+			"Fee for AY {{ academic_year }} received from {{ candidate_name }} by {{ payment_mode }}.",
+		)
+		e = receipt()
+		self.assertIn(f"Fee for AY 2027-28 received from {cand.candidate_name} by Offline.", e)
+		self.assertNotIn("Allotment List)", e)
+		# a template that fails when printed: the receipt still prints, with the default remarks
+		frappe.db.set_single_value("CLAT Admission Settings", key, "{{ 1 / 0 }}")
+		self.assertIn("Allotment List), AY 2027-28.", receipt())
+		# a template with a mistake is refused on save
+		settings = frappe.get_doc("CLAT Admission Settings")
+		settings.e_receipt_remarks = "{% if clat_fees %}no end"
+		with self.assertRaisesRegex(frappe.ValidationError, "E-Receipt Remarks"):
+			settings.save()
+
+	def test_fee_receipt_aid_total_layout_and_remarks(self):
+		"""Fee Receipt: rows only for charged fees, financial aid comes off so the rows add up to the
+		Total, Payment Date / Reference line, the computer-generated line at the bottom, and remarks from
+		Settings."""
+		saved = {
+			f: frappe.db.get_single_value("CLAT Admission Settings", f)
+			for f in ("fee_receipt_remarks", "fee_doc_signature")
+		}
+		for f, v in saved.items():
+			self.addCleanup(frappe.db.set_single_value, "CLAT Admission Settings", f, v)
+			frappe.db.set_single_value("CLAT Admission Settings", f, "")
+		cand = self._accepted("900000072")
+		cand.hostel_required = "No"  # no Housing Fee
+		cand.financial_aid_status, cand.financial_aid_amount = "Approved", 50000
+		cand.save()
+		cand.send_fee_link()
+		cand.action_record_offline_payment(cand.net_fee_payable, "UTR900000072", send_mail=0, bank="Canara")
+		cand.reload()
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+
+		def receipt():
+			return frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
+
+		def amt(v):
+			return frappe.utils.fmt_money(v, precision=0, currency=None)
+
+		r = receipt()
+		self.assertNotIn("Housing Fee", r)
+		self.assertIn(f'Less: University Financial Aid (fee waiver)</td><td class="n">- {amt(50000)}', r)
+		# rows add up: admission + (tuition - CLAT fees) + deposit + CLAT fees - aid = total - aid
+		paid_total = cand.total_fee - cand.less_financial_aid
+		self.assertEqual(
+			paid_total, cand.fee_paid_amount + cand.less_counselling_fee + cand.less_confirmation_fee
+		)
+		self.assertIn(f'<td>Total</td><td class="n">{amt(paid_total)}</td>', r)
+		self.assertIn("Payment Date: ", r)
+		self.assertIn("Payment Mode: Offline · Payment Reference: UTR900000072 · Bank: Canara", r)
+		self.assertIn(
+			"*** This is a computer generated receipt, hence it does not require signature/seal. ***", r
+		)
+		self.assertIn("These amounts will be transferred to the University from CLAT", r)  # default remarks
+
+		frappe.db.set_single_value(
+			"CLAT Admission Settings",
+			"fee_receipt_remarks",
+			"Received {{ amt(amount_paid) }} for AY {{ academic_year }}.",
+		)
+		r = receipt()
+		self.assertIn(f"Received {amt(cand.fee_paid_amount)} for AY 2027-28.", r)
+		self.assertNotIn("transferred to the University from CLAT", r)
+		settings = frappe.get_doc("CLAT Admission Settings")
+		settings.fee_receipt_remarks = "{{ unclosed"
+		with self.assertRaisesRegex(frappe.ValidationError, "Fee Receipt Remarks"):
+			settings.save()
+
 	def test_fee_components_receipt_number_and_formats(self):
 		cand = self._paid("900000070")
 		# components from the programme's fee structure row (housing opted in fill_and_submit)
@@ -2680,12 +2984,32 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn("Confirmation Fee paid to CLAT", r)
 		self.assertIn("3,20,000", r)  # gross total incl. the CLAT fees
 		cert = html("CLAT Fee Certificate")
-		self.assertIn("FEE CERTIFICATE", cert)
+		self.assertIn("FEE STRUCTURE", cert)
 		self.assertIn("2031-32", cert)  # BA LLB: five academic years
 
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.ValidationError):
 			portal.download_receipt(_tok(cand), kind="something")
+
+	def test_portal_offers_fee_receipt_and_structure_only(self):
+		"""The Electronic Fee Receipt is not offered on the portal (it goes with the fee received mail);
+		the Fee Receipt and the Fee Structure are, and the default document is the Fee Receipt."""
+		cand = self._paid("900000073")
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		with self.assertRaisesRegex(frappe.ValidationError, "Unknown fee document"):
+			portal.download_receipt(_tok(cand), kind="e_receipt")
+		for kind, name in (("receipt", "Fee-Receipt"), ("certificate", "Fee-Structure")):
+			portal.download_receipt(_tok(cand), kind=kind)
+			self.assertTrue(frappe.response.filecontent.startswith(b"%PDF"))
+			self.assertTrue(frappe.response.filename.startswith(name))
+		portal.download_receipt(_tok(cand))
+		self.assertTrue(frappe.response.filename.startswith("Fee-Receipt"))
+		# the office still has it, and the fee received mail still carries it
+		frappe.set_user("Administrator")
+		from slcm.admission.clat.receipt import receipt_pdf
+
+		self.assertTrue(receipt_pdf(cand, "e_receipt").startswith(b"%PDF"))
 
 	def test_fee_certificate_before_payment(self):
 		cand = self._accepted("900000071")

@@ -5,20 +5,17 @@
 			<TopBar />
 			<main class="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-5 sm:py-8">
 				<LoginPage v-if="!portal.token" />
-				<div v-else-if="!portal.state" class="mx-auto max-w-md">
-					<SectionCard v-if="portal.loadError" title="We could not open your admission record">
+				<div v-else-if="!portal.state && portal.loadError" class="mx-auto max-w-md">
+					<SectionCard title="We could not open your admission record">
 						<ErrorMessage :message="portal.loadError" />
 						<div class="mt-4 flex gap-2">
 							<Button variant="solid" label="Try again" icon-left="lucide-refresh-cw" :loading="portal.loading" @click="open" />
 							<Button label="Log out" @click="logout" />
 						</div>
 					</SectionCard>
-					<div v-else class="space-y-3 py-6">
-						<LoadingText text="Loading your admission record..." />
-						<Skeleton class="h-24 w-full" />
-						<Skeleton class="h-40 w-full" />
-					</div>
 				</div>
+				<!-- loading: the portal layout in grey (Try again clears the error, so it shows here too) -->
+				<PortalSkeleton v-else-if="!portal.state" />
 				<PortalLayout v-else>
 					<RouterView />
 				</PortalLayout>
@@ -31,12 +28,13 @@
 </template>
 
 <script setup>
-import { Button, ErrorMessage, FrappeUIProvider, LoadingText, Skeleton } from "frappe-ui";
+import { Button, ErrorMessage, FrappeUIProvider } from "frappe-ui";
 import { onMounted, watch } from "vue";
 import LoginPage from "./components/auth/LoginPage.vue";
 import SectionCard from "./components/common/SectionCard.vue";
 import TopBar from "./components/layout/TopBar.vue";
 import PortalLayout from "./layouts/PortalLayout.vue";
+import PortalSkeleton from "./components/layout/PortalSkeleton.vue";
 import { ensureAllowedRoute, router } from "./router";
 import { boot, load, logout, portal } from "./stores/portal";
 import { notify } from "../shared/clat/notify";

@@ -16,6 +16,7 @@ from frappe.utils import cint, flt, get_datetime, get_time, getdate, now_datetim
 
 from slcm.admission.clat import (
 	CLOSED_STATUSES,
+	CONCENTRATION_FIELDS,
 	CONSORTIUM_FORM_FIELDS,
 	FINAL_STATUSES,
 	MAIL_TYPES,
@@ -143,6 +144,17 @@ def late_correction_open(doc) -> bool:
 	)
 
 
+# fee amounts the Admissions Office can set by hand (fee_set_by_hand; permlevel 1 in the DocType)
+MANUAL_FEE_FIELDS = (
+	"admission_fee",
+	"tuition_fee",
+	"housing_fee",
+	"refundable_deposit",
+	"less_counselling_fee",
+	"less_confirmation_fee",
+)
+
+
 class CLATAdmissionCandidate(Document):
 	# ------------------------------------------------------------------ lifecycle
 	def before_insert(self):
@@ -176,6 +188,7 @@ class CLATAdmissionCandidate(Document):
 		if self.programme_level == "PG":
 			# LLM admission needs a completed law undergraduate degree
 			self.llb_status = "Completed"
+		self._validate_concentration_preferences()
 		if self.get("interview_verifiers"):
 			self.verifier = self.interview_verifiers[0].user
 		if self.interview_start_time and self.interview_end_time:
@@ -195,6 +208,7 @@ class CLATAdmissionCandidate(Document):
 			self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
 			self.interview_status = ""
 		self.sync_required_documents()
+		self._guard_paid_fee()
 		if self.university_fee_status != "Paid":
 			self.compute_fee(silent=True)
 		self.portal_link = portal_url()
@@ -223,6 +237,12 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_("Admit Card {0} is already in this round as {1}.").format(self.admit_card_number, dup)
 			)
+
+	def _validate_concentration_preferences(self):
+		"""LLM concentration preferences 1-4: each concentration at most once."""
+		chosen = [self.get(f) for f in CONCENTRATION_FIELDS if self.get(f)]
+		if len(chosen) != len(set(chosen)):
+			frappe.throw(_("Choose a different concentration for each preference."))
 
 	def _derive_flags(self):
 		"""Fill PwD / Karnataka from the Consortium's horizontal category (never clears what staff set)."""
@@ -406,9 +426,22 @@ class CLATAdmissionCandidate(Document):
 		return [d.document_type for d in self.documents if d.is_mandatory and not d.file]
 
 	# ------------------------------------------------------------------ fee
+	def _guard_paid_fee(self):
+		"""A paid fee has receipts issued against it: its amounts no longer change."""
+		before = None if self.is_new() else self.get_doc_before_save()
+		if not before or before.university_fee_status != "Paid":
+			return
+		changed = [f for f in ("fee_set_by_hand", *MANUAL_FEE_FIELDS) if self.has_value_changed(f)]
+		if changed:
+			frappe.throw(_("The University Fee is already paid, so its amounts can't be changed."))
+
 	def compute_fee(self, silent: bool = False):
 		group = fee_category_group(self)
 		self.fee_category_group = group
+		if self.fee_set_by_hand:
+			# set by hand by the Admissions Office (permlevel 1): keep the amounts, only add them up
+			self._total_manual_fee()
+			return
 		row = programme = None
 		if self.admission_round:
 			# one fee structure per programme, kept on the round's CLAT Programme
@@ -440,7 +473,22 @@ class CLATAdmissionCandidate(Document):
 		self.total_fee = flt(row.total_fee) - (0 if opted else flt(row.housing_fee))
 		self.less_counselling_fee = flt(self.counselling_fee_paid) or flt(row.counselling_registration_fee)
 		self.less_confirmation_fee = flt(row.confirmation_fee)
-		due = max(self.total_fee - self.less_counselling_fee - self.less_confirmation_fee, 0)
+		self._set_net_fee()
+
+	def _total_manual_fee(self):
+		for f in MANUAL_FEE_FIELDS:
+			if flt(self.get(f)) < 0:
+				frappe.throw(_("{0} can't be negative.").format(_(self.meta.get_label(f))))
+		self.total_fee = (
+			flt(self.admission_fee)
+			+ flt(self.tuition_fee)
+			+ flt(self.housing_fee)
+			+ flt(self.refundable_deposit)
+		)
+		self._set_net_fee()
+
+	def _set_net_fee(self):
+		due = max(flt(self.total_fee) - flt(self.less_counselling_fee) - flt(self.less_confirmation_fee), 0)
 		# Finance: University financial aid is a fee waiver, taken off the fee still to pay
 		aid = flt(self.financial_aid_amount) if self.financial_aid_status == "Approved" else 0
 		self.less_financial_aid = min(max(aid, 0), due)

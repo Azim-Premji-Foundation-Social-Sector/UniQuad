@@ -28,6 +28,7 @@ from frappe.utils.password import check_password, remove_encrypted_password, upd
 
 from slcm.admission.clat import (
 	CANDIDATE,
+	CONCENTRATION_FIELDS,
 	ROUND,
 	XII_FINAL_LABEL,
 	consortium_locked_fields,
@@ -85,6 +86,7 @@ FORM_FIELDS = (
 	"llb_year",
 	"llb_percentage",
 	"llb_certificate_type",
+	*CONCENTRATION_FIELDS,
 	"previous_counselling_fee_details",
 	"applied_pm_vidyalaxmi",
 	"decl_information_accurate",
@@ -127,6 +129,7 @@ REQUIRED_PG = (
 	"llb_year",
 	"llb_percentage",
 	"llb_certificate_type",
+	*CONCENTRATION_FIELDS,
 )
 DECLARATIONS = (
 	"decl_information_accurate",
@@ -617,6 +620,9 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 
 	locked = consortium_locked_fields(c)
 	values = {f: data.get(f) for f in FORM_FIELDS if f in data and f not in locked}
+	if c.programme_level != "PG":
+		for f in CONCENTRATION_FIELDS:  # LLM only
+			values.pop(f, None)
 	from slcm.admission.clat.form_rules import clean_and_validate
 
 	values = clean_and_validate(values, c)  # field formats (PIN code, mobiles, ID number, years, …)
@@ -980,15 +986,21 @@ def _payment_attempts(candidate_name) -> list[dict]:
 	]
 
 
+# fee PDFs a candidate can download from the portal (receipt.FORMATS keys)
+PORTAL_FEE_DOCUMENTS = ("receipt", "certificate")
+
+
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
 @rate_limit(limit=20, seconds=60)
-def download_receipt(token: str, kind: str = "e_receipt"):
-	"""The candidate's own fee PDF: the receipts once the fee is paid (kind e_receipt / receipt),
-	the fee certificate (kind certificate) whenever their fee is worked out."""
+def download_receipt(token: str, kind: str = "receipt"):
+	"""The candidate's own fee PDF: the Fee Receipt once the fee is paid (kind receipt), the Fee
+	Structure (kind certificate) whenever their fee is worked out. The Electronic Fee Receipt is not
+	offered on the portal (the office decided candidates don't need it there; it goes with the fee
+	received mail)."""
 	c = _candidate(token)
-	from slcm.admission.clat.receipt import FORMATS, receipt_file_name, receipt_pdf
+	from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
 
-	if kind not in FORMATS:
+	if kind not in PORTAL_FEE_DOCUMENTS:
 		frappe.throw(_("Unknown fee document."))
 	frappe.response.filename = receipt_file_name(c, kind)
 	frappe.response.filecontent = receipt_pdf(c, kind)

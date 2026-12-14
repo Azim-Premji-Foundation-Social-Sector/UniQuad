@@ -123,6 +123,16 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   Marksheets** always; **LLB Degree Certificate**, or **LLB Provisional Degree Certificate** when the
   degree certificate is not issued yet (conditions *LLB Degree Certificate* / *LLB Provisional Degree
   Certificate*).
+- **LL.M. concentration preferences** (2026-12-14): PG candidates rank four concentrations on the
+  portal form (section *LLM concentration preferences*, Preference 1-4, all mandatory on submit).
+  Options: Public Law, Law and Technology, Commercial Law, Criminal Law, General Stream. Each
+  concentration can be chosen once (checked on the page and in the candidate's `validate`). Fields
+  `concentration_preference_1` … `_4` on CLAT Admission Candidate (desk section shown for PG only);
+  a BA LLB candidate's portal save ignores them. Under the section the portal shows, in purple:
+  "Note: The allotment of concentrations will be made on the basis of a combination of your
+  expressed preferences and your CLAT 2027 (PG) rank. The allotment is also subject to the
+  completion of the admission process, including payment of fees, within the timelines that will
+  be communicated to you separately."
 - **Documents follow the allotted seat** (2026-12-07), not the candidate's own category. The seat is
   the vertical category (Allotted Category: General / EWS / OBC / SC / ST; `KA-Students` = General)
   plus the horizontal reservations read from the Consortium's Horizontal Category, in any
@@ -282,9 +292,9 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
   (default `NLS-RPT-.#####`, the same counter as SLCM's Fee Receipt, so numbers never repeat).
 - **Print formats** (Finance's drafts): *CLAT Electronic Fee Receipt* (at payment, mailed with the
   Fee received mail; the fees paid to CLAT are adjusted against Tuition), *CLAT Fee Receipt*
-  (gross, with the Confirmation and Counselling fees paid to CLAT), *CLAT Fee Certificate* (fee per
+  (gross, with the Confirmation and Counselling fees paid to CLAT), *CLAT Fee Certificate* (shown as **Fee Structure** since 2026-12-14; fee per
   academic year, 5 years BA LLB / 1 year LLM, with the University bank account from Settings; any
-  candidate whose fee is worked out). All three on the candidate (Fee menu) and the portal Fee tab.
+  candidate whose fee is worked out). All three on the candidate (Fee menu); the portal Fee tab offers the Fee Receipt and Fee Structure only (2026-12-15).
 - **Report CLAT Outstanding Fee**: Finance's student-wise format (components + total), unpaid only.
 - **Stage reminders**: Settings > Automation > Reminder Rules (CLAT Reminder Rule): stage, *days
   before a deadline* (form, correction, interview, Consortium fee, University Fee, reporting, Class
@@ -478,7 +488,7 @@ link-only portal before). The mails link to this login page; the link alone open
 From Finance's "CLAT - Frappe - Finance requirements":
 - **Offline payment (bank transfer):** on the portal's Fee step a candidate with the fee link can send
   the payment details: date, Transaction ID / UTR, amount, account holder, bank, IFSC and the proof
-  (one at a time; UTR unique). They become a **CLAT Offline Payment** (Pending Verification). The office
+  (one at a time; UTR unique). They become a **CLAT Offline Payment** (Pending Verification, shown as *Awaiting approval*). The office
   (Offline Payments in the office app, or the candidate's Fees tab) views the proof and **Accepts**:
   the fee is booked as Offline with the receipt and the fee received mail. **Reject** needs a reason;
   the candidate gets the "Offline Payment Not Accepted" mail and can send the details again.
@@ -725,3 +735,93 @@ programme picker, round shows its programme).
 (office and portal build output is not in git), restart. Then check each programme's fee structure,
 mails and SLCM Programme under *Programmes*; set the LLM programme's *SLCM Programme* if no LLM round
 existed yet.
+
+## Fee wording, offline payment notes and fee set by hand (2026-12-14)
+
+From the Admissions Office's review of the portal Fee step.
+
+- **Fee Structure** (was *Fee Certificate*): the portal button, the office Fees tab and the desk Fee
+  menu say *Fee Structure (PDF)*; the PDF heading is **FEE STRUCTURE** and the file
+  `Fee-Structure-<admit card>.pdf`. The print format keeps its name *CLAT Fee Certificate*. Portal note
+  under it: "Please note that this document may be used for educational loan purposes, as it outlines
+  the fee structure for the entire duration of the programme."
+- **Fee Receipt** note on the portal (paid fee): "This document may be submitted to the bank upon
+  disbursement of the educational loan or retained for future reference."
+- **Offline payment, Important Notes** on the portal (above the bank transfer form): status stays Unpaid
+  until the details for the full amount are submitted and updated; 3-4 working days to verify; offline
+  payment is only for candidates with an educational loan; others raise a support ticket (link to the
+  portal Helpdesk).
+- **Offline payment status labels**: the stored values stay *Pending Verification / Accepted /
+  Rejected*; the portal, the office Fees tab and the **CLAT Offline Payments** report show them as
+  **Awaiting approval / Approved / Rejected**. On the portal *Awaiting approval* is orange, bigger and
+  bold. The report's Status filter offers the same labels (a stored value still works).
+- **Edit fee by hand** (`fee_set_by_hand`, Fees tab): the Admissions Office can change Admission Fee,
+  Tuition and Facilities Fee, Housing Fee, Refundable Deposit, Less: Counselling Registration Fee and
+  Less: Confirmation Fee for one candidate. While ticked the fee structure no longer overwrites them;
+  *Total Fee* (Admission + Tuition + Housing + Deposit) and *Net Fee Payable* (Total − the two CLAT fees −
+  University Financial Aid) are still added up. Untick to go back to the fee structure. Negative amounts
+  are refused. Once the University Fee is **Paid** the amounts and the tick are locked (receipts are
+  issued against them).
+- **Access**: the tick and those six amounts are at **permlevel 1**. Every role that reads the candidate
+  reads them; **System Manager** and **Admission Admin** write them (Role Permissions; add write at
+  level 1 for another role to let it edit fees). Other staff saving a candidate can't change them (Frappe
+  puts the stored values back).
+
+- **Correcting offline payment details** (office app → Offline Payments → a payment): the payment
+  details (date, UTR, amount, account holder, bank, IFSC, proof) are at **permlevel 1**; **System
+  Manager** and **Admission Admin** can correct them while the payment is *Pending Verification*. They
+  go through the same checks as the portal (IFSC format, UTR format and unique, amount > 0, no future
+  date). Each correction adds a comment on the payment ("Payment details corrected by the office: …";
+  the version history has the old values). A new proof uploaded there is attached to the payment, so
+  every reader can open it. Once Accepted or Rejected the details are locked (server-side). Accept /
+  Reject are disabled while the form has unsaved edits, so they always act on the saved details. The
+  candidate of a payment can't be changed (`set_only_once`), and *Remarks* is read-only (it is the
+  reason sent with Reject). The office app can't create, delete or bulk-edit offline payments
+  (`edit_only` in `office.RECORDS`; `can.bulk_edit` in the record meta).
+
+- **Electronic Fee Receipt layout**: *Payment Reference* (was *Instrument No*) and *Payment Date* (was
+  *Instrument Date*); only the fee components the candidate is charged are listed (Admission Fee,
+  Tuition and Facilities fee, Housing Fee, Refundable Deposit; a zero component has no row, rows are
+  numbered in order); "\*\*\* This is a computer generated receipt, hence it does not require
+  signature/seal. \*\*\*" is centred at the bottom of the page, above the footer line.
+- **E-Receipt Remarks** (CLAT Admission Settings → Fee documents, `e_receipt_remarks`): the Remarks
+  line is a template worked out per candidate. Empty = Finance's default wording (CLAT year, allotment
+  list, AY, the fees paid to CLAT and any financial aid adjusted against Tuition). Placeholders:
+  `{{ clat_year }}`, `{{ academic_year }}`, `{{ allotment_list }}`, `{{ candidate_name }}`,
+  `{{ payment_mode }}`, `{{ amt(clat_fees) }}`, `{{ amt(financial_aid) }}`, `{{ amt(amount_paid) }}`,
+  `{{ doc.<field> }}`, and `{% if … %}` conditions. A template with a syntax mistake is refused on save;
+  one that fails when printed is logged (Error Log "CLAT e-receipt remarks") and the receipt prints with
+  the default wording. Jinja method `clat_receipt_remarks(doc, kind)` (`slcm/admission/clat/receipt.py`). The
+  old name `clat_e_receipt_remarks(doc)` stays registered: a running worker that still has the old print
+  format cached during a deploy (or a custom format using it) keeps printing.
+- **Fee Receipt** (2026-12-15): rows only for the fees the candidate is charged (Admission, Tuition,
+  Housing, Refundable Deposit, Confirmation Fee and Counselling Registration Fee paid to CLAT). University
+  Financial Aid is a **Less** row (shown as "- amount") and the **Total is the fee less the aid**, so the
+  rows add up (before, the aid was listed as a plus row under a Total without it). The payment line reads
+  *Receipt No. · Payment Date · Payment Mode · Payment Reference · Bank*. Its note comes from Settings →
+  **Fee Receipt Remarks** (same placeholders; empty = Finance's wording about the CLAT fees, shown only
+  when there are CLAT fees). Without a signature image, "\*\*\* This is a computer generated receipt…
+  \*\*\*" is centred at the bottom, as on the Electronic Fee Receipt.
+- **Portal Fee step once paid** (2026-12-15): the table ends with *Net Fee*, *Less: Amount Paid* and
+  **Balance Payable** (₹0 in green; what is left, in red, if a payment was short) instead of *Net Fee
+  Payable*, and the "Pay by …" deadline line is hidden. Unpaid: unchanged (*Net Fee Payable*).
+- **No Electronic Fee Receipt on the portal** (2026-12-15): the Fee step offers the **Fee Receipt** and
+  the **Fee Structure** only; `portal.download_receipt` refuses `kind=e_receipt` (default kind is now
+  `receipt`). The Electronic Fee Receipt is still attached to the *Fee received* mail and available to
+  staff (office Fees tab, desk Fee menu).
+- **Pay button label** (2026-12-15): "Pay ₹… **again**" only when the newest online attempt *Failed* or
+  was *Cancelled*. Clicking Pay creates a Payment Request at once, so a checkout opened and closed
+  without paying leaves a *Pending* attempt; the next Pay reuses that request, so the button stays
+  "Pay ₹…" (before, any earlier attempt added "again").
+- **Both receipts, online payments**: Payment Reference is the gateway's payment id (Razorpay or
+  Easebuzz) and Bank is that gateway (the Electronic Fee Receipt said "Razorpay" for Easebuzz payments).
+
+**Tests**: `test_fee_receipt_aid_total_layout_and_remarks`, `test_e_receipt_layout_and_remarks`, `test_office_corrects_offline_payment_details`, `test_admin_sets_fee_by_hand` (Admission Officer can't, Admission Admin can, totals, untick,
+paid lock, office meta read-only flags) and the report labels/filter in `test_offline_payment_from_portal`
+(test_clat_admission_candidate); Playwright `slcm/tests/clat/ui/clat_fee_documents_offline.spec.js`.
+
+**Deployment**: `bench --site <site> migrate` (new fields, permlevel 1 permissions, print formats; the
+new Jinja method in hooks needs the restart),
+`bench build --app slcm`, restart. If the site has **Custom DocPerm** rows for *CLAT Admission
+Candidate* or *CLAT Offline Payment* (Role Permissions Manager), add the level 1 read rows there too, or staff lose sight of the
+fee amounts.

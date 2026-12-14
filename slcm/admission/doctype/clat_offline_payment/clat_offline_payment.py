@@ -13,6 +13,8 @@ from frappe.utils import flt, getdate, now_datetime, today
 
 IFSC_RE = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
 OPEN = "Pending Verification"
+# what the candidate entered; the office can correct them (permlevel 1) while the payment is open
+DETAILS = ("payment_date", "utr", "amount", "account_holder_name", "bank_name", "ifsc", "proof")
 
 
 class CLATOfflinePayment(Document):
@@ -40,6 +42,33 @@ class CLATOfflinePayment(Document):
 			frappe.throw(_("This Transaction ID / UTR number has already been submitted."))
 		if not self.submitted_on:
 			self.submitted_on = now_datetime()
+		self._guard_decided_details()
+
+	def on_update(self):
+		# a new proof file is linked to this payment by Frappe (attach_files_to_document)
+		changed = self._changed_details()
+		if changed:
+			self.add_comment(
+				"Info",
+				_("Payment details corrected by the office: {0}.").format(
+					", ".join(_(self.meta.get_label(f)) for f in changed)
+				),
+			)
+
+	def _changed_details(self) -> list[str]:
+		if self.is_new() or self.flags.in_insert or not self.get_doc_before_save():
+			return []
+		return [f for f in DETAILS if self.has_value_changed(f)]
+
+	def _guard_decided_details(self):
+		"""An accepted payment booked the fee with these details, a rejected one was answered on them."""
+		before = None if self.is_new() else self.get_doc_before_save()
+		if before and before.status != OPEN and self._changed_details():
+			frappe.throw(
+				_("The payment details can't be changed: this payment is already {0}.").format(
+					_(before.status)
+				)
+			)
 
 	@frappe.whitelist(methods=["POST"])
 	def accept(self, send_mail: int = 1):

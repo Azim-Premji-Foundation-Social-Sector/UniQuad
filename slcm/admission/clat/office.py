@@ -140,7 +140,9 @@ def get_overview(admission_round: str | None = None) -> dict:
 # Only these DocTypes are served to the app's generic list / form (anything else is refused, so the
 # app can't become an editor for unrelated records). "filters" scopes a shared DocType to CLAT;
 # "view_only" records are kept as the system wrote them (payments, the reminder log): the app only
-# lists and opens them. Every read and write still goes through Frappe's permission checks.
+# lists and opens them. "edit_only" records are made elsewhere (the candidate portal): the app edits them
+# one at a time (no new, delete or bulk edit). Every read and write still goes through Frappe's
+# permission checks.
 RECORDS = {
 	"candidates": {"doctype": CANDIDATE},
 	"rounds": {"doctype": ROUND},
@@ -153,8 +155,9 @@ RECORDS = {
 		"view_only": True,
 	},
 	"reminder-log": {"doctype": "CLAT Reminder Log", "view_only": True},
-	# the candidate's own entries: the office only accepts or rejects them (CLATOfflinePayment.accept/reject)
-	"offline-payments": {"doctype": "CLAT Offline Payment", "view_only": True},
+	# the candidate's own entries: the office accepts or rejects them (CLATOfflinePayment.accept/reject);
+	# who may correct the payment details is the DocType's permlevel 1 write
+	"offline-payments": {"doctype": "CLAT Offline Payment", "edit_only": True},
 	"settings": {"doctype": "CLAT Admission Settings"},
 }
 LAYOUT = ("Section Break", "Column Break", "Tab Break")
@@ -196,6 +199,7 @@ def get_record_meta(key: str) -> dict:
 	frappe.has_permission(doctype, "read", throw=True)
 	meta = frappe.get_meta(doctype)
 	view_only = bool(cfg.get("view_only"))
+	fixed_set = view_only or bool(cfg.get("edit_only"))  # no new or deleted records from the app
 	read_levels = set(meta.get_permlevel_access("read")) | {0}
 	write_levels = set(meta.get_permlevel_access("write"))
 
@@ -221,8 +225,9 @@ def get_record_meta(key: str) -> dict:
 		"can": {
 			"read": True,
 			"write": perm("write") and not view_only,
-			"create": perm("create") and not view_only and not meta.issingle,
-			"delete": perm("delete") and not view_only and not meta.issingle,
+			"create": perm("create") and not fixed_set and not meta.issingle,
+			"delete": perm("delete") and not fixed_set and not meta.issingle,
+			"bulk_edit": perm("write") and not fixed_set,
 			"export": perm("export"),
 		},
 	}
@@ -257,7 +262,7 @@ def _each(names, fn) -> dict:
 def bulk_delete(key: str, names: str | list) -> dict:
 	"""Delete the selected records; frappe.delete_doc checks delete permission on each."""
 	cfg = _record(key)
-	if cfg.get("view_only") or frappe.get_meta(cfg["doctype"]).issingle:
+	if cfg.get("view_only") or cfg.get("edit_only") or frappe.get_meta(cfg["doctype"]).issingle:
 		frappe.throw(_("These records can't be deleted here."), frappe.PermissionError)
 	frappe.has_permission(cfg["doctype"], "delete", throw=True)
 	return _each(_names(names), lambda n: frappe.delete_doc(cfg["doctype"], n))
@@ -269,8 +274,8 @@ def bulk_update(key: str, names: str | list, fieldname: str, value: str | int | 
 	cfg = _record(key)
 	doctype = cfg["doctype"]
 	meta = frappe.get_meta(doctype)
-	if cfg.get("view_only") or meta.issingle:
-		frappe.throw(_("These records can't be edited here."), frappe.PermissionError)
+	if cfg.get("view_only") or cfg.get("edit_only") or meta.issingle:
+		frappe.throw(_("These records can't be edited in bulk."), frappe.PermissionError)
 	frappe.has_permission(doctype, "write", throw=True)
 	df = meta.get_field(fieldname) if isinstance(fieldname, str) else None
 	write_levels = set(meta.get_permlevel_access("write"))
