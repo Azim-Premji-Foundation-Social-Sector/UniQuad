@@ -1,7 +1,7 @@
 // The ONLY file that names the CLAT backend for the staff app. Every call is checked on the
 // server: candidate actions (CLAT Admission Candidate action_*), bulk_action, the round's methods,
 // slcm.admission.clat.interview_slots and slcm.admission.clat.office.
-import { callMethod, docMethod, fileUrl, getCount, getDoc, getList, uploadFile } from "./api";
+import { callMethod, docMethod, fileUrl, getCount, getDoc, getList, insertDoc, updateDoc, uploadFile } from "./api";
 
 const CANDIDATE = "CLAT Admission Candidate";
 const ROUND = "CLAT Admission Round";
@@ -33,10 +33,48 @@ export const officeApi = {
 	roundSummary: async (name) => (await docMethod(ROUND, name, "get_summary", {}, { post: false })).result,
 	runStageAction: async (name, action) => (await docMethod(ROUND, name, "run_stage_action", { action })).result,
 
+	/** A new round (Candidates → Import allotment list → New round): programme, academic year, fee table,
+	 *  verifier teams and the fixed dates copied from the latest round of the same programme; the
+	 *  form / verification / fee dates from D. The server checks create permission and the round rules. */
+	createRound: async (values, datesFromD) => {
+		const latest = (await getList(ROUND, { fields: ["name"], filters: { programme_level: values.programme_level }, orderBy: "creation desc", limit: 1 })).rows[0];
+		const base = latest ? await getDoc(ROUND, latest.name) : {};
+		const rows = (list) => (list || []).map(({ name, parent, parentfield, parenttype, idx, creation, modified, modified_by, owner, docstatus, doctype, ...r }) => r);
+		const copy = {};
+		for (const f of ["programme", "academic_year", "notification", "notification_date", "reporting_date", "orientation_date", "class_xii_deadline"]) {
+			if (base[f] !== undefined && base[f] !== null && base[f] !== "") copy[f] = base[f];
+		}
+		const doc = {
+			...copy,
+			...values,
+			...datesFromD(values),
+			status: "Active",
+			fees: rows(base.fees),
+			interview_verifier_team: rows(base.interview_verifier_team),
+			document_verifier_team: rows(base.document_verifier_team),
+			correction_reviewer_team: rows(base.correction_reviewer_team),
+		};
+		return insertDoc(ROUND, doc);
+	},
+	// Mail Templates editor: the template, saving it, and the preview with a candidate (not sent)
+	mailTemplate: (name) => getDoc("Email Template", name),
+	saveMailTemplate: (name, values) => updateDoc("Email Template", name, values),
+	previewMail: (subject, body, candidate) =>
+		callMethod(OFFICE + "preview_mail_template", { subject, body, ...(candidate ? { candidate } : {}) }, { post: true }),
+	/** Add or change one interview slot of a round (slot.name: the row to change; none: a new slot).
+	 *  The round's save checks it (capacity, https link, mailed slots keep their time and link). */
+	saveSlot: async (round, slot) => {
+		const doc = await getDoc(ROUND, round);
+		const rows = doc.interview_slots || [];
+		const next = slot.name ? rows.map((r) => (r.name === slot.name ? { ...r, ...slot } : r)) : [...rows, slot];
+		return updateDoc(ROUND, round, { interview_slots: next });
+	},
 	slotOverview: (round) => callMethod(SLOTS + "get_slot_overview", { round_name: round }),
 	importSlotSheet: async (round, file) =>
 		callMethod(SLOTS + "import_slot_sheet", { round_name: round, file_url: await uploadFile(file) }, { post: true }),
-	assignSlots: (round, sendMail) => callMethod(SLOTS + "assign_round_slots", { round_name: round, send_mail: sendMail ? 1 : 0 }, { post: true }),
+	// candidates: ticked rows on the Candidates list (only those are placed); empty = everyone waiting
+	assignSlots: (round, sendMail, candidates) =>
+		callMethod(SLOTS + "assign_round_slots", { round_name: round, send_mail: sendMail ? 1 : 0, ...(candidates?.length ? { candidates } : {}) }, { post: true }),
 };
 
 export const officeLinks = {

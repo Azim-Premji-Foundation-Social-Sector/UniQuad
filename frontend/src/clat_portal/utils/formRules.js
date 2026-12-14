@@ -41,8 +41,8 @@ export const FIELD_RULES = {
 			|| (v.replace(/\D/g, "").slice(-10) === str(d.mobile).replace(/\D/g, "").slice(-10) ? "Must be different from the mobile number" : ""),
 	},
 	father_email: email, mother_email: email, guardian_email: email,
-	father_name: name, mother_name: name, guardian_name: name, city: name, district: name,
-	state: name, nationality: name, religion: name, class_xii_city: name, llb_city: name,
+	father_name: name, mother_name: name, guardian_name: name, city: name,
+	nationality: name, religion: name, class_xii_city: name, llb_city: name,
 	id_proof_number: {
 		maxlength: 20, upper: true,
 		check: (v, d) => {

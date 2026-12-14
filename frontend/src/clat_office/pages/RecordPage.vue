@@ -2,7 +2,9 @@
 	<!-- One record of any office type (new or existing): the full form with Save / Delete -->
 	<div>
 		<PageHeader :title="name === 'new' ? `New ${section.singular}` : name" :crumbs="[{ label: section.label, to: back }, { label: name === 'new' ? 'New' : name }]" />
+		<MailTemplateEditor v-if="recordKey === 'mail-templates' && name !== 'new'" :name="name" />
 		<RecordEditor
+			v-else
 			:record-key="recordKey"
 			:name="name"
 			:name-prefix="section.namePrefix || ''"
@@ -25,6 +27,7 @@ import { useRouter } from "vue-router";
 import RecordEditor from "../components/records/RecordEditor.vue";
 import { sectionFor } from "../config/sections";
 import OfflinePaymentActions from "../components/candidate/OfflinePaymentActions.vue";
+import MailTemplateEditor from "../components/mail/MailTemplateEditor.vue";
 import { can, loadBoot } from "../stores/session";
 
 const props = defineProps({

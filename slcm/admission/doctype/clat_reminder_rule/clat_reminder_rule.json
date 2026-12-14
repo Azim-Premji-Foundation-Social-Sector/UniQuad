@@ -9,6 +9,7 @@
   "timing",
   "deadline",
   "days",
+  "send_time",
   "email_template",
   "programme_level",
   "note"
@@ -59,6 +60,13 @@
    "columns": 1
   },
   {
+   "fieldname": "send_time",
+   "fieldtype": "Time",
+   "label": "Send at",
+   "in_list_view": 1,
+   "description": "Optional time of day (e.g. 20:00). With it the reminder goes out on its day at or after this time, to candidates still in the stage (checked every 15 minutes). Empty: the daily run at 10:00."
+  },
+  {
    "fieldname": "email_template",
    "fieldtype": "Link",
    "label": "Email Template",
@@ -81,7 +89,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-13 16:00:00.000000",
+ "modified": "2026-12-14 09:30:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Reminder Rule",

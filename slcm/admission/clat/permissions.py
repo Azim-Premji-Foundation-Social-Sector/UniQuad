@@ -79,6 +79,14 @@ def can_review_corrections(user: str | None = None, round_name: str | None = Non
 	return not team or user in team
 
 
+def may_review_own_request(user: str | None = None) -> bool:
+	"""The second check is a different person, except for the site's administrators: Administrator and
+	System Manager may decide their own correction request (named on purpose: an admin override of the
+	approval chain). The decision is logged with their name like any other."""
+	user = user or frappe.session.user
+	return user == "Administrator" or "System Manager" in frappe.get_roles(user)
+
+
 def correction_reviewers(round_name: str | None) -> list[str]:
 	"""Who gets the review to-do: the round's Correction Reviewers, else everyone with the role."""
 	from slcm.admission.clat import verifier_team

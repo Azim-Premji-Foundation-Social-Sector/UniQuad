@@ -1,7 +1,14 @@
 // The application form, as the old portal and slcm/admission/clat/portal.py (_validate_submission).
 // A field is [fieldname, label, type, options, required]. `required` is 1, or "parents" /
 // "guardian": required by the answer to parents_unavailable (see utils/formRules.js isRequired).
+import INDIA from "../../../../slcm/admission/clat/india_districts.json";
+
 const YN = ["Yes", "No"];
+export const OUTSIDE_INDIA = "Outside India";
+/** States and union territories (slcm/admission/clat/india_districts.json, also the server's check). */
+export const STATES = [...Object.keys(INDIA), OUTSIDE_INDIA];
+/** The districts of a state, for the District dropdown (empty: not in India / no state yet). */
+export const districtsOf = (state) => INDIA[state] || [];
 
 /** A note shown under a field (form and read-only view). */
 export const FIELD_HINTS = { hostel_required: "Housing fee once paid is non-refundable." };
@@ -32,8 +39,8 @@ export function formSchema(profile) {
 			fields: [
 				["address", "Address", "textarea", null, 1],
 				["city", "City", "text", null, 1],
-				["district", "District", "text"],
-				["state", "State", "text", null, 1],
+				["state", "State", "combobox", STATES, 1],
+				["district", "District", "district"],
 				["pincode", "PIN code", "text", null, 1],
 				["is_bengaluru_resident", "Does your CLAT Admit Card show a Bengaluru address?", "select", YN, 1],
 				["hostel_required", "Do you want to opt for University arranged accommodation?", "select", YN, 1],
@@ -88,13 +95,6 @@ export function formSchema(profile) {
 					],
 				}
 			: null,
-		{
-			title: "Fees and education loan",
-			fields: [
-				["applied_pm_vidyalaxmi", "Have you applied for an education loan under the PM Vidyalaxmi Scheme?", "select", YN],
-				["previous_counselling_fee_details", "Fees paid in previous counselling to another university (if any)", "textarea"],
-			],
-		},
 	].filter(Boolean);
 }
 

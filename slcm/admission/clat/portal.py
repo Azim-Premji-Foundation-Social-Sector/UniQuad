@@ -975,6 +975,20 @@ def download_receipt(token: str, kind: str = "e_receipt"):
 	frappe.response.display_content_as = "attachment"
 
 
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
+@rate_limit(limit=20, seconds=60)
+def download_annexure(token: str):
+	"""The candidate's own Annexure-I undertaking, filled with their name and admit card number."""
+	c = _candidate(token)
+	from slcm.admission.clat.annexure import annexure_pdf
+
+	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "") or "clat"
+	frappe.response.filename = f"Annexure-I-Undertaking-{admit}.pdf"
+	frappe.response.filecontent = annexure_pdf(c)
+	frappe.response.type = "download"
+	frappe.response.display_content_as = "attachment"
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 @rate_limit(limit=6, seconds=60)
 def check_fee_payment(token: str):

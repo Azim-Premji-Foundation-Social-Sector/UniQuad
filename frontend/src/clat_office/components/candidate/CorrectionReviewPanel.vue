@@ -96,7 +96,8 @@ import { inCorrectionReview } from "../../utils/correction";
 const props = defineProps({ record: { type: Object, required: true } }); // useCandidate()
 const doc = computed(() => props.record.doc);
 const inReview = computed(() => inCorrectionReview(doc.value));
-const isRequester = computed(() => doc.value.correction_requested_by === session.boot?.user?.name);
+// the person who asked needs a second reviewer, except Administrator / System Manager (admin override)
+const isRequester = computed(() => doc.value.correction_requested_by === session.boot?.user?.name && !session.boot?.can?.review_own_corrections);
 // UX only: the server checks the programme's reviewer list and "not the person who asked" again
 const mayReview = computed(() => inReview.value && !!session.boot?.can?.review_corrections_for?.[doc.value.admission_round] && !isRequester.value);
 

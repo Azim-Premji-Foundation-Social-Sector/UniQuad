@@ -838,6 +838,8 @@ scheduler_events = {
             "slcm.slcm.doctype.portal_push_message.portal_push_message.finalize_stale",
         ],
         "*/15 * * * *": [
+            # CLAT stage reminders with a time of day (e.g. the 20:00 form reminder)
+            "slcm.admission.clat.scheduler.send_timed_stage_reminders",
             "slcm.admission.utils.scheduler.auto_manage_announcements",
             "slcm.api.service.fee_service.reconcile_pending_payments",
             # Portal payments through Easebuzz whose return / webhook never arrived

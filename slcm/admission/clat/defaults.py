@@ -663,6 +663,31 @@ REMINDER_RULES = [
 ]
 
 
+# The Admissions Office's process (2026-12-14): the CLAT list arrives ~10:00, candidates get the login
+# mail by ~12:00 and have 24 hours (form deadline 12:00 the next day); the first reminder goes the same
+# evening to those who have not filled the form. On by default (confirmed by the office).
+FORM_EVENING_REMINDER = {
+	"enabled": 1,
+	"stage": "Form Sent",
+	"timing": "Days after reaching the stage",
+	"days": "0",
+	"send_time": "20:00:00",
+	"email_template": "CLAT - Form Reminder",
+	"note": "First reminder: same day at 20:00 to candidates who have not submitted the form (login mail ~12:00).",
+}
+
+
+def add_form_evening_reminder(settings) -> bool:
+	"""Add the same-evening form reminder once (the office may change or switch it off later)."""
+	for r in settings.reminder_rules or []:
+		if r.stage == "Form Sent" and r.timing == "Days after reaching the stage" and r.send_time:
+			return False
+	if not frappe.db.exists("Email Template", FORM_EVENING_REMINDER["email_template"]):
+		return False
+	settings.append("reminder_rules", FORM_EVENING_REMINDER)
+	return True
+
+
 def apply_reminder_defaults(settings) -> bool:
 	"""Starter reminder templates, and the starter rules (off) when the table was never filled."""
 	for name, (subject, body) in REMINDER_TEMPLATES.items():
@@ -693,6 +718,7 @@ def apply_reminder_defaults(settings) -> bool:
 					"note": "Starter rule: set the time gap and wording, then switch it on.",
 				},
 			)
+	add_form_evening_reminder(settings)
 	return True
 
 

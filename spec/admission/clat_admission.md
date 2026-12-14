@@ -471,3 +471,17 @@ From Finance's "CLAT - Frappe - Finance requirements":
   Fee Receipt (its own row) and the Electronic Fee Receipt (adjusted against Tuition and Facilities, in
   the remarks). Approved after payment, the paid fee is not changed (reimbursed instead).
   Patch `clat_finance_items` adds the mail template and recomputes unpaid candidates with approved aid.
+
+## Form reminder the same evening (2026-12-14)
+
+The Admissions Office's day: the CLAT list arrives ~10:00, the allotted candidates are uploaded and get
+the login mail by ~12:00, and they have 24 hours (form deadline 12:00 the next day). The **first
+reminder** goes the same day at **20:00** to candidates still at Form Sent.
+
+- Reminder Rules have an optional **Send at** time. A rule with a time is checked every 15 minutes
+  (`scheduler.send_timed_stage_reminders`) and sends on its day once the time has passed; rules
+  without one stay in the daily 10:00 run.
+- "Days after reaching the stage" + Send at: only candidates who were already in the stage at that
+  time (a form sent at 21:30 does not get the 20:00 reminder late). Each reminder once (Reminder Log).
+- The rule (Form Sent, 0 days after, 20:00, "CLAT - Form Reminder", the office's reminder draft) is
+  added switched on by patch `clat_form_evening_reminder`.

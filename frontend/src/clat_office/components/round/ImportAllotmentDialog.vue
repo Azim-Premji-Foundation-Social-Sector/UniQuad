@@ -1,7 +1,16 @@
 <template>
-	<!-- Round → Import Allotment List (the round's import_allotment; checks round write + candidate create) -->
+	<!-- Import Allotment List (the round's import_allotment; checks round write + candidate create). From the
+	     round page the round is fixed; from the Candidates page the office picks it here. -->
 	<Dialog v-model:open="open" title="Import Allotment List" size="xl">
 		<div class="space-y-4">
+			<div v-if="chooseRound" class="space-y-2">
+				<div class="flex flex-wrap items-end gap-2">
+					<RoundSelect v-model="target" label="Import into round *" :all-option="false" />
+					<Button v-if="!creating && can('round_create')" icon-left="lucide-plus" label="New round" @click="creating = true" />
+				</div>
+				<NewRoundForm v-if="creating" @created="(n) => ((target = n), (creating = false))" @cancel="creating = false" />
+				<p v-else-if="!target" class="text-xs text-ink-red-4">Choose the round the allotment list is for, or create a new one.</p>
+			</div>
 			<p class="text-p-sm text-ink-gray-6">
 				CSV or Excel with the Consortium columns: Admit Card Number, Application No, Name, Gender, Mobile Number, Alternate Number, Email Id,
 				Counselling Fee Paid, Rank, Category, Alloted Category, Horizontal Category, candidate Status, Confirmation Fee.
@@ -32,7 +41,7 @@
 		<template #actions>
 			<div class="flex justify-end gap-2">
 				<Button label="Close" @click="open = false" />
-				<Button variant="solid" icon-left="lucide-upload" label="Import" :loading="busy" :disabled="!file" @click="run" />
+				<Button variant="solid" icon-left="lucide-upload" label="Import" :loading="busy" :disabled="!file || !target" @click="run" />
 			</div>
 		</template>
 	</Dialog>
@@ -41,10 +50,16 @@
 <script setup>
 import { Button, Dialog, ErrorMessage, FormControl } from "frappe-ui";
 import { ref, watch } from "vue";
+import RoundSelect from "../common/RoundSelect.vue";
+import NewRoundForm from "./NewRoundForm.vue";
+import { can } from "../../stores/session";
 import { errorMessage } from "../../../shared/clat/notify";
 import { recordLinks, recordsApi } from "../../services/records";
 
-const props = defineProps({ round: { type: String, required: true } });
+const props = defineProps({
+	round: { type: String, default: "" }, // the round to import into (fixed unless chooseRound)
+	chooseRound: { type: Boolean, default: false }, // Candidates page: the office picks the round
+});
 const emit = defineEmits(["done"]);
 const open = defineModel("open", { type: Boolean, default: false });
 const pick = ref(null);
@@ -54,13 +69,15 @@ const busy = ref(false);
 const error = ref("");
 const result = ref(null);
 
-watch(open, (o) => o && ((file.value = null), (error.value = ""), (result.value = null)));
+const target = ref(props.round);
+const creating = ref(false);
+watch(open, (o) => o && ((file.value = null), (error.value = ""), (result.value = null), (target.value = props.round), (creating.value = false)));
 
 async function run() {
 	busy.value = true;
 	error.value = "";
 	try {
-		result.value = await recordsApi.importAllotment(props.round, file.value, updateExisting.value);
+		result.value = await recordsApi.importAllotment(target.value, file.value, updateExisting.value);
 		file.value = null;
 		emit("done");
 	} catch (err) {

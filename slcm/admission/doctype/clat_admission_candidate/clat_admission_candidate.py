@@ -799,7 +799,7 @@ class CLATAdmissionCandidate(Document):
 		for every document in the request. Approved: the candidate is asked to correct it (portal
 		reopens, correction mail). Rejected: back to the verifier as To verify with the reviewer's note.
 		Each decision is logged in Review Decisions."""
-		from slcm.admission.clat.permissions import can_review_corrections
+		from slcm.admission.clat.permissions import can_review_corrections, may_review_own_request
 
 		if not in_correction_review(self):
 			frappe.throw(_("There is no correction request waiting for review."), title=_("Not allowed"))
@@ -812,7 +812,7 @@ class CLATAdmissionCandidate(Document):
 				),
 				frappe.PermissionError,
 			)
-		if user == self.correction_requested_by:
+		if user == self.correction_requested_by and not may_review_own_request(user):
 			frappe.throw(
 				_("You asked for these corrections: another reviewer must check them."),
 				frappe.PermissionError,

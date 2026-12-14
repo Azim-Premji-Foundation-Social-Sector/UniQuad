@@ -20,6 +20,16 @@
 	--clat-on-accent: #1a0b0f;
 	background: #0f0d0d;
 }
+/* Primary buttons (frappe-ui's solid gray: Upload, Submit, Next, Pay…) in the University's maroon */
+.slcm-fui.clat-app button.bg-surface-gray-10,
+.slcm-fui.clat-app a.bg-surface-gray-10 {
+	background-color: var(--clat-accent);
+	color: var(--clat-on-accent);
+}
+.slcm-fui.clat-app button.bg-surface-gray-10:hover,
+.slcm-fui.clat-app a.bg-surface-gray-10:hover {
+	background-color: var(--clat-accent-strong);
+}
 /* Headings in the University's serif, as the printed notices */
 .slcm-fui.clat-app .clat-serif {
 	font-family: Merriweather, Georgia, "Times New Roman", serif;
@@ -41,4 +51,12 @@
 	color: var(--ink-gray-8);
 	padding: 0 8px;
 	font-size: 14px;
+}
+
+/* Ticked checkboxes keep their fill in every browser: frappe-ui's bg-surface-base otherwise outranks
+   the forms plugin's :checked fill (Firefox shows only the focused box as ticked) */
+.slcm-fui.clat-app input[type="checkbox"]:checked,
+.slcm-fui.clat-app input[type="checkbox"]:indeterminate {
+	background-color: var(--clat-accent) !important;
+	border-color: var(--clat-accent) !important;
 }

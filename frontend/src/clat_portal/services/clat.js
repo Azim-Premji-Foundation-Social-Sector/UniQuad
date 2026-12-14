@@ -35,5 +35,6 @@ export const fileLinks = {
 	document: (token, documentType, download) =>
 		fileUrl(P + "view_document", { token, document_type: documentType, download: download ? 1 : 0 }),
 	receipt: (token, kind) => fileUrl(P + "download_receipt", { token, kind }),
+	annexure: (token) => fileUrl(P + "download_annexure", { token }),
 	undertakingForm: (token, undertaking) => fileUrl(P + "download_undertaking_template", { token, undertaking }),
 };

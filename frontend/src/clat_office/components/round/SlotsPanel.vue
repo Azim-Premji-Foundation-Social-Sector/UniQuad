@@ -16,7 +16,7 @@
 			<template v-if="canWrite">
 				<input ref="file" type="file" class="hidden" accept=".xlsx,.xls,.csv" @change="upload" />
 				<Button icon-left="lucide-upload" label="2. Upload filled sheet" :loading="uploading" @click="file.click()" />
-				<Button variant="solid" icon-left="lucide-send" :label="`3. Assign & Email (${ov.data?.waiting || 0})`" :disabled="!ov.data?.waiting || !ov.data?.usable" @click="assign" />
+				<Button variant="solid" icon-left="lucide-send" :label="candidates.length ? `3. Assign & Email (${candidates.length} selected)` : `3. Assign & Email (${ov.data?.waiting || 0})`" :disabled="!(candidates.length || ov.data?.waiting) || !ov.data?.usable" @click="assign" />
 			</template>
 			<Button variant="ghost" icon-right="lucide-arrow-right" label="Interview Schedule" :route="{ name: 'report', params: { slug: 'interview-schedule' }, query: { admission_round: round } }" />
 		</div>
@@ -25,7 +25,7 @@
 		<div v-if="slots.length" class="mt-5 overflow-x-auto">
 			<table class="w-full min-w-[640px] text-base">
 				<thead class="text-left text-sm text-ink-gray-5">
-					<tr><th class="py-2 pr-3 font-normal">Date</th><th class="px-2 py-2 font-normal">Time</th><th class="px-2 py-2 text-right font-normal">Seats used</th><th class="px-2 py-2 font-normal">Meeting</th><th class="py-2 pl-2 font-normal">Waiting room</th></tr>
+					<tr><th class="py-2 pr-3 font-normal">Date</th><th class="px-2 py-2 font-normal">Time</th><th class="px-2 py-2 text-right font-normal">Seats used</th><th class="px-2 py-2 font-normal">Meeting</th><th class="py-2 pl-2 font-normal">Waiting room</th><th v-if="canWrite" class="py-2 pl-2" /></tr>
 				</thead>
 				<tbody class="divide-y divide-outline-gray-1">
 					<tr v-for="s in slots" :key="s.name">
@@ -37,11 +37,14 @@
 							<span v-else class="text-ink-amber-7">No link</span>
 						</td>
 						<td class="py-2 pl-2"><Badge :label="s.waiting_room ? 'On' : 'Not confirmed'" :theme="s.waiting_room ? 'green' : 'amber'" /></td>
+						<td v-if="canWrite" class="py-2 pl-2 text-right"><Button size="sm" icon-left="lucide-pencil" label="Edit" @click="edit(s)" /></td>
 					</tr>
 				</tbody>
 			</table>
 		</div>
-		<p v-else class="mt-4 text-p-sm text-ink-gray-4">No slots yet: download the sheet, add the Zoom links and upload it.</p>
+		<p v-else class="mt-4 text-p-sm text-ink-gray-4">No slots yet: download the sheet, add the Zoom links and upload it, or add one here.</p>
+		<Button v-if="canWrite" class="mt-3" icon-left="lucide-plus" label="Add slot" @click="edit(null)" />
+		<SlotEditDialog v-model:open="editOpen" :round="round" :slot="editing" :max-per-slot="ov.data?.max_per_slot || 8" @saved="onSaved" />
 	</SectionCard>
 </template>
 
@@ -49,6 +52,7 @@
 import { Alert, Badge, Button, dialog, ErrorMessage } from "frappe-ui";
 import { computed, ref } from "vue";
 import SectionCard from "../common/SectionCard.vue";
+import SlotEditDialog from "./SlotEditDialog.vue";
 import { fmtDate, safeHttps } from "../../../shared/clat/format";
 import { errorMessage } from "../../../shared/clat/notify";
 import { useAsync } from "../../composables/useAsync";
@@ -58,12 +62,23 @@ const props = defineProps({
 	round: { type: String, required: true },
 	slots: { type: Array, default: () => [] }, // the round's interview_slots rows
 	canWrite: { type: Boolean, default: false },
+	candidates: { type: Array, default: () => [] }, // ticked on the Candidates list: Assign & Email places only them
 });
 const emit = defineEmits(["changed"]);
 const ov = useAsync(() => officeApi.slotOverview(props.round));
 const file = ref(null);
 const uploading = ref(false);
 const note = ref(null);
+const editOpen = ref(false);
+const editing = ref(null);
+function edit(s) {
+	editing.value = s;
+	editOpen.value = true;
+}
+function onSaved() {
+	ov.reload();
+	emit("changed");
+}
 
 const numbers = computed(() => {
 	const o = ov.data;
@@ -95,14 +110,20 @@ async function upload(event) {
 
 function assign() {
 	dialog.confirm({
-		title: `Assign slots to ${ov.data.waiting} ${ov.data.waiting === 1 ? "candidate" : "candidates"} and email them?`,
+		title: props.candidates.length
+			? `Assign slots to the ${props.candidates.length} selected and email them?`
+			: `Assign slots to ${ov.data.waiting} ${ov.data.waiting === 1 ? "candidate" : "candidates"} and email them?`,
 		message: "Best rank first, at most the slot's seats each. Every candidate gets the interview mail with their own slot's link, meeting ID and passcode. More than 40 run in the background.",
 		confirmLabel: "Assign & Email",
 		onConfirm: async () => {
-			const r = await officeApi.assignSlots(props.round, true);
+			const r = await officeApi.assignSlots(props.round, true, props.candidates);
 			note.value = r.queued
 				? { theme: "blue", title: `Started in the background for ${r.candidates} candidates.`, text: "You get a notification when it is done." }
-				: { theme: r.unassigned ? "amber" : "green", title: `${r.assigned} assigned and emailed.`, text: r.unassigned ? `${r.unassigned} still waiting: add more slots.` : "" };
+				: {
+						theme: r.unassigned ? "amber" : "green",
+						title: `${r.assigned} assigned and emailed.`,
+						text: [r.unassigned ? `${r.unassigned} still waiting: add more slots.` : "", r.not_waiting ? `${r.not_waiting} selected not waiting for a slot (left as they are).` : ""].filter(Boolean).join(" "),
+					};
 			ov.reload();
 			emit("changed");
 		},

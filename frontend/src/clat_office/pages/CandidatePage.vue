@@ -41,7 +41,6 @@
 						<DocumentsPanel :record="record" :can-write="can('write')" />
 					</div>
 				</template>
-				<template #field-checklist_html><DocumentsPanel :record="record" :can-write="can('write')" /></template>
 				<!-- Admission tab: the Reporting Day check-in once the fee is paid -->
 				<template #section-university_fee_section><FeeDocumentsPanel :doc="d" /></template>
 				<template v-if="d.status === 'Fee Paid' && can('write')" #section-reporting_section><ReportingPanel :record="record" /></template>

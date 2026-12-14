@@ -1,6 +1,7 @@
 <template>
 	<!-- One form field. Locked fields come from the CLAT allotment list: shown, never sent back. -->
-	<div :class="type === 'textarea' ? 'sm:col-span-2' : ''" :data-error="portal.errors[name] ? 1 : undefined">
+	<DistrictField v-if="type === 'district'" :locked="locked" @changed="(f) => emit('changed', f)" />
+	<div v-else :class="type === 'textarea' ? 'sm:col-span-2' : ''" :data-error="portal.errors[name] ? 1 : undefined">
 		<FormControl
 			:model-value="portal.draft[name]"
 			:type="controlType"
@@ -8,7 +9,7 @@
 			:required="required && !locked"
 			:disabled="locked"
 			:options="options || undefined"
-			:placeholder="type === 'select' ? 'Select...' : undefined"
+			:placeholder="type === 'select' ? 'Select...' : type === 'combobox' ? 'Type to search…' : undefined"
 			:description="description"
 			:error="portal.errors[name] || undefined"
 			:inputmode="rule.inputmode"
@@ -24,6 +25,7 @@
 import { FormControl } from "frappe-ui";
 import { computed } from "vue";
 import { FIELD_HINTS } from "../../config/schema";
+import DistrictField from "./DistrictField.vue";
 import { lockedFields, portal } from "../../stores/portal";
 import { cleanInput, FIELD_RULES, fieldError, ID_RULES } from "../../utils/formRules";
 
@@ -68,7 +70,7 @@ function update(value) {
 		if (portal.errors[name.value] === "Required" && String(portal.draft[name.value] ?? "").trim()) delete portal.errors[name.value];
 		else check();
 	}
-	if (type.value === "select" || type.value === "date") check();
+	if (["select", "combobox", "date"].includes(type.value)) check();
 	emit("changed", name.value);
 }
 </script>

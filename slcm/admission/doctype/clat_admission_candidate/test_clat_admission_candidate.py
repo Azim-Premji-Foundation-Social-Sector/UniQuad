@@ -6,7 +6,7 @@ import base64
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_to_date, now_datetime, today
+from frappe.utils import add_days, add_to_date, getdate, now_datetime, today
 
 from slcm.admission.clat import portal
 from slcm.admission.clat.defaults import apply_defaults
@@ -1582,9 +1582,21 @@ class TestCLATAdmission(IntegrationTestCase):
 			{"row": photo.name, "decision": "Approved"},
 			{"row": marks.name, "decision": "Rejected", "note": "The year is right: check again"},
 		]
-		# not the person who asked; not someone without the reviewer role
+		# not the person who asked (a reviewer who asked needs a second reviewer) ...
+		from slcm.admission.clat.permissions import may_review_own_request
+
+		asked_by = cand.correction_requested_by
+		cand.db_set("correction_requested_by", REVIEWER)
+		frappe.set_user(_user(REVIEWER, "CLAT Correction Reviewer"))
+		self.assertFalse(may_review_own_request())
 		with self.assertRaises(frappe.PermissionError):
-			cand.review_corrections(decisions)
+			frappe.get_doc(CANDIDATE, cand.name).review_corrections(decisions)
+		frappe.set_user("Administrator")
+		cand.db_set("correction_requested_by", asked_by)
+		# ... except the site's administrators (admin override)
+		self.assertTrue(may_review_own_request("Administrator"))
+		self.assertTrue(office.get_boot()["can"]["review_own_corrections"])
+		# not someone without the reviewer role
 		frappe.set_user(_user("clat-officer@example.com", "Admission Officer"))
 		self.assertFalse(office.get_boot()["can"]["review_corrections"])
 		with self.assertRaises(frappe.PermissionError):
@@ -1834,7 +1846,9 @@ class TestCLATAdmission(IntegrationTestCase):
 	def test_offline_payment_from_portal(self):
 		"""Finance: the candidate enters bank transfer details + proof; the office accepts or rejects."""
 		cand = self._accepted("900000063")
-		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "SBIN0000UTR%"]})  # an earlier, interrupted run
+		frappe.db.delete(
+			"CLAT Offline Payment", {"utr": ["like", "SBIN0000UTR%"]}
+		)  # an earlier, interrupted run
 		form = {
 			"payment_date": today(),
 			"utr": "SBIN0000UTR12345",
@@ -2473,6 +2487,7 @@ class TestCLATAdmission(IntegrationTestCase):
 							"timing",
 							"deadline",
 							"days",
+							"send_time",
 							"email_template",
 							"programme_level",
 							"note",
@@ -2541,6 +2556,44 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Email Queue", {"reference_name": cand.name}))
 		self.assertEqual(mine(), [])  # each reminder once
 		frappe.db.delete("CLAT Reminder Log", {"candidate": cand.name})
+
+	def test_timed_form_reminder_same_evening(self):
+		"""Office process: login mail ~12:00, first reminder the same day at 20:00 to candidates still at
+		Form Sent; not before 20:00, not by the daily run, not to someone whose form went out after 20:00."""
+		from slcm.admission.clat.scheduler import due_stage_reminders, send_stage_reminders
+
+		self.round.db_set({"status": "Active", "form_deadline": add_to_date(now_datetime(), days=2)})
+		frappe.clear_document_cache("CLAT Admission Round", self.round.name)
+		self._set_rules(
+			[
+				{
+					"enabled": 1,
+					"stage": "Form Sent",
+					"timing": "Days after reaching the stage",
+					"days": "0",
+					"send_time": "20:00:00",
+					"email_template": "CLAT - Form Reminder",
+				}
+			]
+		)
+		day = getdate(today())
+		noon, evening = f"{day} 12:00:00", f"{day} 20:05:00"
+		early = make_candidate(self.round.name, "900000081")
+		early.send_form(send_mail=0)
+		early.db_set("stage_since", noon)
+		late = make_candidate(self.round.name, "900000082")
+		late.send_form(send_mail=0)
+		late.db_set("stage_since", f"{day} 21:30:00")
+		mine = lambda **kw: {d[0] for d in due_stage_reminders(**kw)} & {early.name, late.name}  # noqa: E731
+
+		self.assertEqual(mine(timed=True, now=f"{day} 19:45:00"), set())  # not yet
+		self.assertEqual(mine(timed=False, now=evening), set())  # the daily run leaves timed rules out
+		self.assertEqual(mine(timed=True, now=evening), {early.name})
+		self.assertEqual(mine(timed=True, now=f"{day} 23:50:00"), {early.name})  # the late one never
+		send_stage_reminders(timed=True, now=evening)
+		self.assertTrue(frappe.db.exists("CLAT Reminder Log", {"candidate": early.name}))
+		self.assertEqual(mine(timed=True, now=f"{day} 23:50:00"), set())  # once
+		frappe.db.delete("CLAT Reminder Log", {"candidate": ["in", [early.name, late.name]]})
 
 	# ------------------------------------------------------------------ undertakings
 	def test_undertakings_hidden_until_switched_on(self):

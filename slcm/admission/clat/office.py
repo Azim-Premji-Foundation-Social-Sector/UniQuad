@@ -13,7 +13,7 @@ from frappe import _
 from frappe.utils import flt
 
 from slcm.admission.clat import MAIL_TYPES
-from slcm.admission.clat.permissions import can_review_corrections, is_verifier_scoped
+from slcm.admission.clat.permissions import can_review_corrections, is_verifier_scoped, may_review_own_request
 
 CANDIDATE = "CLAT Admission Candidate"
 ROUND = "CLAT Admission Round"
@@ -45,6 +45,8 @@ def get_boot() -> dict:
 			# second check of correction requests (CLAT Correction Reviewer); the server checks it again
 			"review_corrections": can_review_corrections()
 			and bool(frappe.has_permission(CANDIDATE, "write")),
+			# Administrator / System Manager may also decide their own correction request
+			"review_own_corrections": may_review_own_request(),
 			# per round: Round → Verifiers → Correction Reviewers (empty list = anyone with the role)
 			"review_corrections_for": {
 				r: can_review_corrections(round_name=r) and bool(frappe.has_permission(CANDIDATE, "write"))
@@ -275,3 +277,85 @@ def bulk_update(key: str, names: str | list, fieldname: str, value: str | int | 
 		doc.save()
 
 	return _each(_names(names), apply)
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_mail_template(subject: str = "", body: str = "", candidate: str | None = None) -> dict:
+	"""Mail Templates editor: the subject and body as a candidate would get them (not saved, not sent).
+	A syntax mistake comes back as `error` instead of failing."""
+	frappe.has_permission("Email Template", "read", throw=True)  # a preview changes nothing
+	if candidate:
+		frappe.get_doc(CANDIDATE, candidate).check_permission("read")
+	else:
+		# a recent candidate this user may read, preferably one far along (more details to show)
+		rows = frappe.get_list(
+			CANDIDATE,
+			filters={
+				"status": [
+					"in",
+					["Fee Paid", "Fee Pending", "Interview Scheduled", "Returned for Correction"],
+				]
+			},
+			pluck="name",
+			order_by="modified desc",
+			limit=1,
+		) or frappe.get_list(CANDIDATE, pluck="name", order_by="modified desc", limit=1)
+		if not rows:
+			frappe.throw(_("There is no candidate to preview the mail with."))
+		candidate = rows[0]
+	from slcm.admission.clat.mailer import build_context
+
+	cand = frappe.get_doc(CANDIDATE, candidate)
+	# sample values for the mails that receive extra details
+	extra = {
+		"days_left": 1,
+		"days": 1,
+		"corrected_documents": ["Government Photo ID"],
+		"offline_payment": frappe._dict(
+			utr="UTR123456789",
+			amount=cand.net_fee_payable,
+			office_remarks="The amount is not in the bank statement.",
+		),
+	}
+	ctx = build_context(cand, extra)
+	out = {
+		"candidate": cand.name,
+		"candidate_name": cand.candidate_name,
+		"subject": "",
+		"html": "",
+		"error": "",
+	}
+	for part, text in ((_("Subject"), subject), (_("Mail text"), body)):
+		problem = _template_problem(text or "")
+		if problem:
+			out["error"] = f"{part}: {problem}"
+			return out
+	try:
+		# the office's own template text, in Frappe's sandboxed Jinja, as the real mails (mailer.py)
+		out["subject"] = frappe.render_template(subject or "", ctx)  # nosemgrep: frappe-ssti
+		out["html"] = frappe.render_template(body or "", ctx)  # nosemgrep: frappe-ssti
+	except Exception as e:
+		out["error"] = _("The template has a mistake near: {0}").format(str(e)[:300])
+	return out
+
+
+def _template_problem(text: str) -> str:
+	"""A template syntax mistake in plain words with its line, or "" (the office edits the mails)."""
+	from jinja2 import TemplateSyntaxError
+
+	try:
+		frappe.get_jenv().parse(text)
+	except TemplateSyntaxError as e:
+		msg = str(e.message or e)
+		if "print statement" in msg:
+			hint = _("a {{ is not closed: add }}")
+		elif "end of template" in msg:
+			hint = _("a {% if %} or {% for %} is not closed: add {% endif %} or {% endfor %}")
+		elif "Encountered unknown tag" in msg:
+			hint = _("an unknown {% %} instruction")
+		elif "unexpected" in msg or "expected token" in msg:
+			hint = _("a {{ }} or {% %} part is broken or incomplete")
+		else:
+			hint = msg
+		return _("line {0}: {1}").format(e.lineno, hint)
+	return ""

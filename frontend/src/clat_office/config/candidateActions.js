@@ -90,7 +90,7 @@ export function nextActions(d, can) {
 	if (["Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"].includes(s)) out.push(schedule(d));
 	if (CORRECTION_STAGES.includes(s) && !inCorrectionReview(d)) out.push(requestDocs());
 	// the second check: opens the Documents tab, where the reviewer decides per document
-	if (inCorrectionReview(d) && can.review_corrections_for?.[d.admission_round] && d.correction_requested_by !== can.me) out.push({ key: "review", label: "Review corrections", icon: "lucide-shield-check", variant: "solid", tab: "documents" });
+	if (inCorrectionReview(d) && can.review_corrections_for?.[d.admission_round] && (d.correction_requested_by !== can.me || can.review_own_corrections)) out.push({ key: "review", label: "Review corrections", icon: "lucide-shield-check", variant: "solid", tab: "documents" });
 	if (s === "Interview Scheduled") out.push({
 		key: "cancel_interview", label: "Cancel interview", icon: "lucide-calendar-x", method: "action_cancel_interview", done: "Interview cancelled.",
 		dialog: { title: "Cancel the interview", confirmLabel: "Cancel interview", fields: [{ name: "reason", label: "Reason", type: "textarea" }], build: (v) => v },

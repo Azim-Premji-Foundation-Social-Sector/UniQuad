@@ -15,10 +15,9 @@
 			</p>
 		</div>
 		<div class="flex shrink-0 flex-wrap gap-2">
-			<template v-if="doc.uploaded">
-				<Button size="sm" icon-left="lucide-eye" label="View" :href="viewUrl(false)" />
-				<Button size="sm" icon-left="lucide-download" label="Download" :href="viewUrl(true)" />
-			</template>
+			<!-- the blank Annexure-I, filled with the candidate's name and admit card number, to sign and upload -->
+			<Button v-if="annexure" size="sm" icon-left="lucide-file-down" label="Download Annexure-I" :href="fileLinks.annexure(portal.token)" />
+			<Button v-if="doc.uploaded" size="sm" icon-left="lucide-eye" label="View" :href="viewUrl(false)" />
 			<UploadButton v-if="canUpload" :label="uploadLabel" :variant="doc.uploaded ? 'subtle' : 'solid'" :loading="busy" @file="upload" />
 		</div>
 	</li>
@@ -52,6 +51,7 @@ const uploadLabel = computed(() => (s.value.corrections_only ? "Upload corrected
 const admitNote = computed(() => canUpload.value && /^CLAT Admit Card/.test(props.doc.document_type));
 const undertakingUrl = computed(() => (safeHttp(s.value.links.admit_card_undertaking_url) ? s.value.links.admit_card_undertaking_url : ""));
 const hasUndertakingRow = computed(() => s.value.documents.some((d) => /^Undertaking: CLAT Admit Card/.test(d.document_type)));
+const annexure = computed(() => /Annexure-I/.test(props.doc.document_type));
 const viewUrl = (download) => fileLinks.document(portal.token, props.doc.document_type, download);
 
 async function upload(file) {

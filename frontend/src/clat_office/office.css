@@ -26,3 +26,11 @@
 	color: var(--ink-gray-7, #374151);
 }
 .slcm-fui.clat-office .clat-heading { letter-spacing: -0.01em; }
+
+/* Ticked checkboxes keep their fill in every browser: frappe-ui's bg-surface-base otherwise outranks
+   the forms plugin's :checked fill (Firefox shows only the focused box as ticked) */
+.slcm-fui.clat-office input[type="checkbox"]:checked,
+.slcm-fui.clat-office input[type="checkbox"]:indeterminate {
+	background-color: var(--clat-accent) !important;
+	border-color: var(--clat-accent) !important;
+}
