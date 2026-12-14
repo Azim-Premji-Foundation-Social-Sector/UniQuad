@@ -146,6 +146,26 @@ class TestCLATPatchOrder(IntegrationTestCase):
 			900,
 		)
 
+	def test_gateway_defaults_when_round_never_had_the_column(self):
+		# a fresh site creates CLAT Admission Round without the old payment_gateway column;
+		# the patch must still leave Settings with a gateway (CI failed on PR #740 without this)
+		from unittest.mock import patch as mock_patch
+
+		from slcm.patches.v2_0 import clat_fee_structure_to_settings as patch
+
+		settings_dt = "CLAT Admission Settings"
+		frappe.db.set_single_value(settings_dt, "payment_gateway", None)
+		real_has_column = frappe.db.has_column
+
+		def has_column(doctype, column):
+			if doctype == patch.ROUND and column == "payment_gateway":
+				return False
+			return real_has_column(doctype, column)
+
+		with mock_patch.object(frappe.db, "has_column", side_effect=has_column):
+			patch.execute()
+		self.assertEqual(frappe.db.get_single_value(settings_dt, "payment_gateway"), "Razorpay")
+
 	# ------------------------------------------------------------------ clat_programmes
 	def _old_settings(self, values: dict):
 		"""Per-programme values as CLAT Admission Settings stored them before CLAT Programme."""

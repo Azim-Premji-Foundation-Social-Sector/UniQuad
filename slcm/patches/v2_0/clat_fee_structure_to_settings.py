@@ -56,12 +56,13 @@ def execute():
 				).db_insert()
 			break
 
-	# the round's payment gateway (column kept in the table after the field was removed)
-	if not frappe.db.get_single_value(SETTINGS, "payment_gateway") and frappe.db.has_column(
-		ROUND, "payment_gateway"
-	):
-		gateway = frappe.db.get_value(
-			ROUND, {"payment_gateway": ["is", "set"]}, "payment_gateway", order_by="creation desc"
-		)
+	# the round's payment gateway (column kept in the table after the field was removed);
+	# a site that never had that column gets the field's default
+	if not frappe.db.get_single_value(SETTINGS, "payment_gateway"):
+		gateway = None
+		if frappe.db.has_column(ROUND, "payment_gateway"):
+			gateway = frappe.db.get_value(
+				ROUND, {"payment_gateway": ["is", "set"]}, "payment_gateway", order_by="creation desc"
+			)
 		frappe.db.set_single_value(SETTINGS, "payment_gateway", gateway or "Razorpay")
 	frappe.clear_cache(doctype=SETTINGS)

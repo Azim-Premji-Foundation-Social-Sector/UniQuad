@@ -646,7 +646,8 @@ enters it once per programme instead of on every round.
 - Rounds no longer have a Fee Table tab. The round's setup checklist shows *Fee Structure filled*
   from Settings, and its *Set up* button opens Settings. New rounds no longer copy fees.
 - Patch `clat_fee_structure_to_settings` copies the latest round's fee table of each programme (and
-  its gateway) into Settings when the Settings table is empty. The old round rows stay in the
+  its gateway) into Settings when the Settings table is empty. An empty gateway becomes Razorpay,
+  also on a site whose rounds never had a gateway column. The old round rows stay in the
   database, unused. Fees are per programme, not per CLAT year: update the structure when the new
   year's notification is published, after closing the previous year's rounds.
 
