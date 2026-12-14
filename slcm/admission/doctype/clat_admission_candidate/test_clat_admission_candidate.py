@@ -1624,6 +1624,46 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			cand.mark_provisionally_accepted()  # only from Provisionally Verified
 
+	def test_verify_several_documents_at_once(self):
+		cand = make_candidate(self.round.name, "900000057")
+		cand.send_form()
+		fill_and_submit(cand)
+		cand.reload()
+		uploaded = [d for d in cand.documents if d.file]
+		self.assertGreaterEqual(len(uploaded), 3)
+		one, two, three = uploaded[:3]
+		with self.assertRaises(frappe.ValidationError):  # nothing ticked
+			cand.action_verify_documents([])
+		with self.assertRaises(frappe.ValidationError):  # a row of another record
+			cand.action_verify_documents([one.name, "not-a-row"])
+		cand.reload()
+		empty = next((d for d in cand.documents if not d.file), None)
+		if empty:
+			with self.assertRaises(frappe.ValidationError):  # nothing uploaded to verify
+				cand.action_verify_documents([one.name, empty.name])
+			cand.reload()
+
+		self.assertEqual(cand.action_verify_documents([one.name, two.name, one.name]), 2)
+		cand.reload()
+		status = {d.name: d.verification_status for d in cand.documents}
+		self.assertEqual(
+			(status[one.name], status[two.name], status[three.name]), ("Verified", "Verified", "Pending")
+		)
+
+		# a stale page that still ticks an already decided document changes nothing
+		with self.assertRaises(frappe.ValidationError):
+			cand.action_verify_documents([two.name, three.name])
+		cand.reload()
+		self.assertEqual({d.name: d.verification_status for d in cand.documents}[three.name], "Pending")
+
+		# needs write permission on the candidate
+		frappe.set_user(_user("clat-no-write@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				frappe.get_doc(CANDIDATE, cand.name).action_verify_documents([three.name])
+		finally:
+			frappe.set_user("Administrator")
+
 	def test_correction_review_second_check(self):
 		"""Verifier marks Not Verified -> Correction Review (nothing to the candidate) -> another person
 		with CLAT Correction Reviewer approves / rejects each document -> mail; every decision logged."""

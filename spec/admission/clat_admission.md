@@ -78,7 +78,11 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   Returned / Verified / Missing), and per document its status (green verified, amber to verify,
   red returned / missing), the **Original** file (every earlier version) and the **Re-uploaded**
   file, and Verify / Return. A file chip opens a preview; *Compare* shows before and after side by
-  side, with Verify / Return for Correction in the dialog. *Earlier Uploads* is stored but hidden
+  side, with Verify / Return for Correction in the dialog. **Verify selected** (2026-12-14, office app):
+  tick the documents still To verify (or the header box for all of them) and verify them in one
+  confirmed step (`action_verify_documents`, one save, write permission). Rows with no file, already
+  decided, or with the correction reviewer have no box; the server refuses any ticked row that is no
+  longer To verify (a stale page), so nothing changes unseen. *Earlier Uploads* is stored but hidden
   on the form (the table shows its versions). Rows of Earlier Uploads are only ever added
   (a changed or removed row is restored on save). A File hook
   (`slcm.admission.clat.documents.protect_candidate_files`) refuses to delete any current or

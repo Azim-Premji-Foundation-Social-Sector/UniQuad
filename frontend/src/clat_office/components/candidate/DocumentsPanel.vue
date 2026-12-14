@@ -11,10 +11,21 @@
 			</div>
 		</template>
 
+		<!-- Verify several at once: tick the documents you have checked, then Verify selected -->
+		<div v-if="selectableRows.length" class="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-surface-gray-1 px-3 py-2 text-sm">
+			<span class="text-ink-gray-7">{{ picked.length ? `${picked.length} of ${selectableRows.length} to verify ticked` : `Tick the documents you have checked to verify them together (${selectableRows.length} to verify)` }}</span>
+			<div class="flex-1" />
+			<Button v-if="picked.length" size="sm" variant="ghost" label="Clear" @click="selected = []" />
+			<Button size="sm" variant="solid" theme="green" icon-left="lucide-check-check" :label="picked.length ? `Verify selected (${picked.length})` : 'Verify selected'" :disabled="!picked.length" :loading="busy === 'bulk'" @click="verifySelected" />
+		</div>
+
 		<div class="-mx-4 overflow-x-auto sm:-mx-5">
 			<table class="w-full min-w-[860px] text-sm">
 				<thead class="bg-surface-gray-1 text-left text-xs">
 					<tr>
+						<th v-if="selectableRows.length" class="w-8 py-2.5 pl-4 sm:pl-5">
+							<input type="checkbox" :checked="allPicked" :indeterminate="picked.length > 0 && !allPicked" aria-label="Tick every document to verify" @change="toggleAll" />
+						</th>
 						<th class="px-4 py-2.5 sm:pl-5">Document</th>
 						<th class="px-3 py-2.5">Status</th>
 						<th class="px-3 py-2.5">Original file</th>
@@ -24,6 +35,9 @@
 				</thead>
 				<tbody class="divide-y divide-outline-gray-1">
 					<tr v-for="d in rows" :key="d.name" class="align-top" :class="d.reuploaded ? 'bg-surface-amber-1/40' : ''">
+						<td v-if="selectableRows.length" class="py-3 pl-4 sm:pl-5">
+							<input v-if="selectable(d)" v-model="selected" type="checkbox" :value="d.name" :aria-label="`Tick ${d.document_type} to verify`" />
+						</td>
 						<td class="max-w-[260px] px-4 py-3 sm:pl-5">
 							<div class="font-medium text-ink-gray-9">
 								{{ d.document_type }}<span v-if="d.is_mandatory" class="text-ink-red-4" aria-label="required"> *</span>
@@ -81,7 +95,7 @@
 </template>
 
 <script setup>
-import { Badge, Button } from "frappe-ui";
+import { Badge, Button, dialog } from "frappe-ui";
 import { computed, ref } from "vue";
 import { fmtDT, fmtShort } from "../../../shared/clat/format";
 import { officeLinks } from "../../services/office";
@@ -167,6 +181,34 @@ async function undo(d) {
 	busy.value = "u";
 	await props.record.tap("action_set_document_status", { row: d.name, status: "Pending" }, `${d.document_type} is back to To verify.`);
 	busy.value = "";
+}
+// ticked rows: only documents still To verify that this user may decide (not frozen with the reviewer)
+const selected = ref([]);
+const selectable = (d) => props.canWrite && !!d.file && d.verification_status === "Pending" && !frozen(d);
+const selectableRows = computed(() => rows.value.filter(selectable));
+// a reload (another action, someone else's change) drops ticks on rows that are no longer To verify
+const picked = computed(() => selectableRows.value.filter((d) => selected.value.includes(d.name)));
+const allPicked = computed(() => selectableRows.value.length > 0 && picked.value.length === selectableRows.value.length);
+function toggleAll() {
+	selected.value = allPicked.value ? [] : selectableRows.value.map((d) => d.name);
+}
+function verifySelected() {
+	const docs = picked.value;
+	if (!docs.length) return;
+	dialog.confirm({
+		title: `Verify ${docs.length} ${docs.length === 1 ? "document" : "documents"}?`,
+		message: `${docs.map((d) => d.document_type).join(", ")}. Verify only documents you have opened and checked.`,
+		confirmLabel: "Verify",
+		onConfirm: async () => {
+			busy.value = "bulk";
+			try {
+				await props.record.run("action_verify_documents", { rows: docs.map((d) => d.name) }, `${docs.length} ${docs.length === 1 ? "document" : "documents"} verified.`);
+				selected.value = [];
+			} finally {
+				busy.value = "";
+			}
+		},
+	});
 }
 function ask(d) {
 	current.value = d;

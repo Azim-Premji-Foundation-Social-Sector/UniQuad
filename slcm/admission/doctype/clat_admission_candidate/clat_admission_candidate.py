@@ -1263,6 +1263,39 @@ class CLATAdmissionCandidate(Document):
 		self.save()
 
 	@frappe.whitelist(methods=["POST"])
+	def action_verify_documents(self, rows: list[str]):
+		"""Verify several uploaded documents at once (the staff app's ticked rows), in one save.
+		Only documents still To verify are accepted: a stale page that ticked one decided since is
+		refused, so nothing is changed behind the verifier's back."""
+		self.check_permission("write")
+		if isinstance(rows, str):
+			rows = frappe.parse_json(rows)
+		rows = list(dict.fromkeys(r for r in rows or [] if isinstance(r, str) and r))
+		if not rows:
+			frappe.throw(_("Tick the documents to verify first."))
+		by_name = {d.name: d for d in self.documents}
+		missing = [r for r in rows if r not in by_name]
+		if missing:
+			frappe.throw(
+				_("{0} document(s) are not on this candidate. Reload the page.").format(len(missing))
+			)
+		not_ready = [
+			by_name[r].document_type
+			for r in rows
+			if not by_name[r].file or by_name[r].verification_status != "Pending"
+		]
+		if not_ready:
+			frappe.throw(
+				_(
+					"Only uploaded documents still To verify can be verified together: {0}. Reload the page."
+				).format(", ".join(not_ready))
+			)
+		for r in rows:
+			by_name[r].verification_status = "Verified"
+		self.save()
+		return len(rows)
+
+	@frappe.whitelist(methods=["POST"])
 	def action_reset_portal_password(self):
 		"""Forget the candidate's portal password (every record of this admit card) and end their
 		sessions. At the next visit they use 'First time login' (Date of Birth) and set a new one."""
