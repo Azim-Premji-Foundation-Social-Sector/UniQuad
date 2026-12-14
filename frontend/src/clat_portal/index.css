@@ -1,0 +1,51 @@
+/* frappe-ui's typeface (by path: the package's `exports` only publish ./style.css) */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* The University's maroon (the tailwind `clat-*` colours). <body> is the .slcm-fui scope root. */
+.slcm-fui.clat-app {
+	--clat-accent: #920c24;
+	--clat-accent-strong: #6e091b;
+	--clat-accent-soft: #fbeef0;
+	--clat-on-accent: #ffffff;
+	background: #f7f4f2;
+}
+[data-theme="dark"] .slcm-fui.clat-app {
+	--clat-accent: #e0627a;
+	--clat-accent-strong: #f08a9d;
+	--clat-accent-soft: #3a1820;
+	--clat-on-accent: #1a0b0f;
+	background: #0f0d0d;
+}
+/* Primary buttons (frappe-ui's solid gray: Upload, Submit, Next, Pay…) in the University's maroon */
+.slcm-fui.clat-app button.bg-surface-gray-10,
+.slcm-fui.clat-app a.bg-surface-gray-10 {
+	background-color: var(--clat-accent);
+	color: var(--clat-on-accent);
+}
+.slcm-fui.clat-app button.bg-surface-gray-10:hover,
+.slcm-fui.clat-app a.bg-surface-gray-10:hover {
+	background-color: var(--clat-accent-strong);
+}
+/* Headings in the University's serif, as the printed notices */
+.slcm-fui.clat-app .clat-serif {
+	font-family: Merriweather, Georgia, "Times New Roman", serif;
+}
+/* Log out on the maroon bar: outline in the bar's text colour */
+.slcm-fui .clat-topbtn {
+	border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+}
+.slcm-fui .clat-topbtn:hover {
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* Ticked checkboxes keep their fill in every browser: frappe-ui's bg-surface-base otherwise outranks
+   the forms plugin's :checked fill (Firefox shows only the focused box as ticked) */
+.slcm-fui.clat-app input[type="checkbox"]:checked,
+.slcm-fui.clat-app input[type="checkbox"]:indeterminate {
+	background-color: var(--clat-accent) !important;
+	border-color: var(--clat-accent) !important;
+}

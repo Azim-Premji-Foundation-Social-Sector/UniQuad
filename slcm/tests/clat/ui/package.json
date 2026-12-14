@@ -1,0 +1,9 @@
+{
+  "name": "slcm-clat-e2e",
+  "private": true,
+  "description": "CLAT staff app bulk mail and candidate portal Helpdesk end-to-end tests (Playwright)",
+  "scripts": {
+    "test": "playwright test --config playwright.config.js"
+  },
+  "type": "commonjs"
+}

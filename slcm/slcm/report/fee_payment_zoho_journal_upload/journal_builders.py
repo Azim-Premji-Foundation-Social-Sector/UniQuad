@@ -11,7 +11,11 @@ REQUEST_SOURCES = {
 	"pace_app": ("PACE Applicant Fee Assignment", "PACE Application Fee"),
 	"pace_course": ("PACE Applicant Fee Assignment", "PACE Course Fee"),
 	"offer": ("Offer Letter", "Admission Fee"),
+	"clat": ("CLAT Admission Candidate", "CLAT University Fee"),
 }
+# Finance (CLAT - Frappe - Finance requirements): every CLAT University Fee component goes to this
+# Zoho ledger (not the students' "… Receivable" ledgers of the Fee Components of the same name)
+CLAT_LEDGER = "Fees Received in Advance"
 
 
 def append_student_fee_rows(rows, warnings, fp_list, is_online, filters, s_date_override=None, ref_override=None):
@@ -142,6 +146,9 @@ def append_request_rows(rows, warnings, req_rows, filters, is_online, s_date_ove
 			continue
 
 		bank = cfg.bank_account
+		if ar.kind == "clat" and not is_online:
+			# a bank transfer reaches the University account on the CLAT Fee Certificate
+			bank = frappe.db.get_single_value("CLAT Admission Settings", "zoho_bank_account") or bank
 		notes = f"online payment settlement on {date_str} for bank account {bank}" if is_online else (ar.remarks or f"Application fee received on {date_str}")
 		desc = "online" if is_online else (ar.payment_mode or "offline")
 		batch_scope = "pace" if cfg_kind == "pace" else "regular_app"
@@ -153,7 +160,12 @@ def append_request_rows(rows, warnings, req_rows, filters, is_online, s_date_ove
 			student_phone=ar.get("phone") or "",
 			payment_reference_number=ar.get("payment_id") or "",
 		)
-		for account, c_amt in _resolve_request_credits(ar, amount, cfg, pace_comps, offer_comps, comp_ledger):
+		credits = (
+			_clat_credits(ar, amount)
+			if ar.kind == "clat"
+			else _resolve_request_credits(ar, amount, cfg, pace_comps, offer_comps, comp_ledger)
+		)
+		for account, c_amt in credits:
 			if abs(c_amt) < 0.01:
 				continue
 			rows.append({**base, "account": account, "debit": 0.0, "credit": c_amt, "is_credit": True})
@@ -161,8 +173,73 @@ def append_request_rows(rows, warnings, req_rows, filters, is_online, s_date_ove
 		rows.append({**base, "account": bank, "debit": amount, "credit": 0.0, "is_credit": False})
 
 
+def _clat_credits(ar, amount):
+	"""The CLAT University Fee split as on Finance's Electronic Fee Receipt: the fees paid to CLAT and
+	University Financial Aid come off the Tuition and Facilities Fee."""
+	tuition = flt(ar.tuition_fee) - flt(ar.less_counselling_fee) - flt(ar.less_confirmation_fee) - flt(ar.less_financial_aid)
+	parts = [
+		("Admission Fee", ar.admission_fee),
+		("Tuition and Facilities Fee", tuition),
+		("Housing Fee", ar.housing_fee),
+		("Refundable Deposit", ar.refundable_deposit),
+	]
+	parts = [(c, flt(v)) for c, v in parts if flt(v) > 0]
+	# one line per component (Finance's mapping), all on the same ledger
+	return [(CLAT_LEDGER, amt) for _c, amt in _allocate_components(parts, amount).items()]
+
+
+_CLAT_FIELDS = """
+	COALESCE(NULLIF(sm.registration_id, ''), sm.name, c.admit_card_number) AS applicant,
+	c.candidate_name AS applicant_name, c.email, c.mobile AS phone,
+	prog.program_name AS programme, prog.zoho_course AS programme_course,
+	CONCAT('CLAT University Fee, receipt ', IFNULL(c.receipt_number, '')) AS remarks,
+	c.admission_fee, c.tuition_fee, c.housing_fee, c.refundable_deposit,
+	c.less_counselling_fee, c.less_confirmation_fee, c.less_financial_aid
+"""
+_CLAT_JOINS = """
+	LEFT JOIN `tabProgramme` prog ON prog.name = c.programme
+	LEFT JOIN `tabStudent Master` sm ON sm.name = c.student
+"""
+
+
+def fetch_clat_offline(filters=None):
+	"""CLAT University Fees booked as offline (bank transfer accepted by the office): no Payment Request."""
+	filters = filters or {}
+	conds = ["c.university_fee_status = 'Paid'", "c.payment_mode = 'Offline'", "c.fee_paid_amount > 0"]
+	values = {}
+	for key, op in (("from_date", ">="), ("from_settlement_date", ">="), ("to_date", "<="), ("to_settlement_date", "<=")):
+		if filters.get(key):
+			conds.append(f"DATE(c.fee_paid_on) {op} %({key})s")
+			values[key] = getdate(filters.get(key))
+	# fixed SQL fragments only; every value is a parameter
+	rows = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
+		f"""
+		SELECT c.name, c.fee_paid_amount AS amount, c.fee_paid_on AS paid_on, NULL AS razorpay_payment_id,
+			NULL AS gateway_payment_id, c.payment_reference AS transaction_id, 'offline' AS payment_mode,
+			{_CLAT_FIELDS}
+		FROM `tabCLAT Admission Candidate` c
+		{_CLAT_JOINS}
+		WHERE {" AND ".join(conds)}
+		""",
+		values,
+		as_dict=True,
+	)
+	for r in rows:
+		r.kind = "clat"
+	return rows
+
+
 def _request_sql(kind, conds):
 	where = " AND ".join(conds)
+	if kind == "clat":
+		return f"""
+			SELECT pr.name, pr.amount, pr.paid_on, pr.razorpay_payment_id, pr.gateway_payment_id, pr.transaction_id,
+				NULL AS payment_mode, {_CLAT_FIELDS}
+			FROM `tabSLCM Payment Request` pr
+			INNER JOIN `tabCLAT Admission Candidate` c ON c.name = pr.reference_name
+			{_CLAT_JOINS}
+			WHERE {where}
+		"""
 	if kind == "regular":
 		return f"""
 			SELECT pr.name, pr.amount, pr.paid_on, pr.razorpay_payment_id, pr.gateway_payment_id, pr.transaction_id,

@@ -12,6 +12,7 @@
   "meeting_link",
   "meeting_id",
   "passcode",
+  "waiting_room",
   "verifier",
   "assigned"
  ],
@@ -44,8 +45,8 @@
   },
   {
    "columns": 1,
-   "default": "10",
-   "description": "Candidates per slot (about five minutes each).",
+   "default": "8",
+   "description": "At most the limit in CLAT Admission Settings (8)",
    "fieldname": "capacity",
    "fieldtype": "Int",
    "in_list_view": 1,
@@ -67,19 +68,28 @@
    "label": "Meeting ID"
   },
   {
-   "columns": 1,
    "fieldname": "passcode",
    "fieldtype": "Data",
-   "in_list_view": 1,
+   "in_list_view": 0,
    "label": "Passcode"
+  },
+  {
+   "default": "1",
+   "description": "Tick once the Waiting Room is switched on for this meeting in Zoom. Slots without it are not assigned.",
+   "fieldname": "waiting_room",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "columns": 1,
+   "label": "Waiting Room On"
   },
   {
    "columns": 1,
    "fieldname": "verifier",
-   "fieldtype": "Link",
+   "fieldtype": "Small Text",
    "in_list_view": 1,
-   "label": "Verifier",
-   "options": "User"
+   "label": "Verifiers",
+   "options": "User",
+   "description": "One or more interview verifiers (comma-separated user ids); the first is the lead. Only people in the round's Interview Verifiers team."
   },
   {
    "columns": 1,
@@ -93,7 +103,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-08 10:00:00.000000",
+ "modified": "2026-12-13 21:40:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Interview Slot",

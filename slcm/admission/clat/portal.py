@@ -2,10 +2,10 @@
 # For license information, please see license.txt
 """Candidate portal API (/clat-admission).
 
-Candidates log in with their CLAT Admit Card Number and a password. The first time, they prove
-who they are with their Date of Birth (from the Consortium list) and set the password; a
-forgotten password is reset through a link mailed to their registered email, or by the office
-(Portal → Reset Portal Password). Passwords are hashed in __Auth like Frappe's own.
+Candidates log in with their CLAT Admit Card Number and a password. The first time, a one-hour
+link to set the password is mailed to the email registered with CLAT (the Consortium list), which
+proves who they are; a forgotten password is reset the same way, or by the office
+(Portal → Reset Portal Password). The Date of Birth is asked in the application form instead. Passwords are hashed in __Auth like Frappe's own.
 
 A login returns a random 256-bit session token (kept in the browser tab's sessionStorage, sent
 with every call; 4 hours, renewed on use). Every endpoint is Guest, resolves the candidate only
@@ -23,17 +23,24 @@ import secrets
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, get_datetime, getdate, now_datetime
+from frappe.utils import cint, flt, get_datetime, getdate, now_datetime
 from frappe.utils.password import check_password, remove_encrypted_password, update_password
 
-from slcm.admission.clat import CANDIDATE, ROUND, consortium_locked_fields, get_settings
+from slcm.admission.clat import (
+	CANDIDATE,
+	ROUND,
+	XII_FINAL_LABEL,
+	consortium_locked_fields,
+	get_settings,
+	programme_of,
+)
 
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{30,64}$")
 XII_APPEARING = "Appearing (Declaration)"
 
 # Fields the candidate may fill. Allotment data from the Consortium (name, admit card, rank,
 # category, email) and every office field stay read-only; so do the form fields the Consortium
-# list gave (gender, date of birth, mobiles: consortium_locked_fields).
+# list gave (gender, mobiles: consortium_locked_fields). The date of birth is the candidate's to give.
 FORM_FIELDS = (
 	"gender",
 	"date_of_birth",
@@ -58,10 +65,10 @@ FORM_FIELDS = (
 	"mother_mobile",
 	"mother_email",
 	"mother_occupation",
+	"parents_unavailable",
 	"guardian_name",
 	"guardian_mobile",
 	"guardian_email",
-	"guardian_address",
 	"class_x_board",
 	"class_x_year",
 	"class_x_percentage",
@@ -80,7 +87,6 @@ FORM_FIELDS = (
 	"llb_certificate_type",
 	"previous_counselling_fee_details",
 	"applied_pm_vidyalaxmi",
-	"financial_aid_status",
 	"decl_information_accurate",
 	"decl_share_information",
 	"decl_receive_communications",
@@ -103,6 +109,17 @@ REQUIRED_ON_SUBMIT = (
 	"class_x_year",
 	"class_xii_status",
 )
+# both parents are required; a guardian instead only when both parents' details are unavailable.
+# (The local guardian, guardian_address, is collected later by the office, not on the portal.)
+PARENT_FIELDS = (
+	"father_name",
+	"father_mobile",
+	"father_email",
+	"mother_name",
+	"mother_mobile",
+	"mother_email",
+)
+GUARDIAN_FIELDS = ("guardian_name", "guardian_mobile", "guardian_email")
 REQUIRED_PG = (
 	"llb_degree",
 	"llb_college",
@@ -136,7 +153,6 @@ LOCK_SECONDS = 15 * 60
 PASSWORD_FIELD = "portal_password"
 CLOSED = ("Withdrawn", "Cancelled", "Rejected")
 BAD_LOGIN = "The admit card number or password is not correct."
-BAD_FIRST = "The admit card number or date of birth does not match our records."
 
 
 def _session_key(token: str) -> str:
@@ -228,7 +244,7 @@ def _start_session(name: str) -> dict:
 
 
 def clear_portal_password(admit: str):
-	"""Office reset: the candidate sets a new password at the next first login (Date of Birth)."""
+	"""Office reset: at the next visit the candidate gets a link by mail to set a new password."""
 	for r in _records(admit):
 		remove_encrypted_password(CANDIDATE, r.name, fieldname=PASSWORD_FIELD)
 		frappe.db.set_value(CANDIDATE, r.name, "portal_password_set_on", None, update_modified=False)
@@ -279,27 +295,41 @@ def login(admit_card_number: str, password: str):
 	return _start_session(current.name)
 
 
+FIRST_LINK_GAP = 120  # seconds between two set-password mails for one admit card
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
-@rate_limit(limit=5, seconds=60)
-def first_login(admit_card_number: str, date_of_birth: str, new_password: str):
-	"""First visit: admit card + Date of Birth from the Consortium list, then a new password."""
-	admit = _clean_admit(admit_card_number)
-	_check_lock(admit)
-	current = _current(_records(admit))
+@rate_limit(limit=3, seconds=60)
+def request_first_login_link(admit_card_number: str):
+	"""First visit: mail a one-hour link to set the password to the email registered with CLAT.
+	Getting the mail proves who the candidate is (admit card numbers are easy to guess). The reply
+	is the same whatever the admit card, so the form cannot be used to find admit card numbers;
+	one mail per admit card every FIRST_LINK_GAP seconds."""
+	reply = _(
+		"If this admit card is on the CLAT allotment list, we have sent a link to set your password "
+		"to the email registered with CLAT. The link works for one hour. If it does not arrive in a "
+		"few minutes, check your spam folder or write to the Admissions Office."
+	)
 	try:
-		dob_ok = bool(
-			current and current.date_of_birth and getdate(date_of_birth) == getdate(current.date_of_birth)
-		)
-	except Exception:
-		dob_ok = False
-	if not dob_ok:
-		_failed(admit, BAD_FIRST)
-	if any(r.portal_password_set_on for r in _records(admit)):
-		frappe.throw(_("You have already set a password. Please log in with it, or use 'Forgot password'."))
-	_validate_new_password(new_password, admit)
-	frappe.cache.delete_value(_fail_key(admit))
-	_set_password(admit, new_password)
-	return _start_session(current.name)
+		admit = _clean_admit(admit_card_number)
+	except frappe.AuthenticationError:
+		return reply
+	records = _records(admit)
+	current = _current(records)
+	# a candidate with a password logs in with it (or uses Forgot password)
+	if not current or not current.email or any(r.portal_password_set_on for r in records):
+		return reply
+	gap_key = f"clat_portal_first_link:{admit}"
+	if frappe.cache.get_value(gap_key):
+		return reply
+	frappe.cache.set_value(gap_key, 1, expires_in_sec=FIRST_LINK_GAP)
+	token = secrets.token_urlsafe(32)
+	frappe.cache.set_value(f"clat_portal_reset:{token}", admit, expires_in_sec=RESET_TTL)
+	from slcm.admission.clat import portal_url
+	from slcm.admission.clat.mailer import send_portal_reset_mail
+
+	send_portal_reset_mail(current, f"{portal_url()}?reset={token}", first=True)
+	return reply
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
@@ -365,9 +395,30 @@ def _is_open(candidate, round_doc) -> bool:
 	return False
 
 
+def portal_status(candidate) -> str:
+	"""The stage the candidate sees. Correction Review is internal (a verifier's request waiting for the
+	second check): the candidate still sees the stage before it."""
+	if candidate.status == "Correction Review":
+		return candidate.status_before_review or (
+			"Interview Scheduled" if candidate.interview_date else "Form Submitted"
+		)
+	return candidate.status
+
+
 def _corrections_only(candidate) -> bool:
 	"""Submitted, then sent back by the office: only the documents sent back may change."""
-	return candidate.status == "Returned for Correction" and bool(candidate.form_submitted_on)
+	from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import late_correction_open
+
+	return bool(candidate.form_submitted_on) and (
+		candidate.status == "Returned for Correction" or late_correction_open(candidate)
+	)
+
+
+def _sent_back(candidate) -> bool:
+	"""The office's correction request (text and deadline) is shown to the candidate."""
+	from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import late_correction_open
+
+	return candidate.status == "Returned for Correction" or late_correction_open(candidate)
 
 
 def _can_reupload(candidate, row) -> bool:
@@ -400,6 +451,7 @@ def get_portal_data(token: str):
 	r = frappe.get_cached_doc(ROUND, c.admission_round)
 	s = get_settings()
 	from slcm.admission.clat.payment import payment_window
+	from slcm.admission.clat.undertakings import portal_undertakings
 
 	can_pay, pay_reason = payment_window(c)
 	data = {
@@ -418,8 +470,8 @@ def get_portal_data(token: str):
 			"is_pwd": c.is_pwd,
 			"is_karnataka_student": c.is_karnataka_student,
 			"programme_level": c.programme_level,
-			"programme_name": "LL.M." if c.programme_level == "PG" else "B.A., LL.B. (Hons.)",
-			"status": c.status,
+			"programme_name": _programme_name(c),
+			"status": portal_status(c),
 			"form_submitted_on": c.form_submitted_on,
 		},
 		"schooling": [
@@ -438,7 +490,10 @@ def get_portal_data(token: str):
 				"guidance": d.guidance,
 				"uploaded": bool(d.file),
 				"file_name": _file_name(d.file),
-				"verification_status": d.verification_status,
+				# a verifier's Not Verified is internal until the second check approves it
+				"verification_status": "Pending"
+				if d.verification_status == "Not Verified"
+				else d.verification_status,
 				# the office's note is shown to the candidate only for a document sent back as Returned for Correction
 				"remarks": d.remarks if d.verification_status == "Returned for Correction" else None,
 				# in correction mode only the documents sent back can be replaced
@@ -460,8 +515,8 @@ def get_portal_data(token: str):
 			"class_xii_deadline": r.class_xii_deadline,
 		},
 		"editable": _is_open(c, r),
-		"deficiency": c.deficiency_details if c.status == "Returned for Correction" else None,
-		"correction_deadline": c.correction_deadline if c.status == "Returned for Correction" else None,
+		"deficiency": c.deficiency_details if _sent_back(c) else None,
+		"correction_deadline": c.correction_deadline if _sent_back(c) else None,
 		# corrections sent back in and waiting for the office's check (status back in the verification queue)
 		"corrections_submitted": bool(
 			c.status in ("Form Submitted", "Interview Scheduled")
@@ -479,7 +534,8 @@ def get_portal_data(token: str):
 			"passcode": c.meeting_passcode,
 			"status": c.interview_status,
 		}
-		if c.interview_date and c.status in ("Interview Scheduled", "Returned for Correction")
+		if c.interview_date
+		and c.status in ("Interview Scheduled", "Correction Review", "Returned for Correction")
 		else None,
 		"reporting": _reporting(c, r)
 		if c.status in ("Fee Paid", "Admission Confirmed", "Enrolled")
@@ -492,6 +548,7 @@ def get_portal_data(token: str):
 			"stage_open": c.status in ("Fee Pending", "Fee Paid", "Admission Confirmed", "Enrolled"),
 			"less_counselling_fee": c.less_counselling_fee,
 			"less_confirmation_fee": c.less_confirmation_fee,
+			"less_financial_aid": c.less_financial_aid,
 			"net_fee_payable": c.net_fee_payable,
 			"paid_amount": c.fee_paid_amount,
 			"paid_on": c.fee_paid_on,
@@ -499,7 +556,17 @@ def get_portal_data(token: str):
 			"can_pay": can_pay,
 			"reason": pay_reason,
 			"attempts": _payment_attempts(c.name),
+			"offline_payments": _offline_payments(c.name),
+			"can_submit_offline": _can_submit_offline(c),
 			"receipt": c.university_fee_status == "Paid",
+			"receipt_number": c.receipt_number,
+			"certificate": bool(c.total_fee),
+			"components": {
+				"admission_fee": c.admission_fee,
+				"tuition_fee": c.tuition_fee,
+				"housing_fee": c.housing_fee,
+				"refundable_deposit": c.refundable_deposit,
+			},
 		}
 		if c.status not in ("Withdrawn", "Cancelled", "Rejected")
 		else None,
@@ -513,10 +580,9 @@ def get_portal_data(token: str):
 		"links": {
 			"admissions_email": s.admissions_email,
 			"faq_url": s.faq_url,
-			"fee_details_url": s.fee_details_url_pg if c.programme_level == "PG" else s.fee_details_url_ug,
-			"financial_aid_policy_url": s.financial_aid_policy_url,
-			"financial_aid_form_url": s.financial_aid_form_url,
+			"fee_details_url": (programme_of(c) or frappe._dict()).fee_details_url,
 			"pm_vidyalaxmi_url": s.pm_vidyalaxmi_url,
+			"admit_card_undertaking_url": s.admit_card_undertaking_url,
 		},
 		"upload": {
 			"max_mb": cint(s.max_upload_size_mb) or 5,
@@ -524,6 +590,7 @@ def get_portal_data(token: str):
 				t.strip().lower().lstrip(".") for t in (s.allowed_file_types or "pdf").split(",") if t.strip()
 			],
 		},
+		"undertakings": portal_undertakings(c),
 		"karnataka_min_years": cint(s.karnataka_min_years) or 7,
 		"university_name": s.university_name,
 	}
@@ -562,12 +629,6 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 	for f, v in list(values.items()):
 		if isinstance(v, str):
 			values[f] = v.strip()[:500]
-	# the candidate can only say whether they applied; Approved / Rejected is the University's decision
-	if "financial_aid_status" in values and (
-		values["financial_aid_status"] not in ("", "Not Applied", "Applied")
-		or c.financial_aid_status in ("Approved", "Rejected")
-	):
-		values.pop("financial_aid_status")
 	c.update(values)
 
 	if "schooling" in data and c.is_karnataka_student:
@@ -596,6 +657,12 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 	return get_portal_data(token)
 
 
+def _programme_name(c) -> str:
+	"""The candidate's programme as candidates see it (CLAT Programme → Programme Name in Mails)."""
+	p = programme_of(c)
+	return (p.programme_name or p.name) if p else ""
+
+
 def _validate_submission(c):
 	missing = [c.meta.get_label(f) for f in REQUIRED_ON_SUBMIT if not c.get(f)]
 	if c.programme_level == "PG":
@@ -603,14 +670,13 @@ def _validate_submission(c):
 		if c.llb_year and cint(c.llb_year) > now_datetime().year:
 			frappe.throw(
 				_(
-					"LLM admission needs a completed law degree: the LLB year of completion cannot be in the future."
-				)
+					"{0} admission needs a completed law degree: the LLB year of completion cannot be in the future."
+				).format(_programme_name(c) or "LL.M.")
 			)
 	if c.class_xii_status == "Passed" and not c.class_xii_board:
 		missing.append(c.meta.get_label("class_xii_board"))
-	# none of the three is mandatory, but at least one of them must be given with a mobile number
-	if not any(c.get(f"{who}_name") and c.get(f"{who}_mobile") for who in ("father", "mother", "guardian")):
-		missing.append(_("Name and mobile of at least one of father, mother or local guardian"))
+	family = GUARDIAN_FIELDS if c.parents_unavailable == "Yes" else PARENT_FIELDS
+	missing += [c.meta.get_label(f) for f in family if not c.get(f)]
 	if missing:
 		frappe.throw(_("Please fill: {0}").format(", ".join(missing)))
 	if not all(c.get(f) for f in DECLARATIONS):
@@ -626,6 +692,55 @@ def _validate_submission(c):
 					"Karnataka Students category needs at least {0} years of schooling in Karnataka; you have entered {1}."
 				).format(min_years, c.karnataka_years_total)
 			)
+
+
+def save_candidate_file(c, fname: str, content: bytes, field: str | None = None):
+	"""Store an upload as a private File of its own, attached to the candidate."""
+	try:
+		# Every upload is a file of its own, attached to this candidate (audit trail: each version
+		# keeps its own name). Not file_manager.save_file: that reuses the URL of any file with the
+		# same content, and then refuses the Guest access to it when it is another candidate's.
+		f = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": fname,
+				"attached_to_doctype": CANDIDATE,
+				"attached_to_name": c.name,
+				"attached_to_field": field,
+				"is_private": 1,
+				"content": content,  # without it Frappe takes the File for a remote link
+			}
+		)
+		f.flags.new_file = True
+		f.save_file(content=content, ignore_existing_file_check=True)
+		frappe.db.after_rollback.add(f.on_rollback)  # a failed save removes the written file
+		f.flags.copy_from_existing_file = True  # written above: insert only records it
+		f.insert(ignore_permissions=True)  # the candidate (Guest) uploads to their own record
+	except frappe.ValidationError:
+		raise
+	except Exception:
+		# e.g. a damaged PDF that Frappe's file checks cannot parse
+		frappe.throw(_("The file could not be read. Please upload a clear, undamaged copy."))
+	return f
+
+
+def _read_upload(s, filename, filedata) -> tuple[str, bytes]:
+	"""Check an upload from the portal (type, size, content) and return (extension, bytes)."""
+	ext = (os.path.splitext(filename or "")[1] or "").lower().lstrip(".")
+	allowed = [t.strip().lower().lstrip(".") for t in (s.allowed_file_types or "pdf").split(",") if t.strip()]
+	if ext not in allowed:
+		frappe.throw(_("Allowed file types: {0}").format(", ".join(allowed)))
+	try:
+		raw = filedata.split(",", 1)[1] if "," in (filedata or "")[:100] else filedata
+		content = base64.b64decode(raw, validate=True)
+	except Exception:
+		frappe.throw(_("The file could not be read. Please try again."))
+	max_bytes = (cint(s.max_upload_size_mb) or 5) * 1024 * 1024
+	if not content or len(content) > max_bytes:
+		frappe.throw(_("The file must be smaller than {0} MB.").format(cint(s.max_upload_size_mb) or 5))
+	if ext in MAGIC and not content.startswith(MAGIC[ext]):
+		frappe.throw(_("The file does not look like a valid {0}.").format(ext.upper()))
+	return ext, content
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
@@ -646,22 +761,7 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		if not _can_reupload(c, row):
 			frappe.throw(_("Only the documents sent back for correction can be uploaded now."))
 
-	ext = (os.path.splitext(filename or "")[1] or "").lower().lstrip(".")
-	allowed = [t.strip().lower().lstrip(".") for t in (s.allowed_file_types or "pdf").split(",") if t.strip()]
-	if ext not in allowed:
-		frappe.throw(_("Allowed file types: {0}").format(", ".join(allowed)))
-	try:
-		raw = filedata.split(",", 1)[1] if "," in (filedata or "")[:100] else filedata
-		content = base64.b64decode(raw, validate=True)
-	except Exception:
-		frappe.throw(_("The file could not be read. Please try again."))
-	max_bytes = (cint(s.max_upload_size_mb) or 5) * 1024 * 1024
-	if not content or len(content) > max_bytes:
-		frappe.throw(_("The file must be smaller than {0} MB.").format(cint(s.max_upload_size_mb) or 5))
-	if ext in MAGIC and not content.startswith(MAGIC[ext]):
-		frappe.throw(_("The file does not look like a valid {0}.").format(ext.upper()))
-
-	from frappe.utils.file_manager import save_file
+	ext, content = _read_upload(s, filename, filedata)
 
 	# file names only from safe characters: document names like "Caste Certificate (SC / ST / OBC-NCL)" carry "/"
 	label = (
@@ -670,22 +770,14 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		else re.sub(r"[^a-z0-9]+", "_", document_type.lower()).strip("_")[:40]
 	)
 	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "")[:20] or "clat"
-	fname = f"{admit}_{label}.{ext}"
-	old_url = c.class_xii_final_marksheet if row is None else row.file
-	try:
-		f = save_file(
-			fname,
-			content,
-			CANDIDATE,
-			c.name,
-			is_private=1,
-			df="class_xii_final_marksheet" if row is None else None,
-		)
-	except frappe.ValidationError:
-		raise
-	except Exception:
-		# e.g. a damaged PDF that Frappe's file checks cannot parse
-		frappe.throw(_("The file could not be read. Please upload a clear, undamaged copy."))
+	# a re-upload never replaces the earlier file: it gets its own name (…_v2) and the earlier one
+	# moves to Earlier Uploads on save (CLATAdmissionCandidate._keep_replaced_files)
+	history_type = XII_FINAL_LABEL if row is None else document_type
+	earlier = sum(1 for h in c.document_history if h.document_type == history_type)
+	has_file = bool(c.class_xii_final_marksheet if row is None else row.file)
+	version = earlier + 1 + int(has_file)
+	fname = f"{admit}_{label}{f'_v{version}' if version > 1 else ''}.{ext}"
+	f = save_candidate_file(c, fname, content, "class_xii_final_marksheet" if row is None else None)
 
 	if row is None:
 		c.class_xii_final_marksheet = f.file_url
@@ -695,9 +787,94 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		row.uploaded_on = now_datetime()
 		row.verification_status = "Pending"
 	c.save_as_system()
-	if old_url and old_url != f.file_url:
-		_remove_file(c.name, old_url)
 	return {"file_name": _file_name(f.file_url)}
+
+
+OFFLINE = "CLAT Offline Payment"
+
+
+def _offline_payments(candidate_name) -> list[dict]:
+	"""The candidate's own offline payment submissions (no proof link: they uploaded it themselves)."""
+	# internal: rows of this candidate only (the portal session is checked by the caller)
+	return [
+		{
+			"name": r.name,
+			"payment_date": r.payment_date,
+			"utr": r.utr,
+			"amount": r.amount,
+			"bank_name": r.bank_name,
+			"status": r.status,
+			"remarks": r.office_remarks if r.status == "Rejected" else None,
+			"submitted_on": r.submitted_on,
+		}
+		for r in frappe.get_all(
+			OFFLINE,
+			filters={"candidate": candidate_name},
+			fields=[
+				"name",
+				"payment_date",
+				"utr",
+				"amount",
+				"bank_name",
+				"status",
+				"office_remarks",
+				"submitted_on",
+			],
+			order_by="creation desc",
+		)
+	]
+
+
+def _can_submit_offline(c) -> bool:
+	"""Fee link sent and unpaid, and nothing already waiting for the office's check."""
+	return (
+		c.status == "Fee Pending"
+		and c.university_fee_status in ("Pending", "Overdue")
+		and not frappe.db.exists(OFFLINE, {"candidate": c.name, "status": "Pending Verification"})
+	)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=10, seconds=300)
+def submit_offline_payment(token: str, data: dict | str, filename: str, filedata: str):
+	"""Finance: a candidate who paid by bank transfer enters the payment details and the proof. The
+	office checks them against the bank statement and accepts (fee booked) or rejects them."""
+	c = _candidate(token)
+	if not _can_submit_offline(c):
+		frappe.throw(
+			_(
+				"Payment details can be sent while your University Fee is due and no earlier details are being checked."
+			)
+		)
+	data = frappe.parse_json(data) if isinstance(data, str) else (data or {})
+	if not isinstance(data, dict):
+		frappe.throw(_("Invalid payment details."))
+	ext, content = _read_upload(get_settings(), filename, filedata)
+	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "")[:20] or "clat"
+	f = save_candidate_file(
+		c, f"{admit}_offline_payment_proof_{frappe.generate_hash(length=6)}.{ext}", content
+	)
+	doc = frappe.get_doc(
+		{
+			"doctype": OFFLINE,
+			"candidate": c.name,
+			"payment_date": data.get("payment_date"),
+			"utr": str(data.get("utr") or "")[:60],
+			"amount": flt(data.get("amount")),
+			"account_holder_name": str(data.get("account_holder_name") or "")[:140],
+			"bank_name": str(data.get("bank_name") or "")[:140],
+			"ifsc": str(data.get("ifsc") or "")[:20],
+			"proof": f.file_url,
+		}
+	)
+	doc.insert(ignore_permissions=True)  # the candidate (Guest) files their own payment details
+	c.add_comment(
+		"Info",
+		_("Offline payment details submitted (UTR {0}). Check and accept them: {1}.").format(
+			doc.utr, doc.name
+		),
+	)
+	return get_portal_data(token)
 
 
 VIEW_TYPES = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
@@ -732,16 +909,6 @@ def view_document(token: str, document_type: str, download: int = 0):
 	frappe.response.content_type = VIEW_TYPES[ext]
 	frappe.response.display_content_as = "attachment" if cint(download) else "inline"
 	frappe.response.type = "download"
-
-
-def _remove_file(candidate_name, url):
-	for name in frappe.get_all(
-		"File",
-		{"file_url": url, "attached_to_doctype": CANDIDATE, "attached_to_name": candidate_name},
-		pluck="name",
-	):
-		# replaced upload of this candidate only (Guest has no File delete permission)
-		frappe.delete_doc("File", name, ignore_permissions=True, force=True)
 
 
 # ---------------------------------------------------------------------- payment
@@ -787,6 +954,7 @@ def _payment_attempts(candidate_name) -> list[dict]:
 			"docstatus",
 			"gateway_status",
 			"razorpay_payment_id",
+			"gateway_payment_id",
 			"failure_message",
 			"paid_on",
 		],
@@ -805,7 +973,7 @@ def _payment_attempts(candidate_name) -> list[dict]:
 			else "Cancelled"
 			if r.status == "Cancelled" or r.docstatus == 2  # cancelled when the candidate tried again
 			else "Pending",
-			"payment_id": r.razorpay_payment_id,
+			"payment_id": r.razorpay_payment_id or r.gateway_payment_id,
 			"message": (r.failure_message or "")[:200] if r.status == "Failed" else None,
 		}
 		for r in rows
@@ -814,13 +982,30 @@ def _payment_attempts(candidate_name) -> list[dict]:
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
 @rate_limit(limit=20, seconds=60)
-def download_receipt(token: str):
-	"""The candidate's own University Fee receipt (PDF), once the fee is paid."""
+def download_receipt(token: str, kind: str = "e_receipt"):
+	"""The candidate's own fee PDF: the receipts once the fee is paid (kind e_receipt / receipt),
+	the fee certificate (kind certificate) whenever their fee is worked out."""
 	c = _candidate(token)
-	from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
+	from slcm.admission.clat.receipt import FORMATS, receipt_file_name, receipt_pdf
 
-	frappe.response.filename = receipt_file_name(c)
-	frappe.response.filecontent = receipt_pdf(c)
+	if kind not in FORMATS:
+		frappe.throw(_("Unknown fee document."))
+	frappe.response.filename = receipt_file_name(c, kind)
+	frappe.response.filecontent = receipt_pdf(c, kind)
+	frappe.response.type = "download"
+	frappe.response.display_content_as = "attachment"
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
+@rate_limit(limit=20, seconds=60)
+def download_annexure(token: str):
+	"""The candidate's own Annexure-I undertaking, filled with their name and admit card number."""
+	c = _candidate(token)
+	from slcm.admission.clat.annexure import annexure_pdf
+
+	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "") or "clat"
+	frappe.response.filename = f"Annexure-I-Undertaking-{admit}.pdf"
+	frappe.response.filecontent = annexure_pdf(c)
 	frappe.response.type = "download"
 	frappe.response.display_content_as = "attachment"
 
@@ -828,27 +1013,14 @@ def download_receipt(token: str):
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 @rate_limit(limit=6, seconds=60)
 def check_fee_payment(token: str):
-	"""Ask Razorpay about the candidate's latest unpaid attempt and book it if it was captured
-	(e.g. the browser closed before the confirmation came back)."""
+	"""Ask the gateway (Razorpay or Easebuzz) about the candidate's latest unpaid attempt and book it
+	if it was captured (e.g. the browser closed before the confirmation came back, or the candidate is
+	back from Easebuzz's payment page)."""
 	c = _candidate(token)
 	if c.university_fee_status != "Paid":
-		latest = frappe.get_all(
-			"SLCM Payment Request",
-			filters={
-				"reference_doctype": CANDIDATE,
-				"reference_name": c.name,
-				"status": ["in", ["Draft", "Requested"]],
-				"docstatus": ["<", 2],
-				"razorpay_order_id": ["is", "set"],
-			},
-			pluck="name",
-			order_by="creation desc",
-			limit_page_length=1,
-		)
-		if latest:
-			from slcm.admission.clat.payment import sync_after_webhook
+		from slcm.admission.clat.payment import refresh_latest
 
-			sync_after_webhook(latest[0])
+		refresh_latest(c)
 	return get_portal_data(token)
 
 
@@ -871,3 +1043,25 @@ def verify_fee_payment(token: str, razorpay_payment_id: str, razorpay_order_id: 
 		if not isinstance(v, str) or not re.match(r"^[A-Za-z0-9_]{6,128}$", v):
 			frappe.throw(_("Invalid payment response."))
 	return verify_payment(c, razorpay_payment_id, razorpay_order_id, razorpay_signature)
+
+
+# the Undertakings tab calls these through the portal's API path
+from slcm.admission.clat.undertakings import (  # noqa: E402
+	download_undertaking_template,  # noqa: F401
+	submit_undertaking,  # noqa: F401
+)
+
+# Helpdesk tab (/clat-admission/helpdesk): the candidate's own Helpdesk tickets (helpdesk.py)
+from slcm.admission.clat.helpdesk import (  # noqa: E402
+	create_ticket,  # noqa: F401
+	download_attachment,  # noqa: F401
+	get_ticket,  # noqa: F401
+	get_tickets,  # noqa: F401
+	reply_ticket,  # noqa: F401
+)
+
+# Login page and Helpdesk → Useful links: public documents (FAQs, Admission Notification …)
+from slcm.admission.clat.public_documents import (  # noqa: E402
+	download_public_document,  # noqa: F401
+	list_public_documents,  # noqa: F401
+)

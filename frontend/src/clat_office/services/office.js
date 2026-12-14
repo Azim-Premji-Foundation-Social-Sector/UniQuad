@@ -1,0 +1,91 @@
+// The ONLY file that names the CLAT backend for the staff app. Every call is checked on the
+// server: candidate actions (CLAT Admission Candidate action_*), bulk_action, the round's methods,
+// slcm.admission.clat.interview_slots and slcm.admission.clat.office.
+import { callMethod, docMethod, fileUrl, getCount, getDoc, getList, insertDoc, updateDoc, uploadFile } from "./api";
+
+const CANDIDATE = "CLAT Admission Candidate";
+const ROUND = "CLAT Admission Round";
+const OFFICE = "slcm.admission.clat.office.";
+const SLOTS = "slcm.admission.clat.interview_slots.";
+const BULK_MAIL = "slcm.admission.clat.bulk_mail.";
+
+export const LIST_FIELDS = [
+	"name", "candidate_name", "admit_card_number", "clat_rank", "allotted_category", "clat_programme", "programme_level",
+	"admission_round", "status", "interview_date", "interview_time", "university_fee_status", "net_fee_payable", "modified",
+];
+
+export const officeApi = {
+	boot: () => callMethod(OFFICE + "get_boot"),
+	logout: () => callMethod("logout", {}, { post: true }),
+	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),
+
+	candidates: (opts) => getList(CANDIDATE, { fields: LIST_FIELDS, ...opts }),
+	countCandidates: (filters) => getCount(CANDIDATE, filters),
+	candidate: (name) => getDoc(CANDIDATE, name),
+	/** Run an action_* method; resolves with { result, doc }. */
+	candidateAction: (name, method, params) => docMethod(CANDIDATE, name, method, params),
+	previewMail: (name, mailType) => docMethod(CANDIDATE, name, "action_preview_mail", { mail_type: mailType }, { post: false }),
+	deficiencySuggestion: (name) => docMethod(CANDIDATE, name, "action_deficiency_suggestion", {}, { post: false }),
+	bulk: (names, action, params) =>
+		callMethod("slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate.bulk_action", { names, action, params }, { post: true }),
+	verifierTeams: () => callMethod("slcm.admission.clat.get_verifier_teams"),
+	// Candidates → Send mail: one mail per ticked candidate, from a CLAT template or written here
+	bulkMailOptions: () => callMethod(BULK_MAIL + "get_options"),
+	bulkMailTemplate: (template) => callMethod(BULK_MAIL + "get_template", { template }),
+	uploadAttachment: (file) => uploadFile(file),
+	sendBulkMail: (names, { subject, body, attachments, template }) =>
+		callMethod(BULK_MAIL + "send_bulk_mail", { names, subject, body, attachments, template: template || undefined }, { post: true }),
+
+	round: (name) => getDoc(ROUND, name),
+	roundSummary: async (name) => (await docMethod(ROUND, name, "get_summary", {}, { post: false })).result,
+	runStageAction: async (name, action) => (await docMethod(ROUND, name, "run_stage_action", { action })).result,
+
+	/** A new round (Candidates → Import allotment list → New round): programme, academic year,
+	 *  verifier teams and the fixed dates copied from the latest round of the same programme; the
+	 *  form / verification / fee dates from D. The server checks create permission and the round rules. */
+	createRound: async (values, datesFromD) => {
+		const latest = (await getList(ROUND, { fields: ["name"], filters: { clat_programme: values.clat_programme }, orderBy: "creation desc", limit: 1 })).rows[0];
+		const base = latest ? await getDoc(ROUND, latest.name) : {};
+		const rows = (list) => (list || []).map(({ name, parent, parentfield, parenttype, idx, creation, modified, modified_by, owner, docstatus, doctype, ...r }) => r);
+		const copy = {};
+		for (const f of ["programme", "academic_year", "notification", "notification_date", "reporting_date", "orientation_date", "class_xii_deadline"]) {
+			if (base[f] !== undefined && base[f] !== null && base[f] !== "") copy[f] = base[f];
+		}
+		const doc = {
+			...copy,
+			...values,
+			...datesFromD(values),
+			status: "Active",
+			interview_verifier_team: rows(base.interview_verifier_team),
+			document_verifier_team: rows(base.document_verifier_team),
+			correction_reviewer_team: rows(base.correction_reviewer_team),
+		};
+		return insertDoc(ROUND, doc);
+	},
+	// Mail Templates editor: the template, saving it, and the preview with a candidate (not sent)
+	mailTemplate: (name) => getDoc("Email Template", name),
+	saveMailTemplate: (name, values) => updateDoc("Email Template", name, values),
+	previewMail: (subject, body, candidate) =>
+		callMethod(OFFICE + "preview_mail_template", { subject, body, ...(candidate ? { candidate } : {}) }, { post: true }),
+	/** Add or change one interview slot of a round (slot.name: the row to change; none: a new slot).
+	 *  The round's save checks it (capacity, https link, mailed slots keep their time and link). */
+	saveSlot: async (round, slot) => {
+		const doc = await getDoc(ROUND, round);
+		const rows = doc.interview_slots || [];
+		const next = slot.name ? rows.map((r) => (r.name === slot.name ? { ...r, ...slot } : r)) : [...rows, slot];
+		return updateDoc(ROUND, round, { interview_slots: next });
+	},
+	slotOverview: (round) => callMethod(SLOTS + "get_slot_overview", { round_name: round }),
+	importSlotSheet: async (round, file) =>
+		callMethod(SLOTS + "import_slot_sheet", { round_name: round, file_url: await uploadFile(file) }, { post: true }),
+	// candidates: ticked rows on the Candidates list (only those are placed); empty = everyone waiting
+	assignSlots: (round, sendMail, candidates) =>
+		callMethod(SLOTS + "assign_round_slots", { round_name: round, send_mail: sendMail ? 1 : 0, ...(candidates?.length ? { candidates } : {}) }, { post: true }),
+};
+
+export const officeLinks = {
+	slotSheet: (round) => fileUrl(SLOTS + "download_slot_sheet", { round_name: round }),
+	pdf: (name, format) =>
+		fileUrl("frappe.utils.print_format.download_pdf", { doctype: CANDIDATE, name, format, no_letterhead: 1 }),
+	file: (url) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : ""),
+};

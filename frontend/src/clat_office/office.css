@@ -1,0 +1,36 @@
+/* The office app uses Merriweather throughout (University style). Loaded by clat-office.html. */
+.slcm-fui.clat-office,
+.slcm-fui.clat-office * {
+	font-family: "Merriweather", Georgia, "Times New Roman", serif;
+}
+.slcm-fui.clat-office { font-size: 13.5px; }
+/* HTML / code fields stay monospace so Jinja and tags are easy to read */
+.slcm-fui.clat-office .clat-code textarea {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 12.5px;
+}
+
+/* Pathways look: maroon primary buttons (frappe-ui's solid gray), bold grey table headers */
+.slcm-fui.clat-office button.bg-surface-gray-10,
+.slcm-fui.clat-office a.bg-surface-gray-10 {
+	background-color: var(--clat-accent);
+	color: var(--clat-on-accent);
+}
+.slcm-fui.clat-office button.bg-surface-gray-10:hover,
+.slcm-fui.clat-office a.bg-surface-gray-10:hover {
+	background-color: var(--clat-accent-strong);
+}
+.slcm-fui.clat-office thead th {
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	color: var(--ink-gray-7, #374151);
+}
+.slcm-fui.clat-office .clat-heading { letter-spacing: -0.01em; }
+
+/* Ticked checkboxes keep their fill in every browser: frappe-ui's bg-surface-base otherwise outranks
+   the forms plugin's :checked fill (Firefox shows only the focused box as ticked) */
+.slcm-fui.clat-office input[type="checkbox"]:checked,
+.slcm-fui.clat-office input[type="checkbox"]:indeterminate {
+	background-color: var(--clat-accent) !important;
+	border-color: var(--clat-accent) !important;
+}

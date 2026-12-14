@@ -9,6 +9,7 @@
   "clat_year",
   "allotment_list",
   "cb_round1",
+  "clat_programme",
   "programme_level",
   "programme",
   "academic_year",
@@ -41,15 +42,17 @@
   "cb_sched3",
   "orientation_date",
   "class_xii_deadline",
-  "fees_tab",
-  "fees_help",
-  "fees",
-  "payment_gateway",
   "slots_tab",
   "slots_help",
-  "interview_slots",
   "slots_schedule_html",
+  "interview_slots",
   "verifiers_tab",
+  "verifier_teams_section",
+  "interview_verifier_team",
+  "document_verifier_team",
+  "cb_verifier_teams",
+  "correction_reviewer_team",
+  "verifier_board_section",
   "verifiers_html",
   "reporting_tab",
   "reporting_day_html"
@@ -86,21 +89,34 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "UG = BA LLB (Hons), PG = LLM",
+   "fieldname": "clat_programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "CLAT Programme",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Fees, the programme's mails and links come from this CLAT Programme."
+  },
+  {
+   "description": "From the programme: UG or PG rules (documents, undertakings, reminders).",
    "fieldname": "programme_level",
    "fieldtype": "Select",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Programme Level",
    "options": "UG\nPG",
-   "reqd": 1
+   "reqd": 1,
+   "fetch_from": "clat_programme.programme_level",
+   "read_only": 1
   },
   {
    "fieldname": "programme",
    "fieldtype": "Link",
-   "label": "Programme",
+   "label": "SLCM Programme",
    "options": "Programme",
-   "reqd": 1
+   "reqd": 1,
+   "fetch_from": "clat_programme.programme",
+   "fetch_if_empty": 1
   },
   {
    "fieldname": "academic_year",
@@ -260,30 +276,6 @@
    "label": "Class XII marksheet deadline (declaration cases)"
   },
   {
-   "fieldname": "fees_tab",
-   "fieldtype": "Tab Break",
-   "label": "Fee Table"
-  },
-  {
-   "fieldname": "fees_help",
-   "fieldtype": "HTML",
-   "label": "Fee Help",
-   "options": "<p class='text-muted small'>Net Fee Payable = Total Fee - Counselling Registration Fee - Confirmation Fee (both already paid to the Consortium). Fees are provisional and subject to ratification.</p>"
-  },
-  {
-   "fieldname": "fees",
-   "fieldtype": "Table",
-   "label": "Fee Table",
-   "options": "CLAT Round Fee"
-  },
-  {
-   "default": "Razorpay",
-   "fieldname": "payment_gateway",
-   "fieldtype": "Link",
-   "label": "Payment Gateway",
-   "options": "Payment Gateway"
-  },
-  {
    "fieldname": "slots_tab",
    "fieldtype": "Tab Break",
    "label": "Interview Slots"
@@ -295,20 +287,56 @@
    "options": "<p class='text-muted small'>Add one row per meeting and time slot: create the meeting in Zoom and paste its link, Meeting ID and Passcode. <b>Assign Interview Slots</b> fills them in rank order with candidates who have submitted the form.</p>"
   },
   {
+   "fieldname": "slots_schedule_html",
+   "fieldtype": "HTML",
+   "label": "Interview Schedule"
+  },
+  {
    "fieldname": "interview_slots",
    "fieldtype": "Table",
    "label": "Interview Slots",
    "options": "CLAT Interview Slot"
   },
   {
-   "fieldname": "slots_schedule_html",
-   "fieldtype": "HTML",
-   "label": "Interview Schedule"
-  },
-  {
    "fieldname": "verifiers_tab",
    "fieldtype": "Tab Break",
    "label": "Verifiers"
+  },
+  {
+   "fieldname": "verifier_teams_section",
+   "fieldtype": "Section Break",
+   "label": "Teams for this round",
+   "description": "Who may be picked for this round's candidates and interview slots. Empty = any user."
+  },
+  {
+   "fieldname": "interview_verifier_team",
+   "fieldtype": "Table MultiSelect",
+   "label": "Interview Verifiers",
+   "options": "CLAT Verifier",
+   "description": "Take the online verification interviews."
+  },
+  {
+   "fieldname": "document_verifier_team",
+   "fieldtype": "Table MultiSelect",
+   "label": "Document Verifiers",
+   "options": "CLAT Verifier",
+   "description": "Check the uploaded documents (Verified / Not Verified)."
+  },
+  {
+   "fieldname": "cb_verifier_teams",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "correction_reviewer_team",
+   "fieldtype": "Table MultiSelect",
+   "label": "Correction Reviewers",
+   "options": "CLAT Verifier",
+   "description": "The second check of a Return for correction: they approve (the candidate is mailed) or reject it. Saving gives them the CLAT Correction Reviewer role. Empty = anyone with that role."
+  },
+  {
+   "fieldname": "verifier_board_section",
+   "fieldtype": "Section Break",
+   "label": "Workload"
   },
   {
    "fieldname": "verifiers_html",
@@ -328,7 +356,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-14 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",
@@ -401,6 +429,12 @@
    "read": 1,
    "report": 1,
    "role": "slcm_FINO Officer"
+  },
+  {
+   "role": "CLAT Correction Reviewer",
+   "read": 1,
+   "report": 1,
+   "print": 1
   }
  ],
  "row_format": "Dynamic",

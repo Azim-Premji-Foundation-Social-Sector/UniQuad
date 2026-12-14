@@ -1,0 +1,112 @@
+// The application form, as the old portal and slcm/admission/clat/portal.py (_validate_submission).
+// A field is [fieldname, label, type, options, required]. `required` is 1, or "parents" /
+// "guardian": required by the answer to parents_unavailable (see utils/formRules.js isRequired).
+import INDIA from "../../../../slcm/admission/clat/india_districts.json";
+
+const YN = ["Yes", "No"];
+export const OUTSIDE_INDIA = "Outside India";
+/** States and union territories (slcm/admission/clat/india_districts.json, also the server's check). */
+export const STATES = [...Object.keys(INDIA), OUTSIDE_INDIA];
+/** The districts of a state, for the District dropdown (empty: not in India / no state yet). */
+export const districtsOf = (state) => INDIA[state] || [];
+
+/** A note shown under a field (form and read-only view). */
+export const FIELD_HINTS = {
+	date_of_birth: "As given in your CLAT admit card.",
+	hostel_required: "Housing fee once paid is non-refundable.",
+};
+
+/** Answers that decide the required documents: saved at once so the Documents list follows. */
+export const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];
+
+export function formSchema(profile) {
+	const pg = profile.programme_level === "PG";
+	return [
+		{
+			title: "Personal details",
+			fields: [
+				["gender", "Gender", "select", ["Male", "Female", "Transgender"], 1],
+				["date_of_birth", "Date of birth", "date", null, 1],
+				["mobile", "Mobile number", "text", null, 1],
+				["alternate_mobile", "Alternate mobile number", "text"],
+				["nationality", "Nationality", "text", null, 1],
+				["religion", "Religion", "text"],
+				["id_proof_type", "Government photo ID", "select",
+					["Aadhaar Card", "Driving Licence", "Passport", "Voter ID", "Ration Card", "PAN Card (with photo)"], 1],
+				["id_proof_number", "Photo ID number", "text", null, 1],
+			],
+		},
+		{
+			title: "Address",
+			note: "The Housing Fee is part of the University Fee only if you opt for accommodation. Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation.",
+			fields: [
+				["address", "Address", "textarea", null, 1],
+				["city", "City", "text", null, 1],
+				["state", "State", "combobox", STATES, 1],
+				["district", "District", "district"],
+				["pincode", "PIN code", "text", null, 1],
+				["is_bengaluru_resident", "Does your CLAT Admit Card show a Bengaluru address?", "select", YN, 1],
+				["hostel_required", "Do you want to opt for University arranged accommodation?", "select", YN, 1],
+			],
+		},
+		{
+			title: "Parents and guardian",
+			note: "Give the name, mobile number and email of your father and mother. Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.",
+			fields: [
+				["father_name", "Father's name", "text", null, "parents"],
+				["father_mobile", "Father's mobile", "text", null, "parents"],
+				["father_email", "Father's email", "email", null, "parents"],
+				["father_occupation", "Father's occupation", "text"],
+				["mother_name", "Mother's name", "text", null, "parents"],
+				["mother_mobile", "Mother's mobile", "text", null, "parents"],
+				["mother_email", "Mother's email", "email", null, "parents"],
+				["mother_occupation", "Mother's occupation", "text"],
+				["parents_unavailable", "Are the details of both your parents unavailable?", "select", ["No", "Yes"]],
+				["guardian_name", "Guardian's name", "text", null, "guardian"],
+				["guardian_mobile", "Guardian's mobile", "text", null, "guardian"],
+				["guardian_email", "Guardian's email", "email", null, "guardian"],
+			],
+		},
+		{
+			title: "Education",
+			fields: [
+				["class_x_board", "Class X board", "text", null, 1],
+				["class_x_year", "Class X year of passing", "number", null, 1],
+				["class_x_percentage", "Class X %", "number"],
+				["class_xii_status", "Class XII", "select", ["Passed", ...(pg ? [] : ["Appearing (Declaration)"])], 1],
+				["class_xii_school", "Class XII school", "text"],
+				["class_xii_city", "Class XII city", "text"],
+				["class_xii_board", "Class XII board", "text"],
+				["class_xii_year", "Class XII year of passing", "number"],
+				["class_xii_percentage", "Class XII %", "number"],
+			],
+		},
+		pg
+			? {
+					title: "Law degree (LL.B.)",
+					note: `${profile.programme_name || "LL.M."} admission requires a completed law undergraduate degree. Upload the degree certificate, or the provisional degree certificate if the degree certificate is not issued yet, with your transcript.`,
+					fields: [
+						["llb_degree", "Law undergraduate degree", "select",
+							["LL.B. (3-year)", "Integrated LL.B. (5-year, e.g. B.A., LL.B.)"], 1],
+						["llb_college", "College", "text", null, 1],
+						["llb_university", "University", "text", null, 1],
+						["llb_city", "City", "text"],
+						["llb_year", "Year of completion", "number", null, 1],
+						["llb_percentage", "LLB % / CGPA", "number", null, 1],
+						["llb_certificate_type", "Which degree certificate will you upload?", "select",
+							["Degree Certificate", "Provisional Degree Certificate"], 1],
+					],
+				}
+			: null,
+	].filter(Boolean);
+}
+
+export const DECLARATIONS = [
+	["decl_information_accurate", "I declare that all the information and documents provided are true and accurate. Any false information may lead to cancellation of my admission."],
+	["decl_share_information", "I authorise the University to share my information with the CLAT Consortium and authorities as required."],
+	["decl_receive_communications", "I agree to receive communications from the University on my email and mobile."],
+	["decl_withdrawal_conditions", "I have read and agree to the withdrawal and refund conditions in the admission notification."],
+];
+
+/** Every form fieldname, for building the draft. */
+export const allFields = (profile) => formSchema(profile).flatMap((s) => s.fields.map((f) => f[0]));

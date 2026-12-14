@@ -1,0 +1,104 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "stage",
+  "timing",
+  "deadline",
+  "days",
+  "send_time",
+  "email_template",
+  "programme_level",
+  "note"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "On",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "stage",
+   "fieldtype": "Select",
+   "label": "Stage",
+   "options": "Allotted\nForm Sent\nForm Submitted\nInterview Scheduled\nReturned for Correction\nProvisionally Verified\nProvisionally Accepted\nFee Pending\nFee Paid\nAdmission Confirmed",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "timing",
+   "fieldtype": "Select",
+   "label": "When",
+   "options": "Days before a deadline\nDays after reaching the stage",
+   "default": "Days before a deadline",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "deadline",
+   "fieldtype": "Select",
+   "label": "Deadline",
+   "options": "Form deadline\nCorrection deadline\nInterview date\nConsortium confirmation fee deadline\nUniversity Fee deadline\nReporting Day\nClass XII deadline",
+   "in_list_view": 1,
+   "columns": 2,
+   "depends_on": "eval:doc.timing=='Days before a deadline'",
+   "mandatory_depends_on": "eval:doc.timing=='Days before a deadline'"
+  },
+  {
+   "fieldname": "days",
+   "fieldtype": "Data",
+   "label": "Days (e.g. 7, 3, 1)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "send_time",
+   "fieldtype": "Time",
+   "label": "Send at",
+   "in_list_view": 1,
+   "description": "Optional time of day (e.g. 20:00). With it the reminder goes out on its day at or after this time, to candidates still in the stage (checked every 15 minutes). Empty: the daily run at 10:00."
+  },
+  {
+   "fieldname": "email_template",
+   "fieldtype": "Link",
+   "label": "Email Template",
+   "options": "Email Template",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "programme_level",
+   "fieldtype": "Select",
+   "label": "Programme (blank = both)",
+   "options": "\nUG\nPG"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note (for the office)"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-14 09:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Reminder Rule",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

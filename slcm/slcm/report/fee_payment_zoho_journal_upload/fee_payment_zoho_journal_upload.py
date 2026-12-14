@@ -13,6 +13,7 @@ from slcm.slcm.report.fee_payment_zoho_journal_upload.export_file import Journal
 from slcm.slcm.report.fee_payment_zoho_journal_upload.journal_builders import (
 	append_request_rows,
 	append_student_fee_rows,
+	fetch_clat_offline,
 	fetch_request_sources,
 )
 from slcm.slcm.report.fee_payment_zoho_journal_upload.settlement_source import get_razorpay_settlements
@@ -100,6 +101,8 @@ def get_data(filters):
 	if not transaction_type or transaction_type == "Offline":
 		if req_kinds:
 			offline_reqs = fetch_request_sources(req_kinds, offline=True, filters=filters)
+			if "clat" in req_kinds:
+				offline_reqs += fetch_clat_offline(filters)
 			append_request_rows(rows, warnings, offline_reqs, filters, is_online=False)
 		if want_students:
 			fp_list = _fetch_offline_student_payments(filters)
@@ -221,13 +224,14 @@ def _wanted_sources(filters):
 		return want_students, []
 
 	kind_map = {
-		"": ["regular", "pace_app", "pace_course", "offer"],
-		None: ["regular", "pace_app", "pace_course", "offer"],
+		"": ["regular", "pace_app", "pace_course", "offer", "clat"],
+		None: ["regular", "pace_app", "pace_course", "offer", "clat"],
 		"Application Fee": ["regular", "pace_app"],
 		"Regular Application Fee": ["regular"],
 		"PACE Application Fee": ["pace_app"],
 		"PACE Course Fee": ["pace_course"],
 		"Admission Fee": ["offer"],
+		"CLAT University Fee": ["clat"],
 	}
 	return want_students, kind_map.get(src, [])
 

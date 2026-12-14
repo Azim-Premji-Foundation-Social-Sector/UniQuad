@@ -2,8 +2,9 @@
 # For license information, please see license.txt
 """Verifier assignment: who verifies which CLAT candidate.
 
-A candidate's verifiers are the Interview Verifiers rows (the first is the Lead Verifier). They
-must be in the verifier team of the candidate's programme (CLAT Admission Settings). Every
+A candidate has Interview Verifiers (the first is the Lead Verifier; they take the interview) and one
+Document Verifier (checks the uploads). Each must be in that team of the candidate's programme
+(CLAT Admission Settings). Every
 assignment is also a Frappe assignment (ToDo), so the verifier is notified and sees it under
 "Assigned to me"; a verifier who only has AAD Staff sees just these candidates (permissions.py).
 """
@@ -15,6 +16,7 @@ from frappe.utils import cint
 from slcm.admission.clat import (
 	CANDIDATE,
 	ROUND,
+	TEAM_LABELS,
 	check_verifier,
 	parse_verifiers,
 	verifier_options,
@@ -32,11 +34,19 @@ def current_verifiers(doc) -> list[str]:
 	return users
 
 
+def assigned_users(doc) -> list[str]:
+	"""Everyone assigned to the candidate: interview verifiers and the document verifier."""
+	users = current_verifiers(doc)
+	if doc.get("document_verifier") and doc.document_verifier not in users:
+		users.append(doc.document_verifier)
+	return users
+
+
 def sync_todos(doc, before: list[str]):
 	"""Open a Frappe assignment for each new verifier, close it for each one removed."""
 	from frappe.desk.form import assign_to
 
-	after = current_verifiers(doc)
+	after = assigned_users(doc)
 	for user in [u for u in after if u not in before]:
 		try:
 			assign_to._add(
@@ -70,19 +80,34 @@ def _office_only():
 def set_verifiers(doc, users: list[str]):
 	"""Replace a candidate's verifiers (first = lead) and keep the assignments (ToDos) in line."""
 	users = parse_verifiers(users)
-	check_verifier(doc.programme_level, users)
-	before = current_verifiers(doc)
+	check_verifier(doc.admission_round, users)
+	before = assigned_users(doc)
 	doc.set("interview_verifiers", [{"user": u} for u in users])
 	doc.verifier = users[0] if users else None
 	doc.save_as_system()
 	sync_todos(doc, before)
 
 
+def set_document_verifier(doc, user: str | None):
+	"""Set (or clear) the candidate's Document Verifier and keep the assignments in line."""
+	user = (user or "").strip() or None
+	if user:
+		check_verifier(doc.admission_round, user, "document")
+	before = assigned_users(doc)
+	doc.document_verifier = user
+	doc.flags.verifier_todos_synced = True
+	doc.save_as_system()
+	sync_todos(doc, before)
+
+
 @frappe.whitelist(methods=["POST"])
-def assign_verifiers(candidates: str | list, verifiers: str | list, mode: str = "replace"):
-	"""Office: give one or more candidates their verifier(s). mode: replace | add."""
+def assign_verifiers(
+	candidates: str | list, verifiers: str | list, mode: str = "replace", kind: str = "interview"
+):
+	"""Office: give one or more candidates their verifier(s). mode: replace | add.
+	kind "document": the one Document Verifier (the first user given)."""
 	_office_only()
-	if mode not in ("replace", "add"):
+	if mode not in ("replace", "add") or kind not in ("interview", "document"):
 		frappe.throw(_("Invalid mode."))
 	names = parse_verifiers(candidates)  # same parsing: list / JSON / comma-separated
 	users = parse_verifiers(verifiers)
@@ -96,6 +121,10 @@ def assign_verifiers(candidates: str | list, verifiers: str | list, mode: str = 
 		try:
 			doc = frappe.get_doc(CANDIDATE, name)
 			doc.check_permission("write")
+			if kind == "document":
+				set_document_verifier(doc, users[0] if users else None)
+				done += 1
+				continue
 			new = (
 				users
 				if mode == "replace"
@@ -111,19 +140,19 @@ def assign_verifiers(candidates: str | list, verifiers: str | list, mode: str = 
 
 
 @frappe.whitelist(methods=["POST"])
-def auto_assign(round_name: str):
-	"""Give every candidate of the round who is waiting for verification and has no verifier one
-	verifier: rank order, each to the team member with the fewest candidates still to verify."""
+def auto_assign(round_name: str, kind: str = "interview"):
+	"""Give every candidate of the round who is waiting for verification and has no (interview /
+	document) verifier one: rank order, each to the team member with the fewest still to verify."""
 	_office_only()
+	if kind not in ("interview", "document"):
+		frappe.throw(_("Invalid verifier kind."))
 	round_doc = frappe.get_doc(ROUND, round_name)
 	round_doc.check_permission("write")
 	frappe.has_permission(CANDIDATE, "write", throw=True)
-	team = verifier_team(round_doc.programme_level)
+	team = verifier_team(round_name, kind)
 	if not team:
 		frappe.throw(
-			_("No verifier team for {0}. Add it in CLAT Admission Settings → Verifier teams.").format(
-				"LLM" if round_doc.programme_level == "PG" else "BA LLB"
-			)
+			_("No {0} for this round. Add them on the round → Verifiers tab.").format(_(TEAM_LABELS[kind]))
 		)
 	board = _rows(round_name)
 	load = {u: 0 for u in team}
@@ -131,8 +160,9 @@ def auto_assign(round_name: str):
 	for c in board:
 		if c.status not in TO_VERIFY:
 			continue
-		if c.users:
-			for u in c.users:
+		users = c.users if kind == "interview" else [u for u in [c.document_verifier] if u]
+		if users:
+			for u in users:
 				if u in load:
 					load[u] += 1
 		else:
@@ -141,7 +171,10 @@ def auto_assign(round_name: str):
 	for name in waiting:
 		user = min(team, key=lambda u: (load[u], team.index(u)))
 		doc = frappe.get_doc(CANDIDATE, name)
-		set_verifiers(doc, [user])
+		if kind == "document":
+			set_document_verifier(doc, user)
+		else:
+			set_verifiers(doc, [user])
 		load[user] += 1
 		assigned[user] = assigned.get(user, 0) + 1
 	return {"assigned": len(waiting), "by_verifier": assigned}
@@ -152,7 +185,15 @@ def _rows(round_name) -> list:
 	rows = frappe.get_list(
 		CANDIDATE,
 		filters={"admission_round": round_name, "status": ["not in", ["Withdrawn", "Cancelled", "Rejected"]]},
-		fields=["name", "candidate_name", "clat_rank", "status", "document_verification_status", "verifier"],
+		fields=[
+			"name",
+			"candidate_name",
+			"clat_rank",
+			"status",
+			"document_verification_status",
+			"verifier",
+			"document_verifier",
+		],
 		order_by="clat_rank asc, creation asc",
 		limit_page_length=0,
 	)
@@ -179,32 +220,52 @@ def get_verifier_board(round_name: str):
 	from slcm.admission.clat.permissions import is_verifier_scoped
 
 	frappe.get_doc(ROUND, round_name).check_permission("read")
-	level = frappe.db.get_value(ROUND, round_name, "programme_level")
+	programme = frappe.db.get_value(ROUND, round_name, "clat_programme")
 	rows = _rows(round_name)
-	team = verifier_options(level)
-	stats = {
-		o["value"]: {"user": o["value"], "label": o["label"], "assigned": 0, "to_verify": 0, "verified": 0}
-		for o in team
-	}
-	for c in rows:
-		for u in c.users:
-			s = stats.setdefault(
-				u,
-				{"user": u, "label": f"{u} (not in the team)", "assigned": 0, "to_verify": 0, "verified": 0},
-			)
-			s["assigned"] += 1
-			if c.status in TO_VERIFY:
-				s["to_verify"] += 1
-			elif c.document_verification_status == "Verified":
-				s["verified"] += 1
-	waiting = [c for c in rows if c.status in TO_VERIFY and not c.users]
-	return {
-		"programme": "LLM" if level == "PG" else "BA LLB",
-		"verifiers": list(stats.values()),
-		"waiting": [
+
+	def board(kind, users_of):
+		stats = {
+			o["value"]: {
+				"user": o["value"],
+				"label": o["label"],
+				"assigned": 0,
+				"to_verify": 0,
+				"verified": 0,
+			}
+			for o in verifier_options(round_name, kind)
+		}
+		for c in rows:
+			for u in users_of(c):
+				s = stats.setdefault(
+					u,
+					{
+						"user": u,
+						"label": f"{u} (not in the team)",
+						"assigned": 0,
+						"to_verify": 0,
+						"verified": 0,
+					},
+				)
+				s["assigned"] += 1
+				if c.status in TO_VERIFY:
+					s["to_verify"] += 1
+				elif c.document_verification_status == "Verified":
+					s["verified"] += 1
+		waiting = [
 			{"name": c.name, "candidate_name": c.candidate_name, "clat_rank": c.clat_rank, "status": c.status}
-			for c in waiting
-		],
+			for c in rows
+			if c.status in TO_VERIFY and not users_of(c)
+		]
+		return list(stats.values()), waiting
+
+	interview, waiting = board("interview", lambda c: c.users)
+	document, document_waiting = board("document", lambda c: [u for u in [c.document_verifier] if u])
+	return {
+		"programme": programme or "",
+		"verifiers": interview,
+		"waiting": waiting,
+		"document_verifiers": document,
+		"document_waiting": document_waiting,
 		"can_assign": cint(
 			frappe.has_permission(CANDIDATE, "write")
 			and frappe.has_permission(ROUND, "write")

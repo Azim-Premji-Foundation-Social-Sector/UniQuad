@@ -20,29 +20,64 @@ from slcm.admission.clat import (
 	FINAL_STATUSES,
 	MAIL_TYPES,
 	ROUND,
+	XII_FINAL_LABEL,
 	check_verifier,
 	fee_category_group,
+	fee_structure,
 	get_settings,
 	mailer,
 	mark_consortium_fields,
 	parse_verifiers,
 	portal_url,
+	programme_of,
 	seat_reservation,
 	verifier_options,
 )
 
 XII_APPEARING = "Appearing (Declaration)"
+# Review Decisions rows are an audit trail: these fields never change once written
+REVIEW_LOG_FIELDS = (
+	"document_type",
+	"decision",
+	"verifier_remarks",
+	"review_note",
+	"requested_by",
+	"requested_on",
+	"reviewed_by",
+	"reviewed_on",
+)
 LLB_AWAITING = "Awaiting Result (Undertaking)"
 
 # Where each stage action may start from.
+# after verification a correction keeps the candidate's stage (fee, reporting go on); only the
+# documents go back to the candidate
+LATE_CORRECTION_STAGES = (
+	"Provisionally Verified",
+	"Provisionally Accepted",
+	"Fee Pending",
+	"Fee Paid",
+	"Admission Confirmed",
+)
+
 ALLOWED_FROM = {
 	"send_form": ("Allotted", "Form Sent"),
 	# a reminder only makes sense while the form is still unsubmitted
 	"send_form_reminder": ("Form Sent",),
 	"schedule_interview": ("Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"),
 	"record_verification": ("Form Submitted", "Interview Scheduled", "Returned for Correction"),
-	# asking for missing / wrong documents is possible before submission too (the office checks uploads early)
-	"request_documents": ("Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"),
+	# asking for missing / wrong documents is possible before submission too (the office checks uploads early),
+	# and after verification until the student is created (the stage then stays as it is)
+	"request_documents": (
+		"Form Sent",
+		"Form Submitted",
+		"Interview Scheduled",
+		"Returned for Correction",
+		*LATE_CORRECTION_STAGES,
+	),
+	# the admission team checks the Consortium confirmation fee by hand, then accepts
+	"mark_provisionally_accepted": ("Provisionally Verified",),
+	# the second check of a verifier's correction request (CLAT Correction Reviewer)
+	"review_corrections": ("Correction Review",),
 	"send_fee_link": ("Provisionally Accepted", "Fee Pending"),
 	"record_fee_payment": ("Provisionally Accepted", "Fee Pending"),
 	"mark_reported": ("Fee Paid",),
@@ -91,6 +126,23 @@ LEGACY_CONDITIONS = {
 }
 
 
+def in_correction_review(doc) -> bool:
+	"""A verifier's correction request waits for the second check (before verification the stage
+	itself is Correction Review; after it, only the document verification status)."""
+	return doc.status == "Correction Review" or (
+		doc.status in LATE_CORRECTION_STAGES and doc.document_verification_status == "Correction Review"
+	)
+
+
+def late_correction_open(doc) -> bool:
+	"""Documents sent back after verification: the stage stays, the portal takes the corrected copies."""
+	return bool(
+		doc.status in LATE_CORRECTION_STAGES
+		and doc.portal_open_for_corrections
+		and doc.document_verification_status == "Returned for Correction"
+	)
+
+
 class CLATAdmissionCandidate(Document):
 	# ------------------------------------------------------------------ lifecycle
 	def before_insert(self):
@@ -105,6 +157,14 @@ class CLATAdmissionCandidate(Document):
 			self.portal_password_set_on, self.portal_last_login = frappe.db.get_value(
 				self.doctype, self.name, ["portal_password_set_on", "portal_last_login"]
 			)
+		self._keep_replaced_files()
+		self._guard_correction_review()
+		if self.document_verifier and (self.is_new() or self.has_value_changed("document_verifier")):
+			check_verifier(self.admission_round, self.document_verifier, "document")
+		if self.is_new() or self.has_value_changed("status"):
+			self.stage_since = (
+				now_datetime()
+			)  # stage reminders count "days after reaching the stage" from here
 		self.email = (self.email or "").strip().lower()
 		self.admit_card_number = str(self.admit_card_number or "").strip()
 		self._validate_unique_in_round()
@@ -143,7 +203,8 @@ class CLATAdmissionCandidate(Document):
 		self.set_onload("checklist", get_settings().verifier_checklist)
 		self.set_onload("mail_types", {k: v["label"] for k, v in MAIL_TYPES.items()})
 		self.set_onload("meeting_platform", get_settings().meeting_platform or "Zoom")
-		self.set_onload("verifier_team", verifier_options(self.programme_level))
+		self.set_onload("verifier_team", verifier_options(self.admission_round))
+		self.set_onload("document_verifier_team", verifier_options(self.admission_round, "document"))
 		from slcm.admission.clat.permissions import is_verifier_scoped
 
 		self.set_onload("can_assign_verifiers", not is_verifier_scoped() and self.has_permission("write"))
@@ -203,6 +264,112 @@ class CLATAdmissionCandidate(Document):
 			if req.enabled and req.applies_to in ("Both", level) and self._condition_met(req.applies_when)
 		]
 
+	def _keep_replaced_files(self):
+		"""Audit trail: a document's file is never overwritten. When a new file replaces one (a
+		re-upload after Returned for Correction, or a change on the desk), the earlier file goes to
+		Earlier Uploads with its date, status and remarks; the File itself is kept (see
+		slcm.admission.clat.documents.protect_candidate_files)."""
+		before = self.get_doc_before_save()
+		if not before:
+			return
+		old_rows = {d.name: d for d in before.get("documents") or []}
+		changed = [
+			(old_rows[d.name], d)
+			for d in self.documents
+			if d.name in old_rows and old_rows[d.name].file and old_rows[d.name].file != d.file
+		]
+		if (
+			before.class_xii_final_marksheet
+			and before.class_xii_final_marksheet != self.class_xii_final_marksheet
+		):
+			changed.append(
+				(
+					frappe._dict(
+						document_type=XII_FINAL_LABEL,
+						file=before.class_xii_final_marksheet,
+						uploaded_on=None,
+						verification_status=before.class_xii_compliance,
+						remarks=None,
+					),
+					None,
+				)
+			)
+		now = now_datetime()
+		for old, _new in changed:
+			version = 1 + sum(1 for h in self.document_history if h.document_type == old.document_type)
+			self.append(
+				"document_history",
+				{
+					"document_type": old.document_type,
+					"version": version,
+					"file": old.file,
+					"uploaded_on": old.uploaded_on,
+					"replaced_on": now,
+					"verification_status": old.verification_status,
+					"remarks": old.remarks,
+				},
+			)
+		# rows are only ever added: an earlier upload cannot be edited or removed
+		kept = {h.name: h for h in before.get("document_history") or []}
+		current = {h.name for h in self.document_history}
+		lost = [h for name, h in kept.items() if name not in current]
+		for h in self.document_history:
+			if h.name in kept and h.file != kept[h.name].file:
+				h.file = kept[h.name].file
+		for h in lost:
+			self.append("document_history", h.as_dict(no_default_fields=True))
+
+	def on_update(self):
+		# Document Verifier set on the form (the assign actions sync it themselves): keep the ToDos in line
+		if self.flags.verifier_todos_synced or not self.has_value_changed("document_verifier"):
+			return
+		from slcm.admission.clat.verifiers import assigned_users, sync_todos
+
+		before = self.get_doc_before_save()
+		was = before.get("document_verifier") if before else None
+		users = [u for u in assigned_users(self) if u != self.document_verifier]
+		sync_todos(self, users + ([was] if was and was not in users else []))
+
+	def _guard_correction_review(self):
+		"""A document goes back to the candidate only through the second check (review_corrections);
+		while a request is with the reviewer its documents stay as they are; review decisions are
+		only ever added (audit trail)."""
+		before = self.get_doc_before_save()
+		if not before:
+			return
+		if not self.flags.via_correction_review:
+			old = {d.name: d.verification_status for d in before.get("documents") or []}
+			for d in self.documents:
+				was = old.get(d.name)
+				if was is None or d.verification_status == was:
+					continue
+				if d.verification_status == "Returned for Correction":
+					frappe.throw(
+						_(
+							"{0}: mark it Not Verified with a comment. A CLAT Correction Reviewer approves the "
+							"correction before the candidate is asked."
+						).format(d.document_type)
+					)
+				# while a request is with the reviewer only its own documents are frozen; the others can
+				# still be checked (Verified / To verify), but not newly returned until the review is done
+				if in_correction_review(before) and (
+					was in ("Not Verified", "Returned for Correction")
+					or d.verification_status not in ("Verified", "Pending")
+				):
+					frappe.throw(
+						_(
+							"{0}: the correction request is with the reviewer. Change it after the review."
+						).format(d.document_type)
+					)
+		kept = {r.name: r for r in before.get("correction_reviews") or []}
+		current = {r.name: r for r in self.correction_reviews}
+		for name, r in kept.items():
+			if name not in current:
+				self.append("correction_reviews", r.as_dict(no_default_fields=True))
+				continue
+			for f in REVIEW_LOG_FIELDS:
+				current[name].set(f, r.get(f))
+
 	def sync_required_documents(self):
 		"""Keep the Documents table in line with the settings and the candidate's category/answers."""
 		reqs = {r.document_type: r for r in self.applicable_requirements()}
@@ -242,28 +409,42 @@ class CLATAdmissionCandidate(Document):
 	def compute_fee(self, silent: bool = False):
 		group = fee_category_group(self)
 		self.fee_category_group = group
-		row = None
+		row = programme = None
 		if self.admission_round:
-			round_doc = frappe.get_cached_doc(ROUND, self.admission_round)
-			row = next((r for r in round_doc.fees if r.fee_category == group), None)
+			# one fee structure per programme, kept on the round's CLAT Programme
+			programme = programme_of(self)
+			row = next(
+				(r for r in fee_structure(programme.name if programme else None) if r.fee_category == group),
+				None,
+			)
 		if not row:
 			if not silent:
 				frappe.throw(
-					_("Round {0} has no fee row for {1}. Add it on the round's Fee Table.").format(
-						self.admission_round, group
-					)
+					_(
+						"The {0} fee structure has no row for {1}. Add it on the CLAT Programme → Fee Structure."
+					).format(programme.name if programme else _("programme's"), group)
 				)
 			self.total_fee = self.housing_fee = 0
+			self.admission_fee = self.tuition_fee = self.refundable_deposit = 0
 			self.less_counselling_fee = self.less_confirmation_fee = self.net_fee_payable = 0
+			self.less_financial_aid = 0
 			return
 		# the round's Total includes the Housing Fee; it is charged only to candidates who opt for
 		# University accommodation and are eligible for it
 		opted = self.hostel_required == "Yes" and self.accommodation_eligible
 		self.housing_fee = flt(row.housing_fee) if opted else 0
+		# components for the receipts and the fee certificate (Finance: one Zoho ledger each)
+		self.admission_fee = flt(row.admission_fee)
+		self.tuition_fee = flt(row.tuition_fee)
+		self.refundable_deposit = flt(row.refundable_deposit)
 		self.total_fee = flt(row.total_fee) - (0 if opted else flt(row.housing_fee))
 		self.less_counselling_fee = flt(self.counselling_fee_paid) or flt(row.counselling_registration_fee)
 		self.less_confirmation_fee = flt(row.confirmation_fee)
-		self.net_fee_payable = max(self.total_fee - self.less_counselling_fee - self.less_confirmation_fee, 0)
+		due = max(self.total_fee - self.less_counselling_fee - self.less_confirmation_fee, 0)
+		# Finance: University financial aid is a fee waiver, taken off the fee still to pay
+		aid = flt(self.financial_aid_amount) if self.financial_aid_status == "Approved" else 0
+		self.less_financial_aid = min(max(aid, 0), due)
+		self.net_fee_payable = due - self.less_financial_aid
 
 	# ------------------------------------------------------------------ helpers
 	def _expect(self, action: str):
@@ -306,8 +487,9 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(_("Please upload: {0}").format(", ".join(missing)))
 		self.form_submitted_on = now_datetime()
 		# a submitted form is read-only again, also after a late submission or corrections the office allowed
+		late = late_correction_open(self)
 		self.portal_open_for_corrections = 0
-		corrections = self.status == "Returned for Correction"
+		corrections = self.status == "Returned for Correction" or late
 		corrected = [d.document_type for d in self.documents if d.correction_requested]
 		if self.status in ("Allotted", "Form Sent"):
 			self.status = "Form Submitted"
@@ -321,8 +503,10 @@ class CLATAdmissionCandidate(Document):
 			if still:
 				frappe.throw(_("Please upload a corrected copy of: {0}").format(", ".join(still)))
 			self.document_verification_status = "Pending"
-			# back in the verification queue: the office records the result again
-			self.status = "Interview Scheduled" if self.interview_date else "Form Submitted"
+			# back in the verification queue: the office records the result again (a late correction
+			# keeps its stage; the document verifier checks the new copies)
+			if not late:
+				self.status = "Interview Scheduled" if self.interview_date else "Form Submitted"
 			self.add_comment("Info", _("Candidate re-submitted documents after the correction mail."))
 		self.save_as_system()
 		self._send_receipt_mails(corrections, corrected)
@@ -397,12 +581,12 @@ class CLATAdmissionCandidate(Document):
 		self.meeting_id = (meeting_id or "").strip()[:140] or None
 		self.meeting_passcode = (meeting_passcode or "").strip()[:140] or None
 		# verifiers picked here replace the assignment; none picked = keep the assigned verifiers
-		from slcm.admission.clat.verifiers import current_verifiers, sync_todos
+		from slcm.admission.clat.verifiers import assigned_users, sync_todos
 
-		before = current_verifiers(self)
+		before = assigned_users(self)
 		verifiers = parse_verifiers(verifier)
 		if verifiers:
-			check_verifier(self.programme_level, verifiers)
+			check_verifier(self.admission_round, verifiers)
 			self.set("interview_verifiers", [{"user": v} for v in verifiers])
 			self.verifier = verifiers[0]
 		self.interview_status = "Rescheduled" if rescheduled else "Scheduled"
@@ -459,6 +643,13 @@ class CLATAdmissionCandidate(Document):
 		if result == "Verified":
 			if not self.form_submitted_on:
 				frappe.throw(_("The candidate has not submitted the admission form yet."))
+			not_ok = [d.document_type for d in self.documents if d.verification_status == "Not Verified"]
+			if not_ok:
+				frappe.throw(
+					_(
+						"These documents are marked Not Verified: {0}. Verify them, or ask for corrections."
+					).format(", ".join(not_ok))
+				)
 			if cint(mark_documents_verified):
 				for d in self.documents:
 					if d.file and d.verification_status == "Pending":
@@ -474,9 +665,11 @@ class CLATAdmissionCandidate(Document):
 				)
 			for d in self.documents:
 				d.correction_requested = 0
-			self.status = "Provisionally Accepted"
+			# Provisionally Accepted comes later, once the team has checked the Consortium fee
+			self.status = "Provisionally Verified"
 			self.portal_open_for_corrections = 0
 			self.save_as_system()
+			# the official "Provisional Verification of Documents" mail (asks for the Consortium fee)
 			mailer.maybe_send(self, "acceptance", send_mail)
 		elif result == "Returned for Correction":
 			self.request_documents(
@@ -488,51 +681,238 @@ class CLATAdmissionCandidate(Document):
 		else:
 			self._close("Rejected", remarks or deficiency_details or _("Documents not in order"), send_mail)
 
+	def mark_provisionally_accepted(self, paid_on=None):
+		"""After Provisionally Verified: the admission team has checked on the Consortium portal that
+		the candidate paid the confirmation fee. Records that and accepts the candidate."""
+		self._expect("mark_provisionally_accepted")
+		paid_on = getdate(paid_on) if paid_on else (self.confirmation_fee_paid_on or getdate())
+		if getdate(paid_on) > getdate():
+			frappe.throw(_("The Consortium fee payment date cannot be in the future."))
+		self.confirmation_fee_paid = 1
+		self.confirmation_fee_paid_on = paid_on
+		self.status = "Provisionally Accepted"
+		self.save_as_system()
+		self.add_comment(
+			"Info",
+			_("Consortium confirmation fee checked (paid on {0}): Provisionally Accepted.").format(
+				frappe.utils.format_date(paid_on)
+			),
+		)
+
 	def deficiency_suggestion(self) -> str:
 		"""Draft text for the correction mail: rows returned for correction (with their remarks) and
 		mandatory documents not uploaded yet."""
 		lines = []
 		for d in self.documents:
-			if d.verification_status == "Returned for Correction":
+			if d.verification_status in ("Not Verified", "Returned for Correction"):
 				lines.append(
 					f"- {d.document_type}: {(d.remarks or '').strip() or _('please upload a correct, clear copy')}"
 				)
 		for d in self.documents:
-			if d.is_mandatory and not d.file and d.verification_status != "Returned for Correction":
+			if (
+				d.is_mandatory
+				and not d.file
+				and d.verification_status not in ("Returned for Correction", "Not Applicable")
+			):
 				lines.append(f"- {d.document_type}: {_('not uploaded yet')}")
 		return "\n".join(lines)
+
+	def rows_for_correction(self):
+		"""Documents a correction request covers: marked Not Verified (or already returned and not
+		re-uploaded yet), and required documents still missing."""
+		return [
+			d
+			for d in self.documents
+			if d.verification_status in ("Not Verified", "Returned for Correction")
+			or (d.is_mandatory and not d.file and d.verification_status != "Not Applicable")
+		]
 
 	def request_documents(
 		self, deficiency_details=None, send_mail=None, from_verification=False, correction_deadline=None
 	):
-		"""Ask the candidate for missing documents or documents returned for correction: the portal reopens for corrections
-		and the correction mail goes out."""
+		"""The verifier asks for corrections (documents marked Not Verified, required ones missing).
+		Nothing reaches the candidate yet: the request waits in Correction Review until a CLAT
+		Correction Reviewer approves or rejects each document (review_corrections), which mails them."""
 		self._expect("record_verification" if from_verification else "request_documents")
-		details = (deficiency_details or "").strip() or self.deficiency_suggestion()
-		if not details:
+		rows = self.rows_for_correction()
+		if not rows:
 			frappe.throw(
 				_(
-					"Describe what is missing or wrong, or mark the documents as Returned for Correction with a remark."
+					"Mark the documents to correct as Not Verified (with a comment). Required documents that are "
+					"missing are included on their own."
 				)
 			)
-		self.deficiency_details = details
-		# by when the corrected documents are due (in the mail and on the portal)
-		deadline = correction_deadline or self._round().verification_closes_on
-		if deadline and get_datetime(deadline) <= now_datetime():
-			frappe.throw(_("The correction deadline must be in the future."))
-		self.correction_deadline = get_datetime(deadline) if deadline else None
-		# the rows the candidate may re-upload in correction mode: sent back, or required and still missing
-		for d in self.documents:
-			d.correction_requested = int(
-				d.verification_status == "Returned for Correction" or bool(d.is_mandatory and not d.file)
-			)
-		self.document_verification_status = "Returned for Correction"
+		deadline = self._correction_deadline(correction_deadline)
+		self.deficiency_details = (deficiency_details or "").strip() or self.deficiency_suggestion()
+		self.correction_deadline = deadline
+		self.status_before_review = self.status
+		if self.status not in LATE_CORRECTION_STAGES:
+			self.status = "Correction Review"
+		self.document_verification_status = "Correction Review"
+		self.correction_requested_by = frappe.session.user
+		self.correction_requested_on = now_datetime()
 		self.verified_by = frappe.session.user
 		self.verified_on = now_datetime()
-		self.status = "Returned for Correction"
-		self.portal_open_for_corrections = 1
+		# closed while the reviewer checks: nothing may change under the request
+		self.portal_open_for_corrections = 0
 		self.save_as_system()
-		mailer.maybe_send(self, "deficiency", send_mail)
+		self.add_comment(
+			"Info",
+			_("Corrections asked for: {0}. Waiting for the second check (CLAT Correction Reviewer).").format(
+				", ".join(d.document_type for d in rows)
+			),
+		)
+		self._review_todos(open_=True)
+
+	def _review_todos(self, open_: bool):
+		"""A to-do for each Correction Reviewer of the programme while a request waits; closed after the review."""
+		from frappe.desk.form import assign_to
+
+		from slcm.admission.clat.permissions import correction_reviewers
+
+		users = [u for u in correction_reviewers(self.admission_round) if u != self.correction_requested_by]
+		for user in users:
+			try:
+				if open_:
+					assign_to._add(
+						{
+							"assign_to": [user],
+							"doctype": self.doctype,
+							"name": self.name,
+							"description": _(
+								"Review the correction request for {0} (CLAT Admit Card {1})"
+							).format(self.candidate_name, self.admit_card_number),
+						},
+						ignore_permissions=True,  # system action: the request routes itself to the reviewers
+					)
+				else:
+					assign_to._remove(self.doctype, self.name, user, ignore_permissions=True)
+			except Exception:
+				frappe.clear_last_message()  # already assigned / not assigned
+
+	def _correction_deadline(self, value=None):
+		"""By when the corrected documents are due (mail and portal): given, else the round's
+		verification close. Must be in the future."""
+		deadline = value or self._round().verification_closes_on
+		if deadline and get_datetime(deadline) <= now_datetime():
+			frappe.throw(_("The correction deadline must be in the future."))
+		return get_datetime(deadline) if deadline else None
+
+	def review_corrections(
+		self, decisions, deficiency_details=None, correction_deadline=None, send_mail=None
+	):
+		"""Second check of a correction request. `decisions`: [{row, decision: Approved | Rejected, note}]
+		for every document in the request. Approved: the candidate is asked to correct it (portal
+		reopens, correction mail). Rejected: back to the verifier as To verify with the reviewer's note.
+		Each decision is logged in Review Decisions."""
+		from slcm.admission.clat.permissions import can_review_corrections, may_review_own_request
+
+		if not in_correction_review(self):
+			frappe.throw(_("There is no correction request waiting for review."), title=_("Not allowed"))
+		user = frappe.session.user
+		if not can_review_corrections(user, self.admission_round):
+			frappe.throw(
+				_(
+					"Only a Correction Reviewer of this round can approve or reject corrections "
+					"(Round → Verifiers tab → Correction Reviewers)."
+				),
+				frappe.PermissionError,
+			)
+		if user == self.correction_requested_by and not may_review_own_request(user):
+			frappe.throw(
+				_("You asked for these corrections: another reviewer must check them."),
+				frappe.PermissionError,
+			)
+		rows = {d.name: d for d in self.rows_for_correction()}
+		decided = {}
+		for x in decisions or []:
+			x = frappe._dict(x) if isinstance(x, dict) else frappe._dict()
+			if x.row not in rows:
+				frappe.throw(_("That document is not part of this correction request."))
+			if x.decision not in ("Approved", "Rejected"):
+				frappe.throw(_("Decision must be Approved or Rejected."))
+			note = str(x.note or "").strip()[:1000]
+			if x.decision == "Rejected" and not note:
+				frappe.throw(
+					_("{0}: say why you reject it. The verifier sees this.").format(rows[x.row].document_type)
+				)
+			decided[x.row] = (x.decision, note)
+		left = [d.document_type for name, d in rows.items() if name not in decided]
+		if left:
+			frappe.throw(_("Approve or reject every document: {0}").format(", ".join(left)))
+
+		now = now_datetime()
+		approved = []
+		for name, (decision, note) in decided.items():
+			d = rows[name]
+			self.append(
+				"correction_reviews",
+				{
+					"document_type": d.document_type,
+					"decision": decision,
+					"verifier_remarks": (d.remarks or "").strip()
+					or (_("Not uploaded") if not d.file else ""),
+					"review_note": note,
+					"requested_by": self.correction_requested_by,
+					"requested_on": self.correction_requested_on,
+					"reviewed_by": user,
+					"reviewed_on": now,
+				},
+			)
+			d.correction_requested = int(decision == "Approved")
+			# a required document simply missing keeps its status; one the verifier marked (or a file) changes
+			marked = bool(d.file) or d.verification_status == "Not Verified"
+			if decision == "Approved":
+				approved.append(d)
+				if marked:
+					d.verification_status = "Returned for Correction"
+			elif marked:
+				d.verification_status = "Pending"
+				d.remarks = _("Reviewer: {0}").format(note)
+		self.flags.via_correction_review = True
+		before = self.status_before_review
+		self.status_before_review = None
+		if approved:
+			self.correction_deadline = self._correction_deadline(
+				correction_deadline or self.correction_deadline
+			)
+			# the mail text: the reviewer's edit, else the verifier's (all approved), else the approved rows
+			text = (deficiency_details or "").strip()
+			if not text and len(approved) == len(decided):
+				text = (self.deficiency_details or "").strip()
+			self.deficiency_details = text or "\n".join(
+				f"- {d.document_type}: "
+				+ (
+					(d.remarks or "").strip()
+					or (_("not uploaded yet") if not d.file else _("please upload a correct, clear copy"))
+				)
+				for d in approved
+			)
+			self.document_verification_status = "Returned for Correction"
+			# after verification the stage stays (fee, reporting go on); only the documents go back
+			self.status = before if before in LATE_CORRECTION_STAGES else "Returned for Correction"
+			self.portal_open_for_corrections = 1
+			self.save_as_system()
+			mailer.maybe_send(self, "deficiency", send_mail)
+		else:
+			# nothing to correct after all: back where the request started, for the verifier
+			self.status = (
+				before
+				if before in ALLOWED_FROM["request_documents"]
+				else ("Interview Scheduled" if self.interview_date else "Form Submitted")
+			)
+			self.portal_open_for_corrections = int(self.status == "Returned for Correction")
+			self.document_verification_status = "Pending"
+			if self.status != "Returned for Correction":
+				self.deficiency_details = None
+			self.save_as_system()
+		summary = _("Correction review: {0} approved, {1} rejected.").format(
+			len(approved), len(decided) - len(approved)
+		)
+		if approved and cint(send_mail if send_mail is not None else 1):
+			summary = " ".join((summary, _("Correction mail sent to the candidate.")))
+		self.add_comment("Info", summary)
+		self._review_todos(open_=False)
 
 	def send_fee_link(self, send_mail=None):
 		self._expect("send_fee_link")
@@ -544,7 +924,7 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_(
 					"Net Fee Payable is zero: Total Fee {0} minus Counselling Registration Fee {1} minus Confirmation Fee {2}. "
-					"Check the {3} row of the round's Fee Table (the counselling fee is what the candidate paid "
+					"Check the {3} row of the Fee Structure in CLAT Admission Settings (the counselling fee is what the candidate paid "
 					"the Consortium, from the allotment list)."
 				).format(
 					money(self.total_fee),
@@ -577,6 +957,10 @@ class CLATAdmissionCandidate(Document):
 			self._expect("record_fee_payment")
 			self.status = "Fee Paid"
 		self.university_fee_status = "Paid"
+		if not self.receipt_number:
+			from frappe.model.naming import make_autoname
+
+			self.receipt_number = make_autoname(get_settings().receipt_series or "NLS-RPT-.#####")
 		self.fee_paid_amount = flt(amount)
 		self.fee_paid_on = get_datetime(paid_on) if paid_on else now_datetime()
 		self.payment_mode = mode
@@ -754,6 +1138,37 @@ class CLATAdmissionCandidate(Document):
 		self.check_permission("read")
 		return self.deficiency_suggestion()
 
+	@frappe.whitelist(methods=["POST"])
+	def action_return_document(self, row: str, remarks: str, send_now: int = 1):
+		"""Return one document for correction (office app, per row): it is marked Not Verified with the
+		comment and, with send_now, the correction request (with any other Not Verified / missing
+		documents) goes to the reviewer. One transaction; nothing reaches the candidate before approval."""
+		self.check_permission("write")
+		self.action_set_document_status(row, "Not Verified", remarks)
+		if cint(send_now):
+			self.request_documents()
+
+	@frappe.whitelist(methods=["POST"])
+	def action_review_corrections(
+		self,
+		decisions: str | list,
+		deficiency_details: str | None = None,
+		correction_deadline: str | None = None,
+		send_mail: int = 1,
+	):
+		self.check_permission("write")
+		decisions = frappe.parse_json(decisions) if isinstance(decisions, str) else decisions
+		if not isinstance(decisions, list):
+			frappe.throw(_("Decisions must be a list."))
+		self.review_corrections(
+			decisions, deficiency_details, correction_deadline or None, send_mail=cint(send_mail)
+		)
+
+	@frappe.whitelist(methods=["POST"])
+	def action_mark_provisionally_accepted(self, paid_on: str | None = None):
+		self.check_permission("write")
+		self.mark_provisionally_accepted(paid_on or None)
+
 	@frappe.whitelist()
 	def action_send_fee_link(self, send_mail: int = 1):
 		self.check_permission("write")
@@ -761,13 +1176,19 @@ class CLATAdmissionCandidate(Document):
 
 	@frappe.whitelist()
 	def action_record_offline_payment(
-		self, amount: float, reference: str, paid_on: str | None = None, send_mail: int = 1
+		self,
+		amount: float,
+		reference: str,
+		paid_on: str | None = None,
+		send_mail: int = 1,
+		bank: str | None = None,
 	):
 		self.check_permission("write")
 		if flt(amount) <= 0 or not (reference or "").strip():
 			frappe.throw(_("Amount and payment reference are required."))
 		if self.university_fee_status == "Paid":
 			frappe.throw(_("The University Fee is already recorded as paid."))
+		self.payment_bank = (bank or "").strip()[:140] or None
 		self.record_fee_payment(flt(amount), "Offline", reference.strip(), paid_on, send_mail=cint(send_mail))
 
 	@frappe.whitelist()
@@ -823,9 +1244,65 @@ class CLATAdmissionCandidate(Document):
 		return {"subject": subject, "body": body}
 
 	@frappe.whitelist(methods=["POST"])
+	def action_set_document_status(self, row: str, status: str, remarks: str | None = None):
+		"""Verify / return one uploaded document (the staff app; the desk form saves the row)."""
+		self.check_permission("write")
+		if status == "Returned for Correction":
+			frappe.throw(
+				_(
+					"Mark the document Not Verified with a comment: a CLAT Correction Reviewer approves corrections."
+				)
+			)
+		if status not in ("Verified", "Not Verified", "Pending", "Not Applicable"):
+			frappe.throw(_("Unknown document status {0}").format(status))
+		d = next((r for r in self.documents if r.name == row), None)
+		if not d:
+			frappe.throw(_("That document is not on this candidate."))
+		remarks = (remarks or "").strip()[:1000]
+		if status == "Not Verified" and not remarks:
+			frappe.throw(_("Say what is wrong: the reviewer checks it, then the candidate sees it."))
+		d.verification_status = status
+		if status == "Not Verified" or remarks:
+			d.remarks = remarks
+		self.save()
+
+	@frappe.whitelist(methods=["POST"])
+	def action_verify_documents(self, rows: list[str]):
+		"""Verify several uploaded documents at once (the staff app's ticked rows), in one save.
+		Only documents still To verify are accepted: a stale page that ticked one decided since is
+		refused, so nothing is changed behind the verifier's back."""
+		self.check_permission("write")
+		if isinstance(rows, str):
+			rows = frappe.parse_json(rows)
+		rows = list(dict.fromkeys(r for r in rows or [] if isinstance(r, str) and r))
+		if not rows:
+			frappe.throw(_("Tick the documents to verify first."))
+		by_name = {d.name: d for d in self.documents}
+		missing = [r for r in rows if r not in by_name]
+		if missing:
+			frappe.throw(
+				_("{0} document(s) are not on this candidate. Reload the page.").format(len(missing))
+			)
+		not_ready = [
+			by_name[r].document_type
+			for r in rows
+			if not by_name[r].file or by_name[r].verification_status != "Pending"
+		]
+		if not_ready:
+			frappe.throw(
+				_(
+					"Only uploaded documents still To verify can be verified together: {0}. Reload the page."
+				).format(", ".join(not_ready))
+			)
+		for r in rows:
+			by_name[r].verification_status = "Verified"
+		self.save()
+		return len(rows)
+
+	@frappe.whitelist(methods=["POST"])
 	def action_reset_portal_password(self):
 		"""Forget the candidate's portal password (every record of this admit card) and end their
-		sessions. At the next visit they use 'First time login' (Date of Birth) and set a new one."""
+		sessions. At the next visit a link to set a new one is mailed to their registered email."""
 		self.check_permission("write")
 		from slcm.admission.clat.portal import clear_portal_password
 
@@ -870,6 +1347,7 @@ BULK_ACTIONS = {
 		correction_deadline=p.get("correction_deadline") or None,
 	),
 	"mark_confirmation_fee": _bulk_confirmation_fee,
+	"mark_provisionally_accepted": lambda d, p: d.mark_provisionally_accepted(p.get("paid_on") or None),
 	"send_fee_link": lambda d, p: d.send_fee_link(),
 	"send_reporting_mail": lambda d, p: d.send_reporting_mail(),
 	"create_student": lambda d, p: d.create_student(),
@@ -890,6 +1368,7 @@ BULK_PARAMS = {
 	),
 	"request_documents": ("deficiency_details", "send_mail", "correction_deadline"),
 	"mark_confirmation_fee": ("paid_on",),
+	"mark_provisionally_accepted": ("paid_on",),
 	"close": ("outcome", "reason", "send_mail"),
 	"resend_mail": ("mail_type",),
 }
@@ -900,6 +1379,7 @@ BULK_LABELS = {
 	"send_interview_mail": "Resend Interview Mail",
 	"request_documents": "Ask for Documents",
 	"mark_confirmation_fee": "Mark Confirmation Fee Paid",
+	"mark_provisionally_accepted": "Mark Provisionally Accepted",
 	"send_fee_link": "Send Fee Payment Link",
 	"send_reporting_mail": "Send Reporting Day Mail",
 	"create_student": "Create Student",

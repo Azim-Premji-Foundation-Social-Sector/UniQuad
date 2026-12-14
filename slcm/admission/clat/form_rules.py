@@ -9,6 +9,9 @@ listing every field to correct. Empty optional fields are fine; required fields 
 on submit (portal._validate_submission).
 """
 
+import functools
+import json
+import os
 import re
 
 import frappe
@@ -19,6 +22,17 @@ MOBILE = re.compile(r"^[6-9]\d{9}$")
 PINCODE = re.compile(r"^[1-9]\d{5}$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 NAME = re.compile(r"^[A-Za-z][A-Za-z .'-]{0,99}$")
+DISTRICT = re.compile(r"^[A-Za-z][A-Za-z .'()-]{0,99}$")
+OUTSIDE_INDIA = "Outside India"
+
+
+@functools.cache
+def india_districts() -> dict:
+	"""States and union territories of India with their districts (portal dropdowns, state check)."""
+	with open(os.path.join(os.path.dirname(__file__), "india_districts.json")) as fh:
+		return json.load(fh)
+
+
 ID_FORMATS = {
 	"Aadhaar Card": (re.compile(r"^[2-9]\d{11}$"), "12 digits, not starting with 0 or 1"),
 	"PAN Card (with photo)": (re.compile(r"^[A-Z]{5}\d{4}[A-Z]$"), "like ABCDE1234F"),
@@ -34,8 +48,6 @@ NAME_FIELDS = (
 	"mother_name",
 	"guardian_name",
 	"city",
-	"district",
-	"state",
 	"nationality",
 	"religion",
 	"class_xii_city",
@@ -88,6 +100,17 @@ def clean_and_validate(values: dict, candidate) -> dict:
 			values[f] = text(f).lower()
 			if not EMAIL.match(values[f]) or len(values[f]) > 140:
 				bad(f, _("enter a valid email address"))
+
+	# State from the list of states and union territories (india_districts.json), or Outside India;
+	# District from that state's list, or typed when it is not listed (new districts)
+	if text("state"):
+		values["state"] = re.sub(r"\s+", " ", text("state"))
+		if values["state"] not in (*india_districts(), OUTSIDE_INDIA):
+			bad("state", _("choose the state from the list"))
+	if text("district"):
+		values["district"] = re.sub(r"\s+", " ", text("district"))
+		if not DISTRICT.match(values["district"]):
+			bad("district", _("use letters only (spaces, . ' - and brackets are allowed)"))
 
 	for f in NAME_FIELDS:
 		if text(f):

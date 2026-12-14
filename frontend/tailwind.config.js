@@ -88,6 +88,13 @@ export default {
 					info: "var(--sp-info)",
 					"info-soft": "var(--sp-info-soft)",
 				},
+				// CLAT admission portal (src/clat_portal): the University's maroon, set in its index.css
+				clat: {
+					accent: "var(--clat-accent)",
+					"accent-strong": "var(--clat-accent-strong)",
+					"accent-soft": "var(--clat-accent-soft)",
+					"on-accent": "var(--clat-on-accent)",
+				},
 				pp: {
 					accent: "var(--pp-accent)",
 					"accent-strong": "var(--pp-accent-strong)",

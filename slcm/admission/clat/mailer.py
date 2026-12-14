@@ -1,18 +1,21 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
-"""Stage mails for CLAT candidates, rendered from the Email Templates chosen in CLAT Admission Settings."""
+"""Stage mails for CLAT candidates, rendered from the Email Templates chosen in CLAT Admission Settings
+(and, for the mails that differ per programme, on the candidate's CLAT Programme)."""
 
 import frappe
 from frappe import _
 from frappe.utils import fmt_money, format_date, format_datetime, get_datetime, get_url, now_datetime
 
-from slcm.admission.clat import MAIL_TYPES, ROUND, get_settings, portal_url
+from slcm.admission.clat import MAIL_TYPES, ROUND, get_settings, portal_url, programme_of
 
 
-def _template_name(mail_type: str, programme_level: str) -> str | None:
-	spec = MAIL_TYPES[mail_type]["template"]
-	field = spec if isinstance(spec, str) else (spec[1] if programme_level == "PG" else spec[0])
-	return get_settings().get(field)
+def _template_name(mail_type: str, candidate) -> str | None:
+	spec = MAIL_TYPES[mail_type]
+	if spec.get("per_programme"):
+		programme = programme_of(candidate)
+		return programme.get(spec["template"]) if programme else None
+	return get_settings().get(spec["template"])
 
 
 def _clock(dt) -> str:
@@ -53,19 +56,16 @@ def _public_notification_url(file_url: str | None) -> str:
 def build_context(candidate, extra: dict | None = None) -> dict:
 	settings = get_settings()
 	round_doc = frappe.get_cached_doc(ROUND, candidate.admission_round)
-	programme_name = "LL.M." if candidate.programme_level == "PG" else "B.A., LL.B. (Hons.)"
+	programme = programme_of(candidate) or frappe._dict()
 	ctx = {
 		"doc": candidate,
 		"round": round_doc,
 		"settings": settings,
-		"programme_name": programme_name,
+		"programme": programme,
+		"programme_name": programme.programme_name or programme.name or "",
 		"portal_link": portal_url(),
-		"financial_aid_form_url": (settings.financial_aid_form_url_pg or settings.financial_aid_form_url)
-		if candidate.programme_level == "PG"
-		else settings.financial_aid_form_url,
-		"fee_details_url": settings.fee_details_url_pg
-		if candidate.programme_level == "PG"
-		else settings.fee_details_url_ug,
+		"financial_aid_form_url": programme.financial_aid_form_url or settings.financial_aid_form_url or "",
+		"fee_details_url": programme.fee_details_url or "",
 		"notification_url": _public_notification_url(round_doc.notification),
 		# the office's style: "January 08, 2026" and "1400 hours, January 08, 2026"
 		"fmt_date": lambda d: format_date(d, "MMMM dd, yyyy") if d else "",
@@ -82,13 +82,25 @@ def build_context(candidate, extra: dict | None = None) -> dict:
 
 
 def render_mail(candidate, mail_type: str, extra: dict | None = None) -> tuple[str, str]:
-	template = _template_name(mail_type, candidate.programme_level)
+	template = _template_name(mail_type, candidate)
 	if not template:
+		if MAIL_TYPES[mail_type].get("per_programme"):
+			programme = programme_of(candidate)
+			frappe.throw(
+				_("No Email Template is set for the {0} mail of {1}. Set it on the CLAT Programme.").format(
+					_(MAIL_TYPES[mail_type]["label"]), programme.name if programme else _("this programme")
+				)
+			)
 		frappe.throw(
 			_(
 				"No Email Template is set for the {0} mail. Set it in CLAT Admission Settings > Mail Templates."
 			).format(_(MAIL_TYPES[mail_type]["label"]))
 		)
+	return render_template_mail(candidate, template, extra)
+
+
+def render_template_mail(candidate, template: str, extra: dict | None = None) -> tuple[str, str]:
+	"""Subject and body of an Email Template for this candidate (stage mails and stage reminders)."""
 	tpl = frappe.get_cached_doc("Email Template", template)
 	ctx = build_context(candidate, extra)
 	# Email Templates are written by the admissions office (System Manager / Admission Admin), rendered in
@@ -106,7 +118,6 @@ def send_mail(candidate, mail_type: str, extra: dict | None = None) -> None:
 	if not candidate.email:
 		frappe.throw(_("Candidate {0} has no email address.").format(candidate.name))
 
-	settings = get_settings()
 	subject, message = render_mail(candidate, mail_type, extra)
 
 	attachments = []
@@ -120,10 +131,30 @@ def send_mail(candidate, mail_type: str, extra: dict | None = None) -> None:
 		from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
 
 		try:
-			attachments.append({"fname": receipt_file_name(candidate), "fcontent": receipt_pdf(candidate)})
+			# Finance: the Electronic Fee Receipt goes out soon after payment
+			attachments.append(
+				{
+					"fname": receipt_file_name(candidate, "e_receipt"),
+					"fcontent": receipt_pdf(candidate, "e_receipt"),
+				}
+			)
 		except Exception:
 			frappe.log_error(title="CLAT fee receipt PDF", message=frappe.get_traceback())
 
+	_deliver(candidate, subject, message, attachments)
+	candidate.db_set(MAIL_TYPES[mail_type]["stamp"], now_datetime(), update_modified=False)
+
+
+def send_template_mail(candidate, template: str, extra: dict | None = None) -> None:
+	"""Queue a mail from any Email Template (the stage reminders of CLAT Admission Settings)."""
+	if not candidate.email:
+		frappe.throw(_("Candidate {0} has no email address.").format(candidate.name))
+	subject, message = render_template_mail(candidate, template, extra)
+	_deliver(candidate, subject, message)
+
+
+def _deliver(candidate, subject: str, message: str, attachments: list | None = None) -> None:
+	settings = get_settings()
 	sender = None
 	if settings.sender_email_account:
 		sender = frappe.db.get_value("Email Account", settings.sender_email_account, "email_id")
@@ -141,7 +172,6 @@ def send_mail(candidate, mail_type: str, extra: dict | None = None) -> None:
 		reference_doctype=candidate.doctype,
 		reference_name=candidate.name,
 	)
-	candidate.db_set(MAIL_TYPES[mail_type]["stamp"], now_datetime(), update_modified=False)
 
 
 def maybe_send(candidate, mail_type: str, send: bool | None = None, extra: dict | None = None) -> bool:
@@ -153,27 +183,38 @@ def maybe_send(candidate, mail_type: str, send: bool | None = None, extra: dict 
 	return bool(send)
 
 
-def send_portal_reset_mail(candidate, reset_link: str) -> None:
-	"""The 'forgot password' mail of the candidate portal (one-hour link)."""
+def send_portal_reset_mail(candidate, reset_link: str, first: bool = False) -> None:
+	"""The candidate portal's one-hour link to set the password: the first visit (first=True) or
+	'Forgot password'."""
 	settings = get_settings()
 	sender = None
 	if settings.sender_email_account:
 		sender = frappe.db.get_value("Email Account", settings.sender_email_account, "email_id")
 	name = frappe.utils.escape_html(candidate.candidate_name or "")
 	link = frappe.utils.escape_html(reset_link)
-	frappe.sendmail(
-		recipients=[candidate.email],
-		sender=sender,
-		reply_to=settings.admissions_email or None,
-		subject=_("{0} CLAT Admission portal: reset your password")
-		.format(settings.university_short_name or "")
-		.strip(),
-		message=_(
+	short = settings.university_short_name or ""
+	if first:
+		subject = _("{0} CLAT Admission portal: set your password").format(short).strip()
+		message = _(
+			"<p>Dear {0},</p><p>To log in to the CLAT Admission portal for the first time, set your "
+			'password here (the link works for one hour): <a href="{1}">{1}</a></p>'
+			"<p>After that, log in with your CLAT Admit Card Number and this password.</p>"
+			"<p>If you did not ask for this, ignore this mail.</p><p>Admissions Office</p>"
+		).format(name, link)
+	else:
+		subject = _("{0} CLAT Admission portal: reset your password").format(short).strip()
+		message = _(
 			"<p>Dear {0},</p><p>We received a request to reset your CLAT Admission portal password. "
 			'Set a new password here (the link works for one hour): <a href="{1}">{1}</a></p>'
 			"<p>If you did not ask for this, ignore this mail: your password stays the same.</p>"
 			"<p>Admissions Office</p>"
-		).format(name, link),
+		).format(name, link)
+	frappe.sendmail(
+		recipients=[candidate.email],
+		sender=sender,
+		reply_to=settings.admissions_email or None,
+		subject=subject,
+		message=message,
 		reference_doctype="CLAT Admission Candidate",
 		reference_name=candidate.name,
 	)

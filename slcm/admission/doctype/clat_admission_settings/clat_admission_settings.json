@@ -14,15 +14,32 @@
   "signature",
   "portal_base_url",
   "meeting_platform",
+  "interview_slot_capacity",
   "links_section",
   "faq_url",
-  "fee_details_url_ug",
-  "fee_details_url_pg",
   "cb_links",
   "financial_aid_policy_url",
   "financial_aid_form_url",
-  "financial_aid_form_url_pg",
   "pm_vidyalaxmi_url",
+  "admit_card_undertaking_url",
+  "portal_documents_section",
+  "portal_documents",
+  "receipts_section",
+  "receipt_series",
+  "bank_account_holder",
+  "bank_account_number",
+  "bank_account_type",
+  "cb_receipts",
+  "bank_ifsc",
+  "bank_name",
+  "bank_branch",
+  "zoho_bank_account",
+  "fee_documents_section",
+  "fee_doc_letterhead",
+  "fee_doc_footer",
+  "cb_fee_documents",
+  "fee_doc_signature",
+  "receipts_help",
   "rules_tab",
   "upload_section",
   "max_upload_size_mb",
@@ -35,10 +52,6 @@
   "cb_rules",
   "karnataka_min_years",
   "pwd_min_benchmark",
-  "verifier_team_section",
-  "verifiers_ug",
-  "cb_verifiers",
-  "verifiers_pg",
   "checklist_section",
   "verifier_checklist",
   "document_section",
@@ -52,11 +65,16 @@
   "cb_automation",
   "xii_reminder_days_before",
   "create_student_on_confirmation",
+  "reminders_section",
+  "reminders_help",
+  "reminder_rules",
+  "fees_tab",
+  "programmes_help",
+  "payment_section",
+  "payment_gateway",
   "templates_tab",
   "templates_help",
   "tpl_stage1",
-  "tpl_form_ug",
-  "tpl_form_pg",
   "tpl_form_reminder",
   "cb_tpl1",
   "tpl_interview",
@@ -64,13 +82,10 @@
   "tpl_form_received",
   "tpl_corrections_received",
   "tpl_stage2",
-  "tpl_acceptance_ug",
-  "tpl_acceptance_pg",
-  "tpl_fee_ug",
-  "tpl_fee_pg",
   "cb_tpl2",
   "tpl_fee_reminder",
   "tpl_fee_received",
+  "tpl_offline_payment_rejected",
   "tpl_cancellation",
   "tpl_stage3",
   "tpl_reporting",
@@ -140,6 +155,14 @@
    "description": "Named in the mails and the portal. Meetings are created in this platform by the office; only the link is pasted into Uniquad."
   },
   {
+   "default": "8",
+   "description": "At most this many candidates share one interview slot and its meeting link (the office plans 7–8). The Slot Sheet and Assign Interview Slots keep to it.",
+   "fieldname": "interview_slot_capacity",
+   "fieldtype": "Int",
+   "label": "Candidates per Interview Slot (max)",
+   "non_negative": 1
+  },
+  {
    "fieldname": "links_section",
    "fieldtype": "Section Break",
    "label": "Links used in mails"
@@ -148,16 +171,6 @@
    "fieldname": "faq_url",
    "fieldtype": "Data",
    "label": "Counselling FAQ URL"
-  },
-  {
-   "fieldname": "fee_details_url_ug",
-   "fieldtype": "Data",
-   "label": "Fee Details URL (BA LLB)"
-  },
-  {
-   "fieldname": "fee_details_url_pg",
-   "fieldtype": "Data",
-   "label": "Fee Details URL (LLM)"
   },
   {
    "fieldname": "cb_links",
@@ -171,19 +184,116 @@
   {
    "fieldname": "financial_aid_form_url",
    "fieldtype": "Data",
-   "label": "Financial Aid Application Form URL (BA LLB)"
-  },
-  {
-   "fieldname": "financial_aid_form_url_pg",
-   "fieldtype": "Data",
-   "label": "Financial Aid Application Form URL (LLM)",
-   "description": "Empty = the BA LLB form is used for LLM too."
+   "label": "Financial Aid Application Form URL",
+   "description": "Used for every programme whose CLAT Programme has no form URL of its own."
   },
   {
    "default": "https://pmvidyalaxmi.co.in",
    "fieldname": "pm_vidyalaxmi_url",
    "fieldtype": "Data",
    "label": "PM Vidyalaxmi URL"
+  },
+  {
+   "fieldname": "admit_card_undertaking_url",
+   "fieldtype": "Data",
+   "label": "Admit Card Undertaking Template URL",
+   "description": "For candidates whose CLAT Admit Card is not signed by the invigilator. Linked from the note under the admit card on the portal's Documents tab."
+  },
+  {
+   "collapsible": 0,
+   "description": "Public files on the CLAT portal: shown on the login page to anyone, and under Helpdesk → Useful links after login. Only upload what may be public. Each Active round's Admission Notification is listed too.",
+   "fieldname": "portal_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Portal documents"
+  },
+  {
+   "fieldname": "portal_documents",
+   "fieldtype": "Table",
+   "label": "Portal documents",
+   "options": "CLAT Portal Document"
+  },
+  {
+   "fieldname": "receipts_section",
+   "fieldtype": "Section Break",
+   "label": "Fee receipts and fee certificate"
+  },
+  {
+   "fieldname": "receipt_series",
+   "fieldtype": "Data",
+   "label": "Receipt No. series",
+   "default": "NLS-RPT-.#####",
+   "description": "Numbering of University Fee receipts, e.g. NLS-RPT-.##### gives NLS-RPT-00001."
+  },
+  {
+   "fieldname": "bank_account_holder",
+   "fieldtype": "Data",
+   "label": "Bank: Account Holder Name"
+  },
+  {
+   "fieldname": "bank_account_number",
+   "fieldtype": "Data",
+   "label": "Bank: Account Number"
+  },
+  {
+   "fieldname": "bank_account_type",
+   "fieldtype": "Data",
+   "label": "Bank: Account Type"
+  },
+  {
+   "fieldname": "cb_receipts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bank_ifsc",
+   "fieldtype": "Data",
+   "label": "Bank: IFSC"
+  },
+  {
+   "fieldname": "bank_name",
+   "fieldtype": "Data",
+   "label": "Bank: Bank Name"
+  },
+  {
+   "fieldname": "bank_branch",
+   "fieldtype": "Data",
+   "label": "Bank: Branch"
+  },
+  {
+   "fieldname": "zoho_bank_account",
+   "fieldtype": "Data",
+   "label": "Zoho Bank Account (bank transfers)",
+   "description": "The Zoho Books bank account name of this account, used for offline (bank transfer) CLAT fees in the Fee Payment Zoho Journal Upload. Empty = the NLSAT bank account in Zoho Journal Settings."
+  },
+  {
+   "fieldname": "fee_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Fee documents (letterhead and signature)",
+   "description": "Images on the Fee Certificate, Fee Receipt and Electronic Fee Receipt, as in Finance's templates."
+  },
+  {
+   "fieldname": "fee_doc_letterhead",
+   "fieldtype": "Attach Image",
+   "label": "Letterhead (top)"
+  },
+  {
+   "fieldname": "fee_doc_footer",
+   "fieldtype": "Attach Image",
+   "label": "Footer line (bottom)"
+  },
+  {
+   "fieldname": "cb_fee_documents",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fee_doc_signature",
+   "fieldtype": "Attach Image",
+   "label": "Signature and seal (Chief Finance Officer)",
+   "description": "Printed on the Fee Certificate and the Fee Receipt. Upload it as a private file. Without it these show 'computer generated, does not require signature/seal'."
+  },
+  {
+   "fieldname": "receipts_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>Shown on the Fee Certificate (fee structure) that every candidate can download from the portal, for remitting the fee (e.g. an education loan).</p>"
   },
   {
    "fieldname": "rules_tab",
@@ -250,28 +360,6 @@
    "fieldname": "pwd_min_benchmark",
    "fieldtype": "Int",
    "label": "PwD: minimum benchmark disability (%)"
-  },
-  {
-   "fieldname": "verifier_team_section",
-   "fieldtype": "Section Break",
-   "label": "Verifier teams",
-   "description": "The staff who take the online verification interviews. Schedule Interview and the round's interview slots offer only the team of the candidate's programme."
-  },
-  {
-   "fieldname": "verifiers_ug",
-   "fieldtype": "Table MultiSelect",
-   "label": "Verifier Team (BA LLB)",
-   "options": "CLAT Verifier"
-  },
-  {
-   "fieldname": "cb_verifiers",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "verifiers_pg",
-   "fieldtype": "Table MultiSelect",
-   "label": "Verifier Team (LLM)",
-   "options": "CLAT Verifier"
   },
   {
    "fieldname": "checklist_section",
@@ -350,6 +438,46 @@
    "label": "Create the Student Master automatically when admission is confirmed"
   },
   {
+   "fieldname": "reminders_section",
+   "fieldtype": "Section Break",
+   "label": "Stage reminders"
+  },
+  {
+   "fieldname": "reminders_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>One row per reminder. Each day at 10:00 a candidate who is in the row's <b>Stage</b> gets the row's Email Template when the day matches: <b>Days after reaching the stage</b> counts from the day they entered the stage; <b>Days before a deadline</b> counts down to the chosen date (0 = on the day). Several days: 7, 3, 1. A candidate gets each reminder once. Rows that are off send nothing. The University Fee reminder above and the Class XII reminder keep working as before.</p>"
+  },
+  {
+   "fieldname": "reminder_rules",
+   "fieldtype": "Table",
+   "label": "Reminder Rules",
+   "options": "CLAT Reminder Rule"
+  },
+  {
+   "fieldname": "fees_tab",
+   "fieldtype": "Tab Break",
+   "label": "Fee Structure"
+  },
+  {
+   "fieldname": "programmes_help",
+   "fieldtype": "HTML",
+   "label": "Programmes",
+   "options": "<p class='text-muted small'>Each programme (BA LLB, LLM, ...) is a <b>CLAT Programme</b> record with its own fee structure, Admission Form / Provisional Acceptance / University Fee mails and fee links. Add a CLAT Programme to admit to a new programme.</p>"
+  },
+  {
+   "fieldname": "payment_section",
+   "fieldtype": "Section Break",
+   "label": "Online payment"
+  },
+  {
+   "default": "Razorpay",
+   "fieldname": "payment_gateway",
+   "fieldtype": "Select",
+   "label": "Payment Gateway",
+   "options": "Razorpay\nEasebuzz",
+   "description": "Gateway for the University Fee payment link. Easebuzz needs Easebuzz Settings enabled with its keys; a candidate whose last attempt used the other gateway simply starts a new one."
+  },
+  {
    "fieldname": "templates_tab",
    "fieldtype": "Tab Break",
    "label": "Mail Templates"
@@ -358,24 +486,13 @@
    "fieldname": "templates_help",
    "fieldtype": "HTML",
    "label": "Templates Help",
-   "options": "<p class='text-muted small'>Each mail is an <b>Email Template</b>. Use Jinja: <code>{{ doc.candidate_name }}</code>, <code>{{ round.fee_deadline }}</code>, <code>{{ portal_link }}</code>, <code>{{ settings.faq_url }}</code>, <code>{{ fmt_datetime(round.form_deadline) }}</code>, <code>{{ fmt_money(doc.net_fee_payable) }}</code>.</p>"
+   "options": "<p class='text-muted small'>Each mail is an <b>Email Template</b>. Use Jinja: <code>{{ doc.candidate_name }}</code>, <code>{{ round.fee_deadline }}</code>, <code>{{ portal_link }}</code>, <code>{{ settings.faq_url }}</code>, <code>{{ fmt_datetime(round.form_deadline) }}</code>, <code>{{ fmt_money(doc.net_fee_payable) }}</code>. The Admission Form, Provisional Acceptance and University Fee mails are set on each CLAT Programme; <code>{{ programme_name }}</code> is the candidate's programme.</p>"
   },
   {
    "fieldname": "tpl_stage1",
    "fieldtype": "Section Break",
-   "label": "Admission form and interview"
-  },
-  {
-   "fieldname": "tpl_form_ug",
-   "fieldtype": "Link",
-   "label": "Admission Form Mail (BA LLB)",
-   "options": "Email Template"
-  },
-  {
-   "fieldname": "tpl_form_pg",
-   "fieldtype": "Link",
-   "label": "Admission Form Mail (LLM)",
-   "options": "Email Template"
+   "label": "Admission form and interview",
+   "description": "The Admission Form Mail is set on each CLAT Programme."
   },
   {
    "fieldname": "tpl_form_reminder",
@@ -415,31 +532,8 @@
   {
    "fieldname": "tpl_stage2",
    "fieldtype": "Section Break",
-   "label": "Acceptance and fees"
-  },
-  {
-   "fieldname": "tpl_acceptance_ug",
-   "fieldtype": "Link",
-   "label": "Provisional Acceptance Mail (BA LLB)",
-   "options": "Email Template"
-  },
-  {
-   "fieldname": "tpl_acceptance_pg",
-   "fieldtype": "Link",
-   "label": "Provisional Acceptance Mail (LLM)",
-   "options": "Email Template"
-  },
-  {
-   "fieldname": "tpl_fee_ug",
-   "fieldtype": "Link",
-   "label": "University Fee Payment Mail (BA LLB)",
-   "options": "Email Template"
-  },
-  {
-   "fieldname": "tpl_fee_pg",
-   "fieldtype": "Link",
-   "label": "University Fee Payment Mail (LLM)",
-   "options": "Email Template"
+   "label": "Acceptance and fees",
+   "description": "The Provisional Acceptance and University Fee Payment Mails are set on each CLAT Programme."
   },
   {
    "fieldname": "cb_tpl2",
@@ -455,6 +549,12 @@
    "fieldname": "tpl_fee_received",
    "fieldtype": "Link",
    "label": "Fee Received Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_offline_payment_rejected",
+   "fieldtype": "Link",
+   "label": "Offline Payment Not Accepted Mail",
    "options": "Email Template"
   },
   {
@@ -488,7 +588,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-14 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",
