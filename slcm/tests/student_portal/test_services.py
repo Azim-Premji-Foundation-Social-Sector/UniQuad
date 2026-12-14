@@ -16,13 +16,24 @@ OTHER_USER = "sp-svc-other@example.com"
 NOBODY_USER = "sp-svc-nobody@example.com"
 VENUE_OPEN = "SP-SVC Test Room Open"
 VENUE_CLOSED = "SP-SVC Test Room Staff"
+VENUE_TYPE = "SP-SVC Test Type"
+
+
+def _venue_type():
+	"""An open Venue Type (no Allowed Roles) of the tests' own: Venue Type is not a fixture, so a
+	fresh site has none."""
+	if not frappe.db.exists("Venue Type", VENUE_TYPE):
+		frappe.get_doc({"doctype": "Venue Type", "venue_type_name": VENUE_TYPE, "is_active": 1}).insert(
+			ignore_permissions=True
+		)
+	return VENUE_TYPE
 
 
 def _venue(name, role):
 	existing = frappe.db.get_value("Venue Master", {"venue_name_or_number": name}, "name")
 	if existing:
 		return existing
-	vtype = frappe.db.get_value("Venue Type", {}, "name")
+	vtype = _venue_type()
 	doc = frappe.get_doc({
 		"doctype": "Venue Master", "venue_name_or_number": name, "venue_type": vtype,
 		"is_active": 1, "capacity": 40, "allowed_roles": [{"role": role}],
