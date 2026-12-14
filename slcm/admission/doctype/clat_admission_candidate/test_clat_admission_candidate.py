@@ -2474,16 +2474,18 @@ class TestCLATAdmission(IntegrationTestCase):
 	def test_financial_aid_waiver_reduces_net_fee(self):
 		cand = self._accepted("900000062")
 		due = cand.net_fee_payable
-		cand.financial_aid_status, cand.financial_aid_amount = "Approved", 50000
+		# a waiver per component (2026-12-15): here all on Tuition and Facilities
+		cand.financial_aid_status, cand.aid_tuition_fee = "Approved", 50000
 		cand.save_as_system()
 		self.assertEqual((cand.less_financial_aid, cand.net_fee_payable), (50000, due - 50000))
+		self.assertEqual(cand.financial_aid_amount, 50000)
 		html = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
 		self.assertIn("50,000", html)
 		cand.send_fee_link()
 		cand.action_record_offline_payment(cand.net_fee_payable, "UTRAID000001", send_mail=0)
 		cand.reload()
 		# approved later (after payment): the paid fee stays as it is (reimbursed instead)
-		cand.financial_aid_amount = 80000
+		cand.aid_tuition_fee = 80000
 		cand.save_as_system()
 		self.assertEqual(cand.net_fee_payable, due - 50000)
 		html = frappe.get_print(
@@ -2549,7 +2551,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		from slcm.admission.report.clat_offline_payments.clat_offline_payments import execute as offline
 
 		_cols, rows = offline({"admission_round": self.round.name})
-		# shown as the candidate sees it: Awaiting approval / Approved / Rejected
+		# shown as the candidate sees it: Awaiting Approval / Approved / Rejected
 		self.assertEqual({r.status for r in rows if r.candidate == cand.name}, {"Approved", "Rejected"})
 		_cols, rows = offline({"admission_round": self.round.name, "status": "Approved"})
 		self.assertEqual([r.utr for r in rows if r.candidate == cand.name], ["SBIN0000UTR99999"])
@@ -3143,7 +3145,7 @@ class TestCLATAdmission(IntegrationTestCase):
 			frappe.db.set_single_value("CLAT Admission Settings", f, "")
 		cand = self._accepted("900000072")
 		cand.hostel_required = "No"  # no Housing Fee
-		cand.financial_aid_status, cand.financial_aid_amount = "Approved", 50000
+		cand.financial_aid_status, cand.aid_tuition_fee = "Approved", 50000  # waiver on tuition
 		cand.save()
 		cand.send_fee_link()
 		cand.action_record_offline_payment(cand.net_fee_payable, "UTR900000072", send_mail=0, bank="Canara")
@@ -3159,7 +3161,11 @@ class TestCLATAdmission(IntegrationTestCase):
 
 		r = receipt()
 		self.assertNotIn("Housing Fee", r)
-		self.assertIn(f'Less: University Financial Aid (fee waiver)</td><td class="n">- {amt(50000)}', r)
+		# the waiver against its component, in brackets (Finance, 2026-12-15)
+		self.assertIn(
+			f'Less: University Financial Aid Fee Waiver \u2013 Tuition and Facilities fee</td><td class="n">({amt(50000)})',
+			r,
+		)
 		# rows add up: admission + (tuition - CLAT fees) + deposit + CLAT fees - aid = total - aid
 		paid_total = cand.total_fee - cand.less_financial_aid
 		self.assertEqual(

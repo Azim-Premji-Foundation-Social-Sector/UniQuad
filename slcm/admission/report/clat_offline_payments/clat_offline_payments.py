@@ -6,8 +6,9 @@ from frappe import _
 
 OFFLINE = "CLAT Offline Payment"
 # the status as candidates and the office see it; the stored values stay as they are
-STATUS_LABEL = {"Pending Verification": "Awaiting approval", "Accepted": "Approved", "Rejected": "Rejected"}
-STATUS_VALUE = {label: value for value, label in STATUS_LABEL.items()}
+STATUS_LABEL = {"Pending Verification": "Awaiting Approval", "Accepted": "Approved", "Rejected": "Rejected"}
+# by label in any case: filters saved with the earlier "Awaiting approval" still work
+STATUS_VALUE = {label.lower(): value for value, label in STATUS_LABEL.items()}
 
 
 def execute(filters=None):
@@ -17,7 +18,7 @@ def execute(filters=None):
 		cond["admission_round"] = filters.admission_round
 	if filters.get("status"):
 		# the filter offers the labels; a stored value still works (older saved filters)
-		cond["status"] = STATUS_VALUE.get(filters.status, filters.status)
+		cond["status"] = STATUS_VALUE.get(str(filters.status).lower(), filters.status)
 	if filters.from_date and filters.to_date:
 		cond["payment_date"] = ["between", [filters.from_date, filters.to_date]]
 	elif filters.from_date:

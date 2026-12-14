@@ -47,6 +47,8 @@ def execute(filters=None):
 			"less_counselling_fee",
 			"less_confirmation_fee",
 			"less_financial_aid",
+			"less_aid_tuition_fee",
+			"less_aid_housing_fee",
 			"net_fee_payable",
 			"offline_received",
 		],
@@ -55,13 +57,13 @@ def execute(filters=None):
 	)
 	data = []
 	for i, r in enumerate(rows, 1):
-		# the fees paid to CLAT and University Financial Aid are adjusted against the Tuition and
-		# Facilities Fee (Finance's receipt)
+		# the fees paid to CLAT are adjusted against the Tuition and Facilities Fee (Finance's receipt);
+		# each University Financial Aid waiver against its own component
 		tuition = (
 			flt(r.tuition_fee)
 			- flt(r.less_counselling_fee)
 			- flt(r.less_confirmation_fee)
-			- flt(r.less_financial_aid)
+			- flt(r.less_aid_tuition_fee)
 		)
 		row = {
 			"sl": i,
@@ -73,7 +75,7 @@ def execute(filters=None):
 			"admission_round": r.admission_round,
 			"admission_fee": flt(r.admission_fee),
 			"tuition_fee": tuition,
-			"housing_fee": flt(r.housing_fee),
+			"housing_fee": flt(r.housing_fee) - flt(r.less_aid_housing_fee),
 			"refundable_deposit": flt(r.refundable_deposit),
 		}
 		row["total"] = sum(row[k] for k, _l in COMPONENTS)

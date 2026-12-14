@@ -157,6 +157,12 @@ MANUAL_FEE_FIELDS = (
 	"less_counselling_fee",
 	"less_confirmation_fee",
 )
+# University Financial Aid: one fee waiver per component (Tuition and Facilities, Housing)
+AID_FIELDS = ("aid_tuition_fee", "aid_housing_fee")
+
+
+def _inr(v) -> str:
+	return frappe.format_value(flt(v), {"fieldtype": "Currency", "options": "INR"})
 
 
 class CLATAdmissionCandidate(Document):
@@ -215,6 +221,7 @@ class CLATAdmissionCandidate(Document):
 		self._guard_paid_fee()
 		if self.university_fee_status != "Paid":
 			self.compute_fee(silent=True)
+		self._validate_financial_aid()
 		self.portal_link = portal_url()
 
 	def onload(self):
@@ -464,7 +471,7 @@ class CLATAdmissionCandidate(Document):
 			self.total_fee = self.housing_fee = 0
 			self.admission_fee = self.tuition_fee = self.refundable_deposit = 0
 			self.less_counselling_fee = self.less_confirmation_fee = self.net_fee_payable = 0
-			self.less_financial_aid = 0
+			self.less_financial_aid = self.less_aid_tuition_fee = self.less_aid_housing_fee = 0
 			return
 		# the round's Total includes the Housing Fee; it is charged only to candidates who opt for
 		# University accommodation and are eligible for it
@@ -491,11 +498,48 @@ class CLATAdmissionCandidate(Document):
 		)
 		self._set_net_fee()
 
+	def _aid_caps(self) -> dict:
+		"""What each fee waiver can cover. The fees paid to CLAT are adjusted against the Tuition and
+		Facilities Fee (Finance's receipts), so the tuition waiver covers what is left of it."""
+		clat_fees = flt(self.less_counselling_fee) + flt(self.less_confirmation_fee)
+		return {
+			"aid_tuition_fee": max(flt(self.tuition_fee) - clat_fees, 0),
+			"aid_housing_fee": max(flt(self.housing_fee), 0),
+		}
+
+	def _validate_financial_aid(self):
+		"""Finance: University Financial Aid is a waiver on the Tuition and Facilities Fee and the Housing
+		Fee only (never the Admission Fee or the Refundable Deposit), one amount per component, as
+		SLCM's University Financial Aid. Total = the two waivers."""
+		for f in AID_FIELDS:
+			if flt(self.get(f)) < 0:
+				frappe.throw(_("{0} can't be negative.").format(_(self.meta.get_label(f))))
+		self.financial_aid_amount = sum(flt(self.get(f)) for f in AID_FIELDS)
+		# a waiver larger than its fee is refused when the office enters it; a fee that drops later
+		# (accommodation given up, fee structure changed) only caps what is taken off
+		if self.financial_aid_status != "Approved" or self.university_fee_status == "Paid":
+			return
+		caps = self._aid_caps()
+		for f in AID_FIELDS:
+			if self.has_value_changed(f) and flt(self.get(f)) > caps[f] + 0.005:
+				frappe.throw(
+					_("{0} ({1}) is more than the fee it waives ({2}).").format(
+						_(self.meta.get_label(f)), _inr(self.get(f)), _inr(caps[f])
+					)
+				)
+
 	def _set_net_fee(self):
 		due = max(flt(self.total_fee) - flt(self.less_counselling_fee) - flt(self.less_confirmation_fee), 0)
-		# Finance: University financial aid is a fee waiver, taken off the fee still to pay
-		aid = flt(self.financial_aid_amount) if self.financial_aid_status == "Approved" else 0
-		self.less_financial_aid = min(max(aid, 0), due)
+		# Finance: University financial aid is a waiver on each component, taken off the fee still to pay
+		approved = self.financial_aid_status == "Approved"
+		caps = self._aid_caps()
+		self.less_aid_tuition_fee = (
+			min(max(flt(self.aid_tuition_fee), 0), caps["aid_tuition_fee"]) if approved else 0
+		)
+		self.less_aid_housing_fee = (
+			min(max(flt(self.aid_housing_fee), 0), caps["aid_housing_fee"]) if approved else 0
+		)
+		self.less_financial_aid = min(flt(self.less_aid_tuition_fee) + flt(self.less_aid_housing_fee), due)
 		self.net_fee_payable = due - self.less_financial_aid
 
 	# ------------------------------------------------------------------ helpers

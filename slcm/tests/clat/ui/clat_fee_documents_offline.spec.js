@@ -1,6 +1,6 @@
 // CLAT fee wording and offline payments, end-to-end:
 // - portal Fee page: "Fee Structure" and "Fee Receipt" notes, the offline payment Important Notes,
-//   and a submitted payment shown as "Awaiting approval" (orange, bigger, bold)
+//   and a submitted payment shown as "Awaiting Approval" (orange, bigger, bold)
 // - office: an open offline payment's details are editable (Administrator), Accept / Reject wait
 //   for Save; the Fees tab's "Fee Structure" PDF; the Offline Payments Report's Status column labels;
 //   the fee amounts editable after "Edit fee by hand" (Administrator), nothing saved
@@ -36,7 +36,7 @@ function watch(page) {
 test.describe("Portal → Fee", () => {
 	test.skip(!TOKEN, "set CLAT_PORTAL_TOKEN");
 
-	test("Fee Structure, Fee Receipt notes, offline Important Notes and Awaiting approval", async ({ page }) => {
+	test("Fee Structure, Fee Receipt notes, offline Important Notes and Awaiting Approval", async ({ page }) => {
 		const problems = watch(page);
 		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
 		await page.route(DATA, async (route) => {
@@ -57,7 +57,7 @@ test.describe("Portal → Fee", () => {
 		await expect(page.getByText(/may require 3-4 working days/)).toBeVisible();
 		await expect(page.getByText(/available exclusively to candidates who have availed an educational loan/)).toBeVisible();
 		await expect(page.getByText("Being checked")).toHaveCount(0);
-		const awaiting = page.getByText("Awaiting approval", { exact: true });
+		const awaiting = page.getByText("Awaiting Approval", { exact: true });
 		await expect(awaiting).toBeVisible();
 		const style = await awaiting.evaluate((el) => {
 			const s = getComputedStyle(el);
@@ -91,19 +91,25 @@ test.describe("Portal → Fee", () => {
 		await expect(page.getByText(/^Pay by /)).toHaveCount(0);
 		const table = page.locator("table").first();
 		await expect(table.getByRole("row", { name: /Net Fee\s+₹\s?2,10,000/ })).toBeVisible();
-		await expect(table.getByRole("row", { name: /Less: Amount Paid\s+- ₹\s?2,10,000/ })).toBeVisible();
+		const paidRow = table.getByRole("row", { name: /Less: Amount Paid\s+\(₹\s?2,10,000\)/ });
+		await expect(paidRow).toBeVisible();
+		// the amount paid stands out: bold and a little larger than the other rows
+		const paidStyle = await paidRow.locator("td").last().evaluate((el) => ({ weight: +getComputedStyle(el).fontWeight, size: parseFloat(getComputedStyle(el).fontSize) }));
+		const rowSize = await table.getByRole("row", { name: /Admission Fee/ }).locator("td").last().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+		expect(paidStyle.weight).toBeGreaterThanOrEqual(600);
+		expect(paidStyle.size).toBeGreaterThan(rowSize);
 		await expect(table.getByRole("row", { name: /Balance Payable\s+₹\s?0/ })).toBeVisible();
 		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-portal-fee-paid.png"), fullPage: true });
 	});
 
-	test("Pay button says 'again' only after an attempt that did not go through", async ({ page }) => {
+	test("Pay button says only 'Pay' and the amount, whatever the earlier attempts", async ({ page }) => {
 		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
 		const at = (status, on) => ({ reference: `PR-${on}`, on: `2026-12-${on} 10:00:00`, amount: 210000, status, payment_id: null });
 		const cases = [
 			[[], "Pay ₹ 2,10,000"],
 			[[at("Pending", 11)], "Pay ₹ 2,10,000"], // window opened and closed: no money, not a retry
-			[[at("Failed", 11)], "Pay ₹ 2,10,000 again"],
-			[[at("Cancelled", 11)], "Pay ₹ 2,10,000 again"],
+			[[at("Failed", 11)], "Pay ₹ 2,10,000"],
+			[[at("Cancelled", 11)], "Pay ₹ 2,10,000"],
 			[[at("Pending", 12), at("Failed", 11)], "Pay ₹ 2,10,000"], // newest decides
 		];
 		for (const [attempts, label] of cases) {
@@ -135,7 +141,7 @@ test.describe("Portal → Fee", () => {
 		});
 		await page.goto("/clat-admission/fee");
 		const table = page.locator("table").first();
-		await expect(table.getByRole("row", { name: /Less: Received by bank transfer\s+- ₹ 1,00,000/ })).toBeVisible();
+		await expect(table.getByRole("row", { name: /Less: Received by bank transfer\s+\(₹ 1,00,000\)/ })).toBeVisible();
 		await expect(table.getByRole("row", { name: /Balance Payable\s+₹ 1,10,000/ })).toBeVisible();
 		await expect(page.getByRole("button", { name: /^Pay ₹/ })).toHaveCount(0); // online paused
 		await expect(page.getByText(/Received ₹ 1,00,000 · balance ₹ 1,10,000/)).toBeVisible();
@@ -145,6 +151,57 @@ test.describe("Portal → Fee", () => {
 		await expect(page.getByLabel("Transaction ID / UTR number")).toHaveValue("");
 		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-portal-fee-parts.png"), fullPage: true });
 		expect(problems).toEqual([]);
+	});
+
+	test("University Financial Aid fee waiver against each component, deductions in brackets", async ({ page }) => {
+		const problems = watch(page);
+		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
+		await page.route(DATA, async (route) => {
+			const res = await route.fetch();
+			const body = await res.json();
+			body.message.fee = {
+				...FEE, total_fee: 320000, housing_fee: 60000, accommodation: "Yes", less_financial_aid: 50000, net_fee_payable: 220000,
+				components: { ...FEE.components, housing_fee: 60000 }, aid: { tuition_fee: 40000, housing_fee: 10000 }, offline_payments: [],
+			};
+			route.fulfill({ response: res, json: body });
+		});
+		await page.goto("/clat-admission/fee");
+		const rows = page.locator("table").first().getByRole("row");
+		const text = await rows.allInnerTexts();
+		const at = (re) => text.findIndex((t) => re.test(t));
+		// each waiver sits right under the component it reduces
+		expect(at(/less University Financial Aid Fee Waiver\s+\(₹ 40,000\)/)).toBe(at(/^Tuition and Facilities Fee/) + 1);
+		expect(at(/less University Financial Aid Fee Waiver\s+\(₹ 10,000\)/)).toBe(at(/^Housing Fee/) + 1);
+		await expect(rows.filter({ hasText: /Total Fee \(after fee waiver\)\s*₹\s?2,70,000/ })).toHaveCount(1);
+		await expect(rows.filter({ hasText: /Less: Confirmation Fee paid to CLAT\s*\(₹\s?20,000\)/ })).toHaveCount(1);
+		await expect(rows.filter({ hasText: /Net Fee Payable\s*₹\s?2,20,000/ })).toHaveCount(1);
+		await expect(page.getByText(/- ₹/)).toHaveCount(0); // no minus signs: brackets
+		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-portal-fee-aid.png"), fullPage: true });
+		expect(problems).toEqual([]);
+	});
+
+	test("receipt is in the payment history: paid online attempt and approved bank transfers", async ({ page }) => {
+		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
+		await page.route(DATA, async (route) => {
+			const res = await route.fetch();
+			const body = await res.json();
+			body.message.fee = {
+				...FEE, status: "Paid", can_pay: false, can_submit_offline: false, receipt: true, paid_amount: 210000, paid_on: "2026-12-12 10:00:00",
+				attempts: [{ reference: "PR-2", on: "2026-12-12 10:00:00", amount: 210000, status: "Paid", payment_id: "pay_ABC" }, { reference: "PR-1", on: "2026-12-11 10:00:00", amount: 210000, status: "Failed", payment_id: null }],
+				offline_payments: [{ name: "OP-9", payment_date: "2026-12-01", utr: "UTR900", amount: 210000, bank_name: "HDFC", status: "Rejected", remarks: "Not in the statement" }],
+			};
+			route.fulfill({ response: res, json: body });
+		});
+		await page.goto("/clat-admission/fee");
+		const history = page.locator("table").nth(1);
+		await expect(history.getByRole("row", { name: /Paid.*pay_ABC.*Fee Receipt/ })).toBeVisible();
+		await expect(history.getByRole("link", { name: "Fee Receipt" })).toHaveCount(1); // not on the failed attempt
+		await expect(history.getByRole("link", { name: "Fee Receipt" })).toHaveAttribute("href", /download_receipt.*kind=receipt/);
+		// bank transfers stay listed once paid, without the notes or the form
+		await expect(page.getByRole("heading", { name: "Bank transfers" })).toBeVisible();
+		await expect(page.getByText("Important Notes:")).toHaveCount(0);
+		await expect(page.getByRole("button", { name: /bank transfer details/ })).toHaveCount(0);
+		await expect(page.getByRole("link", { name: "Fee Structure (PDF)" })).toBeVisible(); // paid or not
 	});
 
 	test("a short payment shows what is still to pay", async ({ page }) => {
@@ -249,12 +306,28 @@ test.describe("Office", () => {
 		await expect(page.getByRole("checkbox", { name: "Select all on this page" })).toHaveCount(0);
 	});
 
-	test("Offline Payments Report: Status shows Awaiting approval / Approved / Rejected", async ({ page }) => {
+	test("Offline Payments: Approve from Excel dialog (download, upload, preview)", async ({ page }) => {
+		const problems = watch(page);
+		await page.goto("/clat-office/records/offline-payments");
+		await page.getByRole("button", { name: "Approve from Excel" }).click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.getByText("Approve bank transfers from Excel")).toBeVisible();
+		const dl = dialog.getByRole("link", { name: "Download transfers awaiting approval" });
+		await expect(dl).toHaveAttribute("href", /offline_bulk\.download_offline_review_sheet/);
+		const res = await page.request.get(await dl.getAttribute("href"));
+		expect(res.status()).toBe(200);
+		expect(res.headers()["content-disposition"] || "").toContain(".xlsx");
+		await expect(dialog.getByRole("button", { name: "Preview" })).toBeDisabled(); // no file yet
+		await dialog.getByRole("button", { name: "Close", exact: true }).last().click();
+		expect(problems).toEqual([]);
+	});
+
+	test("Offline Payments Report: Status shows Awaiting Approval / Approved / Rejected", async ({ page }) => {
 		const res = await page.request.get(
 			"/api/method/frappe.desk.query_report.run?report_name=CLAT%20Offline%20Payments&filters=%7B%7D",
 		);
 		const result = (await res.json()).message.result || [];
-		for (const r of result) if (r.status) expect(["Awaiting approval", "Approved", "Rejected"]).toContain(r.status);
+		for (const r of result) if (r.status) expect(["Awaiting Approval", "Approved", "Rejected"]).toContain(r.status);
 		await page.goto("/clat-office/reports/offline-payments");
 		await expect(page.getByText("Status", { exact: true }).first()).toBeVisible();
 	});

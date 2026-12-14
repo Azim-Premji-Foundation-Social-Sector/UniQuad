@@ -308,8 +308,10 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
   to the candidate's Undertakings tab (CLAT Undertaking Response: Submitted / Accepted / Returned with
   a remark); signed copies are protected like documents. Five undertakings from the notes ship hidden,
   without forms (to be attached).
-- Not done (needs Finance input): offline payment details entered by students, fee collection and
-  Zoho upload reports (NLSAT formats), financial-aid fee waiver.
+- Offline payment details, fee collection / Zoho reports and the financial-aid fee waiver were done
+  later (2026-12-13 to 2026-12-15): see *Finance fee items* below. Still waiting on Finance: the final
+  Fee Structure intro sentence and bank-transfer sentence (Settings → Fee Structure Intro / Bank
+  Transfer Note; the current wording is used until they are filled).
 
 ## Interview verifiers and document verifiers (2026-12-13)
 
@@ -497,7 +499,7 @@ link-only portal before). The mails link to this login page; the link alone open
 From Finance's "CLAT - Frappe - Finance requirements":
 - **Offline payment (bank transfer):** on the portal's Fee step a candidate with the fee link can send
   the payment details: date, Transaction ID / UTR, amount, account holder, bank, IFSC and the proof
-  (one at a time; UTR unique; the fee can be paid in several transfers, see *Fee paid in parts* below). They become a **CLAT Offline Payment** (Pending Verification, shown as *Awaiting approval*). The office
+  (one at a time; UTR unique; the fee can be paid in several transfers, see *Fee paid in parts* below). They become a **CLAT Offline Payment** (Pending Verification, shown as *Awaiting Approval*). The office
   (Offline Payments in the office app, or the candidate's Fees tab) views the proof and **Accepts**:
   the fee is booked as Offline with the receipt and the fee received mail. **Reject** needs a reason;
   the candidate gets the "Offline Payment Not Accepted" mail and can send the details again.
@@ -510,11 +512,9 @@ From Finance's "CLAT - Frappe - Finance requirements":
   line per component (Admission, Tuition and Facilities net of the CLAT fees and the aid, Housing,
   Refundable Deposit), all to **Fees Received in Advance** (Finance's mapping); the debit is the NLSAT
   bank account, or for bank transfers Settings → Zoho Bank Account (bank transfers).
-- **University financial aid (fee waiver):** with University Financial Aid = Approved, the Financial Aid
-  Approved amount becomes **Less: University Financial Aid** and comes off the Net Fee Payable while the
-  fee is unpaid (portal, fee link, Razorpay amount). It shows on the Fee Certificate (first year), the
-  Fee Receipt (its own row) and the Electronic Fee Receipt (adjusted against Tuition and Facilities, in
-  the remarks). Approved after payment, the paid fee is not changed (reimbursed instead).
+- **University financial aid (fee waiver):** a waiver **per component** since 2026-12-15 (see *Finance
+  fee items, 2026-12-15* below); before, one amount adjusted against Tuition and Facilities.
+  Approved after payment, the paid fee is not changed (reimbursed instead).
   Patch `clat_finance_items` adds the mail template and recomputes unpaid candidates with approved aid.
 
 ## Form reminder the same evening (2026-12-14)
@@ -872,3 +872,74 @@ new Jinja method in hooks needs the restart),
 `bench build --app slcm`, restart. If the site has **Custom DocPerm** rows for *CLAT Admission
 Candidate* or *CLAT Offline Payment* (Role Permissions Manager), add the level 1 read rows there too, or staff lose sight of the
 fee amounts.
+
+## Finance fee items, 2026-12-15 (second pass)
+
+Finance's list of 20 fee points (A Electronic Fee Receipt, B Fee Structure, C fee payable display,
+D offline payments, E financial aid). Points done earlier in this file are unchanged; this pass closes
+the rest.
+
+- **University Financial Aid by component (E19, E20)**, as SLCM's *University Financial Aid*
+  (Tuition & Facilities / Hostel & Mess). Candidate → Fees → Financial aid:
+  - **Fee Waiver: Tuition and Facilities Fee** (`aid_tuition_fee`) and **Fee Waiver: Housing Fee**
+    (`aid_housing_fee`), entered by the office with University Financial Aid = Approved. Never on the
+    Admission Fee or the Refundable Deposit (no field for them).
+  - *Financial Aid Approved (total)* (`financial_aid_amount`) is now read-only: the two added up.
+  - Caps: the tuition waiver ≤ Tuition and Facilities Fee less the CLAT fees (they are adjusted against
+    tuition); the housing waiver ≤ Housing Fee (0 when no accommodation). Entering more is refused. A
+    fee that drops later (accommodation given up, fee structure changed) only caps what comes off; what
+    the office approved is kept.
+  - Applied (read-only): `less_aid_tuition_fee`, `less_aid_housing_fee`; `less_financial_aid` = both,
+    off the Net Fee Payable while the fee is unpaid. Frozen once paid (a later change is reimbursed).
+  - Portal Fee step: each waiver as *less University Financial Aid Fee Waiver (₹X)* under its
+    component, then *Total Fee (after fee waiver)*.
+  - Electronic Fee Receipt: Tuition net of the CLAT fees and its waiver; Housing net of its waiver (the
+    rows still add up to the amount paid); default remarks say which component each waiver is on
+    (new placeholders `aid_tuition`, `aid_housing`).
+  - Fee Receipt: one *Less: University Financial Aid Fee Waiver – <component>* row per waiver, in
+    brackets. Fee Structure: the same rows in the first-year column.
+  - Zoho journal and Report *CLAT Outstanding Fee*: each waiver off its own component.
+  - Student conversion: approved aid becomes an SLCM **University Financial Aid** (academic year of
+    admission, 1st-year, Tuition & Facilities = tuition waiver, Hostel & Mess = housing waiver,
+    Accepted), once per student and year (`student.record_financial_aid`).
+  - Patch `clat_aid_by_component`: an existing single amount becomes the tuition waiver (where every
+    receipt already put it); unpaid fees are recomputed; one now larger than the tuition left is capped
+    and printed in the migrate log, for the office to split onto housing.
+- **Fee Structure heading and wording (B8)**: bold **For Education Loan Purpose** under FEE STRUCTURE.
+  Settings → *Fee Structure Intro* and *Fee Structure Bank Transfer Note* (Jinja, same placeholders as
+  E-Receipt Remarks plus `programme`) replace the intro paragraph and the line above the bank account;
+  empty = the current wording. Rows with no waiver are no longer printed.
+- **Pay button (A6)**: always *Pay ₹X* (no "again" after a failed attempt).
+- **Receipt in the payment history (A2)**: the Fee Receipt is offered with the payment it belongs to:
+  under the *Paid …* notice, on the Paid row of *Online payments* (was *Payment attempts*), and on
+  approved bank transfers. Bank transfers stay listed after the fee is paid (without the notes and
+  the form). It is still mailed with the Fee received mail. The Electronic Fee Receipt stays off the
+  portal (office decision of 2026-12-14; add `e_receipt` to `portal.PORTAL_FEE_DOCUMENTS` to offer it).
+- **Paid fee display (C11, C12, C13)**: *Less: Amount Paid* is bold, larger and green; *Balance
+  Payable* ₹0 when fully paid, else what is left. All deductions on the portal are in brackets
+  (*(₹X)*), not with a minus sign.
+- **Awaiting Approval (D15)**: title case on the portal, the office and the report (the report filter
+  still accepts the old "Awaiting approval").
+- **Bulk approval from Excel (D17)**: office app → Offline Payments → **Approve from Excel**.
+  Download the transfers awaiting approval (`offline_bulk.download_offline_review_sheet`), fill
+  *Action* (Approve / Reject) and *Reason* (for Reject; the candidate sees it), upload, **Preview**, then
+  **Apply**. Rows match on Payment ID (or UTR); the sheet's UTR and amount must match the payment
+  (₹0.50), so a transfer whose amount differs is corrected first. Rows left empty are skipped; the
+  same payment twice, an unknown UTR or an already decided payment are listed, not acted on. Apply
+  re-checks every row and runs the payment's own Accept / Reject (write permission on the payment and
+  the candidate, part vs full fee, receipt, mails if ticked), each in its own savepoint; more than 25
+  decisions run in the background with a notification. Needs write on CLAT Offline Payment
+  (`review_offline_sheet`, POST).
+- **Only the HDFC account (D18)**: there is one University account (Settings → bank fields), no
+  selection. Fill it with the HDFC details on each site.
+
+**Tests**: `test_clat_fee_finance_items` (aid caps / net, after payment, portal + PDFs + Zoho +
+Outstanding, Fee Structure Settings wording, patch, SLCM hand-over, bulk preview / apply, bulk
+permission, review sheet download); updated `test_financial_aid_waiver_reduces_net_fee`,
+`test_fee_receipt_aid_total_layout_and_remarks`; Playwright `clat_fee_documents_offline.spec.js`
+(waiver rows, brackets, paid amount style, receipt in history, Pay label, Approve from Excel dialog).
+
+**Deployment**: `bench --site <site> migrate` (new candidate and Settings fields, print formats, patch
+`clat_aid_by_component`), `bench build --app slcm`, restart. Then: fill the HDFC account in Settings;
+paste Finance's Fee Structure sentences when they arrive; check the migrate log for aid capped at
+tuition.

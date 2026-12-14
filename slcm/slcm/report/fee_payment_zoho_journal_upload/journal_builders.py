@@ -174,13 +174,18 @@ def append_request_rows(rows, warnings, req_rows, filters, is_online, s_date_ove
 
 
 def _clat_credits(ar, amount):
-	"""The CLAT University Fee split as on Finance's Electronic Fee Receipt: the fees paid to CLAT and
-	University Financial Aid come off the Tuition and Facilities Fee."""
-	tuition = flt(ar.tuition_fee) - flt(ar.less_counselling_fee) - flt(ar.less_confirmation_fee) - flt(ar.less_financial_aid)
+	"""The CLAT University Fee split as on Finance's Electronic Fee Receipt: the fees paid to CLAT come
+	off the Tuition and Facilities Fee; each University Financial Aid waiver off its own component."""
+	tuition = (
+		flt(ar.tuition_fee)
+		- flt(ar.less_counselling_fee)
+		- flt(ar.less_confirmation_fee)
+		- flt(ar.less_aid_tuition_fee)
+	)
 	parts = [
 		("Admission Fee", ar.admission_fee),
 		("Tuition and Facilities Fee", tuition),
-		("Housing Fee", ar.housing_fee),
+		("Housing Fee", flt(ar.housing_fee) - flt(ar.less_aid_housing_fee)),
 		("Refundable Deposit", ar.refundable_deposit),
 	]
 	parts = [(c, flt(v)) for c, v in parts if flt(v) > 0]
@@ -194,7 +199,8 @@ _CLAT_FIELDS = """
 	prog.program_name AS programme, prog.zoho_course AS programme_course,
 	CONCAT('CLAT University Fee, receipt ', IFNULL(c.receipt_number, '')) AS remarks,
 	c.admission_fee, c.tuition_fee, c.housing_fee, c.refundable_deposit,
-	c.less_counselling_fee, c.less_confirmation_fee, c.less_financial_aid
+	c.less_counselling_fee, c.less_confirmation_fee, c.less_financial_aid,
+	c.less_aid_tuition_fee, c.less_aid_housing_fee
 """
 _CLAT_JOINS = """
 	LEFT JOIN `tabProgramme` prog ON prog.name = c.programme

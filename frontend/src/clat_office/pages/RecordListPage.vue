@@ -4,6 +4,8 @@
 		<PageHeader :title="section.label" :subtitle="`${section.description || ''}${total !== null ? `${section.description ? ' · ' : ''}${total} in all` : ''}`">
 			<template #actions>
 				<Button v-if="meta?.can.export && rows.length" icon-left="lucide-download" label="Export CSV" :loading="exporting" @click="exportCsv" />
+				<!-- Finance: approve / reject bank transfers in bulk from a sheet -->
+				<Button v-if="recordKey === 'offline-payments' && meta?.can.write" icon-left="lucide-file-spreadsheet" label="Approve from Excel" @click="bulkReview = true" />
 				<Button v-if="meta?.can.create" variant="solid" icon-left="lucide-plus" :label="`New ${section.singular}`" :route="{ name: 'record', params: { recordKey, name: 'new' } }" />
 			</template>
 		</PageHeader>
@@ -67,6 +69,7 @@
 			</div>
 		</template>
 		</div>
+		<OfflineBulkReviewDialog v-if="recordKey === 'offline-payments'" v-model:open="bulkReview" @done="load" />
 	</div>
 </template>
 
@@ -78,6 +81,7 @@ import { useRouter } from "vue-router";
 import { fmtDT } from "../../shared/clat/format";
 import { errorMessage } from "../../shared/clat/notify";
 import BulkBar from "../components/records/BulkBar.vue";
+import OfflineBulkReviewDialog from "../components/candidate/OfflineBulkReviewDialog.vue";
 import LinkInput from "../components/records/LinkInput.vue";
 import { sectionFor } from "../config/sections";
 import { recordsApi } from "../services/records";
@@ -103,6 +107,7 @@ const search = ref("");
 const filterValues = reactive({});
 const selected = ref([]);
 const exporting = ref(false);
+const bulkReview = ref(false);
 
 const columns = computed(() => (meta.value ? listColumns(meta.value.fields).filter((c) => c.fieldname !== meta.value.title_field) : []));
 const filters = computed(() => (meta.value ? filterFields(meta.value.fields) : []));
