@@ -349,7 +349,7 @@ use `frappe.get_list`, so they respect User Permissions.
 Parent portals. `slcm/www/clat-admission/index.py` renders the host page with public boot data only
 (university name, short name, admissions email); `hooks.website_route_rules` sends
 `/clat-admission/<step>` to it. One route per step: `overview`, `form`, `documents`, `submit`,
-`interview`, `fee`, `reporting`, `class-xii`, `undertakings`, `help`; the steps shown and the one
+`interview`, `fee`, `reporting`, `class-xii`, `undertakings`, `helpdesk`; the steps shown and the one
 opened first follow the record (`composables/useTabs.js`), and old `#tab` links are moved to the path.
 The backend (`slcm.admission.clat.portal`) is unchanged: `services/clat.js` is the only file naming
 its methods. The session token stays in the browser tab (`sessionStorage`, same key as before, so a
@@ -485,3 +485,70 @@ reminder** goes the same day at **20:00** to candidates still at Form Sent.
   time (a form sent at 21:30 does not get the 20:00 reminder late). Each reminder once (Reminder Log).
 - The rule (Form Sent, 0 days after, 20:00, "CLAT - Form Reminder", the office's reminder draft) is
   added switched on by patch `clat_form_evening_reminder`.
+
+## Bulk mail from the Candidates list (2026-12-14)
+
+Staff app → **Candidates** → tick candidates → **Send mail**. One personal mail per candidate.
+
+- **Mail template**: any enabled "CLAT - …" Email Template, or *Write my own mail*. The subject and
+  text can be changed for this send only; the saved template is not touched. *Insert field* adds a
+  candidate detail (same list as the Mail Templates editor) at the cursor.
+- **Attachments**: files from the computer, up to 5, 10 MB together. They are uploaded as private
+  files and go with every mail.
+- **Preview as**: the mail rendered for any of the ticked candidates (not sent). A template syntax
+  mistake shows here and blocks *Send*.
+- *Send to N* asks once more, then sends. Each candidate is filled in on its own: one without an email,
+  or one missing a detail the text uses (e.g. `offline_payment` in a stage-only template), is listed
+  as *not sent* and the rest still go. More than 20 candidates run in the background and the sender
+  gets a notification.
+- A whole filtered list can be mailed: tick the header box, then *Tick all N matching these filters*
+  (up to 1,000).
+- Each sent mail adds an Info comment on the candidate ("Mail sent: <subject> (from <template>) with
+  N attachment(s)"). Reply-to and CC follow CLAT Admission Settings, as the stage mails.
+- Access: **write** permission on every selected candidate (checked on the server for each one,
+  so a verifier reaches only their own candidates). Code: `slcm/admission/clat/bulk_mail.py`
+  (`get_options`, `get_template`, `send_bulk_mail`), `BulkMailDialog.vue`, `AttachmentPicker.vue`.
+
+## Helpdesk on the candidate portal (2026-12-14)
+
+Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admission/helpdesk/<ticket>`).
+
+- Candidates are not Frappe users, so the Helpdesk customer portal cannot serve them. The portal has
+  its own Helpdesk tab: list of the candidate's tickets, **New ticket** (topic, subject, question, up
+  to 3 files of the portal's allowed types and size), the conversation, and **Send reply**.
+- There is no separate Help tab (2026-12-14): its links (Counselling FAQ, Fee details, PM Vidyalaxmi
+  loan from CLAT Admission Settings) and the Admissions Office email show as **Useful links** under
+  the ticket list (`components/helpdesk/HelpLinks.vue`). Old `/clat-admission/help` and `#help` links
+  open Helpdesk.
+- Tickets are ordinary **HD Tickets**: ticket type **CLAT Admission**, Type of Issue (Application
+  Form, Documents, Interview, Fee and Payment, Reporting and Hostel, Portal Login / Technical, Other),
+  raised by the candidate's email, Raised By label **CLAT Candidate**, link field **CLAT Candidate**
+  (`clat_candidate`) on the ticket, Name / ID filled with the candidate name and admit card.
+- The ticket type's team is **CLAT Admission Team**: every ticket lands there. Add the agents on the
+  HD Team form (Helpdesk → Teams); the team's round-robin rule assigns them. A Type of Issue can be
+  given its own team on **HD Ticket Type Of Issue**.
+- Agents answer in the Helpdesk app as usual. The candidate sees the mail conversation as plain text
+  (never agents' internal comments) and gets the reply by email; the mail's ticket link opens the
+  CLAT portal (`HDTicket.portal_uri` in the Helpdesk app, for tickets with `clat_candidate`).
+  A reply from the candidate reopens a resolved ticket; a closed (or rated) ticket takes no replies.
+- Security: every endpoint is Guest + the portal session token, rate-limited, and reaches only tickets
+  linked to the candidate's own records (all rounds of the admit card); another ticket is "not found".
+  Files are checked as portal uploads (type, size, content) and served only from that ticket's messages.
+  Code: `slcm/admission/clat/helpdesk.py` (endpoints re-exported from `portal.py`), `HelpdeskPage.vue`,
+  `components/helpdesk/`.
+- Setup: patch `clat_helpdesk_team` (`helpdesk.setup()`) creates the team, ticket type, Types of Issue,
+  Raised By label and the HD Ticket field. It only adds what is missing and does nothing without the
+  Helpdesk app.
+
+### Tests
+
+- `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_bulk_mail_helpdesk`
+- Browser: `cd slcm/tests/clat/ui && CLAT_OFFICE_SID=<sid> CLAT_PORTAL_TOKEN=<token> npx playwright test`
+  (6 tests; writes are canned, nothing is sent). Token: `slcm.tests.clat.session.make_portal_token`.
+
+### Deployment (bulk mail + Helpdesk)
+
+1. Deploy the **helpdesk** app change together with slcm (`hd_ticket.py` `portal_uri`).
+2. `bench --site <site> migrate` (runs `clat_helpdesk_team`).
+3. `bench build --app slcm` (the Vue apps' build output is not in git), then restart.
+4. Add the agents to **CLAT Admission Team**.

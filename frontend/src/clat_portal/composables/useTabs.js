@@ -7,7 +7,7 @@ import { fmtShort } from "../../shared/clat/format";
 /** Route path segment per tab key. */
 export const TAB_PATHS = {
 	overview: "overview", form: "form", documents: "documents", submit: "submit", interview: "interview",
-	fee: "fee", reporting: "reporting", xii: "class-xii", undertakings: "undertakings", help: "help",
+	fee: "fee", reporting: "reporting", xii: "class-xii", undertakings: "undertakings", helpdesk: "helpdesk",
 };
 
 const fixedDoc = (d) => d.uploaded && d.verification_status !== "Returned for Correction";
@@ -52,7 +52,7 @@ export function tabList(s) {
 					attention: unds.some((u) => u.mandatory && open(u)),
 				}
 			: null,
-		{ key: "help", label: "Help", icon: "lucide-life-buoy" },
+		{ key: "helpdesk", label: "Helpdesk", icon: "lucide-messages-square" },
 	].filter(Boolean);
 }
 

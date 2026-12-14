@@ -29,6 +29,11 @@ export const portalApi = {
 	checkFeePayment: (token) => callMethod(P + "check_fee_payment", { token }),
 	submitOfflinePayment: (token, data, filename, filedata) =>
 		callMethod(P + "submit_offline_payment", { token, data, filename, filedata }),
+	// Helpdesk tab: the candidate's own tickets (slcm/admission/clat/helpdesk.py)
+	tickets: (token) => callMethod(P + "get_tickets", { token }, { get: true }),
+	ticket: (token, ticket) => callMethod(P + "get_ticket", { token, ticket }, { get: true }),
+	createTicket: (token, data, files) => callMethod(P + "create_ticket", { token, ...data, files }),
+	replyTicket: (token, ticket, message, files) => callMethod(P + "reply_ticket", { token, ticket, message, files }),
 };
 
 export const fileLinks = {
@@ -36,5 +41,6 @@ export const fileLinks = {
 		fileUrl(P + "view_document", { token, document_type: documentType, download: download ? 1 : 0 }),
 	receipt: (token, kind) => fileUrl(P + "download_receipt", { token, kind }),
 	annexure: (token) => fileUrl(P + "download_annexure", { token }),
+	ticketFile: (token, ticket, file) => fileUrl(P + "download_attachment", { token, ticket, file }),
 	undertakingForm: (token, undertaking) => fileUrl(P + "download_undertaking_template", { token, undertaking }),
 };

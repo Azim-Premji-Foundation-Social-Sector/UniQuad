@@ -7,6 +7,7 @@ const CANDIDATE = "CLAT Admission Candidate";
 const ROUND = "CLAT Admission Round";
 const OFFICE = "slcm.admission.clat.office.";
 const SLOTS = "slcm.admission.clat.interview_slots.";
+const BULK_MAIL = "slcm.admission.clat.bulk_mail.";
 
 export const LIST_FIELDS = [
 	"name", "candidate_name", "admit_card_number", "clat_rank", "allotted_category", "programme_level",
@@ -28,6 +29,12 @@ export const officeApi = {
 	bulk: (names, action, params) =>
 		callMethod("slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate.bulk_action", { names, action, params }, { post: true }),
 	verifierTeams: () => callMethod("slcm.admission.clat.get_verifier_teams"),
+	// Candidates → Send mail: one mail per ticked candidate, from a CLAT template or written here
+	bulkMailOptions: () => callMethod(BULK_MAIL + "get_options"),
+	bulkMailTemplate: (template) => callMethod(BULK_MAIL + "get_template", { template }),
+	uploadAttachment: (file) => uploadFile(file),
+	sendBulkMail: (names, { subject, body, attachments, template }) =>
+		callMethod(BULK_MAIL + "send_bulk_mail", { names, subject, body, attachments, template: template || undefined }, { post: true }),
 
 	round: (name) => getDoc(ROUND, name),
 	roundSummary: async (name) => (await docMethod(ROUND, name, "get_summary", {}, { post: false })).result,

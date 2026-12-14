@@ -159,3 +159,4 @@ slcm.patches.v2_0.clat_round_verifier_teams
 slcm.patches.v2_0.clat_finance_items
 slcm.patches.v2_0.clat_fee_document_letterhead
 slcm.patches.v2_0.clat_form_evening_reminder
+slcm.patches.v2_0.clat_helpdesk_team

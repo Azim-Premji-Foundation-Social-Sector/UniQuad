@@ -151,6 +151,19 @@ export async function submitOfflinePayment(data, file) {
 	setState(await guarded("submitOfflinePayment", () => portalApi.submitOfflinePayment(portal.token, data, file.name, filedata)));
 }
 
+// Helpdesk tab: files go as { filename, filedata } (base64), checked again on the server
+const asUploads = (files) => Promise.all(files.map(async (f) => ({ filename: f.name, filedata: await readAsDataUrl(f) })));
+export const loadTickets = () => guarded("tickets", () => portalApi.tickets(portal.token));
+export const loadTicket = (ticket) => guarded("ticket", () => portalApi.ticket(portal.token, ticket));
+export async function createTicket(data, files) {
+	const uploads = await asUploads(files);
+	return guarded("createTicket", () => portalApi.createTicket(portal.token, data, uploads));
+}
+export async function replyTicket(ticket, message, files) {
+	const uploads = await asUploads(files);
+	return guarded("replyTicket", () => portalApi.replyTicket(portal.token, ticket, message, uploads));
+}
+
 export const createFeeOrder = () => guarded("createFeeOrder", () => portalApi.createFeeOrder(portal.token));
 export const verifyFeePayment = (resp) => guarded("verifyFeePayment", () => portalApi.verifyFeePayment(portal.token, resp));
 export async function checkFeePayment() {
