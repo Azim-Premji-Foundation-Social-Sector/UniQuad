@@ -74,14 +74,15 @@ def theme(settings):
 	return out
 
 
-def menu():
-	"""Sections of the portal. The Helpdesk needs the helpdesk app."""
+def menu(settings):
+	"""Sections of the portal. Grades follows Faculty Portal Settings > Navigation Menus; the
+	Helpdesk needs the helpdesk app."""
 	return {
 		"dashboard": True,
 		"communication": True,
 		"my_classes": True,
 		"attendance": True,
-		"marks": True,
+		"marks": bool(int(settings.get("menu_grades") or 0)),
 		"venue_booking": True,
 		"support": "helpdesk" in frappe.get_installed_apps(),
 	}
@@ -129,7 +130,7 @@ def build_boot():
 		},
 		"faculty": None,
 		"settings": theme(settings),
-		"menu": menu(),
+		"menu": menu(settings),
 		"prefs": preferences(settings),
 		"not_a_faculty": not faculty_name,
 		# An administrator with no Faculty records at all gets the setup screen

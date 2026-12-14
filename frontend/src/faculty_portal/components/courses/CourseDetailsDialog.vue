@@ -46,7 +46,7 @@
 		</template>
 		<template #actions>
 			<div class="flex flex-wrap justify-end gap-2">
-				<Button icon-left="lucide-graduation-cap" label="Enter grades" :route="{ name: 'marks', query: { course: course?.course, academic_term: course?.academic_term } }" />
+				<Button v-if="session.menu.marks" icon-left="lucide-graduation-cap" label="Enter grades" :route="{ name: 'marks', query: { course: course?.course, academic_term: course?.academic_term } }" />
 				<Button variant="solid" class="fp-btn-brand" icon-left="lucide-user-check" label="Take attendance" :route="{ name: 'attendance', query: { class_name: course?.name } }" />
 			</div>
 		</template>
@@ -58,6 +58,7 @@ import { computed, reactive, watch } from "vue";
 import { Alert, Button, Dialog, ErrorMessage, Skeleton } from "frappe-ui";
 import EmptyState from "../common/EmptyState.vue";
 import { facultyPortalApi } from "../../services/facultyPortal";
+import { session } from "../../stores/session";
 import { errorMessage } from "../../utils/notify";
 
 const props = defineProps({

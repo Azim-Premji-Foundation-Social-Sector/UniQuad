@@ -56,6 +56,8 @@ _DEFAULTS = {
     "layout_density":           "Normal",
     "show_faculty_id_sidebar":  1,
     "show_department_sidebar":  1,
+    # Navigation menus
+    "menu_grades":              1,
     # Dashboard features
     "show_announcements_ticker":        1,
     "show_today_schedule":              1,
@@ -133,7 +135,7 @@ _NAV_HEIGHT = {
 
 # ── Check fields that need special saved-value handling ───────────────
 _CHECK_FIELDS = frozenset({
-    "show_logo", "show_faculty_id_sidebar", "show_department_sidebar",
+    "show_logo", "show_faculty_id_sidebar", "show_department_sidebar", "menu_grades",
     "show_announcements_ticker", "show_today_schedule", "show_pending_evaluations",
     "show_class_statistics", "show_quick_actions", "show_workload_summary",
     "show_leave_status", "show_student_performance_overview", "show_upcoming_exams",
