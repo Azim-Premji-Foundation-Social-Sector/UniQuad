@@ -7,6 +7,8 @@ const OFFICE = "slcm.admission.clat.office.";
 
 export const recordsApi = {
 	offlinePaymentAction: (name, method, params) => docMethod("CLAT Offline Payment", name, method, params),
+	// what accepting this transfer does to the candidate's fee (CLATOfflinePayment.fee_position)
+	offlineFeePosition: (name) => docMethod("CLAT Offline Payment", name, "fee_position", {}, { post: false }),
 	candidateOfflinePayments: (candidate) =>
 		getList("CLAT Offline Payment", {
 			fields: ["name", "payment_date", "utr", "amount", "bank_name", "status", "submitted_on"],

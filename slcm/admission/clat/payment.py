@@ -33,6 +33,10 @@ def gateway_for_clat() -> str:
 	return normalize(get_settings().payment_gateway)
 
 
+def _inr(v) -> str:
+	return frappe.format_value(max(flt(v), 0), {"fieldtype": "Currency", "options": "INR"})
+
+
 def payment_window(candidate) -> tuple[bool, str]:
 	"""(can pay now, reason if not)."""
 	if candidate.university_fee_status == "Paid":
@@ -50,6 +54,18 @@ def payment_window(candidate) -> tuple[bool, str]:
 		) + window
 	if flt(candidate.net_fee_payable) <= 0:
 		return False, _("The fee amount is not set yet. Please contact the Admissions Office.")
+	# paying by bank transfer (in parts): online payment of the full fee would pay twice
+	from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import offline_totals
+
+	transfers = offline_totals(candidate.name)
+	if transfers["accepted"] > 0:
+		return False, _(
+			"You have paid {0} by bank transfer. Pay the balance of {1} by bank transfer too and send its details below."
+		).format(_inr(transfers["accepted"]), _inr(flt(candidate.net_fee_payable) - transfers["accepted"]))
+	if transfers["pending"] > 0:
+		return False, _(
+			"Your bank transfer details are awaiting approval. Online payment opens again if they are not accepted."
+		)
 	round_doc = frappe.get_cached_doc(ROUND, candidate.admission_round)
 	now = now_datetime()
 	if round_doc.fee_opens_on and now.date() < get_datetime(round_doc.fee_opens_on).date():

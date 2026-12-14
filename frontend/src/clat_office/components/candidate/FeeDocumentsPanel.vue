@@ -9,6 +9,11 @@
 		<p v-if="!docs.some((p) => p.show)" class="text-p-sm text-ink-gray-5">The receipts appear once the University Fee is paid; the fee structure once a fee is set.</p>
 		<div v-if="offline.length" class="mt-4 border-t border-outline-gray-1 pt-3">
 			<div class="mb-2 text-sm-medium text-ink-gray-8">Offline payment details from the candidate</div>
+			<!-- paid in parts: accepted transfers so far against the fee -->
+			<p v-if="!paid && doc.offline_received" class="mb-2 text-p-sm text-ink-gray-7">
+				Received by bank transfer {{ money(doc.offline_received) }} of {{ money(doc.net_fee_payable) }} ·
+				<b>balance {{ money(Math.max((doc.net_fee_payable || 0) - doc.offline_received, 0)) }}</b> (booked as paid when the accepted transfers reach the fee)
+			</p>
 			<ul class="divide-y divide-outline-gray-1">
 				<li v-for="p in offline" :key="p.name" class="flex flex-wrap items-center justify-between gap-2 py-2 text-p-sm">
 					<span class="text-ink-gray-8">{{ money(p.amount) }} · UTR {{ p.utr }} · {{ fmtDate(p.payment_date) }} · {{ p.bank_name }}</span>

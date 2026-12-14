@@ -394,8 +394,12 @@ Undertakings, Mail Templates, Reminder Log and Settings. Candidates and Rounds k
 (stage actions, document checks, interview slots, verifier board, allotment import, master sheet,
 "Fill dates from D") plus an "Edit all fields" / "Edit round" form with Save and Delete. Every other
 area uses one generic list (search, filters, paging, select → Edit field / Delete, CSV export, New)
-and form (the DocType's tabs, sections, columns, child tables, depends_on) driven by
-`slcm.admission.clat.office.get_record_meta`. Only the record types in `office.RECORDS` are served;
+and form (the DocType's tabs, sections, columns, child tables, depends_on, fetch_from) driven by
+`slcm.admission.clat.office.get_record_meta`. **fetch_from** (2026-12-14): when a Link changes, the form
+reads its dependent fields from the linked record (permission-aware list read), as the desk does:
+read-only / plain fetch fields are overwritten, `fetch_if_empty` ones only filled when empty; a new
+record that opens with the Link set is filled once; opening an existing record fetches nothing. A
+read-only fetched field is not checked as required in the browser (the server sets it on save). Only the record types in `office.RECORDS` are served;
 Payments and the Reminder Log are view only. Single saves use Frappe's `/api/v2/document` (its own
 permission checks); `office.bulk_update` / `office.bulk_delete` check permission on each record, run
 each in its own savepoint and report what failed (max 200 at a time; bulk edit only takes editable
@@ -488,7 +492,7 @@ link-only portal before). The mails link to this login page; the link alone open
 From Finance's "CLAT - Frappe - Finance requirements":
 - **Offline payment (bank transfer):** on the portal's Fee step a candidate with the fee link can send
   the payment details: date, Transaction ID / UTR, amount, account holder, bank, IFSC and the proof
-  (one at a time; UTR unique). They become a **CLAT Offline Payment** (Pending Verification, shown as *Awaiting approval*). The office
+  (one at a time; UTR unique; the fee can be paid in several transfers, see *Fee paid in parts* below). They become a **CLAT Offline Payment** (Pending Verification, shown as *Awaiting approval*). The office
   (Offline Payments in the office app, or the candidate's Fees tab) views the proof and **Accepts**:
   the fee is booked as Offline with the receipt and the fee received mail. **Reject** needs a reason;
   the candidate gets the "Offline Payment Not Accepted" mail and can send the details again.
@@ -689,7 +693,8 @@ needs no code change: add the record, fill it in, start a round.
 **Rules**
 
 - A round's **Programme** (`clat_programme`, required) sets its *Programme Level*; its *SLCM
-  Programme* defaults from the programme. A round saved with only a level (older callers, the demo
+  Programme* defaults from the programme. The office New Round form shows both as soon as the programme is
+  picked (fetch_from; before 2026-12-14 the level stayed "—" until saved and Create asked for them). A round saved with only a level (older callers, the demo
   data) gets that level's first programme. A disabled programme cannot start a new round; its
   existing rounds keep working.
 - Candidates carry the round's programme (`clat_programme`, fetched) next to the level.
@@ -769,11 +774,28 @@ From the Admissions Office's review of the portal Fee step.
 
 - **Correcting offline payment details** (office app → Offline Payments → a payment): the payment
   details (date, UTR, amount, account holder, bank, IFSC, proof) are at **permlevel 1**; **System
-  Manager** and **Admission Admin** can correct them while the payment is *Pending Verification*. They
+  Manager** and **Admission Admin** can correct them while the payment is *Pending Verification* and
+  after it is *Accepted* (2026-12-15). They
   go through the same checks as the portal (IFSC format, UTR format and unique, amount > 0, no future
   date). Each correction adds a comment on the payment ("Payment details corrected by the office: …";
   the version history has the old values). A new proof uploaded there is attached to the payment, so
-  every reader can open it. Once Accepted or Rejected the details are locked (server-side). Accept /
+  every reader can open it. **Accepted** payments: the correction is carried to the fee booked on the
+  candidate (`resync_offline_transfers`), so the Fee Receipt / Electronic Fee Receipt show it; the
+  receipt number stays. Fee booked from the transfers alone: Payment Reference (UTRs), Bank, Fee Paid
+  On (latest transfer date) and the amount paid are rebuilt from them. Fee completed by *Record Offline
+  Payment*: only this transfer's UTR / bank are swapped and the amount changes by the difference.
+  **Amount corrected down below the Net Fee Payable** (the bank statement shows less): while the
+  candidate is at *Fee Paid* the fee is set back to unpaid: University Fee *Pending*, status *Fee
+  Pending*, payment amount / date / mode / reference / bank cleared, *Received by bank transfer* = the
+  accepted transfers, the receipt number kept (reused when the fee is booked again). A comment on the
+  candidate keeps the old booking (amount and reference: a balance recorded directly must be recorded
+  again); no mail is sent, the office tells the candidate. The candidate can then send the balance by
+  bank transfer; the fee scheduler treats it as any unpaid fee (Overdue / cancel after the deadline, per
+  Settings). Once the candidate has moved on (Admission Confirmed, Enrolled, …) this is refused. A part payment
+  (fee still Pending): *Received by bank transfer* is updated; if the corrected amount now covers
+  the fee, it is booked as paid with the fee received mail, as Accept would. Each correction adds a
+  comment on the candidate too. **Rejected** payments stay locked (server-side): the candidate sends
+  new details instead. Accept /
   Reject are disabled while the form has unsaved edits, so they always act on the saved details. The
   candidate of a payment can't be changed (`set_only_once`), and *Remarks* is read-only (it is the
   reason sent with Reject). The office app can't create, delete or bulk-edit offline payments
@@ -815,12 +837,32 @@ From the Admissions Office's review of the portal Fee step.
   "Pay ₹…" (before, any earlier attempt added "again").
 - **Both receipts, online payments**: Payment Reference is the gateway's payment id (Razorpay or
   Easebuzz) and Bank is that gateway (the Electronic Fee Receipt said "Razorpay" for Easebuzz payments).
+- **Fee paid in parts by bank transfer** (2026-12-15):
+  - *Portal*: after a transfer is accepted (or while one awaits approval) the candidate can **Add another
+    bank transfer** until the fee is covered. The form is pre-filled with what is still open and refuses
+    more than *net fee − accepted − awaiting approval* (₹0.50 tolerance). A line shows *Received ·
+    awaiting approval · balance · you can still send details for*. The fee table shows *Less: Received
+    by bank transfer* and the balance.
+  - *Online Pay is paused* once any transfer is accepted or awaiting approval ("pay the balance by bank
+    transfer too"), so a fee is never split between online and offline.
+  - *Office Accept* (`CLAT Offline Payment.accept`, dialog fed by `fee_position`) says whether this transfer
+    **completes** the fee or is a **part payment**:
+    - Complete: the fee is booked once as *Offline* for the sum of the accepted transfers (UTRs and banks
+      joined, latest payment date), with the receipt and, if ticked, the fee received mail.
+    - Part: only the new field **Received by bank transfer** (`offline_received`, read-only) on the
+      candidate is updated and a comment is added; the fee stays Pending and no mail is sent.
+  - Accepting a transfer for a candidate whose fee is already Paid is refused (reject it instead).
+  - **Record Offline Payment** (desk/office direct action) counts the accepted transfers and refuses an
+    amount that would leave a balance. Amount 0 is allowed when the accepted parts already cover the fee.
+  - *Office Fees tab*: "Received by bank transfer ₹X of ₹Y · balance ₹Z".
+  - *Report CLAT Outstanding Fee*: new columns **Received (bank transfers)** and **Balance Outstanding**.
 
 **Tests**: `test_fee_receipt_aid_total_layout_and_remarks`, `test_e_receipt_layout_and_remarks`, `test_office_corrects_offline_payment_details`, `test_admin_sets_fee_by_hand` (Admission Officer can't, Admission Admin can, totals, untick,
-paid lock, office meta read-only flags) and the report labels/filter in `test_offline_payment_from_portal`
+paid lock, office meta read-only flags), `test_fee_paid_in_parts_by_bank_transfer`,
+`test_record_offline_payment_counts_accepted_parts`, `test_office_corrects_accepted_part_transfers` and the report labels/filter in `test_offline_payment_from_portal`
 (test_clat_admission_candidate); Playwright `slcm/tests/clat/ui/clat_fee_documents_offline.spec.js`.
 
-**Deployment**: `bench --site <site> migrate` (new fields, permlevel 1 permissions, print formats; the
+**Deployment**: `bench --site <site> migrate` (new fields incl. `offline_received`, permlevel 1 permissions, print formats; the
 new Jinja method in hooks needs the restart),
 `bench build --app slcm`, restart. If the site has **Custom DocPerm** rows for *CLAT Admission
 Candidate* or *CLAT Offline Payment* (Role Permissions Manager), add the level 1 read rows there too, or staff lose sight of the

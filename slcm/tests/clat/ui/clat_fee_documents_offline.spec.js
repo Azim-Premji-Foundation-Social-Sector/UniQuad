@@ -120,6 +120,33 @@ test.describe("Portal → Fee", () => {
 		}
 	});
 
+	test("paid in parts: received, balance, and another transfer can be sent", async ({ page }) => {
+		const problems = watch(page);
+		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
+		await page.route(DATA, async (route) => {
+			const res = await route.fetch();
+			const body = await res.json();
+			body.message.fee = {
+				...FEE, status: "Pending", can_pay: false, reason: "You have paid ₹ 1,00,000 by bank transfer. Pay the balance of ₹ 1,10,000 by bank transfer too and send its details below.",
+				offline: { accepted: 100000, pending: 0, balance: 110000, can_send: 110000 },
+				offline_payments: [{ name: "OP-1", payment_date: "2026-12-10", utr: "UTR111", amount: 100000, bank_name: "SBI", status: "Accepted" }],
+			};
+			route.fulfill({ response: res, json: body });
+		});
+		await page.goto("/clat-admission/fee");
+		const table = page.locator("table").first();
+		await expect(table.getByRole("row", { name: /Less: Received by bank transfer\s+- ₹ 1,00,000/ })).toBeVisible();
+		await expect(table.getByRole("row", { name: /Balance Payable\s+₹ 1,10,000/ })).toBeVisible();
+		await expect(page.getByRole("button", { name: /^Pay ₹/ })).toHaveCount(0); // online paused
+		await expect(page.getByText(/Received ₹ 1,00,000 · balance ₹ 1,10,000/)).toBeVisible();
+		await expect(page.getByText("by bank transfer too and send its details below.")).toBeVisible(); // not cut off
+		await page.getByRole("button", { name: "Add another bank transfer" }).click();
+		await expect(page.getByLabel("Amount paid (₹)")).toHaveValue("110000");
+		await expect(page.getByLabel("Transaction ID / UTR number")).toHaveValue("");
+		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-portal-fee-parts.png"), fullPage: true });
+		expect(problems).toEqual([]);
+	});
+
 	test("a short payment shows what is still to pay", async ({ page }) => {
 		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
 		await page.route(DATA, async (route) => {
@@ -176,6 +203,43 @@ test.describe("Office", () => {
 		await page.getByRole("button", { name: "Discard" }).click(); // nothing saved
 		await expect(page.getByRole("button", { name: "Accept" })).toBeEnabled();
 		expect(problems).toEqual([]);
+	});
+
+	test("Offline payment: an accepted one can still be corrected; a rejected one can't", async ({ page }) => {
+		const problems = watch(page);
+		const get = async (status) => {
+			const r = await page.request.get(`/api/v2/document/CLAT Offline Payment?fields=["name"]&filters=[["status","=","${status}"]]&limit=1`);
+			return ((await r.json()).data || [])[0];
+		};
+		const accepted = await get("Accepted");
+		test.skip(!accepted, "needs an Accepted offline payment");
+		await page.goto(`/clat-office/records/offline-payments/${accepted.name}`);
+		const utr = page.getByLabel("Transaction ID / UTR Number");
+		await expect(utr).toBeEditable();
+		await expect(page.getByLabel("Name of the Bank")).toBeEditable();
+		await expect(page.getByRole("button", { name: "Accept" })).toHaveCount(0); // already decided
+		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-office-ofp-accepted-edit.png"), fullPage: true });
+		const rejected = await get("Rejected");
+		if (rejected) {
+			await page.goto(`/clat-office/records/offline-payments/${rejected.name}`);
+			await expect(page.getByText("Transaction ID / UTR Number")).toBeVisible();
+			await expect(page.getByLabel("Transaction ID / UTR Number")).toHaveCount(0); // shown as text
+		}
+		expect(problems).toEqual([]);
+	});
+
+	test("Accept says whether the transfer completes the fee or is a part payment", async ({ page }) => {
+		const res = await page.request.get('/api/v2/document/CLAT Offline Payment?fields=["name","amount","candidate"]&filters=[["status","=","Pending Verification"],["utr","like","E2EPART%"]]&limit=1');
+		const [ofp] = (await res.json()).data || [];
+		test.skip(!ofp, "needs the E2EPART pending transfer (see the spec header)");
+		await page.goto(`/clat-office/records/offline-payments/${ofp.name}`);
+		await page.getByRole("button", { name: "Accept" }).click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog).toContainText("This is a part payment:");
+		await expect(dialog).toContainText("stays due and the candidate can send the next transfer");
+		await expect(dialog.getByText("Send the fee received mail")).toHaveCount(0); // no mail for a part
+		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-office-accept-part.png") });
+		await dialog.getByRole("button", { name: "Cancel" }).click(); // nothing accepted
 	});
 
 	test("Offline Payments list: no New, no bulk select", async ({ page }) => {

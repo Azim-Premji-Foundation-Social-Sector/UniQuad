@@ -8,15 +8,15 @@
 						<td class="px-3 py-2 text-ink-gray-7">{{ k }}</td>
 						<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums" :class="minus ? 'text-ink-gray-6' : 'text-ink-gray-8'">{{ v }}</td>
 					</tr>
-					<!-- paid: the fee, what was paid and what is left (nothing, unless a payment was short) -->
-					<template v-if="paid">
+					<!-- paid, or part paid by bank transfer: the fee, what was received and what is left -->
+					<template v-if="paid || received > 0">
 						<tr>
 							<td class="px-3 py-2 text-base-semibold text-ink-gray-8">Net Fee</td>
 							<td class="whitespace-nowrap px-3 py-2 text-right text-base-semibold tabular-nums text-ink-gray-8">{{ money(f.net_fee_payable) }}</td>
 						</tr>
 						<tr>
-							<td class="px-3 py-2 text-ink-gray-7">Less: Amount Paid</td>
-							<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink-gray-6">- {{ money(f.paid_amount) }}</td>
+							<td class="px-3 py-2 text-ink-gray-7">{{ paid ? "Less: Amount Paid" : "Less: Received by bank transfer" }}</td>
+							<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink-gray-6">- {{ money(received) }}</td>
 						</tr>
 						<tr :class="balance > 0 ? 'bg-clat-accent-soft' : 'bg-surface-green-1'">
 							<td class="px-3 py-2.5 text-base-semibold text-ink-gray-9">Balance Payable</td>
@@ -42,7 +42,8 @@
 			<Alert v-else-if="!f.stage_open" theme="blue" :title="`When can I pay? ${f.reason || 'Payment opens later in the process.'}`"
 				description="You will pay on this step with the Pay button; the amount above can change until then (for example with your accommodation choice)." />
 			<template v-else>
-				<Alert theme="amber" :title="f.reason || 'Payment is not open.'" />
+				<!-- the reason can be long (bank transfer balance): as the description, which wraps -->
+				<Alert theme="amber" title="Online payment is not open" :description="f.reason || 'Payment is not open.'" />
 				<Button v-if="pending" class="mt-2" label="Check payment status" icon-left="lucide-refresh-cw" :loading="checking" @click="check" />
 			</template>
 		</div>
@@ -69,7 +70,8 @@
 			class="mt-6 border-t border-outline-gray-1 pt-4"
 			:payments="f.offline_payments || []"
 			:can-submit="!!f.can_submit_offline"
-			:amount="f.net_fee_payable || 0"
+			:amount="f.offline ? f.offline.can_send : f.net_fee_payable || 0"
+			:position="f.offline || null"
 		/>
 		<FeeAttempts v-if="attempts.length" class="mt-6" :attempts="attempts" />
 	</SectionCard>
@@ -93,8 +95,10 @@ const s = computed(() => portal.state);
 const f = computed(() => portal.state.fee);
 const attempts = computed(() => f.value.attempts || []);
 const paid = computed(() => f.value.status === "Paid");
+// paid: the amount paid; not yet: the bank transfers the office accepted so far (part payments)
+const received = computed(() => (paid.value ? f.value.paid_amount : f.value.offline?.accepted) || 0);
 // whole rupees, so paise rounding never shows a balance of ₹0.00x
-const balance = computed(() => Math.max(Math.round((f.value.net_fee_payable || 0) - (f.value.paid_amount || 0)), 0));
+const balance = computed(() => Math.max(Math.round((f.value.net_fee_payable || 0) - received.value), 0));
 const pending = computed(() => attempts.value.find((a) => a.status === "Pending"));
 // "Pay … again" only after an attempt that did not go through (newest first). A request opened and
 // closed without paying stays "Pending" and is reused by the next Pay: that is not a retry.

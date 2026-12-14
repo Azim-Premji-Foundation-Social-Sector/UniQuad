@@ -97,7 +97,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "permlevel": 1,
-   "read_only_depends_on": "eval:doc.status!='Pending Verification'"
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "utr",
@@ -107,7 +107,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "permlevel": 1,
-   "read_only_depends_on": "eval:doc.status!='Pending Verification'"
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "amount",
@@ -117,7 +117,7 @@
    "options": "INR",
    "in_list_view": 1,
    "permlevel": 1,
-   "read_only_depends_on": "eval:doc.status!='Pending Verification'"
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "cb_2",
@@ -130,7 +130,7 @@
    "reqd": 1,
    "description": "Bank account holder from which the payment was transferred.",
    "permlevel": 1,
-   "read_only_depends_on": "eval:doc.status!='Pending Verification'"
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "bank_name",
@@ -138,7 +138,7 @@
    "label": "Name of the Bank",
    "reqd": 1,
    "permlevel": 1,
-   "read_only_depends_on": "eval:doc.status!='Pending Verification'"
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "ifsc",
@@ -146,7 +146,7 @@
    "label": "IFSC Code",
    "reqd": 1,
    "permlevel": 1,
-   "read_only_depends_on": "eval:doc.status!='Pending Verification'"
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "proof",
@@ -154,7 +154,7 @@
    "label": "Proof of Payment",
    "reqd": 1,
    "permlevel": 1,
-   "read_only_depends_on": "eval:doc.status!='Pending Verification'"
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "review_section",
@@ -188,7 +188,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-14 23:00:00.000000",
+ "modified": "2026-12-15 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Offline Payment",
