@@ -1,0 +1,183 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "undertaking_title",
+  "enabled",
+  "show_on_portal",
+  "visible_from",
+  "cb_1",
+  "programme_level",
+  "show_from_stage",
+  "response_type",
+  "is_mandatory",
+  "sort_order",
+  "content_section",
+  "template_file",
+  "content"
+ ],
+ "fields": [
+  {
+   "fieldname": "undertaking_title",
+   "fieldtype": "Data",
+   "label": "Undertaking",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "show_on_portal",
+   "fieldtype": "Check",
+   "label": "Show to candidates on the portal",
+   "default": "0",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Off: candidates do not see it, whatever the date. Switch on when the University says so (e.g. May 2027)."
+  },
+  {
+   "fieldname": "visible_from",
+   "fieldtype": "Datetime",
+   "label": "Show from",
+   "in_list_view": 1,
+   "description": "Optional: with the switch on, candidates see it only from this date and time."
+  },
+  {
+   "fieldname": "cb_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "programme_level",
+   "fieldtype": "Select",
+   "label": "Programme (blank = both)",
+   "options": "\nUG\nPG",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "show_from_stage",
+   "fieldtype": "Select",
+   "label": "Candidates who see it",
+   "options": "Fee Paid onward\nProvisionally Accepted onward\nAll active candidates",
+   "default": "Fee Paid onward"
+  },
+  {
+   "fieldname": "response_type",
+   "fieldtype": "Select",
+   "label": "Candidate response",
+   "options": "Upload signed copy\nAccept online\nAccept online and upload signed copy",
+   "default": "Upload signed copy"
+  },
+  {
+   "fieldname": "is_mandatory",
+   "fieldtype": "Check",
+   "label": "Mandatory",
+   "default": "1"
+  },
+  {
+   "fieldname": "sort_order",
+   "fieldtype": "Int",
+   "label": "Order on the portal"
+  },
+  {
+   "fieldname": "content_section",
+   "fieldtype": "Section Break",
+   "label": "Form and text"
+  },
+  {
+   "fieldname": "template_file",
+   "fieldtype": "Attach",
+   "label": "Form / template to download",
+   "description": "The undertaking form the candidate downloads, signs and uploads (PDF or Word)."
+  },
+  {
+   "fieldname": "content",
+   "fieldtype": "Text Editor",
+   "label": "Text shown to the candidate",
+   "description": "Instructions or the undertaking text. For 'Accept online' this is what the candidate agrees to."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-13 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Undertaking",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Admission Admin",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Admission Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "AAD",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "Admission Officer",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "AAD Staff",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "sort_order",
+ "sort_order": "ASC",
+ "states": [],
+ "autoname": "field:undertaking_title",
+ "title_field": "undertaking_title",
+ "track_changes": 1
+}

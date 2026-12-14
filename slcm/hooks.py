@@ -202,6 +202,8 @@ fixtures = [
                 "slcm_Notification Manager",
                 # --- Academic Affairs (Academics desktop) ---
                 "AAD", "AAD Staff",
+                # CLAT: second check of a verifier's correction request
+                "CLAT Correction Reviewer",
                 # Additional roles
                 "PACE Admission Manager", "PACE Applicant"
             ]]
@@ -588,7 +590,9 @@ doc_events = {
         "before_save": "slcm.lms_automation.handle_payment_paid"
     },
     "File": {
-        "before_insert": "slcm.security.files.make_applicant_upload_private"
+        "before_insert": "slcm.security.files.make_applicant_upload_private",
+        # CLAT candidate documents are kept for the audit trail (never deleted while the candidate exists)
+        "on_trash": "slcm.admission.clat.documents.protect_candidate_files",
     },
     "Applicant": {
         "before_validate": "slcm.security.files.make_applicant_attachments_private",
@@ -834,6 +838,8 @@ scheduler_events = {
             "slcm.slcm.doctype.portal_push_message.portal_push_message.finalize_stale",
         ],
         "*/15 * * * *": [
+            # CLAT stage reminders with a time of day (e.g. the 20:00 form reminder)
+            "slcm.admission.clat.scheduler.send_timed_stage_reminders",
             "slcm.admission.utils.scheduler.auto_manage_announcements",
             "slcm.api.service.fee_service.reconcile_pending_payments",
             # Portal payments through Easebuzz whose return / webhook never arrived
@@ -953,6 +959,10 @@ website_route_rules = [
     {"from_route": "/pace/announcement/<name>", "to_route": "admission/announcement/announcement_detail"},
     # Student Portal: one Vue app (www/student-portal.html + student_portal.py) for every page under it
     {"from_route": "/student-portal/<path:app_path>", "to_route": "student-portal"},
+    # CLAT admission portal: one Vue app (www/clat-admission) for every page under it
+    {"from_route": "/clat-admission/<path:app_path>", "to_route": "clat-admission"},
+    # CLAT staff app (Admissions Office, verifiers): one Vue app (www/clat-office.html) for every page under it
+    {"from_route": "/clat-office/<path:app_path>", "to_route": "clat-office"},
     # Parent Portal: one Vue app (www/parent-portal.html + parent_portal.py) for every page under it
     {"from_route": "/parent-portal/<path:app_path>", "to_route": "parent-portal"},
     # PACE (www/paceadmissions; application-card/ and progress-tracker/ are folder routes)

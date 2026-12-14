@@ -9,8 +9,21 @@ frappe.ui.form.on("CLAT Admission Settings", {
 				general_tab: ["building-2", "#920C24"],
 				rules_tab: ["shield-check", "#920C24"],
 				automation_tab: ["zap", "#920C24"],
+				fees_tab: ["indian-rupee", "#920C24"],
 				templates_tab: ["mail", "#920C24"],
 			})
 		);
 	},
 });
+
+frappe.ui.form.on("CLAT Round Fee", {
+	admission_fee: calc_fee_row, tuition_fee: calc_fee_row, housing_fee: calc_fee_row,
+	refundable_deposit: calc_fee_row, counselling_registration_fee: calc_fee_row, confirmation_fee: calc_fee_row,
+});
+
+function calc_fee_row(frm, cdt, cdn) {
+	const r = locals[cdt][cdn];
+	const total = flt(r.admission_fee) + flt(r.tuition_fee) + flt(r.housing_fee) + flt(r.refundable_deposit);
+	frappe.model.set_value(cdt, cdn, "total_fee", total);
+	frappe.model.set_value(cdt, cdn, "net_payable", Math.max(total - flt(r.counselling_registration_fee) - flt(r.confirmation_fee), 0));
+}

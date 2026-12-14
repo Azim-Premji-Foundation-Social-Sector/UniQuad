@@ -3,7 +3,7 @@
 
 const CLAT_STAGES = [
 	"Allotted", "Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction",
-	"Provisionally Accepted", "Fee Pending", "Fee Paid", "Admission Confirmed", "Enrolled",
+	"Provisionally Verified", "Provisionally Accepted", "Fee Pending", "Fee Paid", "Admission Confirmed", "Enrolled",
 	"Withdrawn", "Cancelled", "Rejected",
 ];
 
@@ -17,20 +17,16 @@ frappe.ui.form.on("CLAT Admission Round", {
 			clat_form_theme(frm, "round", {
 				__details: ["file-text", "#920C24"],
 				schedule_tab: ["calendar-days", "#920C24"],
-				fees_tab: ["indian-rupee", "#920C24"],
 				slots_tab: ["video", "#920C24"],
 				verifiers_tab: ["users", "#920C24"],
 				reporting_tab: ["school", "#920C24"],
 			})
 		);
 		slot_dropdowns(frm);
-		// slot verifiers: only the verifier team of this round's programme (CLAT Admission Settings)
-		frappe.xcall("slcm.admission.clat.get_verifier_teams", {}, "GET").then((teams) => {
-			const team = (teams[frm.doc.programme_level === "PG" ? "PG" : "UG"] || []).map((o) => o.value);
-			frm.set_query("verifier", "interview_slots", () => team.length ? { filters: { name: ["in", team] } } : {});
-		});
+		// slot verifiers (comma-separated) are checked against this round's Interview Verifiers on save
 		if (frm.is_new()) return;
 		render_summary(frm);
+		render_slot_tools(frm);
 		render_interview_schedule(frm);
 		render_reporting_day(frm);
 		render_verifier_board(frm);
@@ -38,6 +34,9 @@ frappe.ui.form.on("CLAT Admission Round", {
 		frm.add_custom_button(__("Import Allotment List"), () => import_dialog(frm));
 		frm.add_custom_button(__("Candidates"), () =>
 			frappe.set_route("List", "CLAT Admission Candidate", { admission_round: frm.doc.name }));
+		if ((frm.doc.interview_slots || []).length)
+			frm.add_custom_button(__("Interview Schedule"), () =>
+				frappe.set_route("query-report", "CLAT Interview Schedule", { admission_round: frm.doc.name }));
 		frm.add_custom_button(__("Download Master Sheet"), () => {
 			const url = `/api/method/run_doc_method?${new URLSearchParams({
 				dt: frm.doctype, dn: frm.doc.name, method: "download_master_sheet",
@@ -78,18 +77,6 @@ frappe.ui.form.on("CLAT Admission Round", {
 	},
 });
 
-frappe.ui.form.on("CLAT Round Fee", {
-	admission_fee: calc_fee_row, tuition_fee: calc_fee_row, housing_fee: calc_fee_row,
-	refundable_deposit: calc_fee_row, counselling_registration_fee: calc_fee_row, confirmation_fee: calc_fee_row,
-});
-
-function calc_fee_row(frm, cdt, cdn) {
-	const r = locals[cdt][cdn];
-	const total = flt(r.admission_fee) + flt(r.tuition_fee) + flt(r.housing_fee) + flt(r.refundable_deposit);
-	frappe.model.set_value(cdt, cdn, "total_fee", total);
-	frappe.model.set_value(cdt, cdn, "net_payable", Math.max(total - flt(r.counselling_registration_fee) - flt(r.confirmation_fee), 0));
-}
-
 const STEP_CONFIRM = {
 	send_form: __("Send the admission form mail to every Allotted candidate?"),
 	await_form: __("Send the form reminder to every candidate who has not submitted the admission form yet?"),
@@ -102,14 +89,14 @@ const STEP_CONFIRM = {
 const CLAT_PHASES = [
 	[__("Admission form"), ["send_form", "await_form"]],
 	[__("Online verification"), ["assign_slots", "verify", "deficient"]],
-	[__("University Fee"), ["send_fee_link", "await_fee"]],
+	[__("University Fee"), ["check_consortium", "send_fee_link", "await_fee"]],
 	[__("Reporting & enrolment"), ["send_reporting_mail", "report", "create_student"]],
 ];
 // steps that wait on the candidate rather than the office
 const CLAT_CANDIDATE_STEPS = new Set(["await_form", "deficient", "await_fee"]);
 const CLAT_STATUS_COLORS = {
 	"Allotted": "#94a3b8", "Form Sent": "#64748b", "Form Submitted": "#2b4f7e", "Interview Scheduled": "#6d3b8c",
-	"Returned for Correction": "#b7651b", "Provisionally Accepted": "#0f6b63", "Fee Pending": "#8a5a00", "Fee Paid": "#4f7a28",
+	"Returned for Correction": "#b7651b", "Provisionally Verified": "#3b7a8c", "Provisionally Accepted": "#0f6b63", "Fee Pending": "#8a5a00", "Fee Paid": "#4f7a28",
 	"Admission Confirmed": "#2f7d4f", "Enrolled": "#1f5f3a", "Withdrawn": "#b42318", "Cancelled": "#9f1d14", "Rejected": "#7a1410",
 };
 
@@ -125,7 +112,7 @@ function render_summary(frm) {
 		// ── setup checklist ──
 		const setup = [
 			[!!frm.doc.notification, __("Admission Notification attached"), __("It goes with the form mail."), "notification"],
-			[!!s.fee_rows, __("Fee Table filled"), __("Fee links need it."), "fees"],
+			[!!s.fee_rows, __("Fee Structure filled"), __("Fee links need it. Set it on the round's CLAT Programme."), "@programme"],
 			[!!slots.count, __("Interview slots added"), __("Needed before assigning interviews."), "interview_slots"],
 			[frm.doc.status === "Active", __("Round is Active"), __("Daily reminders and fee checks run only for Active rounds."), "status"],
 		];
@@ -335,7 +322,12 @@ function render_summary(frm) {
 		$w.on("click.clat", "[data-status]", (e) =>
 			frappe.set_route("List", "CLAT Admission Candidate", { admission_round: frm.doc.name, status: e.currentTarget.dataset.status }));
 		$w.on("click.clat", "[data-import]", () => import_dialog(frm));
-		$w.on("click.clat", "[data-goto]", (e) => frm.scroll_to_field(e.currentTarget.dataset.goto));
+		$w.on("click.clat", "[data-goto]", (e) => {
+			const field = e.currentTarget.dataset.goto;
+			// the fee structure lives on the round's CLAT Programme
+			if (field === "@programme") frappe.set_route("Form", "CLAT Programme", frm.doc.clat_programme);
+			else frm.scroll_to_field(field);
+		});
 	});
 }
 
@@ -412,6 +404,12 @@ function slots_dialog(frm) {
 					reslot_missed: v.reslot_missed ? 1 : 0 },
 				freeze: true, freeze_message: __("Assigning...") }).then((r) => {
 				const m = r.message || {};
+				if (m.queued) {
+					// a whole round: scheduled and mailed in the background (clat_slots_done reloads the form)
+					frappe.msgprint({ title: __("Interview slots"), indicator: "blue",
+						message: __("{0} candidates are being scheduled and mailed in the background. You will get a notification when it is done.", [m.candidates]) });
+					return;
+				}
 				const errs = (m.failed || []).map((f) => `<li>${frappe.utils.escape_html(f.name)}: ${frappe.utils.escape_html(f.error)}</li>`).join("");
 				frappe.msgprint({ title: __("Interview slots"), indicator: (m.unassigned || errs) ? "orange" : "green",
 					message: __("Assigned {0}. Waiting for a slot: {1}.", [m.assigned || 0, m.unassigned || 0]) +
@@ -421,6 +419,111 @@ function slots_dialog(frm) {
 							.map((x) => `<li>${frappe.utils.escape_html(x)}</li>`).join("")}</ul>` : "") });
 				frm.reload_doc();
 			});
+		},
+	});
+	d.show();
+}
+
+// Interview Slots tab, top: the three steps for a whole round by Excel. 1 Download the Slot Sheet
+// (rows for everyone waiting, at most N per slot), 2 create one Zoom meeting per row (Waiting Room
+// on) and upload the sheet, 3 assign and mail everyone their own slot's link. Numbers from the server.
+function render_slot_tools(frm) {
+	const field = frm.get_field("slots_help");
+	if (!field || frm.is_new()) return;
+	const $w = field.$wrapper;
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+	frappe.call({ method: "slcm.admission.clat.interview_slots.get_slot_overview", type: "GET",
+		args: { round_name: frm.doc.name } }).then((r) => {
+		const o = r.message || {};
+		const canWrite = !!(frm.perm && frm.perm[0] && frm.perm[0].write);
+		const short = Math.max((o.waiting || 0) - (o.free_seats || 0), 0);
+		const blockers = [
+			o.no_link ? __("{0} without a meeting link", [o.no_link]) : "",
+			o.no_waiting_room ? __("{0} without the Waiting Room confirmed", [o.no_waiting_room]) : "",
+		].filter(Boolean).join(" · ");
+		const step = (n, title, text, btn, done) => `<div class="cst-step${done ? " done" : ""}">
+			<span class="cst-n">${done ? "✓" : n}</span>
+			<div class="cst-body"><div class="cst-title">${title}</div><div class="cst-text">${text}</div></div>
+			<div class="cst-btn">${btn}</div></div>`;
+		$w.html(`<div class="cst">
+			<style>
+				.cst{border:1px solid var(--border-color);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+				.cst-figs{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px;color:var(--text-muted)}
+				.cst-figs b{display:block;font-size:20px;color:var(--text-color);font-variant-numeric:tabular-nums;line-height:1.2}
+				.cst-figs .warn b{color:#b42318}
+				.cst-step{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--border-color)}
+				.cst-n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;
+					border:1.5px solid #920C24;color:#920C24}
+				.cst-step.done .cst-n{background:#920C24;color:#fff}
+				.cst-title{font-weight:600;font-size:13px}
+				.cst-text{font-size:12px;color:var(--text-muted)}
+				.cst-warn{color:#b42318}
+				@media (max-width:700px){.cst-step{grid-template-columns:28px minmax(0,1fr)}.cst-btn{grid-column:2}}
+			</style>
+			<div class="cst-figs">
+				<span><b>${esc(o.waiting || 0)}</b>${__("waiting for a slot")}</span>
+				<span><b>${esc(o.usable || 0)}</b>${__("usable slots")}</span>
+				<span${short ? ' class="warn"' : ""}><b>${esc(o.free_seats || 0)}</b>${__("free seats")}</span>
+				<span><b>${esc(o.max_per_slot || 8)}</b>${__("max per slot")}</span>
+			</div>
+			${step(1, __("Download the Slot Sheet"),
+				short ? __("Has the current slots plus {0} new rows (dates and times in the verification window) so all {1} waiting candidates fit, at most {2} per slot.", [o.slots_needed, o.waiting, o.max_per_slot])
+					: __("Has the current slots. Add rows if you need more."),
+				`<button class="btn btn-sm btn-default" data-cst="download">${frappe.utils.icon("download", "sm")} ${__("Slot Sheet")}</button>`, !short && o.usable)}
+			${step(2, __("Create the Zoom meetings and upload the sheet"),
+				__("One Zoom meeting per row with the <b>Waiting Room on</b>. Paste its link, Meeting ID and Passcode, and enter Yes under Waiting Room. Rows without a link are skipped; nothing is saved if a row is wrong.")
+					+ (blockers ? `<div class="cst-warn">${esc(blockers)}</div>` : ""),
+				canWrite ? `<button class="btn btn-sm btn-default" data-cst="upload">${frappe.utils.icon("upload", "sm")} ${__("Upload Sheet")}</button>` : "",
+				o.usable && !blockers && !short)}
+			${step(3, __("Assign and email all candidates"),
+				__("Fills the slots in rank order and emails each candidate their own slot's date, time, Zoom link, Meeting ID and Passcode, all at once."),
+				canWrite ? `<button class="btn btn-sm btn-primary" data-cst="assign" ${o.waiting && o.usable ? "" : "disabled"}>${__("Assign & Email ({0})", [o.waiting || 0])}</button>` : "",
+				!o.waiting && o.usable)}
+		</div>`);
+		$w.off("click.cst").on("click.cst", "[data-cst]", (e) => {
+			const act = e.currentTarget.dataset.cst;
+			if (frm.is_dirty()) return frappe.msgprint(__("Save the round first."));
+			if (act === "download") {
+				window.open(`/api/method/slcm.admission.clat.interview_slots.download_slot_sheet?round_name=${encodeURIComponent(frm.doc.name)}`);
+			} else if (act === "upload") {
+				slot_sheet_dialog(frm);
+			} else if (act === "assign") {
+				slots_dialog(frm);
+			}
+		});
+	});
+	if (!frm.__clat_slots_rt) {
+		frm.__clat_slots_rt = true;
+		frappe.realtime.on("clat_slots_done", (m) => {
+			if (m && m.round === frm.doc.name && frm.doc.doctype === "CLAT Admission Round") {
+				frappe.show_alert({ indicator: "green", message: __("Interview slots: {0} scheduled, {1} still waiting.", [m.assigned, m.unassigned]) });
+				frm.reload_doc();
+			}
+		});
+	}
+}
+
+function slot_sheet_dialog(frm) {
+	const d = new frappe.ui.Dialog({
+		title: __("Upload Slot Sheet"),
+		fields: [
+			{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
+				"The Slot Sheet with one row per Zoom meeting. Slots are added, or updated when the date and start time match; none are removed. A slot whose candidates already got the link by mail cannot change its link or time here.")}</p>` },
+			{ fieldname: "file_url", fieldtype: "Attach", label: __("Slot Sheet (.xlsx or .csv)"), reqd: 1 },
+		],
+		primary_action_label: __("Upload"),
+		primary_action(v) {
+			d.hide();
+			frappe.call({ method: "slcm.admission.clat.interview_slots.import_slot_sheet", type: "POST",
+				args: { round_name: frm.doc.name, file_url: v.file_url }, freeze: true, freeze_message: __("Checking the sheet...") })
+				.then((r) => {
+					const m = r.message || {};
+					frappe.msgprint({ title: __("Slot Sheet uploaded"), indicator: "green",
+						message: __("Slots added: {0}, updated: {1}. Rows without a link skipped: {2}.", [m.added || 0, m.updated || 0, m.skipped || 0])
+							+ "<br>" + __("{0} free seats for {1} waiting candidates.", [m.free_seats || 0, m.waiting || 0])
+							+ (m.waiting > m.free_seats ? `<br><b>${__("Add {0} more slots to fit everyone.", [m.slots_needed])}</b>` : "") });
+					frm.reload_doc();
+				});
 		},
 	});
 	d.show();
@@ -621,11 +724,11 @@ function render_verifier_board(frm) {
 			</style>
 			<div class="cvb">
 				<div class="cvb-head"><div><b>${__("{0} verifier team", [esc(m.programme)])}</b>
-					<div class="text-muted small">${__("From CLAT Admission Settings → Verifier teams. Verifiers with only the AAD Staff role see just their own candidates.")}</div></div>
+					<div class="text-muted small">${__("From this round's Verifiers tab (teams). Verifiers with only the AAD Staff role see just their own candidates.")}</div></div>
 					${m.can_assign ? `<button class="btn btn-sm btn-primary" data-auto="1" ${m.waiting.length ? "" : "disabled"}>${__("Auto-assign {0} waiting", [m.waiting.length])}</button>` : ""}</div>
 				${rows ? `<table class="cvb-table"><thead><tr><th>${__("Verifier")}</th><th class="num">${__("Assigned")}</th>
 					<th class="num">${__("Still to verify")}</th><th class="num">${__("Verified")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
-					: `<p class="text-muted">${__("No verifier team yet. Add it in CLAT Admission Settings → Verifier teams.")}</p>`}
+					: `<p class="text-muted">${__("No verifier team yet. Add it on the Verifiers tab.")}</p>`}
 				<div class="cvb-wait"><b>${__("Waiting for a verifier")} (${(m.waiting || []).length})</b>
 					${waiting ? `<ul>${waiting}</ul>` : `<div class="text-muted small">${__("Everyone who submitted the form has a verifier.")}</div>`}
 					${m.can_assign && waiting ? `<div class="text-muted small" style="margin-top:8px">${__("Or tick candidates in the Candidates list and use CLAT Bulk Actions → Assign Verifiers.")}</div>` : ""}</div>

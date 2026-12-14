@@ -17,20 +17,20 @@ import io
 import frappe
 from frappe.utils import add_days, add_to_date, now_datetime, today
 
-from slcm.admission.clat import CANDIDATE, ROUND
+from slcm.admission.clat import CANDIDATE, ROUND, verifier_team
 
 TAG = "DEMO-"
 DEMO = " (Demo)"
-# BA LLB: the NLSIU notification's fee table; LLM: demo figures (no LLM notification at hand)
+# Finance fee certificates 2027-28 (BA LLB and LLM have the same components; SC/ST: lower deposit)
 UG_FEES = [
 	("SC/ST", 13900, 318200, 132800, 18800, 20000, 20000),
 	("OBC/BC/EWS/PwD", 13900, 318200, 132800, 23700, 20000, 20000),
 	("General", 13900, 318200, 132800, 23700, 30000, 20000),
 ]
 PG_FEES = [
-	("SC/ST", 13900, 240000, 60000, 18800, 20000, 20000),
-	("OBC/BC/EWS/PwD", 13900, 240000, 60000, 23700, 20000, 20000),
-	("General", 13900, 240000, 60000, 23700, 30000, 20000),
+	("SC/ST", 13900, 318200, 132800, 18800, 20000, 20000),
+	("OBC/BC/EWS/PwD", 13900, 318200, 132800, 23700, 20000, 20000),
+	("General", 13900, 318200, 132800, 23700, 30000, 20000),
 ]
 # list -> days from today: (published, form deadline, verification from, verification to, fee opens)
 LISTS = {"First": (-10, -9, -9, -7, -3), "Second": (-3, -1, -1, 2, 4), "Third": (0, 2, 2, 4, 7)}
@@ -57,13 +57,17 @@ PEOPLE = [  # (name, gender, category, allotted, horizontal, rank, target stage,
 	("Siddharth Rao", "Male", "OBC", "OBC", "", 52, "Returned for Correction", "PG", "First"),
 	("Rohan Verma", "Male", "OBC", "OBC", "", 97, "Allotted", "PG", "Second"),
 	("Sneha Reddy", "Female", "General", "General", "W", 84, "Form Sent", "PG", "Second"),
+	# a verifier's correction request waiting for the second check (CLAT Correction Reviewer)
+	("Neha Kulkarni", "Female", "General", "General", "W", 120, "Correction Review", "UG", "Second"),
 ]
+DEMO_REVIEWER = "clat.reviewer.demo@example.com"
 ORDER = [
 	"Allotted",
 	"Form Sent",
 	"Form Submitted",
 	"Interview Scheduled",
 	"Returned for Correction",
+	"Provisionally Verified",
 	"Provisionally Accepted",
 	"Fee Pending",
 	"Fee Paid",
@@ -155,22 +159,56 @@ def _upload_all(doc, pdf):
 		row.uploaded_on = now_datetime()
 
 
+def _demo_programme(level: str) -> str:
+	"""The CLAT Programme of a level (the defaults make BA LLB and LLM), with a fee structure."""
+	from slcm.admission.clat import default_programme
+	from slcm.admission.clat.defaults import apply_programme_defaults
+
+	apply_programme_defaults()
+	name = default_programme(level)
+	if not name:
+		frappe.throw(f"No {level} CLAT Programme for the demo data.")
+	programme = frappe.get_doc("CLAT Programme", name)
+	if programme.fee_structure:
+		return name
+	programme.set(
+		"fee_structure",
+		[
+			{
+				"fee_category": c,
+				"admission_fee": a,
+				"tuition_fee": t,
+				"housing_fee": h,
+				"refundable_deposit": d,
+				"counselling_registration_fee": cr,
+				"confirmation_fee": cf,
+			}
+			for c, a, t, h, d, cr, cf in (UG_FEES if level == "UG" else PG_FEES)
+		],
+	)
+	programme.save(ignore_permissions=True)  # demo setup
+	settings = frappe.get_single("CLAT Admission Settings")
+	if not settings.payment_gateway:
+		settings.payment_gateway = "Razorpay"
+		settings.save(ignore_permissions=True)  # demo setup
+	return name
+
+
 def _demo_round(level: str, listname: str) -> str:
-	"""The demo round of a programme and allotment list (made once, with schedule and fee table)."""
-	prog = "BA LLB" if level == "UG" else "LLM"
+	"""The demo round of a programme and allotment list (made once, with schedule; fees on the programme)."""
+	prog = _demo_programme(level)
 	title = f"CLAT 2027 - {prog} - {listname} List{DEMO}"
 	if frappe.db.exists(ROUND, title):
 		return title
 	pub, form_end, ver_from, ver_to, fee_open = LISTS[listname]
 	day = lambda n, hm="14:00:00": f"{add_days(today(), n)} {hm}"  # noqa: E731
-	fees = UG_FEES if level == "UG" else PG_FEES
 	doc = frappe.get_doc(
 		{
 			"doctype": ROUND,
 			"round_title": title,
 			"clat_year": 2027,
 			"allotment_list": listname,
-			"programme_level": level,
+			"clat_programme": prog,
 			"programme": "BALLB" if level == "UG" else "DEMO-LLM",
 			"academic_year": "AY 2027 - 2028",
 			"status": "Active",
@@ -186,19 +224,7 @@ def _demo_round(level: str, listname: str) -> str:
 			"reporting_venue": "NLSIU Campus, Bengaluru",
 			"orientation_date": "2027-06-30",
 			"class_xii_deadline": "2027-09-30",
-			"payment_gateway": "Razorpay",
-			"fees": [
-				{
-					"fee_category": c,
-					"admission_fee": a,
-					"tuition_fee": t,
-					"housing_fee": h,
-					"refundable_deposit": d,
-					"counselling_registration_fee": cr,
-					"confirmation_fee": cf,
-				}
-				for c, a, t, h, d, cr, cf in fees
-			],
+			"interview_verifier_team": [{"user": u} for u in _team(level)],
 			"interview_slots": [
 				{
 					"slot_date": add_days(today(), max(ver_from, 1) + k),
@@ -218,9 +244,27 @@ def _demo_round(level: str, listname: str) -> str:
 
 
 def _team(level):
-	s = frappe.get_single("CLAT Admission Settings")
-	rows = s.verifiers_pg if level == "PG" else s.verifiers_ug
-	return [r.user for r in rows] or []
+	"""The demo verifiers of a programme: from a round of that level with an Interview Verifiers team."""
+	for r in frappe.get_all("CLAT Admission Round", filters={"programme_level": level}, pluck="name"):
+		team = verifier_team(r)
+		if team:
+			return team
+	return []
+
+
+def _demo_reviewer():
+	"""A demo CLAT Correction Reviewer: the second check is never done by the person who asked."""
+	if not frappe.db.exists("User", DEMO_REVIEWER):
+		frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": DEMO_REVIEWER,
+				"first_name": "Demo Reviewer",
+				"send_welcome_email": 0,
+				"roles": [{"role": "CLAT Correction Reviewer"}],
+			}
+		).insert(ignore_permissions=True)  # demo setup
+	return DEMO_REVIEWER
 
 
 def create():
@@ -255,7 +299,9 @@ def create():
 					"confirmation_fee_paid": 1,
 				}
 			).insert(ignore_permissions=True)  # demo setup
-			target = ORDER.index(stage) if stage in ORDER else ORDER.index("Form Sent")
+			# Correction Review: asked like Returned for Correction, but not reviewed yet
+			step = "Returned for Correction" if stage == "Correction Review" else stage
+			target = ORDER.index(step) if step in ORDER else ORDER.index("Form Sent")
 			team = _team(lvl)
 			if target >= 1:
 				doc.send_form(send_mail=0)
@@ -291,34 +337,56 @@ def create():
 					interview_start_time=f"{10 + i % 6:02d}:00",
 					interview_end_time=f"{10 + i % 6:02d}:30",
 				)
-			if stage == "Returned for Correction":
+			if step == "Returned for Correction":
 				doc.reload()
 				row = next(
 					d for d in doc.documents if d.file and d.is_mandatory and "Photo ID" in d.document_type
 				)
-				row.verification_status = "Returned for Correction"
+				row.verification_status = "Not Verified"
 				row.remarks = "The scan is blurred: upload a clear copy of the original."
 				doc.save_as_system()
-				doc.record_verification(
-					"Returned for Correction",
-					deficiency_details=f"- {row.document_type}: {row.remarks}",
-					send_mail=0,
-					correction_deadline=add_to_date(now_datetime(), days=2),
-				)
+				# asked by the candidate's verifier, so the office (and the demo reviewer) can do the check
+				me = frappe.session.user
+				# demo setup (System Manager only): act as the verifier / a separate reviewer, then switch back
+				frappe.set_user(doc.verifier or me)  # nosemgrep
+				try:
+					frappe.get_doc(CANDIDATE, doc.name).record_verification(
+						"Returned for Correction",
+						deficiency_details=f"- {row.document_type}: {row.remarks}",
+						send_mail=0,
+						correction_deadline=add_to_date(now_datetime(), days=2),
+					)
+				finally:
+					frappe.set_user(me)  # nosemgrep
+				if stage == "Returned for Correction":  # the second check approves it
+					me = frappe.session.user
+					# demo setup (System Manager only): act as the verifier / a separate reviewer, then switch back
+					frappe.set_user(_demo_reviewer())  # nosemgrep
+					try:
+						rev = frappe.get_doc(CANDIDATE, doc.name)
+						rev.review_corrections(
+							[{"row": r.name, "decision": "Approved"} for r in rev.rows_for_correction()],
+							send_mail=0,
+						)
+					finally:
+						frappe.set_user(me)  # nosemgrep
 			elif target >= 5:
 				doc.reload()
 				doc.record_verification("Verified", remarks="All documents in order.", send_mail=0)
 			if target >= 6:
 				doc.reload()
-				doc.send_fee_link(send_mail=0)
+				doc.mark_provisionally_accepted()
 			if target >= 7:
 				doc.reload()
-				doc.action_record_offline_payment(doc.net_fee_payable, f"NEFT{admit}", send_mail=0)
+				doc.send_fee_link(send_mail=0)
 			if target >= 8:
+				doc.reload()
+				doc.action_record_offline_payment(doc.net_fee_payable, f"NEFT{admit}", send_mail=0)
+			if target >= 9:
 				doc.reload()
 				mandatory = [d.name for d in doc.documents if d.file and d.is_mandatory]
 				doc.mark_reported(1, 1, "Originals verified.", mandatory, "Suresh Kumar", "Father")
-			if target >= 9:
+			if target >= 10:
 				doc.reload()
 				if doc.status == "Admission Confirmed":
 					doc.create_student()
@@ -345,12 +413,13 @@ def delete():
 	for sm in frappe.get_all("Student Master", {"application_number": ["in", names or [""]]}, pluck="name"):
 		frappe.delete_doc("Student Master", sm, force=1, ignore_permissions=True)
 	for name in names:
+		frappe.db.delete("ToDo", {"reference_type": CANDIDATE, "reference_name": name})
+		# candidate first: its document files are protected while it exists (clat/documents.py)
+		frappe.delete_doc(CANDIDATE, name, force=1, ignore_permissions=True)
 		for f in frappe.get_all(
 			"File", {"attached_to_doctype": CANDIDATE, "attached_to_name": name}, pluck="name"
 		):
 			frappe.delete_doc("File", f, force=1, ignore_permissions=True)
-		frappe.db.delete("ToDo", {"reference_type": CANDIDATE, "reference_name": name})
-		frappe.delete_doc(CANDIDATE, name, force=1, ignore_permissions=True)
 	rounds = frappe.get_all(ROUND, {"round_title": ["like", f"%{DEMO}"]}, pluck="name")
 	for r in rounds:
 		if not frappe.db.exists(CANDIDATE, {"admission_round": r}):

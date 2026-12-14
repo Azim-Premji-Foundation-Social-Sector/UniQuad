@@ -2,8 +2,8 @@
 // For license information, please see license.txt
 
 const CLAT_STATUS_COLOR = {
-	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
-	"Returned for Correction": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
+	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple", "Correction Review": "yellow",
+	"Returned for Correction": "orange", "Provisionally Verified": "cyan", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
 	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
 };
@@ -106,8 +106,14 @@ function add_stage_buttons(frm) {
 	if (["Form Submitted", "Interview Scheduled", "Returned for Correction"].includes(s)) {
 		frm.add_custom_button(__("Record Verification"), () => verification_dialog(frm), stage);
 	}
+	// a verifier's correction request waits for the second check, done in the CLAT Office app
+	if (s === "Correction Review") {
+		frm.add_custom_button(__("Review Corrections"), () => {
+			window.location.href = `/clat-office/candidates/${encodeURIComponent(frm.doc.name)}?tab=documents`;
+		}, stage);
+	}
 	if (CLAT_ASK_DOCS_FROM.includes(s)) {
-		frm.add_custom_button(s === "Returned for Correction" ? __("Return for Correction Again") : __("Return for Correction (mail)"),
+		frm.add_custom_button(__("Return for Correction (to review)"),
 			() => request_documents_dialog(frm), stage);
 	}
 	// Always offered before payment: when the candidate is not at the fee stage yet it says why and
@@ -115,6 +121,9 @@ function add_stage_buttons(frm) {
 	if (!CLAT_FINAL.includes(s) && !["Fee Paid", "Admission Confirmed"].includes(s)) {
 		frm.add_custom_button(s === "Fee Pending" ? __("Resend Fee Payment Link") : __("Send Fee Payment Link"),
 			() => fee_link_action(frm), stage);
+	}
+	if (s === "Provisionally Verified") {
+		frm.add_custom_button(__("Mark Provisionally Accepted"), () => accept_dialog(frm), stage);
 	}
 	if (["Provisionally Accepted", "Fee Pending"].includes(s)) {
 		frm.add_custom_button(__("Record Offline Payment"), () => offline_payment_dialog(frm), stage);
@@ -186,13 +195,18 @@ function add_mail_buttons(frm) {
 	}, __("Mails"));
 }
 
-// University Fee: the receipt (print format "CLAT Fee Receipt") and every online payment attempt
+// University Fee: the receipts and fee certificate (Finance's formats) and every online payment attempt
 function add_fee_buttons(frm) {
+	const pdf = (format) => {
+		const q = new URLSearchParams({ doctype: frm.doctype, name: frm.doc.name, format, no_letterhead: 1 });
+		window.open(`/api/method/frappe.utils.print_format.download_pdf?${q}`, "_blank");
+	};
 	if (frm.doc.university_fee_status === "Paid") {
-		frm.add_custom_button(__("Fee Receipt (PDF)"), () => {
-			const q = new URLSearchParams({ doctype: frm.doctype, name: frm.doc.name, format: "CLAT Fee Receipt", no_letterhead: 1 });
-			window.open(`/api/method/frappe.utils.print_format.download_pdf?${q}`, "_blank");
-		}, __("Fee"));
+		frm.add_custom_button(__("Electronic Fee Receipt (PDF)"), () => pdf("CLAT Electronic Fee Receipt"), __("Fee"));
+		frm.add_custom_button(__("Fee Receipt (PDF)"), () => pdf("CLAT Fee Receipt"), __("Fee"));
+	}
+	if (frm.doc.total_fee) {
+		frm.add_custom_button(__("Fee Certificate (PDF)"), () => pdf("CLAT Fee Certificate"), __("Fee"));
 	}
 	if (frm.doc.university_fee_status && frm.doc.university_fee_status !== "Not Due") {
 		frm.add_custom_button(__("Payment Attempts"), () =>
@@ -235,7 +249,7 @@ function add_link_buttons(frm) {
 	}
 	if (frm.doc.portal_password_set_on) {
 		frm.add_custom_button(__("Reset Portal Password"), () =>
-			frappe.confirm(__("The candidate is logged out and sets a new password at the next visit (Admit Card Number, then Date of Birth). Continue?"), () =>
+			frappe.confirm(__("The candidate is logged out. At the next visit they enter the Admit Card Number and get a link at the email registered with CLAT to set a new password. Continue?"), () =>
 				run(frm, "action_reset_portal_password", {}, __("Portal password reset. The candidate sets a new password at the next visit."))), __("Portal"));
 	}
 }
@@ -279,8 +293,8 @@ const clat_hhmm = (t) => (t || "").slice(0, 5);
 function schedule_interview_dialog(frm) {
 	frappe.db.get_doc("CLAT Admission Round", frm.doc.admission_round).then((round) => {
 		const platform = (frm.doc.__onload && frm.doc.__onload.meeting_platform) || "Zoom";
-		const programme = frm.doc.programme_level === "PG" ? __("LLM") : __("BA LLB");
-		// Verifier: the team of the candidate's programme from CLAT Admission Settings
+		const programme = frm.doc.clat_programme || __("this programme");
+		// Verifier: the Interview Verifiers team of the candidate's round
 		function verifier_field() {
 			const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
 			const current = (frm.doc.interview_verifiers || []).map((r) => r.user);
@@ -302,7 +316,7 @@ function schedule_interview_dialog(frm) {
 					return options.filter((o) => !q || o.text.toLowerCase().includes(q));
 				},
 				description: team.length ? __("Pick one or more. The first one is the lead verifier.")
-					: __("No verifier team for {0} yet: add it in CLAT Admission Settings → Verifier teams.", [programme]) };
+					: __("No verifier team for {0} yet: add it on the round → Verifiers tab.", [programme]) };
 		}
 		const d = new frappe.ui.Dialog({
 			title: frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
@@ -373,15 +387,15 @@ function open_verification_dialog(frm, suggestion) {
 			{ fieldname: "result", fieldtype: "Select", label: __("Are the documents in order?"), reqd: 1,
 				options: [
 					{ value: "Verified", label: __("Yes: provisionally accept") },
-					{ value: "Returned for Correction", label: __("No: return for correction (mail to the candidate)") },
+					{ value: "Returned for Correction", label: __("No: Returned for Correction (a reviewer approves before the candidate is mailed)") },
 					{ value: "Rejected", label: __("Reject the candidate") },
 				], default: "Verified" },
 			{ fieldname: "mark_documents_verified", fieldtype: "Check", default: 1,
 				label: __("Mark every uploaded document that is still Pending as Verified"),
 				depends_on: "eval:doc.result=='Verified'" },
-			{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("Correction needed (goes to the candidate)"),
+			{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("Correction needed (to the candidate once a reviewer approves)"),
 				depends_on: "eval:doc.result=='Returned for Correction'", mandatory_depends_on: "eval:doc.result=='Returned for Correction'",
-				description: __("Filled in from documents returned for correction in the Documents tab (save the form first)."),
+				description: __("Filled in from documents marked Not Verified in the Documents tab (save the form first)."),
 				default: suggestion || frm.doc.deficiency_details },
 			{ fieldname: "correction_deadline", fieldtype: "Datetime", label: __("Correction deadline"),
 				depends_on: "eval:doc.result=='Returned for Correction'",
@@ -407,6 +421,7 @@ function offline_payment_dialog(frm) {
 		fields: [
 			{ fieldname: "amount", fieldtype: "Currency", options: "INR", label: __("Amount"), reqd: 1, default: frm.doc.net_fee_payable },
 			{ fieldname: "reference", fieldtype: "Data", label: __("Payment Reference (UTR / receipt no.)"), reqd: 1 },
+			{ fieldname: "bank", fieldtype: "Data", label: __("Bank (shown on the receipt)") },
 			{ fieldname: "paid_on", fieldtype: "Datetime", label: __("Paid On"), default: frappe.datetime.now_datetime() },
 			{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the fee received mail"), default: 1 },
 		],
@@ -427,9 +442,9 @@ function offline_payment_dialog(frm) {
 function assign_verifiers_dialog(frm) {
 	const esc = frappe.utils.escape_html;
 	const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
-	const programme = frm.doc.programme_level === "PG" ? __("LLM") : __("BA LLB");
+	const programme = frm.doc.clat_programme || __("this programme");
 	if (!team.length) {
-		frappe.msgprint(__("No verifier team for {0}. Add it in CLAT Admission Settings → Verifier teams.", [programme]));
+		frappe.msgprint(__("No verifier team for {0}. Add it on the round → Verifiers tab.", [programme]));
 		return;
 	}
 	const current = (frm.doc.interview_verifiers || []).map((r) => r.user);
@@ -464,7 +479,7 @@ function reported_dialog(frm) {
 	const names = { Father: frm.doc.father_name, Mother: frm.doc.mother_name, Guardian: frm.doc.guardian_name };
 	const first = ["Father", "Mother", "Guardian"].find((r) => names[r]) || "";
 	const stay = frm.doc.programme_level === "PG"
-		? (frm.doc.hostel_required === "Yes" ? __("LLM: off-campus accommodation, only if available") : __("Not opted"))
+		? (frm.doc.hostel_required === "Yes" ? __("{0}: off-campus accommodation, only if available", [frm.doc.clat_programme || __("PG")]) : __("Not opted"))
 		: (frm.doc.is_bengaluru_resident === "Yes" || !frm.doc.accommodation_eligible ? __("Not provided (Bengaluru address)")
 			: frm.doc.hostel_required === "Yes" ? __("Residential accommodation on campus") : __("Not opted"));
 	const list = docs.length ? docs.map((d) => `<label class="clat-orig">
@@ -536,43 +551,62 @@ function close_dialog(frm) {
 
 // A document returned for correction in the grid: point to the step that tells the candidate.
 function show_deficiency_headline(frm) {
-	const bad = (frm.doc.documents || []).filter((d) => d.verification_status === "Returned for Correction");
+	const bad = (frm.doc.documents || []).filter((d) => ["Not Verified", "Returned for Correction"].includes(d.verification_status));
 	if (!bad.length || frm.is_new() || !CLAT_ASK_DOCS_FROM.includes(frm.doc.status)) return;
 	const names = bad.map((d) => frappe.utils.escape_html(d.document_type)).join(", ");
 	const waiting = frm.doc.status === "Returned for Correction" && frm.doc.deficiency_mail_sent_on;
 	frm.dashboard.set_headline_alert(
 		waiting
 			? `${__("Waiting for the candidate to correct")}: ${names}. ${__("Correction mail sent on {0}.", [frappe.datetime.str_to_user(frm.doc.deficiency_mail_sent_on)])}`
-			: `${__("Returned for correction")}: ${names}. <a href="#" class="clat-ask-docs">${__("Send the correction mail")}</a>`,
+			: `${__("Not verified")}: ${names}. <a href="#" class="clat-ask-docs">${__("Send the correction request for review")}</a>`,
 		waiting ? "blue" : "yellow"
 	);
 }
 
 function request_documents_dialog(frm) {
-	// grid changes (Returned for Correction + remarks) must be saved first: the mail text is built from them
+	// grid changes (Not Verified + remarks) must be saved first: the request text is built from them
 	const ready = frm.is_dirty() ? frm.save() : Promise.resolve();
 	ready.then(() => frm.call({ method: "action_deficiency_suggestion", doc: frm.doc })).then((r) => {
 		const d = new frappe.ui.Dialog({
-			title: __("Ask for Documents"),
+			title: __("Return for Correction"),
 			fields: [
 				{ fieldtype: "HTML", options: `<p class="text-muted small">${__(
-					"The candidate gets the correction mail with this text, and their portal reopens so they can upload again. Tip: mark each document as Returned for Correction in the Documents tab and write what is wrong in Remarks; it is filled in here and shown next to that document on the portal.")}</p>` },
+					"The request goes to a CLAT Correction Reviewer first. Only after they approve does the candidate get the correction mail with this text and can upload again. Mark each document Not Verified in the Documents tab and write what is wrong in Remarks; it is filled in here.")}</p>` },
 				{ fieldname: "deficiency_details", fieldtype: "Small Text", label: __("What the candidate must fix (goes in the mail)"), reqd: 1,
 					default: (r && r.message) || frm.doc.deficiency_details || "" },
 				{ fieldname: "correction_deadline", fieldtype: "Datetime", label: __("Correction deadline"),
 					description: __("In the mail and on the portal. Empty = the round's online verification closing time.") },
-				{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the correction mail now"), default: 1 },
 			],
-			primary_action_label: __("Send"),
+			primary_action_label: __("Send for Review"),
 			primary_action(v) {
 				d.hide();
-				run(frm, "action_request_documents", { deficiency_details: v.deficiency_details, send_mail: v.send_mail ? 1 : 0,
+				run(frm, "action_request_documents", { deficiency_details: v.deficiency_details,
 					correction_deadline: v.correction_deadline || "" },
-					__("Candidate asked for documents"));
+					__("Sent to the reviewer"));
 			},
 		});
 		d.show();
 	});
+}
+
+// Provisionally Verified → Provisionally Accepted: the team has checked the Consortium confirmation fee.
+function accept_dialog(frm) {
+	const d = new frappe.ui.Dialog({
+		title: __("Mark Provisionally Accepted"),
+		fields: [
+			{ fieldtype: "HTML", options: `<p class="text-muted small">${__("Check on the CLAT Consortium portal that {0} has paid the Confirmation Fee. The fee is recorded as paid and the candidate becomes <b>Provisionally Accepted</b>; the University Fee link can then be sent.", [frappe.utils.escape_html(frm.doc.candidate_name)])}</p>` },
+			{ fieldname: "confirmed", fieldtype: "Check", reqd: 1, label: __("I have checked: the Consortium Confirmation Fee is paid") },
+			{ fieldname: "paid_on", fieldtype: "Date", label: __("Paid on"), reqd: 1,
+				default: frm.doc.confirmation_fee_paid_on || frappe.datetime.get_today() },
+		],
+		primary_action_label: __("Mark Provisionally Accepted"),
+		primary_action(v) {
+			if (!v.confirmed) return frappe.msgprint(__("Tick the check box to confirm the Consortium fee is paid."));
+			d.hide();
+			run(frm, "action_mark_provisionally_accepted", { paid_on: v.paid_on }, __("Provisionally Accepted"));
+		},
+	});
+	d.show();
 }
 
 // Fee link: only after provisional acceptance (process flow, Stage 4 → 6). Otherwise explain the gap.
@@ -591,7 +625,9 @@ function fee_link_action(frm) {
 		"Form Sent": [__("The candidate has not submitted the form yet. After they submit, schedule the interview and record the verification."), null, null],
 		"Form Submitted": [__("Verify the documents first (interview, then Record Verification → Yes)."), __("Record Verification"), () => verification_dialog(frm)],
 		"Interview Scheduled": [__("Record the verification result first. Choose Yes to accept the documents."), __("Record Verification"), () => verification_dialog(frm)],
+		"Correction Review": [__("A correction request is waiting for the second check by a CLAT Correction Reviewer."), null, null],
 		"Returned for Correction": [__("Waiting for corrected documents. Record Verification → Yes once they are in order."), __("Record Verification"), () => verification_dialog(frm)],
+		"Provisionally Verified": [__("Documents are verified. Check on the CLAT Consortium portal that the candidate paid the Confirmation Fee, then mark them Provisionally Accepted."), __("Mark Provisionally Accepted"), () => accept_dialog(frm)],
 	}[s] || [__("Not possible at this stage."), null, null];
 	const d = new frappe.ui.Dialog({
 		title: __("Fee link not available yet"),
@@ -639,8 +675,11 @@ function bind_banner_links(frm) {
 		});
 }
 
-// Documents tab: one table row per document with a small preview, status, upload date, View / Download and
-// Verified / Return for Correction buttons; Frappe's raw grid is behind "Show table (advanced)".
+// Documents tab: a verifier's worklist. Summary + progress, filter chips (All / To verify / Returned /
+// Verified / Missing), one row per document with its Original and Re-uploaded file, Preview (or
+// Compare: original and re-upload side by side) and Verify / Return. Status colours keep one meaning:
+// green verified, amber to verify, red returned / missing, grey not needed. Frappe's raw grid stays
+// behind "Show table (advanced)". Every value is escaped; links only to this site's /files paths.
 function render_document_links(frm) {
 	const field = frm.fields_dict.documents;
 	if (!field || !field.$wrapper) return;
@@ -649,118 +688,203 @@ function render_document_links(frm) {
 	if (!rows.length) return;
 	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 	const canEdit = frm.perm && frm.perm[0] && frm.perm[0].write && !["Withdrawn", "Cancelled", "Rejected"].includes(frm.doc.status);
+	const safe = (u) => (u && /^\/(private\/)?files\//.test(u) ? u : null);
+	const ext = (u) => (u ? u.split("?")[0].split(".").pop().toLowerCase() : "");
+	const isImg = (u) => ["png", "jpg", "jpeg"].includes(ext(u));
+	const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+	const day = (v, withYear = true) => {
+		const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
+		return m ? `${m[3]} ${MONTHS[+m[2] - 1]}${withYear ? ` ${m[1]}` : ""}` : "";
+	};
+	const history = frm.doc.document_history || [];
+	const versions = (d) => history.filter((h) => h.document_type === d.document_type)
+		.sort((a, b) => (a.version || 0) - (b.version || 0));
 
-	const counts = { total: rows.length, verified: 0, toVerify: 0, deficient: 0, missing: 0 };
-	rows.forEach((d) => {
-		if (!d.file) counts.missing += d.is_mandatory ? 1 : 0;
-		else if (d.verification_status === "Verified") counts.verified += 1;
-		else if (d.verification_status === "Returned for Correction") counts.deficient += 1;
-		else counts.toVerify += 1;
-	});
-	const pct = Math.round((100 * counts.verified) / Math.max(rows.filter((d) => d.file).length, 1));
+	// one state per row; drives the pill, the filter chips and the row accent
+	const stateOf = (d) => {
+		if (!safe(d.file)) return d.is_mandatory ? "missing" : "optional";
+		if (d.verification_status === "Verified") return "verified";
+		if (d.verification_status === "Returned for Correction") return "returned";
+		if (d.verification_status === "Not Verified") return "notver";
+		if (d.verification_status === "Not Applicable") return "na";
+		return versions(d).length || d.correction_requested ? "reup" : "pending";
+	};
+	const PILL = {
+		missing: ["red", __("Missing")], optional: ["grey", __("Not uploaded")], verified: ["green", __("Verified")],
+		returned: ["red", __("Returned")], na: ["grey", __("Not applicable")], notver: ["red", __("Not verified · to review")],
+		reup: ["amber", __("Re-uploaded")], pending: ["amber", __("To verify")],
+	};
+	const FILTERS = [
+		["all", __("All"), () => true],
+		["todo", __("To verify"), (s) => s === "pending" || s === "reup"],
+		["returned", __("Returned"), (s) => s === "returned" || s === "notver"],
+		["verified", __("Verified"), (s) => s === "verified"],
+		["missing", __("Missing"), (s) => s === "missing"],
+	];
+	const states = rows.map(stateOf);
+	const count = (fn) => states.filter(fn).length;
+	const uploaded = rows.filter((d) => safe(d.file)).length;
+	const n = {
+		verified: count((s) => s === "verified"), todo: count((s) => s === "pending" || s === "reup"),
+		returned: count((s) => s === "returned"), missing: count((s) => s === "missing"),
+	};
+	const filter = FILTERS.some((f) => f[0] === frm.__clat_doc_filter) ? frm.__clat_doc_filter : "all";
+	const seg = (k, color) => (n[k] ? `<i class="${color}" style="flex:${n[k]}" title="${esc(n[k])}"></i>` : "");
+
+	// a file chip: click to preview (or compare), the icon downloads that exact version
+	const fileChip = (rowName, u, version, date, kind) => {
+		const url = safe(u);
+		if (!url) return `<span class="clat-none">—</span>`;
+		return `<div class="clat-chip ${kind || ""}">
+			<button type="button" class="clat-chip-open" data-preview="${esc(rowName)}"
+				title="${esc(__("Version {0}, uploaded {1}. Click to preview.", [version, day(date) || "—"]))}">
+				<span class="clat-chip-type">${esc(isImg(url) ? "IMG" : ext(url).toUpperCase() || "FILE")}</span>
+				<span class="clat-chip-label">v${esc(version)} · ${esc(day(date, false)) || "—"}</span>
+			</button>
+			<a class="clat-chip-dl" href="${esc(url)}" download="${esc(url.split("/").pop())}" title="${__("Download")}">${frappe.utils.icon("download", "xs")}</a>
+		</div>`;
+	};
+
+	// "Required · guidance" (the guidance may already say Optional: not twice)
+	const guideLine = (d) => {
+		const g = (d.guidance || "").trim();
+		const tag = d.is_mandatory ? `<span class="clat-req">${__("Required")}</span>`
+			: /^optional\b/i.test(g) ? "" : __("Optional");
+		return [tag, esc(g)].filter(Boolean).join(" · ");
+	};
 
 	const row = (d, i) => {
-		const url = d.file && /^\/(private\/)?files\//.test(d.file) ? d.file : null;
-		const ext = url ? url.split(".").pop().toLowerCase() : "";
-		const name = url ? url.split("/").pop() : "";
-		const thumb = !url
-			? `<span class="clat-thumb empty">${frappe.utils.icon("file-x", "sm")}</span>`
-			: ["png", "jpg", "jpeg"].includes(ext)
-				? `<a class="clat-thumb" href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="" loading="lazy"></a>`
-				: `<a class="clat-thumb pdf" href="${esc(url)}" target="_blank" rel="noopener">${esc(ext.toUpperCase() || "FILE")}</a>`;
-		const state = !url ? (d.is_mandatory ? "missing" : "optional")
-			: d.correction_requested && d.verification_status === "Pending" ? "reup"
-			: d.verification_status === "Returned for Correction" ? "deficient"  // style key
-			: (d.verification_status || "Pending").toLowerCase();
-		const label = { missing: __("Missing"), optional: __("Not uploaded"), reup: __("Re-uploaded · to verify"),
-			pending: __("To verify"), verified: __("Verified"), deficient: __("Returned for correction"),
-			"not applicable": __("Not applicable") }[state] || __(d.verification_status);
-		const cls = esc(state.replace(" ", "-"));
-		return `<tr class="${cls}">
-			<td class="clat-num">${i + 1}</td>
-			<td><div class="clat-doc">${thumb}<div class="clat-doc-text">
-				<div class="clat-doc-title">${esc(d.document_type)}${d.is_mandatory ? ' <span class="clat-req">*</span>' : ""}</div>
-				${d.remarks ? `<div class="clat-remark">${esc(d.remarks)}</div>` : ""}
-				${d.guidance ? `<div class="clat-guide" title="${esc(d.guidance)}">${esc(d.guidance)}</div>` : ""}
-			</div></div></td>
-			<td><span class="clat-pill ${cls}">${esc(label)}</span></td>
-			<td class="clat-date">${d.uploaded_on ? esc(frappe.datetime.str_to_user(d.uploaded_on).split(" ")[0]) : "—"}</td>
-			<td class="clat-act">${url ? `<a class="btn btn-xs btn-default" href="${esc(url)}" target="_blank" rel="noopener">${__("View")}</a>
-				<a class="btn btn-xs btn-default" href="${esc(url)}" download="${esc(name)}">${__("Download")}</a>` : ""}</td>
-			<td class="clat-act">${canEdit && url ? `<button class="btn btn-xs ${d.verification_status === "Verified" ? "btn-primary" : "btn-default"}" data-verify="${esc(d.name)}">✓ ${__("Verified")}</button>
-				<button class="btn btn-xs ${d.verification_status === "Returned for Correction" ? "btn-primary" : "btn-default"}" data-deficient="${esc(d.name)}">✗ ${__("Returned for Correction")}</button>` : ""}</td>
+		const state = states[i];
+		const vs = versions(d);
+		const cur = safe(d.file);
+		const [color, label] = PILL[state];
+		// Original: every earlier version (v1, v2, …); Re-uploaded: the file in use now
+		const original = vs.length
+			? vs.map((h, k) => fileChip(d.name, h.file, h.version || k + 1, h.uploaded_on, k ? "older" : "")).join("")
+			: fileChip(d.name, cur, 1, d.uploaded_on);
+		const reup = vs.length
+			? fileChip(d.name, cur, vs.length + 1, d.uploaded_on, "new")
+				+ `<button type="button" class="clat-compare" data-preview="${esc(d.name)}">${__("Compare")}</button>`
+			: `<span class="clat-none">—</span>`;
+		const view = cur && !canEdit
+			? `<button class="btn btn-xs btn-default" data-preview="${esc(d.name)}">${__("Preview")}</button>`
+			: "";
+		const verifyBtns = canEdit && cur
+			? `<button class="btn btn-xs ${state === "verified" ? "clat-on-green" : "btn-default"}" data-verify="${esc(d.name)}" title="${__("Mark as verified")}">✓ ${__("Verify")}</button>
+				<button class="btn btn-xs ${state === "returned" || state === "notver" ? "clat-on-red" : "btn-default"}" data-deficient="${esc(d.name)}" title="${__("Not verified: a reviewer checks it before the candidate is asked")}">✗ ${__("Not verified")}</button>`
+			: "";
+		return `<tr class="st-${state}">
+			<td class="clat-doc-cell">
+				<div class="clat-doc-name">${esc(d.document_type)}</div>
+				<div class="clat-guide" title="${esc(d.guidance || "")}">${guideLine(d)}</div>
+				${d.remarks && (state === "returned" || state === "reup") ? `<div class="clat-note"><b>${__("Verifier")}:</b> ${esc(d.remarks)}</div>` : ""}
+			</td>
+			<td><span class="clat-pill ${color}">${esc(label)}</span></td>
+			<td>${original}</td>
+			<td>${reup}</td>
+			<td class="clat-actions">${view}${verifyBtns ? `<div class="clat-vbtns">${verifyBtns}</div>` : ""}</td>
 		</tr>`;
 	};
+	const visible = rows.map((d, i) => [d, i]).filter(([, i]) => FILTERS.find((f) => f[0] === filter)[2](states[i]));
 
 	const $board = $(`<div class="clat-board">
 		<style>
-			.clat-board{margin-bottom:16px}
-			.clat-board-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-			.clat-board-stats{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted)}
-			.clat-board-stats b{color:var(--text-color);font-size:15px;margin-right:4px}
-			.clat-board-bar{height:6px;border-radius:99px;background:var(--gray-200,#ececec);overflow:hidden;margin-bottom:14px}
-			.clat-board-bar i{display:block;height:100%;background:#920C24}
-			.clat-doc-table-wrap{border:1px solid var(--border-color);border-radius:12px;overflow:auto}
-			.clat-doc-table{width:100%;border-collapse:collapse;font-size:12.5px}
-			.clat-doc-table th{text-align:left;font-size:11.5px;font-weight:600;color:var(--text-muted);padding:9px 12px;
-				background:color-mix(in srgb,#920C24 5%,var(--card-bg));border-bottom:1px solid var(--border-color);white-space:nowrap}
-			.clat-doc-table td{padding:10px 12px;border-bottom:1px solid var(--border-color);vertical-align:middle}
-			.clat-doc-table tr:last-child td{border-bottom:0}
-			.clat-doc-table tr:hover td{background:var(--fg-hover-color,#fafafa)}
-			.clat-doc-table tr.deficient td:first-child,.clat-doc-table tr.missing td:first-child,
-			.clat-doc-table tr.reup td:first-child{box-shadow:inset 3px 0 0 #920C24}
-			.clat-num{width:36px;color:var(--text-muted);font-variant-numeric:tabular-nums}
-			.clat-doc{display:flex;gap:10px;align-items:center;min-width:240px}
-			.clat-thumb{flex:none;width:40px;height:40px;border-radius:8px;overflow:hidden;display:grid;place-items:center;
-				border:1px solid var(--border-color);background:color-mix(in srgb,#920C24 5%,var(--card-bg));color:#920C24;
-				font-size:10px;font-weight:700;text-decoration:none}
-			.clat-thumb img{width:100%;height:100%;object-fit:cover}
-			.clat-thumb.empty{color:var(--text-muted)}
-			.clat-thumb svg{stroke:currentColor}
-			.clat-doc-text{min-width:0}
-			.clat-doc-title{font-weight:600;font-size:13px}
-			.clat-req{color:#920C24}
-			.clat-remark{font-size:12px;color:#920C24;margin-top:2px}
-			.clat-guide{font-size:11.5px;color:var(--text-muted);max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-			.clat-pill{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 9px;white-space:nowrap;
-				background:var(--gray-100,#f3f3f3);color:var(--text-muted)}
-			.clat-pill.verified{background:color-mix(in srgb,#920C24 10%,transparent);color:#920C24}
-			.clat-pill.deficient,.clat-pill.missing{background:#920C24;color:#fff}
-			.clat-pill.reup{background:#fff;color:#920C24;border:1px solid #920C24}
-			.clat-date{white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
-			.clat-act{white-space:nowrap;text-align:right}
-			.clat-act .btn{margin-left:4px}
-			.clat-toggle-grid{font-size:12px;color:var(--text-muted);cursor:pointer;text-decoration:underline}
+			.clat-board{margin-bottom:16px;--ok:#1a7f45;--ok-bg:#e7f6ec;--todo:#9a5b00;--todo-bg:#fff3dc;--bad:#b42318;--bad-bg:#fdecea}
+			.clat-sum{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+			.clat-sum-title{font-size:15px;font-weight:600;color:var(--heading-color,var(--text-color))}
+			.clat-sum-sub{font-size:12.5px;color:var(--text-muted);margin-top:2px}
+			.clat-sum-grid{font-size:12px;color:var(--text-muted);cursor:pointer;text-decoration:underline}
+			.clat-bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--gray-200,#ececec);margin-bottom:12px;gap:2px}
+			.clat-bar i{display:block;height:100%}
+			.clat-bar .green{background:var(--ok)} .clat-bar .amber{background:#e8a33d} .clat-bar .red{background:var(--bad)}
+			.clat-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+			.clat-filter{border:1px solid var(--border-color);background:var(--card-bg);border-radius:99px;padding:3px 12px;
+				font-size:12px;color:var(--text-color);cursor:pointer;line-height:1.6}
+			.clat-filter b{font-variant-numeric:tabular-nums;margin-left:4px;color:var(--text-muted);font-weight:600}
+			.clat-filter.on{background:#920C24;border-color:#920C24;color:#fff}
+			.clat-filter.on b{color:#fff}
+			.clat-filter:focus-visible{outline:2px solid #920C24;outline-offset:2px}
+			.clat-wrap{border:1px solid var(--border-color);border-radius:12px;overflow:auto}
+			.clat-t{width:100%;border-collapse:collapse;font-size:12.5px}
+			.clat-t th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--text-muted);
+				padding:9px 10px;background:var(--subtle-fg,#f7f7f7);border-bottom:1px solid var(--border-color);white-space:nowrap}
+			.clat-t td{padding:10px 10px;border-bottom:1px solid var(--border-color);vertical-align:middle}
+			.clat-t tr:last-child td{border-bottom:0}
+			.clat-t tr:hover td{background:var(--fg-hover-color,#fafafa)}
+			.clat-t tr.st-reup td:first-child,.clat-t tr.st-returned td:first-child,.clat-t tr.st-missing td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+			.clat-t tr.st-reup td:first-child{box-shadow:inset 3px 0 0 #e8a33d}
+			.clat-doc-cell{min-width:190px;max-width:250px}
+			.clat-doc-name{font-weight:600;font-size:13px;color:var(--text-color);display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+			.clat-req{font-weight:600;color:var(--text-color)}
+			.clat-guide{font-size:11.5px;color:var(--text-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:250px}
+			.clat-note{font-size:11.5px;color:var(--bad);background:var(--bad-bg);border-radius:6px;padding:3px 8px;margin-top:5px}
+			.clat-pill{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 9px;white-space:nowrap}
+			.clat-pill.green{background:var(--ok-bg);color:var(--ok)}
+			.clat-pill.amber{background:var(--todo-bg);color:var(--todo)}
+			.clat-pill.red{background:var(--bad-bg);color:var(--bad)}
+			.clat-pill.grey{background:var(--gray-100,#f3f3f3);color:var(--text-muted)}
+			.clat-chip{display:flex;width:max-content;align-items:center;gap:2px;border:1px solid var(--border-color);border-radius:8px;
+				white-space:nowrap;font-size:11.5px;color:var(--text-color);background:var(--card-bg)}
+			.clat-chip+.clat-chip{margin-top:4px}
+			.clat-chip:hover{border-color:#920C24}
+			.clat-chip.new{border-color:#e8a33d;background:var(--todo-bg)}
+			.clat-chip.older{opacity:.75}
+			.clat-chip-open{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:3px 2px 3px 4px;color:inherit;cursor:pointer}
+			.clat-chip-open:focus-visible,.clat-compare:focus-visible{outline:2px solid #920C24;outline-offset:2px;border-radius:6px}
+			.clat-compare{display:block;text-align:left;white-space:nowrap;border:0;background:none;padding:0;margin-top:4px;font-size:11.5px;font-weight:600;color:#920C24;cursor:pointer}
+			.clat-compare:hover{text-decoration:underline}
+			.clat-chip-type{font-size:9.5px;font-weight:700;color:#920C24;background:color-mix(in srgb,#920C24 9%,transparent);border-radius:4px;padding:1px 4px}
+			.clat-chip-label{font-variant-numeric:tabular-nums}
+			.clat-chip-dl{display:inline-flex;color:var(--text-muted);padding:3px 6px 3px 2px} .clat-chip-dl:hover{color:#920C24}
+			.clat-none{color:var(--text-light,#bbb)}
+			.clat-actions{white-space:nowrap;width:150px}
+			.clat-vbtns{display:flex;gap:4px}
+			.clat-vbtns .btn{flex:1;padding-left:4px;padding-right:4px}
+			.clat-on-green{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important}
+			.clat-on-red{background:var(--bad)!important;color:#fff!important;border-color:var(--bad)!important}
+			.clat-empty{padding:22px;text-align:center;color:var(--text-muted);font-size:12.5px}
 		</style>
-		<div class="clat-board-head">
-			<div class="clat-board-stats">
-				<span><b>${counts.total}</b>${__("documents")}</span>
-				<span><b>${counts.verified}</b>${__("verified")}</span>
-				<span><b>${counts.toVerify}</b>${__("to verify")}</span>
-				<span><b>${counts.deficient}</b>${__("need correction")}</span>
-				${counts.missing ? `<span><b>${counts.missing}</b>${__("required, missing")}</span>` : ""}
+		<div class="clat-sum">
+			<div>
+				<div class="clat-sum-title">${__("{0} of {1} uploaded documents verified", [n.verified, uploaded])}</div>
+				<div class="clat-sum-sub">${[
+					n.todo ? __("{0} to verify", [n.todo]) : "",
+					n.returned ? __("{0} returned for correction", [n.returned]) : "",
+					n.missing ? __("{0} required not uploaded", [n.missing]) : "",
+				].filter(Boolean).join(" · ") || __("Nothing waiting")}</div>
 			</div>
-			<a class="clat-toggle-grid">${__("Show table (advanced)")}</a>
+			<a class="clat-sum-grid">${__("Show table (advanced)")}</a>
 		</div>
-		<div class="clat-board-bar"><i style="width:${pct}%"></i></div>
-		<div class="clat-doc-table-wrap"><table class="clat-doc-table">
-			<thead><tr><th>#</th><th>${__("Document")}</th><th>${__("Status")}</th><th>${__("Uploaded")}</th>
-				<th class="clat-act">${__("File")}</th><th class="clat-act">${__("Verify")}</th></tr></thead>
-			<tbody>${rows.map(row).join("")}</tbody></table></div>
+		<div class="clat-bar" role="img" aria-label="${esc(__("{0} verified, {1} to verify, {2} returned or missing", [n.verified, n.todo, n.returned + n.missing]))}">
+			${seg("verified", "green")}${seg("todo", "amber")}${n.returned + n.missing ? `<i class="red" style="flex:${n.returned + n.missing}"></i>` : ""}
+		</div>
+		<div class="clat-filters">${FILTERS.filter(([k]) => k === "all" || n[k]).map(([k, lbl]) =>
+			`<button type="button" class="clat-filter${k === filter ? " on" : ""}" data-filter="${k}">${esc(lbl)}<b>${k === "all" ? rows.length : n[k]}</b></button>`).join("")}</div>
+		<div class="clat-wrap"><table class="clat-t">
+			<thead><tr><th>${__("Document")}</th><th>${__("Status")}</th><th>${__("Original")}</th><th>${__("Re-uploaded")}</th>
+				<th>${__("Check")}</th></tr></thead>
+			<tbody>${visible.length ? visible.map(([d, i]) => row(d, i)).join("")
+				: `<tr><td colspan="5" class="clat-empty">${__("No documents in this view.")}</td></tr>`}</tbody></table></div>
 	</div>`);
 	$board.prependTo(field.$wrapper);
 
 	// the raw grid stays available for edge cases (adding a row, editing a remark), hidden by default
 	const $grid = field.grid && field.grid.wrapper ? $(field.grid.wrapper) : null;
+	const gridLabel = () => (frm.__clat_show_grid ? __("Hide table") : __("Show table (advanced)"));
 	if ($grid) {
-		if (!frm.__clat_show_grid) $grid.hide();
-		$board.find(".clat-toggle-grid").text(frm.__clat_show_grid ? __("Hide table") : __("Show table (advanced)"))
-			.on("click", () => {
-				frm.__clat_show_grid = !frm.__clat_show_grid;
-				$grid.toggle(!!frm.__clat_show_grid);
-				$board.find(".clat-toggle-grid").text(frm.__clat_show_grid ? __("Hide table") : __("Show table (advanced)"));
-			});
+		$grid.toggle(!!frm.__clat_show_grid);
+		$board.find(".clat-sum-grid").text(gridLabel()).on("click", () => {
+			frm.__clat_show_grid = !frm.__clat_show_grid;
+			$grid.toggle(!!frm.__clat_show_grid);
+			$board.find(".clat-sum-grid").text(gridLabel());
+		});
+	} else {
+		$board.find(".clat-sum-grid").remove();
 	}
+	$board.on("click", "[data-filter]", (e) => {
+		frm.__clat_doc_filter = e.currentTarget.dataset.filter;
+		render_document_links(frm);
+	});
 
 	const setRow = (rowName, values) => {
 		const row = rows.find((r) => r.name === rowName);
@@ -768,17 +892,69 @@ function render_document_links(frm) {
 		return Promise.all(Object.entries(values).map(([k, v]) => frappe.model.set_value(row.doctype, row.name, k, v)))
 			.then(() => frm.save());
 	};
-	$board.on("click", "[data-verify]", (e) => setRow(e.currentTarget.dataset.verify, { verification_status: "Verified" }));
-	$board.on("click", "[data-deficient]", (e) => {
-		const rowName = e.currentTarget.dataset.deficient;
+	const verify = (rowName) => setRow(rowName, { verification_status: "Verified" });
+	const giveBack = (rowName) => {
 		const row = rows.find((r) => r.name === rowName);
 		frappe.prompt(
-			[{ fieldname: "remarks", fieldtype: "Small Text", label: __("What is wrong (the candidate sees this)"), reqd: 1,
+			[{ fieldname: "remarks", fieldtype: "Small Text", label: __("What is wrong (a reviewer checks it before the candidate sees it)"), reqd: 1,
 				default: row && row.remarks }],
-			(v) => setRow(rowName, { verification_status: "Returned for Correction", remarks: v.remarks }),
-			__("Return {0} for correction", [row ? row.document_type : ""]),
-			__("Return for Correction")
+			(v) => setRow(rowName, { verification_status: "Not Verified", remarks: v.remarks }),
+			__("Mark {0} Not Verified", [row ? row.document_type : ""]),
+			__("Not Verified")
 		);
+	};
+	$board.on("click", "[data-verify]", (e) => verify(e.currentTarget.dataset.verify));
+	$board.on("click", "[data-deficient]", (e) => giveBack(e.currentTarget.dataset.deficient));
+
+	// Preview: the file in a dialog; after a re-upload, the original and the new file side by side
+	$board.on("click", "[data-preview]", (e) => {
+		const d = rows.find((r) => r.name === e.currentTarget.dataset.preview);
+		if (!d) return;
+		const vs = versions(d);
+		const pane = (u, title, meta, note) => {
+			const url = safe(u);
+			const body = !url ? `<div class="clat-pv-empty">${__("No file")}</div>`
+				: isImg(url) ? `<img src="${esc(url)}" alt="${esc(title)}">`
+				: ext(url) === "pdf" ? `<iframe src="${esc(url)}#view=FitH" title="${esc(title)}"></iframe>`
+				: `<div class="clat-pv-empty"><a href="${esc(url)}" target="_blank" rel="noopener">${__("Open file")}</a></div>`;
+			return `<div class="clat-pv-pane">
+				<div class="clat-pv-head"><div><b>${esc(title)}</b> <span>${meta}</span></div>
+					${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${__("Open in new tab")}</a>` : ""}</div>
+				${note ? `<div class="clat-note">${note}</div>` : ""}
+				<div class="clat-pv-body">${body}</div></div>`;
+		};
+		const last = vs[vs.length - 1];
+		const panes = vs.length
+			? pane(last.file, __("Before"), `v${esc(last.version)} · ${esc(day(last.uploaded_on))}`,
+				last.remarks ? `<b>${esc(__(last.verification_status || ""))}:</b> ${esc(last.remarks)}` : "")
+				+ pane(d.file, __("Re-uploaded"), `v${esc(vs.length + 1)} · ${esc(day(d.uploaded_on))}`)
+			: pane(d.file, __("Uploaded"), `v1 · ${esc(day(d.uploaded_on))}`);
+		const dlg = new frappe.ui.Dialog({
+			title: vs.length ? __("Compare: {0}", [d.document_type]) : d.document_type,
+			size: "extra-large",
+			fields: [{ fieldtype: "HTML", fieldname: "pv" }],
+			primary_action_label: canEdit ? `✓ ${__("Verify")}` : __("Close"),
+			primary_action: () => {
+				dlg.hide();
+				if (canEdit) verify(d.name);
+			},
+			secondary_action_label: canEdit ? `✗ ${__("Not Verified")}` : null,
+			secondary_action: canEdit ? () => { dlg.hide(); giveBack(d.name); } : null,
+		});
+		dlg.fields_dict.pv.$wrapper.html(`<style>
+			.clat-pv{display:grid;grid-template-columns:repeat(${vs.length ? 2 : 1},minmax(0,1fr));gap:12px}
+			.clat-pv-pane{border:1px solid var(--border-color);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+			.clat-pv-head{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 12px;font-size:12.5px;
+				background:var(--subtle-fg,#f7f7f7);border-bottom:1px solid var(--border-color)}
+			.clat-pv-head span{color:var(--text-muted)} .clat-pv-head a{color:#920C24;font-weight:600;white-space:nowrap}
+			.clat-pv .clat-note{margin:8px 12px 0;font-size:12px;color:#b42318;background:#fdecea;border-radius:6px;padding:4px 8px}
+			.clat-pv-body{height:65vh;display:grid;place-items:center;background:var(--gray-100,#f3f3f3)}
+			.clat-pv-body iframe{width:100%;height:100%;border:0;background:#fff}
+			.clat-pv-body img{max-width:100%;max-height:100%;object-fit:contain}
+			.clat-pv-empty{color:var(--text-muted)}
+			@media (max-width:760px){.clat-pv{grid-template-columns:1fr}.clat-pv-body{height:50vh}}
+		</style><div class="clat-pv">${panes}</div>`);
+		dlg.show();
 	});
 }
 

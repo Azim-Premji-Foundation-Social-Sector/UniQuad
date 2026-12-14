@@ -3,7 +3,7 @@
 
 const CLAT_LIST_COLORS = {
 	"Allotted": "gray", "Form Sent": "blue", "Form Submitted": "cyan", "Interview Scheduled": "purple",
-	"Returned for Correction": "orange", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
+	"Correction Review": "yellow", "Returned for Correction": "orange", "Provisionally Verified": "cyan", "Provisionally Accepted": "light-blue", "Fee Pending": "yellow",
 	"Fee Paid": "green", "Admission Confirmed": "green", "Enrolled": "darkgreen",
 	"Withdrawn": "gray", "Cancelled": "red", "Rejected": "red",
 };
@@ -34,10 +34,12 @@ frappe.listview_settings["CLAT Admission Candidate"] = {
 			{ action: "send_form", label: __("Send Admission Form") },
 			{ action: "send_form_reminder", label: __("Send Form Reminder") },
 			{ label: __("Assign Verifiers…"), run: () => assign_verifiers_dialog(listview) },
+			{ label: __("Interview Slots (Excel)…"), run: () => slot_sheet_list_dialog(listview) },
 			{ action: "schedule_interview", label: __("Schedule Interview (same slot)…"), dialog: schedule_fields },
 			{ action: "send_interview_mail", label: __("Resend Interview Mail") },
 			{ action: "request_documents", label: __("Return for Correction (mail)…"), dialog: documents_fields },
 			{ action: "mark_confirmation_fee", label: __("Mark Consortium Confirmation Fee Paid…"), dialog: confirmation_fields },
+			{ action: "mark_provisionally_accepted", label: __("Mark Provisionally Accepted…"), dialog: accept_fields },
 			{ action: "send_fee_link", label: __("Send Fee Payment Link") },
 			{ action: "close", label: __("Withdraw / Cancel…"), dialog: close_fields },
 			{ action: "send_reporting_mail", label: __("Send Reporting Day Mail") },
@@ -62,7 +64,7 @@ function assign_verifiers_dialog(listview) {
 		title: __("Assign Verifiers · {0} candidate(s)", [names.length]),
 		fields: [
 			{ fieldname: "verifiers", fieldtype: "MultiSelectList", label: __("Verifiers"), reqd: 1,
-				description: __("From the verifier teams in CLAT Admission Settings; the first one is the lead."),
+				description: __("From the round's Interview Verifiers team; the first one is the lead."),
 				get_data: (txt) => {
 					const q = (txt || "").toLowerCase();
 					return CLAT_VERIFIERS.filter((o) => !q || o.text.toLowerCase().includes(q));
@@ -177,12 +179,140 @@ function import_allotment_dialog(listview) {
 	d.show();
 }
 
-// BA LLB + LLM verifier teams (each candidate is still checked against their own programme's team)
+// Interview Slots (Excel) for a whole round, from the Candidates list: the round's numbers, then
+// 1 download the Slot Sheet, 2 upload it with one Zoom meeting per row (Waiting Room on),
+// 3 assign everyone waiting in rank order and email each their own slot's details.
+const CLAT_SLOTS = "slcm.admission.clat.interview_slots";
+
+// the CLAT Interview Schedule report: each slot with the candidates in it
+const schedule_url = (round) => `/desk/query-report/${encodeURIComponent("CLAT Interview Schedule")}?admission_round=${encodeURIComponent(round)}`;
+
+function slot_sheet_list_dialog(listview) {
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+	// ticked rows: Assign & Email works on just those; nothing ticked = everyone waiting in the round
+	const picked = listview.get_checked_items(true);
+	const cand_arg = picked.length ? JSON.stringify(picked) : undefined;
+	const d = new frappe.ui.Dialog({
+		title: __("Interview Slots (Excel)"),
+		size: "large",
+		fields: [
+			{ fieldname: "admission_round", fieldtype: "Link", options: "CLAT Admission Round", label: __("Round"), reqd: 1,
+				default: current_round(listview), onchange: () => load() },
+			{ fieldname: "overview", fieldtype: "HTML" },
+			{ fieldtype: "Section Break", label: __("1. Download the Slot Sheet") },
+			{ fieldname: "download_html", fieldtype: "HTML" },
+			{ fieldtype: "Section Break", label: __("2. Create the Zoom meetings and upload the sheet") },
+			{ fieldname: "upload_help", fieldtype: "HTML", options: `<p class="text-muted small">${__(
+				"One Zoom meeting per row with the <b>Waiting Room on</b>. Paste its link, Meeting ID and Passcode and enter Yes under Waiting Room. Rows without a link are skipped; if any row is wrong nothing is saved and the rows to fix are listed.")}</p>` },
+			{ fieldname: "file_url", fieldtype: "Attach", label: __("Filled Slot Sheet (.xlsx)"), onchange: () => upload() },
+			{ fieldname: "view_html", fieldtype: "HTML" },
+			{ fieldtype: "Section Break", label: __("3. Assign and email") },
+			{ fieldname: "scope_html", fieldtype: "HTML" },
+			{ fieldname: "send_mail", fieldtype: "Check", default: 1, label: __("Email each candidate their slot's date, time, Zoom link, Meeting ID and Passcode") },
+			{ fieldname: "include_not_submitted", fieldtype: "Check", label: __("Include candidates who have not submitted the form yet") },
+			{ fieldname: "reslot_missed", fieldtype: "Check", default: 1, label: __("Also give a new slot to candidates whose interview date passed without a result") },
+		],
+		primary_action_label: __("Assign & Email"),
+		primary_action(v) {
+			frappe.call({ method: `${CLAT_SLOTS}.assign_round_slots`, type: "POST", freeze: true, freeze_message: __("Assigning..."),
+				args: { round_name: v.admission_round, send_mail: v.send_mail ? 1 : 0,
+					include_not_submitted: v.include_not_submitted ? 1 : 0, reslot_missed: v.reslot_missed ? 1 : 0,
+					candidates: cand_arg } })
+				.then((r) => {
+					const m = r.message || {};
+					d.hide();
+					listview.refresh();
+					const view_btn = `<p style="margin-top:10px"><a class="btn btn-sm btn-primary" href="${schedule_url(v.admission_round)}">${__("View slots and candidates")}</a></p>`;
+					if (m.queued) {
+						frappe.msgprint({ title: __("Interview slots"), indicator: "blue", message:
+							__("{0} candidates are being scheduled and mailed in the background. You will get a notification when it is done.", [m.candidates]) + view_btn });
+						return;
+					}
+					const errs = (m.failed || []).map((f) => `<li>${esc(f.name)}: ${esc(f.error)}</li>`).join("");
+					frappe.msgprint({ title: __("Interview slots"), indicator: m.unassigned || errs ? "orange" : "green",
+						message: __("Assigned {0}. Waiting for a slot: {1}.", [m.assigned || 0, m.unassigned || 0])
+							+ (m.not_waiting ? `<br>${__("{0} of the selected candidates were left alone: they are not waiting for a slot in this round.", [m.not_waiting])}` : "")
+							+ (m.unassigned ? `<br>${__("Add more slots to the sheet and upload it again.")}` : "")
+							+ (errs ? `<ul>${errs}</ul>` : "") + view_btn });
+				});
+		},
+	});
+
+	const load = () => {
+		const round = d.get_value("admission_round");
+		const $o = d.fields_dict.overview.$wrapper;
+		const $dl = d.fields_dict.download_html.$wrapper;
+		if (!round) {
+			$o.html(`<p class="text-muted small">${__("Choose the round (or filter the list by Round first).")}</p>`);
+			$dl.empty();
+			return;
+		}
+		frappe.call({ method: `${CLAT_SLOTS}.get_slot_overview`, type: "GET", args: { round_name: round, candidates: cand_arg } }).then((r) => {
+			const o = r.message || {};
+			const short = Math.max((o.waiting || 0) - (o.free_seats || 0), 0);
+			const fig = (n, l, warn) => `<div class="cso-fig${warn ? " warn" : ""}"><b>${esc(n)}</b><span>${esc(l)}</span></div>`;
+			$o.html(`<style>
+				.cso-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border-color);border-radius:10px;margin:4px 0 6px}
+				.cso-fig{padding:10px 12px}.cso-fig+.cso-fig{border-left:1px solid var(--border-color)}
+				.cso-fig b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.cso-fig span{font-size:12px;color:var(--text-muted)}
+				.cso-fig.warn b{color:#b42318}
+				.cso-note{font-size:12px;color:#b42318;margin-bottom:4px}
+				.cso-scope{font-size:13px;background:var(--subtle-fg);border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+				@media (max-width:600px){.cso-figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+			</style>
+			<div class="cso-figs">${fig(o.waiting || 0, __("waiting for a slot"))}${fig(o.usable || 0, __("usable slots"))}
+				${fig(o.free_seats || 0, __("free seats"), short)}${fig(o.max_per_slot || 8, __("max per slot"))}</div>
+			${o.no_link || o.no_waiting_room ? `<div class="cso-note">${esc([
+				o.no_link ? __("{0} slots without a meeting link", [o.no_link]) : "",
+				o.no_waiting_room ? __("{0} slots without the Waiting Room confirmed", [o.no_waiting_room]) : ""].filter(Boolean).join(" · "))}</div>` : ""}`);
+			$dl.html(`<p class="small text-muted">${short
+				? __("The sheet has the round's current slots plus {0} new rows so all {1} waiting candidates fit, at most {2} per slot.", [o.slots_needed, o.waiting, o.max_per_slot])
+				: __("The sheet has the round's current slots; there are seats for everyone waiting.")}</p>
+				<a class="btn btn-sm btn-default" href="/api/method/${CLAT_SLOTS}.download_slot_sheet?round_name=${encodeURIComponent(round)}">
+					${frappe.utils.icon("download", "sm")} ${__("Download Slot Sheet")}</a>`);
+			d.fields_dict.view_html.$wrapper.html(o.slots ? `<div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+				<a class="btn btn-sm btn-default" href="${schedule_url(round)}">${__("View uploaded slots")}</a>
+				<span class="small text-muted">${__("Each slot with its date, time and Zoom details, and the candidates in it")}</span></div>` : "");
+			const n = picked.length ? (o.selected_waiting || 0) : (o.waiting || 0);
+			d.fields_dict.scope_html.$wrapper.html(picked.length
+				? `<div class="cso-scope">${__("{0} candidates selected on the list: {1} of them are waiting for a slot and will be assigned. The others are left as they are.", [picked.length, n])}
+					<br><span class="text-muted">${__("To schedule everyone waiting in the round, close this, untick the rows and open it again.")}</span></div>`
+				: `<div class="text-muted small">${__("No rows selected: all {0} candidates waiting in this round are assigned, best rank first. Tick rows on the list to assign only those.", [o.waiting || 0])}</div>`);
+			d.get_primary_btn().prop("disabled", !(n && o.usable))
+				.text(n ? (picked.length ? __("Assign & Email {0} selected", [n]) : __("Assign & Email all {0}", [n])) : __("Assign & Email"));
+		});
+	};
+
+	const upload = () => {
+		const file_url = d.get_value("file_url");
+		const round = d.get_value("admission_round");
+		if (!file_url) return;
+		if (!round) {
+			frappe.msgprint(__("Choose the round first."));
+			return;
+		}
+		Promise.resolve(frappe.call({ method: `${CLAT_SLOTS}.import_slot_sheet`, type: "POST", freeze: true,
+			freeze_message: __("Checking the sheet..."), args: { round_name: round, file_url } }))
+			.then((r) => {
+				const m = r.message || {};
+				frappe.show_alert({ indicator: "green", message:
+					__("Slots added: {0}, updated: {1}, rows without a link skipped: {2}.", [m.added || 0, m.updated || 0, m.skipped || 0]) }, 8);
+				load();
+			})
+			.catch(() => { /* the row errors are shown by frappe.call */ })
+			.finally(() => d.set_value("file_url", ""));
+	};
+
+	d.show();
+	load();
+}
+
+// Interview verifier teams of all rounds (each candidate is still checked against their own round's team)
 let CLAT_VERIFIERS = [];
 frappe.xcall("slcm.admission.clat.get_verifier_teams", {}, "GET")
 	.then((t) => {
 		const seen = new Set();
-		CLAT_VERIFIERS = [...(t.UG || []), ...(t.PG || [])].filter((o) => !seen.has(o.value) && seen.add(o.value))
+		CLAT_VERIFIERS = (t.interview || []).filter((o) => !seen.has(o.value) && seen.add(o.value))
 			.map((o) => ({ value: o.value, label: frappe.utils.escape_html(o.label), description: "", text: o.label }));
 	})
 	.catch(() => { /* no access: the field stays a plain user search */ });
@@ -206,7 +336,7 @@ function schedule_fields() {
 		{ fieldname: "interview_start_time", fieldtype: "Select", label: __("Start time"), reqd: 1, options: times },
 		{ fieldname: "interview_end_time", fieldtype: "Select", label: __("End time"), reqd: 1, options: times },
 		{ fieldname: "verifier", fieldtype: "MultiSelectList", label: __("Verifiers"),
-			description: __("From the verifier teams in CLAT Admission Settings; the first one is the lead."),
+			description: __("From the round's Interview Verifiers team; the first one is the lead."),
 			get_data: (txt) => {
 				const q = (txt || "").toLowerCase();
 				return CLAT_VERIFIERS.filter((o) => !q || o.text.toLowerCase().includes(q));
@@ -227,6 +357,13 @@ function documents_fields() {
 		{ fieldname: "correction_deadline", fieldtype: "Datetime", label: __("Correction deadline"),
 			description: __("Empty = each round's online verification closing time.") },
 		{ fieldname: "send_mail", fieldtype: "Check", label: __("Send the correction mail"), default: 1 },
+	];
+}
+
+function accept_fields() {
+	return [
+		{ fieldtype: "HTML", options: `<p class="text-muted small">${__("For <b>Provisionally Verified</b> candidates whose Confirmation Fee you have checked on the CLAT Consortium portal. They become <b>Provisionally Accepted</b> and the Consortium fee is recorded as paid. Candidates at another stage are skipped with a reason.")}</p>` },
+		{ fieldname: "paid_on", fieldtype: "Date", label: __("Consortium fee paid on"), default: frappe.datetime.get_today() },
 	];
 }
 

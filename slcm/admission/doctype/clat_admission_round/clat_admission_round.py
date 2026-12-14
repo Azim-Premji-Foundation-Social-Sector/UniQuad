@@ -5,19 +5,41 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, get_datetime, getdate, now_datetime
+from frappe.utils import cint, flt, get_datetime, getdate, now_datetime
 
 CANDIDATE = "CLAT Admission Candidate"
 ROUND_DOCTYPE = "CLAT Admission Round"
+# more candidates than this are scheduled (and mailed) in a background job
+SLOT_SYNC_LIMIT = 40
 
 
 class CLATAdmissionRound(Document):
 	def validate(self):
+		self._apply_programme()
 		self._validate_dates()
-		self._validate_fees()
 		self._validate_slots()
 		if not self.certificate_reference_date and self.list_published_on:
 			self.certificate_reference_date = get_datetime(self.list_published_on).date()
+
+	def _apply_programme(self):
+		"""Level and SLCM Programme come from the CLAT Programme. A round saved with only a level
+		(older callers) gets that level's first programme."""
+		from slcm.admission.clat import default_programme, get_programme
+
+		if not self.clat_programme:
+			self.clat_programme = default_programme(self.programme_level)
+		if not self.clat_programme:
+			frappe.throw(_("Add the programme as a CLAT Programme first, then pick it on the round."))
+		programme = get_programme(self.clat_programme)
+		if not programme:
+			frappe.throw(_("CLAT Programme {0} not found.").format(self.clat_programme))
+		if self.is_new() and not programme.enabled:
+			frappe.throw(
+				_("CLAT Programme {0} is disabled: enable it to start a new round.").format(programme.name)
+			)
+		self.programme_level = programme.programme_level
+		if not self.programme and programme.programme:
+			self.programme = programme.programme
 
 	def _validate_dates(self):
 		pairs = [
@@ -37,24 +59,24 @@ class CLATAdmissionRound(Document):
 					)
 				)
 
-	def _validate_fees(self):
-		seen = set()
-		for row in self.fees:
-			if row.fee_category in seen:
-				frappe.throw(_("Fee Table row {0}: {1} appears twice.").format(row.idx, row.fee_category))
-			seen.add(row.fee_category)
-			row.total_fee = (
-				flt(row.admission_fee)
-				+ flt(row.tuition_fee)
-				+ flt(row.housing_fee)
-				+ flt(row.refundable_deposit)
-			)
-			row.net_payable = max(
-				row.total_fee - flt(row.counselling_registration_fee) - flt(row.confirmation_fee), 0
-			)
-
 	def _validate_slots(self):
+		from slcm.admission.clat.interview_slots import max_per_slot
+
+		cap = max_per_slot()
+		before = {
+			r.name: r for r in (self.get_doc_before_save() or frappe._dict()).get("interview_slots") or []
+		}
 		for row in self.interview_slots:
+			if not row.capacity:
+				row.capacity = cap
+			old = before.get(row.name)
+			# new or changed slots keep to the limit (older slots made before the limit stay as they are)
+			if row.capacity > cap and (not old or old.capacity != row.capacity):
+				frappe.throw(
+					_(
+						"Interview slot row {0}: at most {1} candidates per slot (CLAT Admission Settings)."
+					).format(row.idx, cap)
+				)
 			# whole minutes: the time picker fills in "now" with seconds (13:02:08)
 			for f in ("from_time", "to_time"):
 				if row.get(f):
@@ -70,17 +92,43 @@ class CLATAdmissionRound(Document):
 						_("Interview slot row {0}: a slot must be at least 5 minutes long.").format(row.idx)
 					)
 			if row.verifier:
-				from slcm.admission.clat import check_verifier
+				from slcm.admission.clat import parse_verifiers
 
-				check_verifier(self.programme_level, row.verifier)
+				# the slot's verifiers must be in this round's Interview Verifiers (as being saved now)
+				row.verifier = ", ".join(parse_verifiers(row.verifier)) or None
+				team = {r.user for r in self.get("interview_verifier_team") or []}
+				outside = [v for v in parse_verifiers(row.verifier) if team and v not in team]
+				if outside:
+					frappe.throw(
+						_("Interview slot row {0}: {1} is not in this round's Interview Verifiers.").format(
+							row.idx, ", ".join(outside)
+						)
+					)
 			if (row.capacity or 0) < 1:
 				row.capacity = 1
 
 	def on_update(self):
-		# candidate fees follow the round's fee table until they are paid
-		before = self.get_doc_before_save()
-		if before and _fee_fingerprint(before) != _fee_fingerprint(self):
-			frappe.enqueue(refresh_candidate_fees, round_name=self.name, enqueue_after_commit=True)
+		# fees come from CLAT Admission Settings (Fee Structure); its save recalculates unpaid fees
+		self.grant_reviewer_role()
+
+	def grant_reviewer_role(self):
+		"""The round's Correction Reviewers need the CLAT Correction Reviewer role to open and review
+		candidates: give it to those who lack it."""
+		from slcm.admission.clat.permissions import CORRECTION_REVIEWER_ROLE
+
+		given = []
+		for user in sorted({r.user for r in self.get("correction_reviewer_team") or [] if r.user}):
+			if user in ("Administrator", "Guest") or CORRECTION_REVIEWER_ROLE in frappe.get_roles(user):
+				continue
+			u = frappe.get_doc("User", user)
+			# system action: the role follows the reviewer list kept on the round
+			u.flags.ignore_permissions = True
+			u.add_roles(CORRECTION_REVIEWER_ROLE)
+			given.append(user)
+		if given:
+			frappe.msgprint(
+				_("Gave the {0} role to: {1}").format(CORRECTION_REVIEWER_ROLE, ", ".join(given)), alert=True
+			)
 
 	# ------------------------------------------------------------------ summary
 	@frappe.whitelist()
@@ -100,7 +148,11 @@ class CLATAdmissionRound(Document):
 	# ------------------------------------------------------------------ interview slots
 	@frappe.whitelist(methods=["POST"])
 	def assign_interview_slots(
-		self, send_mail: int = 1, include_not_submitted: int = 0, reslot_missed: int = 0
+		self,
+		send_mail: int = 1,
+		include_not_submitted: int = 0,
+		reslot_missed: int = 0,
+		only: list | None = None,
 	):
 		"""Fill the usable slots in rank order with candidates who need an interview.
 
@@ -110,7 +162,40 @@ class CLATAdmissionRound(Document):
 		frappe.has_permission(CANDIDATE, "write", throw=True)
 		if not self.interview_slots:
 			frappe.throw(_("Add interview slots on the Interview Slots tab first."))
+		usable, skipped = self._usable_slots()
+		if not usable:
+			frappe.throw(
+				_(
+					"No usable interview slot. Add future slots with a meeting link and the Waiting Room on (Interview Slots tab or Slot Sheet)."
+				)
+				+ "<br>"
+				+ "<br>".join(skipped),
+				title=_("No usable slots"),
+			)
+		pending = self._pending_for_slots(include_not_submitted, reslot_missed, only)
+		if len(pending) > SLOT_SYNC_LIMIT:
+			# a whole round (~450 candidates): schedule and mail in the background, notify when done
+			frappe.enqueue(
+				run_slot_assignment,
+				queue="long",
+				timeout=3600,
+				job_id=f"clat_slots::{self.name}",
+				deduplicate=True,
+				enqueue_after_commit=True,
+				round_name=self.name,
+				send_mail=cint(send_mail),
+				include_not_submitted=cint(include_not_submitted),
+				reslot_missed=cint(reslot_missed),
+				only=only,
+				notify_user=frappe.session.user,
+			)
+			return {"queued": True, "candidates": len(pending), "skipped_slots": skipped}
+		return self._fill_slots(usable, skipped, pending, cint(send_mail))
 
+	def _usable_slots(self):
+		from slcm.admission.clat.interview_slots import max_per_slot
+
+		cap = max_per_slot()
 		now = now_datetime()
 		usable, skipped = [], []
 		for slot in sorted(self.interview_slots, key=lambda x: (str(x.slot_date), str(x.from_time))):
@@ -119,18 +204,17 @@ class CLATAdmissionRound(Document):
 				skipped.append(_("{0}: already started or over").format(when))
 			elif not (slot.meeting_link or "").strip():
 				skipped.append(_("{0}: no meeting link").format(when))
+			elif not cint(slot.waiting_room):
+				skipped.append(_("{0}: Waiting Room not confirmed").format(when))
 			else:
+				slot.capacity = min(cint(slot.capacity) or cap, cap)
 				usable.append(slot)
-		if not usable:
-			frappe.throw(
-				_(
-					"No usable interview slot. Add future slots with a meeting link on the Interview Slots tab."
-				)
-				+ "<br>"
-				+ "<br>".join(skipped),
-				title=_("No usable slots"),
-			)
+		return usable, skipped
 
+	def _pending_for_slots(self, include_not_submitted=0, reslot_missed=0, only=None):
+		"""Candidates waiting for a slot in rank order; with `only`, just those of them (the
+		candidates ticked on the list)."""
+		now = now_datetime()
 		statuses = ["Form Submitted", "Returned for Correction"]
 		if int(include_not_submitted):
 			statuses.append("Form Sent")
@@ -156,6 +240,15 @@ class CLATAdmissionRound(Document):
 				order_by="clat_rank asc, creation asc",
 				pluck="name",
 			)
+		pending = list(dict.fromkeys(pending))
+		if only is not None:
+			chosen = set(only)
+			pending = [n for n in pending if n in chosen]
+		return pending
+
+	def _fill_slots(self, usable, skipped, pending, send_mail=1, commit_each=False):
+		"""Rank order into the usable slots, each up to its capacity; one mail per candidate with
+		their own slot's link, Meeting ID and Passcode (queued in Email Queue)."""
 		if not pending:
 			return {"assigned": 0, "unassigned": 0, "failed": [], "skipped_slots": skipped}
 
@@ -167,7 +260,7 @@ class CLATAdmissionRound(Document):
 				self.name,
 			)
 		)
-		queue = list(dict.fromkeys(pending))
+		queue = list(pending)
 		assigned, failed = 0, []
 		for slot in usable:
 			label = slot_label(slot)
@@ -184,12 +277,15 @@ class CLATAdmissionRound(Document):
 						slot.meeting_id,
 						slot.passcode,
 						slot.verifier,
-						send_mail=bool(int(send_mail)),
+						send_mail=bool(send_mail),
 						interview_start_time=slot.from_time,
 						interview_end_time=slot.to_time,
 					)
 					assigned += 1
 					free -= 1
+					if commit_each and not frappe.flags.in_test:
+						# background run over a whole round: a timeout keeps the candidates already scheduled
+						frappe.db.commit()  # nosemgrep: frappe-manual-commit
 				except Exception as e:
 					frappe.db.rollback(save_point="clat_slot")
 					frappe.clear_last_message()
@@ -332,15 +428,43 @@ class CLATAdmissionRound(Document):
 		build_master_sheet(self)
 
 
-def _fee_fingerprint(doc) -> list:
-	return sorted(
-		(r.fee_category, flt(r.total_fee), flt(r.counselling_registration_fee), flt(r.confirmation_fee))
-		for r in doc.fees
-	)
+def run_slot_assignment(
+	round_name, send_mail=1, include_not_submitted=0, reslot_missed=0, notify_user=None, only=None
+):
+	"""Background: assign every waiting candidate of the round a slot and mail them."""
+	# frappe.enqueue runs the job as the office user who started it
+	doc = frappe.get_doc(ROUND_DOCTYPE, round_name)
+	usable, skipped = doc._usable_slots()
+	pending = doc._pending_for_slots(include_not_submitted, reslot_missed, only)
+	result = doc._fill_slots(usable, skipped, pending, send_mail, commit_each=True)
+	if notify_user:
+		from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+		errs = "".join(
+			f"<li>{frappe.utils.escape_html(f['name'])}: {frappe.utils.escape_html(f['error'])}</li>"
+			for f in result["failed"][:100]
+		)
+		enqueue_create_notification(
+			[notify_user],
+			{
+				"subject": (
+					_("Interview slots for {0}: {1} scheduled and mailed, {2} still waiting, {3} failed")
+					if send_mail
+					else _("Interview slots for {0}: {1} scheduled (no mail), {2} still waiting, {3} failed")
+				).format(round_name, result["assigned"], result["unassigned"], len(result["failed"])),
+				"email_content": f"<ul>{errs}</ul>" if errs else "",
+				"document_type": ROUND_DOCTYPE,
+				"document_name": round_name,
+				"type": "Alert",
+			},
+		)
+		frappe.publish_realtime("clat_slots_done", {"round": round_name, **result}, user=notify_user)
+	return result
 
 
 def refresh_candidate_fees(round_name: str):
-	"""Background job: recompute unpaid candidates' fees after the round's fee table changed."""
+	"""Background job: recompute unpaid candidates' fees of one round. Kept for jobs queued before
+	the fee table moved to CLAT Admission Settings (see its refresh_candidate_fees)."""
 	for name in frappe.get_all(
 		CANDIDATE, {"admission_round": round_name, "university_fee_status": ["!=", "Paid"]}, pluck="name"
 	):
@@ -388,6 +512,11 @@ STAGE_ACTIONS = {
 		"title": "Waiting for corrections",
 		"hint": "Correction mail sent",
 		"filters": {"status": "Returned for Correction"},
+	},
+	"check_consortium": {
+		"title": "Check the Consortium fee",
+		"hint": "Provisionally verified: mark Provisionally Accepted once the Consortium confirmation fee is paid",
+		"filters": {"status": "Provisionally Verified"},
 	},
 	"send_fee_link": {
 		"title": "Send fee payment links",
@@ -456,6 +585,8 @@ def _count(filters) -> int:
 
 def get_round_summary(round_name: str) -> dict:
 	"""Counts for the round's control panel and the dashboard (permission-aware)."""
+	from slcm.admission.clat import fee_structure
+
 	base = {"admission_round": round_name}
 	by_status = frappe.get_list(
 		CANDIDATE,
@@ -509,5 +640,5 @@ def get_round_summary(round_name: str) -> dict:
 			"count": len(round_doc.interview_slots),
 			"capacity": sum(r.capacity or 0 for r in round_doc.interview_slots),
 		},
-		"fee_rows": len(round_doc.fees),
+		"fee_rows": len(fee_structure(round_doc.clat_programme)),
 	}

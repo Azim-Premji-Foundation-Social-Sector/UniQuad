@@ -23,6 +23,8 @@ const entries = {
 	faculty_portal: "src/faculty_portal/main.js", // web page /faculty-portal (slcm/www/faculty_portal.py)
 	student_portal: "src/student_portal/main.js", // web page /student-portal (slcm/www/student_portal.py)
 	timetable: "src/timetable/main.js", // desk page /desk/timetable
+	clat_portal: "src/clat_portal/main.js", // web page /clat-admission (slcm/www/clat-admission/index.py)
+	clat_office: "src/clat_office/main.js", // web page /clat-office (slcm/www/clat_office.py), CLAT staff
 };
 
 export default defineConfig(({ mode }) => ({

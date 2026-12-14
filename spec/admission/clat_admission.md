@@ -12,15 +12,16 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 
 | Stage (process flow) | Who | In SLCM | Candidate status after |
 |---|---|---|---|
-| 0. Preparation | AAD / Finance | Create a **CLAT Admission Round**: D-dates, fee table, Teams slots, notification PDF. Check **CLAT Admission Settings** | — |
+| 0. Preparation | AAD / Finance | Create a **CLAT Admission Round**: D-dates, Teams slots, notification PDF. Check **CLAT Admission Settings** and the round's **CLAT Programme** (fee structure, programme mails) | — |
 | 1. Form released (D) | AAD | **Import Allotment List** (Consortium CSV / XLSX), then **Send Admission Forms** | Allotted → Form Sent |
 | 2. Form and upload (by D+1 14:00) | Candidate | Portal link from the mail: form, Karnataka schooling, documents, declarations, **Submit**. The office can chase late candidates with **Send Form Reminder** (candidate form, list) or **Send Reminders** on the round's *Waiting for the form* step / the dashboard | Form Submitted |
 | 3. Online verification (D+1 to D+3) | AAD | **Assign Interview Slots** (rank order, slot capacity) sends the Teams mail. The verifier works through the checklist on the Verification tab, then **Record Verification** | Interview Scheduled |
-| Decision: documents in order? | Verifier | Yes → acceptance mail. No → correction mail; the portal reopens for corrections. Reject → cancellation mail | Provisionally Accepted / Returned for Correction / Rejected |
-| 4. Provisional acceptance (by D+8) | AAD | The acceptance mail goes out with the Record Verification step | Provisionally Accepted |
+| Decision: documents in order? | Verifier | Each document **Verified** or **Not Verified** (with a comment). Yes → "Provisional Verification of Documents" mail (asks for the Consortium Confirmation Fee). Corrections needed → the request goes to the second check, nothing to the candidate yet. Reject → cancellation mail | Provisionally Verified / Correction Review / Rejected |
+| 3A. Correction review (second check) | CLAT Correction Reviewer | Another person (never the one who asked) approves or rejects each document. Approved → Returned for Correction, the portal reopens and the correction mail goes out. Rejected → back to the verifier as To verify, with the reviewer's note. Every decision is kept in **Review Decisions** (add-only audit trail) | Returned for Correction (or back to the verifier) |
+| 4. Provisional acceptance (by D+8) | AAD | The team checks on the Consortium portal that the Confirmation Fee is paid, then **Mark Provisionally Accepted** (form, or list bulk action with the paid-on date); records the Consortium fee as paid. No mail. Only from Provisionally Verified; the fee link needs Provisionally Accepted | Provisionally Accepted |
 | 5. Confirmation Fee (Consortium) | Candidate | Not collected here. Record it with **Confirmation Fee paid to the Consortium** and **Consortium Status** (Freeze / Float / Exit), or re-import the Consortium list | — |
-| 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays by Razorpay on the portal. Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
-| 6A. Financial aid | Candidate / FA committee | The portal asks about PM Vidyalaxmi and University aid. The office records the decision on the Fees tab | — |
+| 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays online on the portal (Razorpay or Easebuzz, per Settings). Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
+| 6A. Financial aid | FA committee | Handled by the office only: the portal shows no financial aid question or links (2026-12-11). The office records the status and decision on the Fees tab. The portal still asks about the PM Vidyalaxmi loan | — |
 | 7. Reporting Day | AAD | **Send Reporting Day Mails**, then **Mark Reported on Campus** (originals verified, parent present) | Admission Confirmed |
 | Student record | AAD | **Create Student** (or automatically, see Settings) | Enrolled |
 | 9. Class XII compliance (by 30 Sept) | AAD | Annexure-I candidates upload the marksheet on the portal. Reminders are automatic. **Class XII Received / Not Met** | — |
@@ -32,17 +33,63 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 
 | DocType | What it is |
 |---|---|
-| CLAT Admission Settings (single) | University details, links used in mails, upload limits, verification rules, verifier checklist, **document requirements**, automation, one **Email Template per mail** |
-| CLAT Admission Round | One Consortium list for one programme: CLAT year, list (First, Second, …), UG/PG, Programme, Academic Year, all D-dates, fee table, Teams slots |
+| CLAT Admission Settings (single) | University details, links used in mails, upload limits, verification rules, verifier checklist, **document requirements**, automation, **payment gateway**, one **Email Template per mail** shared by every programme |
+| CLAT Programme (2026-12-14) | One programme admitted through CLAT (BA LLB, LLM, …): short name, name in mails, level UG / PG, SLCM Programme, enabled, **fee structure**, its Admission Form / Provisional Acceptance / University Fee mails, fee details and financial aid form links. See *Programmes as records* below |
+| CLAT Admission Round | One Consortium list for one programme: CLAT year, list (First, Second, …), **CLAT Programme** (level and SLCM Programme follow it), Academic Year, all D-dates, Teams slots (fees come from the programme) |
 | CLAT Admission Candidate | One allotted candidate (one row of the old master sheet): allotment, form, documents, verification, fees, reporting, mail log |
 | CLAT Document Requirement | Settings rows: document, UG/PG/Both, *required when* (Always, Category SC/ST/OBC, EWS, PwD, Karnataka Student, Class XII Appearing, LLB Awaiting Result, …), mandatory, guidance |
-| CLAT Round Fee | Fee table rows per category group (SC/ST, OBC/BC/EWS/PwD, General) |
+| CLAT Round Fee | Fee structure rows per category group (SC/ST, OBC/BC/EWS/PwD, General); the *Fee Structure* table of each CLAT Programme |
 | CLAT Interview Slot | Date, time, capacity, Teams link, meeting ID, passcode, verifier |
 | CLAT Candidate Document / Schooling | Candidate child tables |
+| CLAT Document Version | Candidate child table *Earlier Uploads (Audit Trail)*: every file a newer upload replaced |
 
 Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission** (under Admission).
 
 ## Rules built in
+
+- **Interview slots by Excel** (2026-12-13), for a whole round (~450 candidates): Round → Interview
+  Slots tab, three steps. (1) **Slot Sheet** (`clat/interview_slots.py`): the round's slots plus
+  enough new rows (Mon–Sat, 10:00–17:00 hourly, inside the verification window) for everyone
+  waiting, at most *Candidates per Interview Slot (max)* (Settings, default 8) per slot. (2) The
+  office creates a Zoom meeting **with the Waiting Room on** for each row (slots may share one
+  link, e.g. a recurring meeting), pastes link / Meeting ID /
+  Passcode, enters Yes under Waiting Room and uploads. Every row is checked (date DD-MM-YYYY,
+  HH:MM times, capacity 1–8, full https link, Waiting Room Yes, verifier in the team, no repeated
+  date + start time); one bad row and nothing is saved. Slots are added or updated on date + start
+  time, never removed; a slot whose candidates already got its link cannot change link or time.
+  Rows without a link are skipped. (3) **Assign & Email** fills the slots in rank order and mails
+  each candidate their own slot's date, time, link, Meeting ID and Passcode. Above 40 candidates
+  it runs as a background job (commits as it goes) and notifies the user; a 450-candidate local
+  run took about 18 s with mails queued. Slots without the Waiting Room ticked are not used.
+  The same three steps are on the **Candidates list → CLAT Bulk Actions → Interview Slots
+  (Excel)…** (round taken from the list's Round filter; `assign_round_slots` runs the round's
+  Assign & Email with the same permission checks). Rows ticked on the list limit Assign & Email
+  to those candidates (only the ones waiting for a slot; the rest are reported and left alone).
+  **Report CLAT Interview Schedule** (dialog "View uploaded slots", round form "Interview
+  Schedule"): one row per slot (date · time, candidates / seats, mails sent, link, Meeting ID,
+  passcode, waiting room) with its candidates under it; "Slot Details Updated" shows whether each
+  candidate carries the slot's link. Candidates come from `frappe.get_list`, so a verifier sees
+  only their own.
+
+- **Document audit trail** (2026-12-13): an uploaded document is never replaced or deleted. A
+  re-upload (after *Returned for Correction*, or a change on the desk) is a new file of its own
+  (`<admit card>_<document>_v2.pdf`, …); the earlier file moves to *Earlier Uploads* with its
+  version, upload date, the status it had and the verifier's remarks. The Documents tab is one table, the
+  verifier's worklist: "x of y verified" with a progress bar, filter chips (All / To verify /
+  Returned / Verified / Missing), and per document its status (green verified, amber to verify,
+  red returned / missing), the **Original** file (every earlier version) and the **Re-uploaded**
+  file, and Verify / Return. A file chip opens a preview; *Compare* shows before and after side by
+  side, with Verify / Return for Correction in the dialog. **Verify selected** (2026-12-14, office app):
+  tick the documents still To verify (or the header box for all of them) and verify them in one
+  confirmed step (`action_verify_documents`, one save, write permission). Rows with no file, already
+  decided, or with the correction reviewer have no box; the server refuses any ticked row that is no
+  longer To verify (a stale page), so nothing changes unseen. *Earlier Uploads* is stored but hidden
+  on the form (the table shows its versions). Rows of Earlier Uploads are only ever added
+  (a changed or removed row is restored on save). A File hook
+  (`slcm.admission.clat.documents.protect_candidate_files`) refuses to delete any current or
+  earlier document file while the candidate exists; deleting the candidate removes them.
+  Every portal upload gets its own File, even when the same bytes were uploaded before (another
+  candidate's identical blank form no longer blocks the upload).
 
 - **Interviews** (2026-12-08): meetings are created in **Zoom** by the office (Settings → *Interview
   Meeting Platform*, default Zoom); Uniquad only stores the pasted link, Meeting ID and Passcode
@@ -109,18 +156,35 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
 - **Fee**: the category group is SC/ST if the candidate's category or allotted category is
   SC/ST. It is OBC/BC/EWS/PwD for OBC, EWS or PwD, and General otherwise.
   **Net = Total − Counselling Registration Fee − Confirmation Fee.** The candidate's own *Counselling Fee
-  Paid* from the Consortium list is used when present, otherwise the round's figure.
-  Fees follow the round's fee table until paid (a background job recalculates on change).
+  Paid* from the Consortium list is used when present, otherwise the fee structure's figure.
+  Fees follow the CLAT Programme's fee structure until paid (a background job recalculates
+  unpaid candidates of rounds that are not Closed when it changes).
 - **Accommodation**: not eligible when the Admit Card address is in Bengaluru.
-- **Parents / guardian** (2026-12-07): no single field is mandatory, but the form is submitted only
-  with the name and mobile of at least one of father, mother or local guardian.
+- **Parents and guardian** (2026-12-11, replaces the 2026-12-07 "any one of father, mother or local
+  guardian" rule): the father's and mother's name, mobile and email are required to submit. The
+  candidate answers *Are the details of both your parents unavailable?* (`parents_unavailable`,
+  No / Yes, blank counts as No). With Yes, the guardian's name, mobile and email are required instead
+  and the parents' fields become optional; the guardian fields are shown on the portal only then.
+  The "local guardian" fields are now just **Guardian** (`guardian_name`, `guardian_mobile`,
+  `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
+  (`guardian_address`) is collected later by the office: it is no longer on the portal form and
+  `save_form` ignores it. Checked in the browser and again in `_validate_submission`.
+- **Admit card not signed by the invigilator** (2026-12-11): the Documents tab shows, under the
+  *CLAT Admit Card* row, "If your CLAT Admit Card is not signed by the invigilator, kindly sign and
+  upload this undertaking", with "this" linking to **CLAT Admission Settings → Admit Card Undertaking
+  Template URL** (until it is set, the note says the Admissions Office will share the template). The
+  candidate uploads it under the optional row **Undertaking: CLAT Admit Card not signed by the
+  invigilator**, placed right after the admit card. Patch `clat_admit_card_undertaking` adds that row
+  to existing settings (once) and to candidates still filling the form (Allotted / Form Sent).
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
   (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
   (Annexure-I)** mandatory instead.
-- **University accommodation** ("Do you want to opt for University allotted Accommodation?", field
+- **University accommodation** ("Do you want to opt for University arranged accommodation?", field
   `hostel_required`): the round's Total Fee includes the Housing Fee; it is charged only when the
   candidate opts in and is eligible. Bengaluru residents cannot opt in (forced to No). The
   candidate's *Housing Fee (included in Total)* shows the amount; a paid fee is never recalculated.
+  The portal shows the disclaimer "Housing fee once paid is non-refundable." under the question
+  (form and submitted view; 2026-12-11).
 
 - **Payment window**: only between *University Fee opens* and the *fee deadline*, and only while
   Fee Pending.
@@ -141,15 +205,15 @@ one tab per stage):
 
 | Draft tab | Template | Sent when |
 |---|---|---|
-| BA LLB Welcome email | CLAT - Admission Form (BA LLB) | Send Admission Form |
-| LLM Welcome Email | CLAT - Admission Form (LLM) | Send Admission Form |
+| BA LLB Welcome email | CLAT - Admission Form (BA LLB), set on CLAT Programme *BA LLB* | Send Admission Form |
+| LLM Welcome Email | CLAT - Admission Form (LLM), set on CLAT Programme *LLM* | Send Admission Form |
 | Reminder to fill the details | CLAT - Form Reminder | Send Form Reminder / Send Reminders (Form Sent only) |
 | Docs submission acknowledgement | CLAT - Form Received | Candidate submits the form |
 | Document Returned for correction | CLAT - Returned for Correction | Return for Correction / Record Verification → No |
 | Receipt of Corrected Documents | CLAT - Corrections Received | Candidate submits corrections |
 | Online Interview | CLAT - Interview Schedule | Schedule Interview / Assign Interview Slots |
-| Provisional Verification of documents (BA LLB / LLM) | CLAT - Provisional Acceptance (BA LLB) / (LLM) | Record Verification → Yes |
-| University fees email (BA LLB / LLM) | CLAT - University Fee Payment (BA LLB) / (LLM) | Send Fee Payment Link |
+| Provisional Verification of documents (BA LLB / LLM) | CLAT - Provisional Acceptance (BA LLB) / (LLM), set on each CLAT Programme | Record Verification → Yes |
+| University fees email (BA LLB / LLM) | CLAT - University Fee Payment (BA LLB) / (LLM), set on each CLAT Programme | Send Fee Payment Link |
 
 The fee reminder, fee received, cancellation, reporting day and Class XII reminder have no 2027
 draft and keep the earlier wording. Deliberate differences from the drafts:
@@ -191,7 +255,98 @@ The flow uses the existing Razorpay setup (`SLCM Payment Request`, reference = t
 - The Razorpay webhook (`slcm.payment.razorpay_webhook`) and the 15-minute reconciler also
   complete CLAT payments, because `CLAT Admission Candidate` is now one of the admission
   reference doctypes in `slcm/api/service/razorpay_utils.py`.
+- **Easebuzz** (2026-12-14): CLAT Admission Settings → Fee Structure → *Payment Gateway* is a
+  choice of Razorpay or Easebuzz. With Easebuzz, **Pay** creates the same SLCM Payment Request
+  (gateway Easebuzz) and an Easebuzz hosted checkout through `slcm.api.easebuzz_payment`
+  (flow `clat_fee`, intent = candidate + request, Integration Request name = txnid). The candidate
+  goes to Easebuzz's page and comes back to `/clat-admission/fee`; the return (surl/furl), the
+  webhook and the 15-minute `reconcile_pending` settle it after the hash check, and the amount must
+  match the intent. `easebuzz_success` marks the request Paid (gateway ids, mode, bank reference) and
+  books the fee once; `easebuzz_failure` marks it Failed, but only for the request's latest checkout
+  (a second tab's abandoned checkout leaves the live one alone). An amount mismatch or a second
+  payment after the fee is paid is logged for refund. *Check payment status* asks the gateway of the
+  latest attempt (`refresh_latest`). Switching the gateway starts a fresh request on the next Pay.
+  Saving Settings with a gateway that is not set up (Easebuzz Settings disabled or without keys) is
+  refused. The student fee ledger is not used for CLAT (`SELF_LEDGER_FLOWS`).
 - Offline receipts: **Record Offline Payment** (amount, UTR / receipt number).
+
+## Fee documents, stage reminders, undertakings (2026-12-13)
+
+From the Admissions Office meeting notes and the Finance requirements sheet.
+
+- **Fee by category**: the programme's fee structure (General / OBC-BC-EWS-PwD / SC-ST, Housing only when
+  accommodation is opted) now also stores the components on the candidate: Admission Fee, Tuition and
+  Facilities Fee, Housing Fee, Refundable Deposit (Finance: one Zoho ledger each). SC/ST pay the
+  lower Refundable Deposit (18,800 vs 23,700 in the 2027-28 certificates).
+- **Receipt No.**: given when the fee is recorded as paid, series `receipt_series` in Settings
+  (default `NLS-RPT-.#####`, the same counter as SLCM's Fee Receipt, so numbers never repeat).
+- **Print formats** (Finance's drafts): *CLAT Electronic Fee Receipt* (at payment, mailed with the
+  Fee received mail; the fees paid to CLAT are adjusted against Tuition), *CLAT Fee Receipt*
+  (gross, with the Confirmation and Counselling fees paid to CLAT), *CLAT Fee Certificate* (fee per
+  academic year, 5 years BA LLB / 1 year LLM, with the University bank account from Settings; any
+  candidate whose fee is worked out). All three on the candidate (Fee menu) and the portal Fee tab.
+- **Report CLAT Outstanding Fee**: Finance's student-wise format (components + total), unpaid only.
+- **Stage reminders**: Settings > Automation > Reminder Rules (CLAT Reminder Rule): stage, *days
+  before a deadline* (form, correction, interview, Consortium fee, University Fee, reporting, Class
+  XII) or *days after reaching the stage* (`stage_since`, set when the status changes), days list,
+  Email Template, programme. Daily job (10:00) sends each once; CLAT Reminder Log keeps what went.
+  Five starter rules and four starter templates ship **switched off** until the office gives the gaps
+  and wording. The University Fee and Class XII reminders keep their own settings.
+- **Undertakings**: CLAT Undertaking (form to download, text, response: upload signed copy / accept
+  online / both, mandatory, programme, which candidates: Fee Paid onward by default). Candidates see
+  one only when **Show to candidates** is on and the optional **Show from** date has come. Answers go
+  to the candidate's Undertakings tab (CLAT Undertaking Response: Submitted / Accepted / Returned with
+  a remark); signed copies are protected like documents. Five undertakings from the notes ship hidden,
+  without forms (to be attached).
+- Not done (needs Finance input): offline payment details entered by students, fee collection and
+  Zoho upload reports (NLSAT formats), financial-aid fee waiver.
+
+## Interview verifiers and document verifiers (2026-12-13)
+
+Three team lists on each **round → Verifiers tab** ("Teams for this round"; they moved there from
+CLAT Admission Settings on 2026-12-13, patch `clat_round_verifier_teams` copied the old per-programme lists):
+- **Interview Verifiers**: they take the online interview. A candidate can have several, and the first
+  is the Lead Verifier. An interview slot's **Verifiers** field also takes several (comma-separated,
+  first = lead); everyone booked into the slot gets them.
+- **Document Verifiers**: they check the uploads (Verified / Not Verified). Each candidate has one
+  **Document Verifier** (Verification tab).
+- **Correction Reviewers**: the second check of a Return for correction (below).
+
+Each person must be in the matching list; an empty list means any user. Assigning someone, on the form,
+in bulk (Edit field) or with **Auto-assign** on the round's Verifiers tab, opens a Frappe assignment
+(ToDo). A verifier with only AAD Staff sees the candidates where they are an interview verifier or
+the document verifier.
+
+## Correction review (second check, 2026-12-13)
+
+- **Verifier:** marks each document **Verified** or **Not Verified** (a comment is required). A verifier
+  can no longer set *Returned for Correction* themselves; the server refuses it (form, grid or API).
+- **Return for correction** (the row button on the Documents tab, Record Verification → Returned for Correction, or
+  Ask for documents) covers the
+  documents marked Not Verified plus required documents still missing. The candidate goes to
+  **Correction Review**. No mail goes out, and the portal stays closed. The documents cannot change
+  while the request is with the reviewer.
+- **After verification** (Provisionally Verified up to Admission Confirmed) a document, verified or not, can
+  still be returned. The stage stays (fee and reporting go on); only `document_verification_status` goes to
+  Correction Review, then Returned for Correction. The portal takes the corrected copies, and re-submitting
+  puts the documents back to To verify without changing the stage.
+- **Reviewer:** the round's **Correction Reviewers** (round → Verifiers tab). When the list is set, only
+  those people (and System Manager) review; an empty list = anyone with the role **CLAT Correction
+  Reviewer**. Saving the round gives listed people that role. The request opens a to-do for each
+  reviewer, closed by the review. Never the person who asked (`correction_requested_by`). They decide every document in the CLAT Office app
+  (candidate → Documents → Correction review; the desk's **Review Corrections** button opens it).
+  - **Approved:** the document becomes Returned for Correction. If anything is approved, the
+    candidate becomes Returned for Correction, the portal reopens and the correction mail is sent.
+    The mail text is the reviewer's edit; otherwise the verifier's text if all documents are
+    approved, otherwise the approved documents with their comments.
+  - **Rejected:** a note is required. The document goes back to To verify with "Reviewer: <note>".
+    If everything is rejected, the candidate returns to the stage before the request and nothing is mailed.
+- **Audit trail:** every decision is a row in **Review Decisions** (`CLAT Correction Review`): document,
+  decision, the verifier's comment, the reviewer's note, who asked and when, who reviewed and when. Rows
+  can only be added; an edit or removal is undone on save.
+- **Portal:** the candidate never sees Correction Review or a Not Verified mark. They see the stage before
+  the request, and the document as Pending without the comment.
+- Role names are used on purpose here: the role is the approval step (`clat/permissions.py`).
 
 ## Access
 
@@ -201,23 +356,60 @@ The flow uses the existing Razorpay setup (`SLCM Payment Request`, reference = t
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
 | AAD Staff (verifiers) | read | edit | — |
+| CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
 
 Every form action and bulk action checks **write** permission on the candidate on the server.
 Create Student also needs Student Master create permission. The dashboard and the round summary
 use `frappe.get_list`, so they respect User Permissions.
 
+**Candidate portal app (Vue, 2026-12-13).** `/clat-admission` is a Vue 3 + frappe-ui app
+(`frontend/src/clat_portal`, entry `clat_portal` in `frontend/vite.config.js`), like the Student and
+Parent portals. `slcm/www/clat-admission/index.py` renders the host page with public boot data only
+(university name, short name, admissions email); `hooks.website_route_rules` sends
+`/clat-admission/<step>` to it. One route per step: `overview`, `form`, `documents`, `submit`,
+`interview`, `fee`, `reporting`, `class-xii`, `undertakings`, `helpdesk`; the steps shown and the one
+opened first follow the record (`composables/useTabs.js`), and old `#tab` links are moved to the path.
+The backend (`slcm.admission.clat.portal`) is unchanged: `services/clat.js` is the only file naming
+its methods. The session token stays in the browser tab (`sessionStorage`, same key as before, so a
+signed-in tab stays signed in); a 403 outside login shows the login again and keeps the typed form.
+Form rules (`utils/formRules.js`) are the same as `form_rules.py` / `_validate_submission`; the
+server checks them again. Deployment needs `bench build --app slcm` (the build output is not in git).
+
+
+**Office app (Vue, 2026-12-13).** Admission staff do all CLAT work at `/clat-office`
+(`frontend/src/clat_office`, host page `slcm/www/clat-office.html`), set in Merriweather with a
+sidebar: Dashboard, Candidates, Master (the rounds; renamed from Rounds 2026-12-14, URL still `/clat-office/rounds`), Payments, the Interview Schedule and Outstanding Fee reports,
+Undertakings, Mail Templates, Reminder Log and Settings. Candidates and Rounds keep their own pages
+(stage actions, document checks, interview slots, verifier board, allotment import, master sheet,
+"Fill dates from D") plus an "Edit all fields" / "Edit round" form with Save and Delete. Every other
+area uses one generic list (search, filters, paging, select → Edit field / Delete, CSV export, New)
+and form (the DocType's tabs, sections, columns, child tables, depends_on) driven by
+`slcm.admission.clat.office.get_record_meta`. Only the record types in `office.RECORDS` are served;
+Payments and the Reminder Log are view only. Single saves use Frappe's `/api/v2/document` (its own
+permission checks); `office.bulk_update` / `office.bulk_delete` check permission on each record, run
+each in its own savepoint and report what failed (max 200 at a time; bulk edit only takes editable
+fields the user may write). HTML / Code fields (mail templates) are edited as plain text so Jinja is
+kept. Users without read access to CLAT Admission Candidate get a "no access" page; Guests are sent to
+the login.
+
 **Candidate portal security.** Candidates log in at `/clat-admission` (changed 2026-12-07; it was a
 link-only portal before). The mails link to this login page; the link alone opens nothing.
 - **Step 1:** the candidate enters only the CLAT Admit Card Number. The server answers what comes next:
   - a password is already set → **Password** (log in);
-  - first visit → **Date of Birth** (from the Consortium list) + a new password: 8 to 128
-    characters, letters and numbers, not containing the admit card.
-  An unknown admit card gets the same first-visit screen, so step 1 does not reveal whether an
-  admit card exists (only that a password has been set, for candidates who set one).
+  - first visit → **Email me the link** (changed 2026-12-14; it asked the date of birth before).
+    `request_first_login_link` mails a one-hour, one-use set-password link to the email registered
+    with CLAT, at most one mail per admit card every 2 minutes ("Send again in Ns" on the page).
+    The candidate then sets a password: 8 to 128 characters, letters and numbers, not containing
+    the admit card. Once a password is set, no more first-visit links are sent (use Forgot password).
+  An unknown admit card gets the same first-visit screen and the same reply, so step 1 does not
+  reveal whether an admit card exists (only that a password has been set, for candidates who set
+  one). The date of birth is asked in the admission form instead ("As given in your CLAT admit
+  card."). The patch `clat_login_without_dob` rewords the login help in the saved CLAT mail
+  templates (exact old text only; templates the office reworded keep their wording).
 - **Forgot password:** a one-hour, one-use reset link goes to the email registered with CLAT.
   The office can also use **Portal → Reset Portal Password** on the candidate. That ends the
-  candidate's sessions, and they get the first-visit screen again.
+  candidate's sessions, and at the next visit they get a set-password link by mail.
 - Passwords are hashed in `__Auth` (as Frappe's user passwords), on every record of the admit
   card, so a candidate allotted again in a later round keeps the same password.
 - A login gives a random 256-bit session token, kept in the browser tab's `sessionStorage`
@@ -228,8 +420,9 @@ link-only portal before). The mails link to this login page; the link alone open
   only the portal sets them, so a form saved by staff cannot wipe them).
 - All portal methods are Guest, resolve the candidate only from the session, and are rate-limited
   per IP. Only the candidate's own form fields can change. Allotment data and the University's
-  decisions, such as financial aid approval, cannot.
-- **CLAT data is locked on the form** (2026-12-09). Gender, date of birth, mobile and alternate
+  decisions cannot. Financial aid is not on the portal: `save_form` ignores `financial_aid_status`
+  and `get_portal_data` returns neither it nor the financial aid links.
+- **CLAT data is locked on the form** (2026-12-09). Gender, mobile and alternate
   mobile that came from the Consortium list are shown greyed out ("From your CLAT record") and
   `save_form` ignores them. The hidden candidate field **Consortium Fields** records which ones
   the list gave: set when the candidate is created (import or by hand) and when a re-import fills
@@ -237,7 +430,8 @@ link-only portal before). The mails link to this login page; the link alone open
   data on the desk form; a field the office empties becomes editable on the portal again.
   The patch `clat_lock_consortium_fields` fills Consortium Fields for candidates imported before
   this (a filled field counts as the Consortium's unless the Version log shows the candidate,
-  as Guest, filled it from empty).
+  as Guest, filled it from empty). Date of birth is not locked since 2026-12-14: the import still
+  fills it, and the candidate confirms or corrects it on the form.
 - Uploads are limited by type and size and checked by content (PDF / JPEG / PNG signatures,
   plus Frappe's own PDF check), and stored as private files.
 - The page sets `<meta name="referrer" content="no-referrer">` (a reset link carries a one-time
@@ -267,14 +461,267 @@ link-only portal before). The mails link to this login page; the link alone open
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
    new scheduler job is picked up.
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),
-   and the FAQ / fee / financial aid links. Review the templates and the document list.
+   and the FAQ / fee links (the financial aid links are kept for the office but not shown on the portal). Review the templates and the document list.
 4. Razorpay Settings must already be configured, as they are for the existing admission payments.
    Add the site's webhook if it is not set up yet.
 
 ## Open points for the office
 
 - Housing fee for Bengaluru residents: the notification gives one fee table for everyone, and
-  the system charges it as published. Change the fee table if residents should not pay housing.
+  the system charges it as published. Change the fee structure if residents should not pay housing.
 - The correction mail is new. The 2026 notification has no route back after a failed verification.
 - Confirmation Fee status comes from the Consortium, either by re-importing its list (column
   *Confirmation Fee*) or by ticking it on the candidate.
+
+## Finance items (2026-12-13)
+
+From Finance's "CLAT - Frappe - Finance requirements":
+- **Offline payment (bank transfer):** on the portal's Fee step a candidate with the fee link can send
+  the payment details: date, Transaction ID / UTR, amount, account holder, bank, IFSC and the proof
+  (one at a time; UTR unique). They become a **CLAT Offline Payment** (Pending Verification). The office
+  (Offline Payments in the office app, or the candidate's Fees tab) views the proof and **Accepts**:
+  the fee is booked as Offline with the receipt and the fee received mail. **Reject** needs a reason;
+  the candidate gets the "Offline Payment Not Accepted" mail and can send the details again.
+  Report: **CLAT Offline Payments**.
+- **Fee collection report:** **CLAT Fee Collection**, the NLSAT format (Student ID, CLAT Admit Card
+  Number in place of the application number, payment / settlement dates and status), online
+  (Razorpay Payment Requests) and offline (accepted bank transfers).
+- **Zoho upload:** the Fee Payment Zoho Journal Upload has the source **CLAT University Fee**: online
+  payments from the Razorpay settlement (as NLSAT, same MID) and accepted bank transfers. One credit
+  line per component (Admission, Tuition and Facilities net of the CLAT fees and the aid, Housing,
+  Refundable Deposit), all to **Fees Received in Advance** (Finance's mapping); the debit is the NLSAT
+  bank account, or for bank transfers Settings → Zoho Bank Account (bank transfers).
+- **University financial aid (fee waiver):** with University Financial Aid = Approved, the Financial Aid
+  Approved amount becomes **Less: University Financial Aid** and comes off the Net Fee Payable while the
+  fee is unpaid (portal, fee link, Razorpay amount). It shows on the Fee Certificate (first year), the
+  Fee Receipt (its own row) and the Electronic Fee Receipt (adjusted against Tuition and Facilities, in
+  the remarks). Approved after payment, the paid fee is not changed (reimbursed instead).
+  Patch `clat_finance_items` adds the mail template and recomputes unpaid candidates with approved aid.
+
+## Form reminder the same evening (2026-12-14)
+
+The Admissions Office's day: the CLAT list arrives ~10:00, the allotted candidates are uploaded and get
+the login mail by ~12:00, and they have 24 hours (form deadline 12:00 the next day). The **first
+reminder** goes the same day at **20:00** to candidates still at Form Sent.
+
+- Reminder Rules have an optional **Send at** time. A rule with a time is checked every 15 minutes
+  (`scheduler.send_timed_stage_reminders`) and sends on its day once the time has passed; rules
+  without one stay in the daily 10:00 run.
+- "Days after reaching the stage" + Send at: only candidates who were already in the stage at that
+  time (a form sent at 21:30 does not get the 20:00 reminder late). Each reminder once (Reminder Log).
+- The rule (Form Sent, 0 days after, 20:00, "CLAT - Form Reminder", the office's reminder draft) is
+  added switched on by patch `clat_form_evening_reminder`.
+
+## Bulk mail from the Candidates list (2026-12-14)
+
+Staff app → **Candidates** → **Send mail**. One personal mail per candidate.
+
+- **To** (2026-12-14): *Send mail* works with or without ticked rows. The ticked candidates come in
+  as recipients; more are added by name or admit card (digits = admit card, as the list's search),
+  or **Add all** of a round (up to 1,000 per send; ones already in the list are not added twice).
+  Each can be removed, or *Remove all*. Search only finds candidates the user may see; the server
+  still checks write permission on every recipient. Changing the list in the dialog does not change
+  the ticks on the page.
+
+- **Mail template**: any enabled "CLAT - …" Email Template, or *Write my own mail*. The subject and
+  text can be changed for this send only; the saved template is not touched. *Insert field* adds a
+  candidate detail (same list as the Mail Templates editor) at the cursor.
+- **Attachments**: files from the computer, up to 5, 10 MB together. They are uploaded as private
+  files and go with every mail.
+- **Preview as**: the mail rendered for any of the ticked candidates (not sent). A template syntax
+  mistake shows here and blocks *Send*.
+- *Send to N* asks once more, then sends. Each candidate is filled in on its own: one without an email,
+  or one missing a detail the text uses (e.g. `offline_payment` in a stage-only template), is listed
+  as *not sent* and the rest still go. More than 20 candidates run in the background and the sender
+  gets a notification.
+- A whole filtered list can be mailed: tick the header box, then *Tick all N matching these filters*
+  (up to 1,000).
+- Each sent mail adds an Info comment on the candidate ("Mail sent: <subject> (from <template>) with
+  N attachment(s)"). Reply-to and CC follow CLAT Admission Settings, as the stage mails.
+- Access: **write** permission on every selected candidate (checked on the server for each one,
+  so a verifier reaches only their own candidates). Code: `slcm/admission/clat/bulk_mail.py`
+  (`get_options`, `get_template`, `send_bulk_mail`), `BulkMailDialog.vue`, `AttachmentPicker.vue`.
+
+## Portal documents (2026-12-14)
+
+Public files on the candidate portal: FAQs, brochure, fee structure, Admission Notification and so on.
+
+- **Where they are edited:** CLAT Admission Settings → General → **Portal documents** (desk form or
+  the office app's Settings page; the Settings' own permissions decide who can edit). Each row: Title,
+  File, For (All / UG / PG), Show on portal, Order (lower first), Description (one line).
+- **Also listed:** the **Admission Notification (PDF)** of every **Active** round, titled
+  "Admission Notification – <round>", with its date and the round's level. Draft and Closed rounds
+  are not listed.
+- **Login page** (`/clat-admission`, before login; `components/auth/LoginPage.vue`, redesigned
+  2026-12-14): a short welcome ("CLAT admission at <university>"), then the login card with a
+  **Documents & notices** card beside it (below it on a phone), then **How admission works** (the
+  five steps of the progress list after login). With no documents the login card stands alone,
+  centred. A load error shows in full with **Try again**. Download per row and All / UG / PG buttons when both
+  levels have documents. Since 2026-12-14 the UG / PG buttons and row labels are the names of that level's enabled
+  CLAT Programmes (e.g. *B.A., LL.B. (Hons.)*), sent by the server as `level_label`. No documents → no card.
+- **After login:** Helpdesk → the same list for the candidate's programme (their level + All), above
+  Useful links (the FAQ link and the other Settings links stay as they are).
+- **Security:** guest GET endpoints, rate-limited per IP: `portal.list_public_documents(level)`
+  (60/min) and `portal.download_public_document(id)` (30/min), in
+  `slcm/admission/clat/public_documents.py`. The list carries ids (`doc:<row>`, `round:<round>`),
+  never file paths. A download is allowed only for an id that is listed right now (shown row or
+  Active round); anything else is a 404. Files are streamed, so private files work and no other
+  file of the site can be reached. Only upload documents that may be public.
+- **Logged in to the site in the same browser** (fixed 2026-12-14): a browser also logged in as a
+  Website User (an applicant or student) got "Not permitted" on the CLAT login page, because
+  `slcm/security/api_guard.py` closes every `slcm.admission.*` method to website users. The guard
+  now lets through the CLAT portal's Guest (`allow_guest`) methods under `slcm.admission.clat.portal.`
+  only; they identify the candidate by the portal token, never the site user, and anyone may call
+  them logged out anyway. Staff-only CLAT methods stay closed (`slcm/security/test_api_guard.py`).
+- Code: DocType **CLAT Portal Document** (child of Settings), `components/common/PublicDocuments.vue`,
+  `composables/usePublicDocuments.js`, `components/auth/LoginPage.vue` (login page), `components/helpdesk/HelpLinks.vue`.
+- Tests: `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_portal_documents`;
+  e2e `slcm/tests/clat/ui/clat_portal_documents.spec.js`.
+- Deployment: `bench migrate` (new DocType + Settings field), `bench build --app slcm`, restart.
+
+## Helpdesk on the candidate portal (2026-12-14)
+
+Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admission/helpdesk/<ticket>`).
+
+- Candidates are not Frappe users, so the Helpdesk customer portal cannot serve them. The portal has
+  its own Helpdesk tab: list of the candidate's tickets, **New ticket** (topic, subject, question, up
+  to 3 files of the portal's allowed types and size), the conversation, and **Send reply**.
+- There is no separate Help tab (2026-12-14): its links (Counselling FAQ, Fee details, PM Vidyalaxmi
+  loan from CLAT Admission Settings) and the Admissions Office email show as **Useful links** under
+  the ticket list (`components/helpdesk/HelpLinks.vue`). Old `/clat-admission/help` and `#help` links
+  open Helpdesk.
+- Tickets are ordinary **HD Tickets**: ticket type **CLAT Admission**, Type of Issue (Application
+  Form, Documents, Interview, Fee and Payment, Reporting and Hostel, Portal Login / Technical, Other),
+  raised by the candidate's email, Raised By label **CLAT Candidate**, link field **CLAT Candidate**
+  (`clat_candidate`) on the ticket, Name / ID filled with the candidate name and admit card.
+- The ticket type's team is **CLAT Admission Team**: every ticket lands there. Add the agents on the
+  HD Team form (Helpdesk → Teams); the team's round-robin rule assigns them. A Type of Issue can be
+  given its own team on **HD Ticket Type Of Issue**.
+- Agents answer in the Helpdesk app as usual. The candidate sees the mail conversation as plain text
+  (never agents' internal comments) and gets the reply by email; the mail's ticket link opens the
+  CLAT portal (`HDTicket.portal_uri` in the Helpdesk app, for tickets with `clat_candidate`).
+  A reply from the candidate reopens a resolved ticket; a closed (or rated) ticket takes no replies.
+- Security: every endpoint is Guest + the portal session token, rate-limited, and reaches only tickets
+  linked to the candidate's own records (all rounds of the admit card); another ticket is "not found".
+  Files are checked as portal uploads (type, size, content) and served only from that ticket's messages.
+  Code: `slcm/admission/clat/helpdesk.py` (endpoints re-exported from `portal.py`), `HelpdeskPage.vue`,
+  `components/helpdesk/`.
+- Setup: patch `clat_helpdesk_team` (`helpdesk.setup()`) creates the team, ticket type, Types of Issue,
+  Raised By label and the HD Ticket field. It only adds what is missing and does nothing without the
+  Helpdesk app.
+
+### Tests
+
+- `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_bulk_mail_helpdesk`
+- Browser: `cd slcm/tests/clat/ui && CLAT_OFFICE_SID=<sid> CLAT_PORTAL_TOKEN=<token> npx playwright test`
+  (6 tests; writes are canned, nothing is sent). Token: `slcm.tests.clat.session.make_portal_token`.
+
+### Deployment (bulk mail + Helpdesk)
+
+1. Deploy the **helpdesk** app change together with slcm (`hd_ticket.py` `portal_uri`).
+2. `bench --site <site> migrate` (runs `clat_helpdesk_team`).
+3. `bench build --app slcm` (the Vue apps' build output is not in git), then restart.
+4. Add the agents to **CLAT Admission Team**.
+
+## Fee structure in Settings (2026-12-14)
+
+> Superseded the same day by *Programmes as records*: the fee structure is now on each CLAT
+> Programme. Kept for the history of the patch.
+
+The fee table moved from each round to **CLAT Admission Settings → Fee Structure**, so the office
+enters it once per programme instead of on every round.
+
+- **Fee Structure (BA LLB)** is used by every UG round, **Fee Structure (LLM)** by every PG round.
+  Rows and columns are the same as the old round Fee Table (CLAT Round Fee). Total Fee and Net Fee
+  Payable are worked out on save; the same category group twice is refused.
+- In the office app the table shows every fee column (Student Refundable Deposit, Total, both
+  "Less" fees, Net) like the desk grid: office child tables list the *In List View* fields while
+  their *Columns* widths fit in 10 (default width 2), and scroll sideways on narrow screens.
+- **Payment Gateway** (default Razorpay) moved to the same tab; the University Fee payment link uses it.
+- Saving a changed fee structure queues a job that re-saves every unpaid candidate of that
+  programme in rounds that are not **Closed**, so their fee follows the new figures. A candidate who
+  fails to save is logged (Error Log "CLAT fee refresh failed") and the rest go on.
+- A candidate whose group has no row gets no fee; sending the fee link says which programme's fee
+  structure is missing the row.
+- Rounds no longer have a Fee Table tab. The round's setup checklist shows *Fee Structure filled*
+  from Settings, and its *Set up* button opens Settings. New rounds no longer copy fees.
+- Patch `clat_fee_structure_to_settings` copies the latest round's fee table of each programme (and
+  its gateway) into Settings when the Settings table is empty. An empty gateway becomes Razorpay,
+  also on a site whose rounds never had a gateway column. The old round rows stay in the
+  database, unused. Fees are per programme, not per CLAT year: update the structure when the new
+  year's notification is published, after closing the previous year's rounds.
+
+## Programmes as records (2026-12-14)
+
+CLAT admission started with two fixed programmes, BA LLB (UG) and LLM (PG), wired into the code and
+into pairs of Settings fields. A programme is now a **CLAT Programme** record, so a new programme
+needs no code change: add the record, fill it in, start a round.
+
+**Adding a programme** (office app → *Programmes* → New Programme, or desk → CLAT Programme):
+
+1. **Short Name** (e.g. *BBA LLB*): the record's name, used in round titles, the office app,
+   reports and the dashboard filter. Set once; it cannot be changed later.
+2. **Programme Name in Mails** (e.g. *B.B.A., LL.B. (Hons.)*): what candidates see in mails
+   (`{{ programme_name }}`), on the portal and in the Annexure-I undertaking.
+3. **Level** UG or PG. The level carries the rules that differ between UG and PG: Class XII vs LLB as the
+   qualifying exam (portal form, Annexure-I), on-campus vs off-campus housing, LLB required to submit,
+   Student Master *Level of Study*. Document requirements, undertakings, portal documents and stage
+   reminder rules set to UG or PG apply to every programme of that level.
+4. **SLCM Programme**: the Programme a confirmed candidate's Student Master gets; a new round starts with it.
+5. **Fee Structure**: one row per category group (same table and rules as before).
+6. **Mails for this programme**: Admission Form, Provisional Acceptance and University Fee Payment
+   mails (Email Templates). Copy an existing "CLAT - …" template under Mail Templates and change its
+   wording first. Every other CLAT mail is shared and stays in Settings → Mail Templates.
+7. **Fee Details URL** and **Financial Aid Application Form URL** (empty = the one in Settings).
+8. Then create a round and pick the programme (*New round* in the import dialog offers the enabled
+   programmes; the round title becomes `CLAT <year> - <Short Name> - <list> List`).
+
+**Rules**
+
+- A round's **Programme** (`clat_programme`, required) sets its *Programme Level*; its *SLCM
+  Programme* defaults from the programme. A round saved with only a level (older callers, the demo
+  data) gets that level's first programme. A disabled programme cannot start a new round; its
+  existing rounds keep working.
+- Candidates carry the round's programme (`clat_programme`, fetched) next to the level.
+- Fees, the three programme mails and the two links come from the candidate's programme
+  (`slcm.admission.clat.programme_of`). A missing programme mail says which programme to fix.
+- Changing a programme's fee structure re-saves its unpaid candidates in rounds that are not
+  Closed (as before). Changing its level updates its rounds and re-saves their open candidates
+  (background job `sync_programme_level`), so document rules follow.
+- A programme used by a round or candidate cannot be deleted (Frappe link check).
+- Office app: new **Programmes** sidebar item (generic list and form); Settings → Fee Structure lists the
+  programmes with links; Rounds, the round page, Candidates and the candidate page show the
+  programme's short name. Desk dashboard: the *Programme* filter and breakdown use CLAT Programme;
+  saved filters with UG / PG are dropped once. Reports *CLAT Outstanding Fee* and *CLAT Fee
+  Collection*: the *Programme* filter is a CLAT Programme link (an older `programme_level` filter
+  still works).
+- Access: System Manager, Admission Admin and Admission Manager edit programmes; AAD, Admission
+  Officer, AAD Staff, slcm_FINO Officer and CLAT Correction Reviewer read them.
+
+**Removed from CLAT Admission Settings**: Fee Structure (BA LLB) / (LLM), Admission Form, Provisional
+Acceptance and University Fee Payment Mail (BA LLB) / (LLM), Fee Details URL (BA LLB) / (LLM),
+Financial Aid Application Form URL (LLM), and the hidden per-programme verifier lists (verifier
+teams have been on each round since 2026-12-13). *Financial Aid Application Form URL* stays as the
+default for every programme.
+
+**Shared mail wording to check when adding a programme**: the default *CLAT - Form Received* text
+says "5-year" before the programme name for every UG candidate, and *CLAT - Reporting Day* promises
+on-campus housing to eligible UG candidates. Edit those templates if the new programme differs.
+
+**Patch** `clat_programmes` (post model sync, safe to run twice): creates *BA LLB* and *LLM* when
+missing (a site with rounds or saved CLAT settings), moves the Settings values above onto them (a
+value already on a programme is kept), links every round to the first programme of its level and
+every candidate to its round's programme, then deletes the old Settings values. Fresh sites get
+both programmes from `apply_defaults` (`apply_programme_defaults`).
+
+**Tests**: `test_new_programme_needs_no_code_change`, `test_round_with_only_a_level_gets_that_levels_programme`,
+`test_programme_fee_structure_totals_and_duplicates`, `test_programme_fee_change_refreshes_unpaid_candidates`
+(test_clat_admission_candidate); `test_programmes_patch_moves_settings_values_to_programmes`,
+`test_programmes_patch_creates_a_missing_programme` (test_clat_patches); Playwright
+`slcm/tests/clat/ui/clat_fee_structure.spec.js` (Settings → programmes, Programmes list and form, New round
+programme picker, round shows its programme).
+
+**Deployment**: `bench --site <site> migrate` (runs `clat_programmes`), `bench build --app slcm`
+(office and portal build output is not in git), restart. Then check each programme's fee structure,
+mails and SLCM Programme under *Programmes*; set the LLM programme's *SLCM Programme* if no LLM round
+existed yet.

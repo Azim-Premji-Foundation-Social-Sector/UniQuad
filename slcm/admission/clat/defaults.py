@@ -15,6 +15,13 @@ AUTHORITIES = (
 
 DOCUMENT_REQUIREMENTS = [
 	("CLAT Admit Card (signed by the invigilator)", "Both", "Always", 1, ""),
+	(
+		"Undertaking: CLAT Admit Card not signed by the invigilator",
+		"Both",
+		"Always",
+		0,
+		"Only if your CLAT Admit Card is not signed by the invigilator: the undertaking, signed by you.",
+	),
 	("Passport-size colour photograph", "Both", "Always", 1, "Recent, front-facing."),
 	("Class X Marksheet", "Both", "Always", 1, "DigiLocker copy accepted for counselling."),
 	(
@@ -190,17 +197,46 @@ LOGIN_BOX = (
 	'line-height:1.55;color:#1f1f1f">'
 	'<b style="color:#920C24">How to log in</b><br>'
 	"Login ID: your CLAT Admit Card Number <b>{{ doc.admit_card_number }}</b><br>"
-	"<b>First time:</b> enter your Admit Card Number, confirm your date of birth as given in your "
-	"CLAT application, and set a password of your choice.<br>"
+	"<b>First time:</b> enter your Admit Card Number and click <i>Email me the link</i>; set a password "
+	"of your choice from the link we send to this email address.<br>"
 	"<b>After that:</b> log in with your Admit Card Number and that password. If you forget it, "
 	"use <i>Forgot password?</i> on the login page."
 	"</td></tr></table>"
 )
 LOGIN_HINT = (
 	'<p style="font-size:13px;color:#3b3b3b;margin:0 0 14px">Log in with your CLAT Admit Card Number '
-	"<b>{{ doc.admit_card_number }}</b> and your portal password (first time: confirm your date of birth "
-	"and set a password).</p>"
+	"<b>{{ doc.admit_card_number }}</b> and your portal password (first time: enter your Admit Card Number "
+	"and set a password from the link we email you).</p>"
 )
+# Wording of the first-time login before 2026-12-14 (date of birth), replaced in saved templates by
+# the clat_login_without_dob patch (exact text only: templates the office reworded stay as they are).
+LOGIN_TEXT_UPGRADES = [
+	(
+		"<b>First time:</b> enter your Admit Card Number, confirm your date of birth as given in your "
+		"CLAT application, and set a password of your choice.<br>",
+		"<b>First time:</b> enter your Admit Card Number and click <i>Email me the link</i>; set a password "
+		"of your choice from the link we send to this email address.<br>",
+	),
+	(
+		"(first time: confirm your date of birth and set a password)",
+		"(first time: enter your Admit Card Number and set a password from the link we email you)",
+	),
+]
+
+
+def upgrade_login_text():
+	"""Patch helper: the first-time login no longer asks for the date of birth (see LOGIN_TEXT_UPGRADES)."""
+	for _field, (name, _subject, _body) in TEMPLATES.items():
+		current = frappe.db.get_value("Email Template", name, "response_html")
+		if not current:
+			continue
+		upgraded = current
+		for old, new in LOGIN_TEXT_UPGRADES:
+			upgraded = upgraded.replace(old, new)
+		if upgraded != current:
+			frappe.db.set_value("Email Template", name, "response_html", upgraded)
+
+
 LOGIN_UPGRADES = [
 	(button("Fill the Admission Form"), button("Log in and Fill the Admission Form") + LOGIN_BOX),
 	*[
@@ -492,6 +528,19 @@ TEMPLATES = {
 """
 		+ SIGN,
 	),
+	"tpl_offline_payment_rejected": (
+		"CLAT - Offline Payment Not Accepted",
+		"CLAT {{ round.clat_year }}: University Fee payment details not accepted",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>We could not accept the offline payment details you submitted on the admission portal{% if offline_payment %} (Transaction ID / UTR: <b>{{ offline_payment.utr | e }}</b>, amount {{ fmt_money(offline_payment.amount) }}){% endif %}.</p>
+{% if offline_payment and offline_payment.office_remarks %}<p><b>Reason:</b> {{ offline_payment.office_remarks | e }}</p>{% endif %}
+<p>Please log in to the admission portal and submit the correct payment details with the proof of payment, or pay the University Fee online{% if round.fee_deadline %} by <b>{{ fmt_datetime(round.fee_deadline) }}</b>{% endif %}.</p>
+"""
+		+ button("Open the admission portal")
+		+ HELP
+		+ SIGN,
+	),
 	"tpl_cancellation": (
 		"CLAT - Admission Cancelled",
 		"CLAT {{ round.clat_year }}: Your provisional admission to {{ settings.university_short_name }}",
@@ -581,6 +630,195 @@ TEMPLATES = {
 }
 
 
+# Stage reminders: starter templates (the office replaces the wording) and rules, all switched off
+# until the office sets its own time gaps in CLAT Admission Settings > Automation.
+REMINDER_TEMPLATES = {
+	"CLAT - Interview Reminder": (
+		"Reminder: your online verification interview on {{ fmt_date(doc.interview_date) }}",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is a reminder that your online document verification interview is scheduled on <b>{{ fmt_date(doc.interview_date) }}</b>, <b>{{ doc.interview_time }}</b>.</p>
+<p>Meeting link: {% if doc.meeting_link %}<a href="{{ doc.meeting_link }}">{{ doc.meeting_link | e }}</a>{% endif %}<br>Meeting ID: {{ doc.meeting_id or "-" }} · Passcode: {{ doc.meeting_passcode or "-" }}</p>
+<p>Please join at your slot, wait in the waiting room and keep the originals of all uploaded documents ready.</p>
+"""
+		+ SIGN,
+	),
+	"CLAT - Correction Reminder": (
+		"Reminder: upload the corrected documents by {{ fmt_datetime(doc.correction_deadline) }}",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is a reminder that some of your documents were returned for correction. Please log in to the admission portal and upload clear, valid copies{% if doc.correction_deadline %} by <b>{{ fmt_datetime(doc.correction_deadline) }}</b>{% endif %}, then use Submit Corrected Documents.</p>
+"""
+		+ button("Log in and Upload")
+		+ """<p>Failure to submit valid documents before the deadline may affect your provisional allotment.</p>"""
+		+ SIGN,
+	),
+	"CLAT - Consortium Fee Reminder": (
+		"Reminder: pay the Confirmation Fee on the CLAT Consortium portal",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>Your documents have been provisionally verified. This is a reminder to pay the Confirmation Fee on the CLAT Consortium of NLUs portal{% if round.confirmation_fee_deadline %} by <b>{{ fmt_on(round.confirmation_fee_deadline) }}</b>{% endif %}. Once the Admissions Office has confirmed it, the University Fee payment link will be sent to you.</p>
+"""
+		+ SIGN,
+	),
+	"CLAT - Reporting Day Reminder": (
+		"Reminder: Reporting Day on {{ fmt_date(round.reporting_date) }}",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is a reminder that the Reporting Day is <b>{{ fmt_date(round.reporting_date) }}</b>{% if round.reporting_venue %} at {{ round.reporting_venue | e }}{% endif %}. Please report with at least one parent and the originals of all documents you uploaded.</p>
+"""
+		+ SIGN,
+	),
+}
+REMINDER_RULES = [
+	# stage, timing, deadline, days, template
+	("Form Sent", "Days before a deadline", "Form deadline", "2, 0", "CLAT - Form Reminder"),
+	("Interview Scheduled", "Days before a deadline", "Interview date", "1", "CLAT - Interview Reminder"),
+	(
+		"Returned for Correction",
+		"Days before a deadline",
+		"Correction deadline",
+		"1",
+		"CLAT - Correction Reminder",
+	),
+	(
+		"Provisionally Verified",
+		"Days before a deadline",
+		"Consortium confirmation fee deadline",
+		"1",
+		"CLAT - Consortium Fee Reminder",
+	),
+	("Fee Paid", "Days before a deadline", "Reporting Day", "3", "CLAT - Reporting Day Reminder"),
+]
+
+
+# The Admissions Office's process (2026-12-14): the CLAT list arrives ~10:00, candidates get the login
+# mail by ~12:00 and have 24 hours (form deadline 12:00 the next day); the first reminder goes the same
+# evening to those who have not filled the form. On by default (confirmed by the office).
+FORM_EVENING_REMINDER = {
+	"enabled": 1,
+	"stage": "Form Sent",
+	"timing": "Days after reaching the stage",
+	"days": "0",
+	"send_time": "20:00:00",
+	"email_template": "CLAT - Form Reminder",
+	"note": "First reminder: same day at 20:00 to candidates who have not submitted the form (login mail ~12:00).",
+}
+
+
+def add_form_evening_reminder(settings) -> bool:
+	"""Add the same-evening form reminder once (the office may change or switch it off later)."""
+	for r in settings.reminder_rules or []:
+		if r.stage == "Form Sent" and r.timing == "Days after reaching the stage" and r.send_time:
+			return False
+	if not frappe.db.exists("Email Template", FORM_EVENING_REMINDER["email_template"]):
+		return False
+	settings.append("reminder_rules", FORM_EVENING_REMINDER)
+	return True
+
+
+def apply_reminder_defaults(settings) -> bool:
+	"""Starter reminder templates, and the starter rules (off) when the table was never filled."""
+	for name, (subject, body) in REMINDER_TEMPLATES.items():
+		if not frappe.db.exists("Email Template", name):
+			frappe.get_doc(
+				{
+					"doctype": "Email Template",
+					"name": name,
+					"subject": subject,
+					"use_html": 1,
+					"response_html": with_buttons(body.strip()),
+					"enabled": 1,
+				}
+			).insert(ignore_permissions=True)  # setup: runs from a patch
+	if settings.reminder_rules:  # the office's rules (apply_defaults runs only from patches)
+		return False
+	for stage, timing, deadline, days, template in REMINDER_RULES:
+		if frappe.db.exists("Email Template", template):
+			settings.append(
+				"reminder_rules",
+				{
+					"enabled": 0,
+					"stage": stage,
+					"timing": timing,
+					"deadline": deadline,
+					"days": days,
+					"email_template": template,
+					"note": "Starter rule: set the time gap and wording, then switch it on.",
+				},
+			)
+	add_form_evening_reminder(settings)
+	return True
+
+
+# The undertakings named by the Admissions Office (last year's forms to be attached). Created hidden:
+# candidates see none of them until the office switches "Show to candidates" on (e.g. May 2027).
+UNDERTAKINGS = [
+	("Residence Life Undertaking", "Upload signed copy", 1),
+	("Disciplinary Undertaking", "Upload signed copy", 2),
+	("Medical Fitness Certificate", "Upload signed copy", 3),
+	("Residence Life Application Form", "Upload signed copy", 4),
+	("Anti-Ragging Undertaking", "Upload signed copy", 5),
+]
+
+
+def apply_undertaking_defaults():
+	if not frappe.db.table_exists("CLAT Undertaking"):
+		return
+	for title, response, order in UNDERTAKINGS:
+		if not frappe.db.exists("CLAT Undertaking", title):
+			frappe.get_doc(
+				{
+					"doctype": "CLAT Undertaking",
+					"undertaking_title": title,
+					"enabled": 1,
+					"show_on_portal": 0,
+					"show_from_stage": "Fee Paid onward",
+					"response_type": response,
+					"is_mandatory": 1,
+					"sort_order": order,
+					"content": "<p>Download the form, fill it in, sign it and upload the signed copy.</p>",
+				}
+			).insert(ignore_permissions=True)  # setup: runs from a patch
+
+
+# The two programmes CLAT admission started with. A fresh site gets them (with their mails); further
+# programmes are added as CLAT Programme records by the office.
+DEFAULT_PROGRAMMES = {
+	"BA LLB": {"programme_name": "B.A., LL.B. (Hons.)", "programme_level": "UG"},
+	"LLM": {"programme_name": "LL.M.", "programme_level": "PG"},
+}
+# TEMPLATES keys of the mails that differ per programme -> (default programme, CLAT Programme field)
+PROGRAMME_TEMPLATES = {
+	"tpl_form_ug": ("BA LLB", "tpl_form"),
+	"tpl_form_pg": ("LLM", "tpl_form"),
+	"tpl_acceptance_ug": ("BA LLB", "tpl_acceptance"),
+	"tpl_acceptance_pg": ("LLM", "tpl_acceptance"),
+	"tpl_fee_ug": ("BA LLB", "tpl_fee"),
+	"tpl_fee_pg": ("LLM", "tpl_fee"),
+}
+
+
+def apply_programme_defaults():
+	"""A site with no CLAT Programme yet gets BA LLB and LLM; the default programmes' empty mail fields
+	get their default templates. Programmes the office removed are not brought back."""
+	if not frappe.db.table_exists("CLAT Programme"):
+		return  # an older patch running before the DocType is synced
+	if not frappe.db.count("CLAT Programme"):
+		for name, values in DEFAULT_PROGRAMMES.items():
+			frappe.get_doc({"doctype": "CLAT Programme", "short_name": name, "enabled": 1, **values}).insert(
+				ignore_permissions=True  # setup: runs from a patch
+			)
+	for key, (programme, field) in PROGRAMME_TEMPLATES.items():
+		template = TEMPLATES[key][0]
+		if (
+			frappe.db.exists("CLAT Programme", programme)
+			and frappe.db.exists("Email Template", template)
+			and not frappe.db.get_value("CLAT Programme", programme, field)
+		):
+			frappe.db.set_value("CLAT Programme", programme, field, template)
+
+
 def apply_defaults():
 	"""Create the default Email Templates and fill empty CLAT settings. Safe to run again."""
 	settings = frappe.get_single("CLAT Admission Settings")
@@ -594,11 +832,14 @@ def apply_defaults():
 					"subject": subject,
 					"use_html": 1,
 					"response_html": with_buttons(body.strip()),
+					# CRM's custom "Enabled" field (default 0) marks it Disabled and hides it in pickers
+					"enabled": 1,
 				}
 			).insert(ignore_permissions=True)  # setup: runs from a patch
-		if not settings.get(field):
+		if field not in PROGRAMME_TEMPLATES and not settings.get(field):
 			settings.set(field, name)
 			changed = True
+	apply_programme_defaults()
 
 	if not settings.document_requirements:
 		for doc_type, applies_to, when, mandatory, guidance in DOCUMENT_REQUIREMENTS:
@@ -614,6 +855,7 @@ def apply_defaults():
 				},
 			)
 		changed = True
+	changed = apply_reminder_defaults(settings) or changed
 	if not settings.verifier_checklist:
 		settings.verifier_checklist = VERIFIER_CHECKLIST.strip()
 		changed = True

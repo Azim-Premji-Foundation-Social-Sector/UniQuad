@@ -8,11 +8,13 @@
  "field_order": [
   "allotment_tab",
   "admission_round",
+  "clat_programme",
   "programme_level",
   "programme",
   "academic_year",
   "cb_allot1",
   "status",
+  "stage_since",
   "admit_card_number",
   "application_number",
   "clat_rank",
@@ -71,6 +73,7 @@
   "mother_email",
   "mother_occupation",
   "cb_family2",
+  "parents_unavailable",
   "guardian_name",
   "guardian_mobile",
   "guardian_email",
@@ -109,6 +112,7 @@
   "decl_withdrawal_conditions",
   "documents_tab",
   "documents",
+  "document_history",
   "verification_tab",
   "checklist_html",
   "interview_section",
@@ -118,6 +122,7 @@
   "interview_time",
   "verifier",
   "interview_verifiers",
+  "document_verifier",
   "interview_status",
   "cb_interview",
   "meeting_link",
@@ -133,13 +138,23 @@
   "second_verification_done",
   "verified_by",
   "verified_on",
+  "correction_review_section",
+  "correction_requested_by",
+  "correction_requested_on",
+  "cb_correction_review",
+  "status_before_review",
+  "correction_reviews",
   "fees_tab",
   "university_fee_section",
   "fee_category_group",
   "total_fee",
   "housing_fee",
+  "admission_fee",
+  "tuition_fee",
+  "refundable_deposit",
   "less_counselling_fee",
   "less_confirmation_fee",
+  "less_financial_aid",
   "net_fee_payable",
   "cb_fee",
   "university_fee_status",
@@ -147,6 +162,8 @@
   "fee_paid_on",
   "payment_mode",
   "payment_reference",
+  "receipt_number",
+  "payment_bank",
   "payment_request",
   "financial_aid_section",
   "applied_pm_vidyalaxmi",
@@ -175,6 +192,9 @@
   "cb_student",
   "cancellation_reason",
   "cancelled_on",
+  "undertakings_tab",
+  "undertakings_help",
+  "undertakings",
   "mails_tab",
   "form_mail_sent_on",
   "form_reminder_sent_on",
@@ -187,6 +207,7 @@
   "cb_mails",
   "fee_reminder_sent_on",
   "fee_received_mail_sent_on",
+  "offline_payment_rejected_mail_sent_on",
   "cancellation_mail_sent_on",
   "reporting_mail_sent_on",
   "xii_reminder_sent_on",
@@ -210,10 +231,18 @@
    "search_index": 1
   },
   {
+   "fetch_from": "admission_round.clat_programme",
+   "fieldname": "clat_programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "CLAT Programme",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
    "fetch_from": "admission_round.programme_level",
    "fieldname": "programme_level",
    "fieldtype": "Select",
-   "in_standard_filter": 1,
    "label": "Programme Level",
    "options": "\nUG\nPG",
    "read_only": 1
@@ -222,7 +251,7 @@
    "fetch_from": "admission_round.programme",
    "fieldname": "programme",
    "fieldtype": "Link",
-   "label": "Programme",
+   "label": "SLCM Programme",
    "options": "Programme",
    "read_only": 1
   },
@@ -246,9 +275,16 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Status",
-   "options": "Allotted\nForm Sent\nForm Submitted\nInterview Scheduled\nReturned for Correction\nProvisionally Accepted\nFee Pending\nFee Paid\nAdmission Confirmed\nEnrolled\nWithdrawn\nCancelled\nRejected",
+   "options": "Allotted\nForm Sent\nForm Submitted\nInterview Scheduled\nCorrection Review\nReturned for Correction\nProvisionally Verified\nProvisionally Accepted\nFee Pending\nFee Paid\nAdmission Confirmed\nEnrolled\nWithdrawn\nCancelled\nRejected",
    "read_only": 1,
    "reqd": 1
+  },
+  {
+   "fieldname": "stage_since",
+   "fieldtype": "Datetime",
+   "label": "In this stage since",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "bold": 1,
@@ -412,7 +448,7 @@
    "label": "Candidate portal"
   },
   {
-   "description": "The candidate portal's login page. Candidates log in with their Admit Card Number and password (first time: Date of Birth, then they set a password).",
+   "description": "The candidate portal's login page. Candidates log in with their Admit Card Number and password (first time: a link to set the password is mailed to their registered email).",
    "fieldname": "portal_link",
    "fieldtype": "Small Text",
    "label": "Portal Link",
@@ -532,14 +568,14 @@
   {
    "fieldname": "hostel_required",
    "fieldtype": "Select",
-   "label": "Do you want to opt for University allotted Accommodation?",
+   "label": "Do you want to opt for University arranged accommodation?",
    "options": "\nYes\nNo",
    "description": "The Housing Fee is charged only if the candidate opts in and is eligible (not for Bengaluru residents)."
   },
   {
    "fieldname": "family_section",
    "fieldtype": "Section Break",
-   "label": "Parents and local guardian"
+   "label": "Parents and guardian"
   },
   {
    "fieldname": "father_name",
@@ -590,24 +626,32 @@
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "parents_unavailable",
+   "fieldtype": "Select",
+   "label": "Both Parents' Details Unavailable",
+   "options": "\nNo\nYes",
+   "description": "Yes: the guardian's name, mobile and email are required instead of the father's and mother's (portal form)."
+  },
+  {
    "fieldname": "guardian_name",
    "fieldtype": "Data",
-   "label": "Local Guardian's Name"
+   "label": "Guardian's Name"
   },
   {
    "fieldname": "guardian_mobile",
    "fieldtype": "Data",
-   "label": "Local Guardian's Mobile"
+   "label": "Guardian's Mobile"
   },
   {
    "fieldname": "guardian_email",
    "fieldtype": "Data",
-   "label": "Local Guardian's Email"
+   "label": "Guardian's Email"
   },
   {
    "fieldname": "guardian_address",
    "fieldtype": "Small Text",
-   "label": "Local Guardian's Address with PIN"
+   "label": "Local Guardian's Address with PIN",
+   "description": "The local guardian's details are collected later by the office; not asked on the portal."
   },
   {
    "fieldname": "education_section",
@@ -791,6 +835,15 @@
    "options": "CLAT Candidate Document"
   },
   {
+   "description": "Every file the candidate replaced, kept for the audit trail. Files here cannot be deleted while the candidate exists.",
+   "fieldname": "document_history",
+   "fieldtype": "Table",
+   "label": "Earlier Uploads (Audit Trail)",
+   "options": "CLAT Document Version",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
    "fieldname": "verification_tab",
    "fieldtype": "Tab Break",
    "label": "Verification"
@@ -844,6 +897,13 @@
    "description": "Everyone taking this interview (from the programme's verifier team). Verifier above is the first of them."
   },
   {
+   "fieldname": "document_verifier",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Document Verifier",
+   "description": "Checks the uploaded documents (Settings → Document verifiers). The interview is taken by the Interview Verifiers."
+  },
+  {
    "fieldname": "interview_status",
    "fieldtype": "Select",
    "label": "Interview Status",
@@ -880,7 +940,7 @@
    "fieldtype": "Select",
    "in_standard_filter": 1,
    "label": "Verification Status",
-   "options": "Pending\nVerified\nReturned for Correction\nRejected",
+   "options": "Pending\nVerified\nCorrection Review\nReturned for Correction\nRejected",
    "read_only": 1
   },
   {
@@ -929,6 +989,43 @@
    "read_only": 1
   },
   {
+   "fieldname": "correction_review_section",
+   "fieldtype": "Section Break",
+   "label": "Correction review (second check)",
+   "description": "A verifier's request for corrections waits here until a CLAT Correction Reviewer (not the same person) approves or rejects each document. The candidate is mailed only after that. Every decision is kept below."
+  },
+  {
+   "fieldname": "correction_requested_by",
+   "fieldtype": "Link",
+   "label": "Corrections Asked By",
+   "read_only": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "correction_requested_on",
+   "fieldtype": "Datetime",
+   "label": "Corrections Asked On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_correction_review",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status_before_review",
+   "fieldtype": "Data",
+   "label": "Stage Before Review",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "correction_reviews",
+   "fieldtype": "Table",
+   "label": "Review Decisions (Audit Trail)",
+   "read_only": 1,
+   "options": "CLAT Correction Review"
+  },
+  {
    "fieldname": "fees_tab",
    "fieldtype": "Tab Break",
    "label": "Fees"
@@ -962,6 +1059,27 @@
    "description": "The round's Housing Fee when the candidate opted for University accommodation and is eligible; otherwise 0 and it is left out of the Total Fee."
   },
   {
+   "fieldname": "admission_fee",
+   "fieldtype": "Currency",
+   "label": "Admission Fee (one time)",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tuition_fee",
+   "fieldtype": "Currency",
+   "label": "Tuition and Facilities Fee",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refundable_deposit",
+   "fieldtype": "Currency",
+   "label": "Refundable Deposit (one time)",
+   "options": "INR",
+   "read_only": 1
+  },
+  {
    "fieldname": "less_counselling_fee",
    "fieldtype": "Currency",
    "label": "Less: Counselling Registration Fee",
@@ -974,6 +1092,14 @@
    "label": "Less: Confirmation Fee",
    "options": "INR",
    "read_only": 1
+  },
+  {
+   "fieldname": "less_financial_aid",
+   "fieldtype": "Currency",
+   "label": "Less: University Financial Aid",
+   "options": "INR",
+   "read_only": 1,
+   "description": "The approved financial aid (fee waiver), taken off while the fee is unpaid."
   },
   {
    "bold": 1,
@@ -1023,6 +1149,21 @@
    "read_only": 1
   },
   {
+   "fieldname": "receipt_number",
+   "fieldtype": "Data",
+   "label": "Receipt No.",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Given when the University Fee is recorded as paid (series set in CLAT Admission Settings)."
+  },
+  {
+   "fieldname": "payment_bank",
+   "fieldtype": "Data",
+   "label": "Bank (offline payment)",
+   "no_copy": 1,
+   "depends_on": "eval:doc.payment_mode=='Offline'"
+  },
+  {
    "fieldname": "payment_request",
    "fieldtype": "Link",
    "label": "Payment Request",
@@ -1054,8 +1195,9 @@
    "depends_on": "eval:doc.financial_aid_status=='Approved'",
    "fieldname": "financial_aid_amount",
    "fieldtype": "Currency",
-   "label": "Aid Approved (reimbursed)",
-   "options": "INR"
+   "label": "Financial Aid Approved",
+   "options": "INR",
+   "description": "With University Financial Aid = Approved, this amount is taken off the Net Fee Payable (fee waiver) while the fee is unpaid. Approved after payment, it is reimbursed."
   },
   {
    "fieldname": "financial_aid_remarks",
@@ -1183,6 +1325,22 @@
    "read_only": 1
   },
   {
+   "fieldname": "undertakings_tab",
+   "fieldtype": "Tab Break",
+   "label": "Undertakings"
+  },
+  {
+   "fieldname": "undertakings_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>Undertakings the candidate submitted on the portal (CLAT Undertaking list: which ones candidates see, and from when). Set a row to Accepted, or Returned with a remark to ask for a new copy.</p>"
+  },
+  {
+   "fieldname": "undertakings",
+   "fieldtype": "Table",
+   "label": "Undertakings",
+   "options": "CLAT Undertaking Response"
+  },
+  {
    "fieldname": "mails_tab",
    "fieldtype": "Tab Break",
    "label": "Mails"
@@ -1262,6 +1420,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "offline_payment_rejected_mail_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Offline payment not accepted mail",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "cancellation_mail_sent_on",
    "fieldtype": "Datetime",
    "label": "Cancellation mail",
@@ -1295,7 +1460,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-10 10:00:00.000000",
+ "modified": "2026-12-14 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
@@ -1373,6 +1538,18 @@
    "report": 1,
    "role": "slcm_FINO Officer",
    "write": 1
+  },
+  {
+   "role": "CLAT Correction Reviewer",
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "export": 0,
+   "print": 1,
+   "email": 1,
+   "share": 0,
+   "create": 0,
+   "delete": 0
   }
  ],
  "row_format": "Dynamic",

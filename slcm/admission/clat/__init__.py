@@ -4,7 +4,8 @@
 
 Flow (see spec/admission/clat-admission.md):
   Allotted -> Form Sent -> Form Submitted -> Interview Scheduled
-    -> Provisionally Accepted | Returned for Correction | Rejected
+    -> Provisionally Verified | Returned for Correction | Rejected
+    -> Provisionally Accepted (office checked the Consortium confirmation fee)
     -> Fee Pending -> Fee Paid -> Admission Confirmed -> Enrolled
   Withdrawn / Cancelled / Rejected close a candidate.
 """
@@ -16,13 +17,17 @@ from frappe import _
 from frappe.utils import get_url
 
 CANDIDATE = "CLAT Admission Candidate"
+# the Class XII final marksheet (Appearing candidates) in Earlier Uploads
+XII_FINAL_LABEL = "Class XII Marksheet (final result)"
 ROUND = "CLAT Admission Round"
 SETTINGS = "CLAT Admission Settings"
 
 # Portal form fields the Consortium allotment list can fill. Once the Consortium (the import, or the
 # office entering the list by hand) gives a value, the candidate sees it greyed out and cannot change
 # it; the office corrects it on the desk form. The candidate field `consortium_fields` records which.
-CONSORTIUM_FORM_FIELDS = ("gender", "date_of_birth", "mobile", "alternate_mobile")
+# Not the date of birth (2026-12-14): the candidate confirms it in the form, as on the CLAT admit card
+# (it no longer proves who they are at first login); a Consortium value only fills it in.
+CONSORTIUM_FORM_FIELDS = ("gender", "mobile", "alternate_mobile")
 
 CLOSED_STATUSES = ("Withdrawn", "Cancelled", "Rejected")
 
@@ -42,12 +47,13 @@ def mark_consortium_fields(candidate, fields) -> None:
 	candidate.consortium_fields = "\n".join(f for f in CONSORTIUM_FORM_FIELDS if f in given)
 
 
-# Each mail: the settings field(s) holding its Email Template (UG, PG) and the candidate
-# field stamped when it goes out.
+# Each mail: the field holding its Email Template and the candidate field stamped when it goes out.
+# "per_programme": the field is on the candidate's CLAT Programme, not on CLAT Admission Settings.
 MAIL_TYPES = {
 	"form": {
 		"label": "Admission Form",
-		"template": ("tpl_form_ug", "tpl_form_pg"),
+		"template": "tpl_form",
+		"per_programme": True,
 		"stamp": "form_mail_sent_on",
 	},
 	"form_reminder": {
@@ -67,12 +73,14 @@ MAIL_TYPES = {
 	},
 	"acceptance": {
 		"label": "Provisional Acceptance",
-		"template": ("tpl_acceptance_ug", "tpl_acceptance_pg"),
+		"template": "tpl_acceptance",
+		"per_programme": True,
 		"stamp": "acceptance_mail_sent_on",
 	},
 	"fee": {
 		"label": "University Fee Payment",
-		"template": ("tpl_fee_ug", "tpl_fee_pg"),
+		"template": "tpl_fee",
+		"per_programme": True,
 		"stamp": "fee_mail_sent_on",
 	},
 	"fee_reminder": {
@@ -84,6 +92,11 @@ MAIL_TYPES = {
 		"label": "Fee Received",
 		"template": "tpl_fee_received",
 		"stamp": "fee_received_mail_sent_on",
+	},
+	"offline_payment_rejected": {
+		"label": "Offline Payment Not Accepted",
+		"template": "tpl_offline_payment_rejected",
+		"stamp": "offline_payment_rejected_mail_sent_on",
 	},
 	"cancellation": {
 		"label": "Admission Cancelled",
@@ -111,10 +124,53 @@ MAIL_TYPES = {
 FEE_GROUP_SC_ST = "SC/ST"
 FEE_GROUP_RESERVED = "OBC/BC/EWS/PwD"
 FEE_GROUP_GENERAL = "General"
+PROGRAMME = "CLAT Programme"
 
 
 def get_settings():
 	return frappe.get_cached_doc(SETTINGS)
+
+
+def default_programme(programme_level: str | None) -> str | None:
+	"""The first CLAT Programme of a level (enabled ones first): for a round saved with only a level,
+	as older callers do."""
+	rows = frappe.get_all(
+		PROGRAMME,
+		filters={"programme_level": "PG" if programme_level == "PG" else "UG"},
+		fields=["name"],
+		order_by="enabled desc, creation asc",
+		limit=1,
+	)
+	return rows[0].name if rows else None
+
+
+def get_programme(name: str | None):
+	"""The CLAT Programme record (cached), or None."""
+	if not name or not frappe.db.exists(PROGRAMME, name):
+		return None
+	return frappe.get_cached_doc(PROGRAMME, name)
+
+
+def programme_of(doc):
+	"""The CLAT Programme of a candidate (its round's: the round decides, even before the candidate
+	is saved again after a change) or of a round; else the default programme of its level."""
+	name = None
+	if doc.get("admission_round"):
+		name = frappe.db.get_value(ROUND, doc.admission_round, "clat_programme")
+	name = name or doc.get("clat_programme")
+	return get_programme(name or default_programme(doc.get("programme_level")))
+
+
+def programme_label(doc) -> str:
+	"""Short name of the candidate's / round's programme (BA LLB, LLM, ...)."""
+	p = programme_of(doc)
+	return p.name if p else ""
+
+
+def fee_structure(programme: str | None) -> list:
+	"""Fee rows (one per category group) of a CLAT Programme."""
+	p = get_programme(programme)
+	return (p.fee_structure or []) if p else []
 
 
 VERTICALS = ("General", "EWS", "OBC", "SC", "ST")
@@ -176,16 +232,40 @@ def seat_label(vertical: str, horizontal: list[str]) -> str:
 	return "-".join(parts)
 
 
-def verifier_team(programme_level: str | None) -> list[str]:
-	"""Verifiers set in CLAT Admission Settings for BA LLB (UG) or LLM (PG); empty = no team set."""
-	settings = get_settings()
-	rows = settings.verifiers_pg if programme_level == "PG" else settings.verifiers_ug
-	return list(dict.fromkeys(r.user for r in rows or [] if r.user))
+# The round's team lists per kind (Round → Verifiers tab)
+TEAM_FIELDS = {
+	"interview": "interview_verifier_team",
+	"document": "document_verifier_team",
+	"review": "correction_reviewer_team",
+}
+TEAM_LABELS = {
+	"interview": "Interview Verifiers",
+	"document": "Document Verifiers",
+	"review": "Correction Reviewers",
+}
 
 
-def verifier_options(programme_level: str | None) -> list[dict]:
+def verifier_team(round_name: str | None, kind: str = "interview") -> list[str]:
+	"""The round's team of that kind (Round → Verifiers tab); empty = no team set (any user)."""
+	if not round_name:
+		return []
+	# internal lookup of the round's own list; callers check access to the round / candidate
+	rows = frappe.get_all(
+		"CLAT Verifier",
+		filters={
+			"parenttype": "CLAT Admission Round",
+			"parent": round_name,
+			"parentfield": TEAM_FIELDS[kind],
+		},
+		fields=["user"],
+		order_by="idx asc",
+	)
+	return list(dict.fromkeys(r.user for r in rows if r.user))
+
+
+def verifier_options(round_name: str | None, kind: str = "interview") -> list[dict]:
 	"""The team as dropdown options: "Full Name (email)", enabled users only."""
-	team = verifier_team(programme_level)
+	team = verifier_team(round_name, kind)
 	if not team:
 		return []
 	names = {
@@ -214,25 +294,39 @@ def parse_verifiers(value) -> list[str]:
 	return out
 
 
-def check_verifier(programme_level: str | None, verifier):
-	"""Every verifier must be in the programme's team (no team set = any user)."""
-	team = verifier_team(programme_level)
+def check_verifier(round_name: str | None, verifier, kind: str = "interview"):
+	"""Every verifier must be in the round's team of that kind (no team set = any user)."""
+	team = verifier_team(round_name, kind)
 	for v in parse_verifiers(verifier):
 		if not frappe.db.exists("User", v):
 			frappe.throw(_("User {0} not found.").format(v))
 		if team and v not in team:
 			frappe.throw(
-				_(
-					"{0} is not in the verifier team for {1}. Add them in CLAT Admission Settings → Verifier teams."
-				).format(v, "LLM" if programme_level == "PG" else "BA LLB")
+				_("{0} is not in this round's {1}. Add them on the round → Verifiers tab.").format(
+					v, _(TEAM_LABELS[kind])
+				)
 			)
 
 
 @frappe.whitelist(methods=["GET"])
-def get_verifier_teams():
-	"""Verifier dropdowns of the candidate list and the round form."""
+def get_verifier_teams(round_name: str | None = None):
+	"""Verifier dropdowns: one round's teams, or (no round) every round the user can read."""
 	frappe.has_permission("CLAT Admission Candidate", "read", throw=True)
-	return {"UG": verifier_options("UG"), "PG": verifier_options("PG")}
+	if round_name:
+		frappe.get_doc("CLAT Admission Round", round_name).check_permission("read")
+		rounds = [round_name]
+	else:
+		rounds = frappe.get_list("CLAT Admission Round", pluck="name", limit_page_length=0)
+	out = {}
+	for kind in TEAM_FIELDS:
+		seen, opts = set(), []
+		for r in rounds:
+			for o in verifier_options(r, kind):
+				if o["value"] not in seen:
+					seen.add(o["value"])
+					opts.append(o)
+		out[kind] = opts
+	return out
 
 
 def fee_category_group(doc) -> str:

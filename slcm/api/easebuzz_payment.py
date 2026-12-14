@@ -53,7 +53,11 @@ _RETURN_PATHS = (
 	"/student-portal/transcript-request",
 	"/student-portal/support",
 	"/parent-portal/fees",
+	"/clat-admission/fee",
 )
+
+# Flows that keep their own SLCM Payment Request (made before checkout): the ledger must not add one
+SELF_LEDGER_FLOWS = {"clat_fee"}
 
 
 # ── Checkout ───────────────────────────────────────────────────────────────
@@ -108,11 +112,14 @@ def precheck(student, paid_by_role="Student"):
 	return payer_name, payer_email, payer_phone
 
 
-def start_checkout(flow, student, amount, intent, productinfo, return_path, paid_by_role="Student", reference=None):
+def start_checkout(
+	flow, student, amount, intent, productinfo, return_path, paid_by_role="Student", reference=None, payer=None
+):
 	"""Create the Easebuzz checkout for *intent* and return the payload the portal JS expects.
 
 	``intent`` holds the flow-specific references (demand_names, registration, invoice, …).
 	``reference`` is an optional (doctype, name) shown on the Integration Request.
+	``payer`` (name, email, phone) is for payers who are not students (CLAT candidates).
 	"""
 	amount = flt(amount, 2)
 	if amount <= 0:
@@ -120,7 +127,16 @@ def start_checkout(flow, student, amount, intent, productinfo, return_path, paid
 	if not return_path.split("?")[0] in _RETURN_PATHS:
 		frappe.throw(_("Invalid return page."))
 
-	payer_name, payer_email, payer_phone = precheck(student, paid_by_role)
+	if payer:
+		ensure_ready(SERVICE)
+		payer_name, payer_email, payer_phone = payer
+		if not payer_phone:
+			frappe.throw(
+				_("A 10-digit mobile number is needed for online payment. Please contact the Admissions Office."),
+				title=_("Mobile Number Required"),
+			)
+	else:
+		payer_name, payer_email, payer_phone = precheck(student, paid_by_role)
 
 	data = {
 		"gateway": SERVICE,
@@ -344,6 +360,7 @@ def _settle(txnid, txn, source):
 		return ir.status
 
 	data = frappe._dict(json.loads(ir.data or "{}"))
+	data.setdefault("txnid", txnid)  # handlers can tell which checkout of a charge this is
 	flow = FLOWS.get(data.flow)
 	if not flow:
 		frappe.log_error(f"txnid: {txnid}\nflow: {data.flow}", "Easebuzz settle: unknown flow")
@@ -383,11 +400,12 @@ def _settle(txnid, txn, source):
 			# Easebuzz did capture this money: record it (unapplied) so it is refunded, not lost
 			from slcm.slcm.fee.payment_ledger import record_unapplied_capture, _quietly
 
-			_quietly(
-				record_unapplied_capture, txnid, data, txnid, payment_id, summary,
-				f"Amount / txnid mismatch: expected ₹{flt(data.amount):,.2f} for {txnid}, Easebuzz captured "
-				f"₹{flt(txn.get('amount')):,.2f} (txnid {txn.get('txnid')}). Needs refund or manual allocation.",
-			)
+			if data.flow not in SELF_LEDGER_FLOWS:  # those flows note it on their own request
+				_quietly(
+					record_unapplied_capture, txnid, data, txnid, payment_id, summary,
+					f"Amount / txnid mismatch: expected ₹{flt(data.amount):,.2f} for {txnid}, Easebuzz captured "
+					f"₹{flt(txn.get('amount')):,.2f} (txnid {txn.get('txnid')}). Needs refund or manual allocation.",
+				)
 			frappe.db.commit()
 			return "Failed"
 
@@ -406,17 +424,18 @@ def _settle(txnid, txn, source):
 			},
 			update_modified=False,
 		)
-		from slcm.slcm.fee.payment_ledger import record_easebuzz_capture_quietly
+		if data.flow not in SELF_LEDGER_FLOWS:
+			from slcm.slcm.fee.payment_ledger import record_easebuzz_capture_quietly
 
-		# after the summary is stored: payment method / bank reference / captured amount
-		record_easebuzz_capture_quietly(data, txnid, payment_id, summary, note)
+			# after the summary is stored: payment method / bank reference / captured amount
+			record_easebuzz_capture_quietly(data, txnid, payment_id, summary, note)
 		frappe.db.commit()
 		return "Completed"
 
 	new_status = "Cancelled" if status in _CANCELLED else "Failed"
 	with _as_user(data.user):
 		flow["failure"](data, payment_id, summary, cancelled=new_status == "Cancelled")
-	if new_status == "Failed":
+	if new_status == "Failed" and data.flow not in SELF_LEDGER_FLOWS:
 		from slcm.slcm.fee.payment_ledger import record_easebuzz_failure_quietly
 
 		record_easebuzz_failure_quietly(data, txnid, payment_id, summary)
@@ -800,4 +819,15 @@ FLOWS = {
 		"failure": _exam_failure("Improvement Exam Registration"),
 	},
 	"transcript": {"success": _transcript_success, "failure": _transcript_failure},
+	# CLAT University Fee (candidate portal): slcm.admission.clat.payment books it on its own request
+	"clat_fee": {
+		"success": lambda *a, **k: _clat().easebuzz_success(*a, **k),
+		"failure": lambda *a, **k: _clat().easebuzz_failure(*a, **k),
+	},
 }
+
+
+def _clat():
+	from slcm.admission.clat import payment
+
+	return payment
