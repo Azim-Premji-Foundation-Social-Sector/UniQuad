@@ -1,6 +1,8 @@
 <template>
 	<div class="space-y-4">
-		<PageHeader title="Assessment Schedule" description="Assessment dates and submission deadlines of your courses." />
+		<PageHeader title="Assessment Schedule" description="Assessment dates and submission deadlines of your courses this term.">
+			<template v-if="data?.term" #actions><TermChip :term="data.term" /></template>
+		</PageHeader>
 		<PageSkeleton v-if="page.loading && !data" :blocks="['kpi-2', 'table-5']" what="the assessment schedule" />
 		<LoadError v-else-if="page.error && !data" what="your assessment schedule" :error="page.error" :loading="page.loading" @retry="page.reload()" />
 
@@ -15,8 +17,8 @@
 			<div v-if="!data.plans.length" class="sp-card">
 				<EmptyState
 					icon="lucide-calendar-x"
-					title="No assessment schedule yet"
-					description="Assessment plans mapped to your courses will appear here once published by the Examinations Office."
+					title="No assessment schedule for this term yet"
+					description="Assessment plans for your current courses will appear here once published by the Examinations Office."
 				/>
 			</div>
 			<AssessmentPlan v-for="p in data.plans" :key="p.name" :plan="p" />
@@ -31,6 +33,7 @@ import PageSkeleton from "../components/common/PageSkeleton.vue";
 import LoadError from "../components/common/LoadError.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import KpiTile from "../components/common/KpiTile.vue";
+import TermChip from "../components/common/TermChip.vue";
 import AssessmentPlan from "../components/exams/AssessmentPlan.vue";
 import { examsApi } from "../services/exams";
 

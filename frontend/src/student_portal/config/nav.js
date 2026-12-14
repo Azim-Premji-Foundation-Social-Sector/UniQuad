@@ -3,15 +3,19 @@
 // API when it is switched off. `short` is the phone tab bar label; `tab` puts the item in the phone
 // tab bar. Pages with `hidden` are reachable by link (notifications, other pages) but not listed in
 // the menu, as before. A group with a `label` is a collapsible menu group in the sidebar (one open at
-// a time, as on the old portal); `icon` is its header icon.
-export const NAV_GROUPS = [
+// a time, as on the old portal); `icon` is its header icon. Dashboard stays first; every other entry,
+// and the items inside each group, are listed alphabetically (see byLabel below).
+const DASHBOARD = {
+	key: "main",
+	label: "",
+	items: [{ key: "dashboard", label: "Dashboard", short: "Home", icon: "lucide-layout-dashboard", route: "dashboard", tab: true }],
+};
+
+const MENU = [
 	{
-		key: "main",
+		key: "announcements",
 		label: "",
-		items: [
-			{ key: "dashboard", label: "Dashboard", short: "Home", icon: "lucide-layout-dashboard", route: "dashboard", tab: true },
-			{ key: "announcements", label: "Announcements", short: "News", icon: "lucide-megaphone", route: "announcements" },
-		],
+		items: [{ key: "announcements", label: "Announcements", short: "News", icon: "lucide-megaphone", route: "announcements" }],
 	},
 	{
 		key: "academics",
@@ -58,4 +62,16 @@ export const NAV_GROUPS = [
 	},
 ];
 
+export const NAV_GROUPS = [DASHBOARD, ...sortGroups(MENU)];
+
 export const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+
+function sortGroups(groups) {
+	const sorted = groups.map((g) => ({ ...g, items: [...g.items].sort(byLabel) }));
+	// An ungrouped entry sorts by its one item's label
+	return sorted.sort((a, b) => byLabel({ label: a.label || a.items[0].label }, { label: b.label || b.items[0].label }));
+}
+
+function byLabel(a, b) {
+	return a.label.localeCompare(b.label);
+}

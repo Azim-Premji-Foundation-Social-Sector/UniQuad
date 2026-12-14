@@ -3,7 +3,8 @@
 The exam plans the student may see (slcm.slcm.utils.exam_schedule.get_visible_exam_plans), each
 course with its attendance status and its continuing-evaluation items (Exam Assessment Schedule:
 assessment date, submission deadlines). Assessments whose term has no Exam Plan card get a card
-of their own. Exam dates and re-exam papers live on the Exam Timetable page.
+of their own. Exam dates and re-exam papers live on the Exam Timetable page. Only the current
+term is shown (slcm.student_portal.current_term).
 
 Also holds the small helpers the Exam Timetable page shares (time format, invigilator, room).
 """
@@ -11,11 +12,12 @@ Also holds the small helpers the Exam Timetable page shares (time format, invigi
 import frappe
 from frappe.utils import format_datetime, formatdate, get_datetime, now_datetime
 
-from slcm.slcm.utils.exam_schedule import get_visible_exam_plans
+from slcm.student_portal.current_term import current_exam_plans, portal_term
 
 
 def build(student: str) -> dict:
-	visible = get_visible_exam_plans(student)
+	term = portal_term()
+	visible = current_exam_plans(student, term)
 	plan_names = list(visible)
 
 	marks_map = {}
@@ -67,7 +69,7 @@ def build(student: str) -> dict:
 			"courses": courses,
 		})
 
-	_attach_assessments(plans, student)
+	_attach_assessments(plans, student, term)
 
 	# Published first, then by name
 	plans.sort(key=lambda p: (not p["is_published"], p["exam_name"]))
@@ -91,6 +93,7 @@ def build(student: str) -> dict:
 		"upcoming_count": upcoming,
 		"next_date": formatdate(next_date, "d MMM yyyy") if next_date else "",
 		"next_course": next_course,
+		"term": term,
 	}
 
 
@@ -118,7 +121,7 @@ def _course_entry(course, info, attendance="", fallback_name=None):
 	}
 
 
-def _attach_assessments(plans, student):
+def _attach_assessments(plans, student, term):
 	"""Exam Assessment Schedule rows (assessment date + submission deadlines) for the courses the
 	student is studying (Ongoing), matched on course + term + the programme of the student's Class
 	(falling back to the enrolment's programme), so every section of the course sees the schedule."""
@@ -138,6 +141,7 @@ def _attach_assessments(plans, student):
 		LEFT JOIN `tabClasses` cl ON cl.name = sec.class_name
 		WHERE item.parenttype = 'Exam Assessment Schedule'
 		  AND eas.status = 'Active'
+		  AND eas.term = %(term)s
 		  AND se.student = %(student)s
 		  AND se.status != 'Dropped'
 		  AND sec.status = 'Ongoing'
@@ -147,7 +151,7 @@ def _attach_assessments(plans, student):
 		         COALESCE(item.assessment_date, item.first_submission_deadline),
 		         item.idx
 		""",
-		{"student": student},
+		{"student": student, "term": term},
 		as_dict=True,
 	)
 	if not rows:

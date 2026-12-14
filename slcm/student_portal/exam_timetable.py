@@ -3,17 +3,19 @@
 End-term and re-exam papers of the student's courses, shown only once the Examinations Office
 publishes the plan's timetable (Exam Plan.timetable_published / reexam_timetable_published).
 Continuing evaluation (quizzes, projects, deadlines) is on the Assessment Schedule page.
+Only the current term's plans are shown (slcm.student_portal.current_term).
 """
 
 import frappe
 from frappe.utils import formatdate, getdate, today
 
-from slcm.slcm.utils.exam_schedule import get_visible_exam_plans
+from slcm.student_portal.current_term import current_exam_plans, portal_term
 from slcm.student_portal.exam_schedule import attendance_status, fmt_time, invigilator, student_room
 
 
 def build(student: str) -> dict:
-	plans = [_plan(plan, courses, student) for plan, courses in get_visible_exam_plans(student).items()]
+	term = portal_term()
+	plans = [_plan(plan, courses, student) for plan, courses in current_exam_plans(student, term).items()]
 	plans = [p for p in plans if p]
 	plans.sort(key=lambda p: (not p["published"], p["exam_name"]))
 
@@ -30,7 +32,7 @@ def build(student: str) -> dict:
 		for r in p["rows"]:
 			r.pop("_date")
 			r.pop("_start")
-	return {"plans": plans, "upcoming_count": len(upcoming), "next_exam": next_exam}
+	return {"plans": plans, "upcoming_count": len(upcoming), "next_exam": next_exam, "term": term}
 
 
 def _plan(exam_plan, courses, student):

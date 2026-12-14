@@ -28,10 +28,23 @@ class VenueBooking(Document):
 		self.created_on = frappe.utils.now()
 
 	def validate(self):
+		self.validate_venue_type()
 		self.validate_dates()
 		self.validate_recurrence_settings()
 		self.check_availability()
 		self._protect_status_field()
+
+	def validate_venue_type(self):
+		"""The requester may book only the Venue Types open to their roles (Venue Type > Allowed Roles)."""
+		if not self.venue_type or not (self.is_new() or self.has_value_changed("venue_type")):
+			return
+		from slcm.slcm.doctype.venue_type.venue_type import allowed_venue_types
+
+		if self.venue_type not in allowed_venue_types():
+			frappe.throw(
+				_("You are not allowed to book venues of type {0}.").format(frappe.bold(self.venue_type)),
+				frappe.PermissionError,
+			)
 
 	def _protect_status_field(self):
 		"""Prevent non-admin users from changing the status field directly."""

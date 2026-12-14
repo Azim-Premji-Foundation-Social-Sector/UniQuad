@@ -64,7 +64,7 @@ import NotificationBell from "../../../shared/notifications/NotificationBell.vue
 import { session } from "../../stores/session";
 import { confirmSignOut } from "../../composables/useSignOut";
 import { installAvailable, openInstallGuide } from "../../../shared/pwa";
-import { percent } from "../../utils/format";
+import { attention } from "../../composables/useAttention";
 
 defineProps({ menuOpen: { type: Boolean, default: false } });
 defineEmits(["toggle-menu"]);
@@ -74,16 +74,6 @@ const title = computed(() => settings.value.portal_title || "Parent Portal");
 const brandText = computed(() => settings.value.nav_brand_text || title.value);
 const homeLink = computed(() => ({ name: "dashboard", query: { ward: session.activeWard } }));
 
-// "Needs attention" in the bell: the ward's courses below the attendance threshold (live data)
-const attention = computed(() =>
-	(session.alerts.attendance || []).map((a) => ({
-		title: a.course_name,
-		subtitle: `${percent(a.pct)} · needs ${Math.round(session.alerts.threshold)}% to be eligible`,
-		icon: "lucide-calendar-x",
-		tone: "danger",
-		to: { name: "attendance", query: { ward: session.activeWard } },
-	})),
-);
 const logoFailed = ref(false);
 
 // Dark mode: frappe-ui reads data-theme on <html>; "pp-dark" is the old portal's preference key

@@ -23,10 +23,9 @@ import { Button } from "frappe-ui";
 import SectionCard from "../common/SectionCard.vue";
 import EmptyState from "../common/EmptyState.vue";
 import StatusBadge from "../common/StatusBadge.vue";
-import { formatDate } from "../../utils/format";
 
 const props = defineProps({
-	// { name, program, batch, status, faculty_advisor, enrollment_date, academic_year, year_no } or null
+	// { name, program, batch, status, faculty_advisor, academic_year, year_no } or null
 	enrollment: { type: Object, default: null },
 	enrollmentOn: { type: Boolean, default: false },
 });
@@ -39,7 +38,6 @@ const fields = computed(() => {
 		{ label: "Batch", value: e.batch },
 		{ label: "Academic Year", value: e.academic_year },
 		{ label: "Year of Study", value: e.year_no ? `Year ${e.year_no}` : "" },
-		{ label: "Enrolled On", value: e.enrollment_date ? formatDate(e.enrollment_date) : "" },
 		...(e.faculty_advisor ? [{ label: "Faculty Advisor", value: e.faculty_advisor }] : []),
 	];
 });

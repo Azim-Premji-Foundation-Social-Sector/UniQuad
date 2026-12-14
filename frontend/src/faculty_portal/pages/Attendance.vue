@@ -23,34 +23,30 @@
 							:aria-selected="ap.tab.value === t.value"
 							class="flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm-medium"
 							:class="ap.tab.value === t.value ? 'border-fp-accent text-fp-accent' : 'border-transparent text-ink-gray-6 hover:text-ink-gray-9'"
-							@click="selectTab(t.value)"
+							@click="ap.setTab(t.value)"
 						>
 							<span :class="[t.icon, 'size-4']" aria-hidden="true" />{{ t.label }}
-							<span v-if="t.count" class="rounded-full bg-fp-danger px-1.5 text-[10px] font-bold leading-4 text-fp-on-accent">{{ t.count }}</span>
 						</button>
 					</div>
 				</div>
 				<div class="fp-card-pad">
-					<CondonationPanel v-if="ap.tab.value === 'condonation'" :list="condonation" @changed="ap.page.reload()" />
-					<template v-else>
-						<SessionFilters :filters="ap.filters" :classes="ap.classes.value" :type-options="ap.typeOptions.value" :tab="ap.tab.value" @clear="ap.clearFilters()" />
-						<div class="mt-4">
-							<SessionsTable
-								:rows="ap.visible.value"
-								:count="ap.filtered.value.length"
-								:total="ap.termSessions.value.length"
-								:page="ap.pageNo.value"
-								:pages="ap.pages.value"
-								:tab="ap.tab.value"
-								:sort="ap.sort"
-								:highlight="highlight"
-								@open="(s) => openSession(s, { tab: ap.tab.value === 'att' ? 'att' : 'cp' })"
-								@sort="ap.toggleSort"
-								@page="(p) => (ap.pageNo.value = p)"
-								@clear="ap.clearFilters()"
-							/>
-						</div>
-					</template>
+					<SessionFilters :filters="ap.filters" :classes="ap.classes.value" :type-options="ap.typeOptions.value" :tab="ap.tab.value" @clear="ap.clearFilters()" />
+					<div class="mt-4">
+						<SessionsTable
+							:rows="ap.visible.value"
+							:count="ap.filtered.value.length"
+							:total="ap.termSessions.value.length"
+							:page="ap.pageNo.value"
+							:pages="ap.pages.value"
+							:tab="ap.tab.value"
+							:sort="ap.sort"
+							:highlight="highlight"
+							@open="(s) => openSession(s, { tab: ap.tab.value === 'att' ? 'att' : 'cp' })"
+							@sort="ap.toggleSort"
+							@page="(p) => (ap.pageNo.value = p)"
+							@clear="ap.clearFilters()"
+						/>
+					</div>
 				</div>
 			</SectionCard>
 		</template>
@@ -74,18 +70,15 @@ import SessionFilters from "../components/attendance/SessionFilters.vue";
 import SessionsTable from "../components/attendance/SessionsTable.vue";
 import MarkDialog from "../components/attendance/MarkDialog.vue";
 import DrillDialog from "../components/attendance/DrillDialog.vue";
-import CondonationPanel from "../components/attendance/CondonationPanel.vue";
 import { useAttendancePage } from "../composables/useAttendancePage";
 import { useAttendanceMark } from "../composables/useAttendanceMark";
 import { loadNotifications } from "../composables/useNotifications";
-import { attendanceApi } from "../services/attendance";
 import { notify } from "../utils/notify";
 
 const route = useRoute();
 const router = useRouter();
 const ap = useAttendancePage();
 const mark = useAttendanceMark();
-const condonation = attendanceApi.condonation();
 const drill = ref("");
 const highlight = ref("");
 // Opened from the dashboard (?mark=…&from=dashboard): closing goes back there
@@ -93,25 +86,18 @@ const fromDashboard = route.query.from === "dashboard";
 
 const terms = computed(() => ap.page.data?.terms || []);
 const termOptions = computed(() => [{ label: "All terms", value: "" }, ...terms.value.map((t) => ({ label: t.label, value: t.key }))]);
-const tabs = computed(() => [
+const tabs = [
 	{ value: "att", label: "Attendance", icon: "lucide-user-check" },
 	{ value: "cp", label: "Class Participants", icon: "lucide-users" },
-	{ value: "oh", label: "OH", icon: "lucide-clock" },
-	{ value: "condonation", label: "Condonation", icon: "lucide-file-pen-line", count: ap.page.data?.condonation_pending || 0 },
-]);
+	{ value: "oh", label: "Office Hours", icon: "lucide-clock" },
+];
 
-function selectTab(value) {
-	ap.setTab(value);
-	if (value === "condonation" && !condonation.data && !condonation.loading) condonation.reload();
-}
-if (ap.tab.value === "condonation") condonation.reload();
-// A link to this page while it is open (the bell's condonation notice, the sidebar) changes only
-// the address: follow its tab.
+// A link to this page while it is open (the bell, the sidebar) changes only the address: follow its tab.
 watch(
 	() => route.query.tab,
 	(value) => {
-		const want = ["cp", "oh", "condonation"].includes(value) ? value : "att";
-		if (want !== ap.tab.value) selectTab(want);
+		const want = ["cp", "oh"].includes(value) ? value : "att";
+		if (want !== ap.tab.value) ap.setTab(want);
 	},
 );
 

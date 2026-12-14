@@ -7,8 +7,7 @@
 			<div class="mt-2 flex flex-wrap items-center gap-1.5">
 				<StatusBadge :status="row.status" />
 				<span v-if="row.c.mfa === 'Yes'" class="rounded-full bg-sp-warning-soft px-2 py-0.5 text-xs font-semibold text-sp-warning">Mfa</span>
-				<span class="max-w-full truncate rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-6" :title="row.r.exam_name">{{ row.r.exam_name }}</span>
-				<span v-if="row.r.term && row.r.term !== row.r.exam_name" class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-6">{{ row.r.term }}</span>
+				<span class="max-w-full truncate rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-6">{{ row.r.term || row.r.exam_name }}</span>
 			</div>
 			<div class="mt-3 grid grid-cols-2 gap-2">
 				<div class="rounded-5 bg-surface-gray-1 px-3 py-2">
@@ -42,7 +41,7 @@
 			<thead>
 				<tr class="bg-surface-gray-1 text-left text-xs font-bold uppercase tracking-[0.06em] text-ink-gray-6">
 					<th scope="col" class="px-5 py-2.5">Course</th>
-					<th scope="col" class="px-3 py-2.5">Exam</th>
+					<th scope="col" class="px-3 py-2.5">Term</th>
 					<th scope="col" class="px-3 py-2.5 text-center">Grade</th>
 					<th scope="col" class="px-3 py-2.5 text-right">Total</th>
 					<th scope="col" class="px-3 py-2.5 text-center">Status</th>
@@ -56,7 +55,7 @@
 						<div class="text-xs text-ink-gray-5">{{ row.c.course_code }}</div>
 					</td>
 					<td class="px-3 py-3 text-ink-gray-7">
-						{{ row.r.exam_name }}<div v-if="row.r.term && row.r.term !== row.r.exam_name" class="text-xs text-ink-gray-5">{{ row.r.term }}</div>
+						{{ row.r.term || row.r.exam_name }}
 					</td>
 					<td class="px-3 py-3 text-center"><GradeChip :grade="gradeText(row.c)" :is-fail="row.c.is_fail" :marker="marker(row.c)" empty-text="—" /></td>
 					<td class="px-3 py-3 text-right tabular-nums text-ink-gray-8">{{ totalText(row.c) }}</td>

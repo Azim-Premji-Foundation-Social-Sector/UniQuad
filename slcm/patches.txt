@@ -153,6 +153,7 @@ slcm.patches.v2_0.time_table_faculty_multiselect
 slcm.patches.v2_0.zoho_journal_regular_department_academics
 slcm.patches.v2_0.hide_admission_eligibility_icon
 slcm.patches.v2_0.enable_portal_notification_emails
+slcm.patches.v2_0.show_faculty_grades_menu
 slcm.patches.v2_0.clat_enable_mail_templates
 slcm.patches.v2_0.clat_interview_slot_capacity
 slcm.patches.v2_0.clat_fees_reminders_undertakings
