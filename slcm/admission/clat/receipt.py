@@ -109,3 +109,9 @@ def clat_receipt_remarks(candidate, kind: str = "e_receipt") -> str:
 		except Exception:
 			frappe.log_error(title=f"CLAT {kind} remarks", message=frappe.get_traceback())
 	return render_remarks(default, candidate)
+
+
+def clat_e_receipt_remarks(candidate) -> str:
+	"""Old name of clat_receipt_remarks(candidate, "e_receipt"), kept so a print format still cached by a
+	running worker during a deploy (or copied into a custom format) keeps printing."""
+	return clat_receipt_remarks(candidate, "e_receipt")

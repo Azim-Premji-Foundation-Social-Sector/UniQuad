@@ -791,7 +791,9 @@ From the Admissions Office's review of the portal Fee step.
   `{{ payment_mode }}`, `{{ amt(clat_fees) }}`, `{{ amt(financial_aid) }}`, `{{ amt(amount_paid) }}`,
   `{{ doc.<field> }}`, and `{% if … %}` conditions. A template with a syntax mistake is refused on save;
   one that fails when printed is logged (Error Log "CLAT e-receipt remarks") and the receipt prints with
-  the default wording. Jinja method `clat_receipt_remarks(doc, kind)` (`slcm/admission/clat/receipt.py`).
+  the default wording. Jinja method `clat_receipt_remarks(doc, kind)` (`slcm/admission/clat/receipt.py`). The
+  old name `clat_e_receipt_remarks(doc)` stays registered: a running worker that still has the old print
+  format cached during a deploy (or a custom format using it) keeps printing.
 - **Fee Receipt** (2026-12-15): rows only for the fees the candidate is charged (Admission, Tuition,
   Housing, Refundable Deposit, Confirmation Fee and Counselling Registration Fee paid to CLAT). University
   Financial Aid is a **Less** row (shown as "- amount") and the **Total is the fee less the aid**, so the

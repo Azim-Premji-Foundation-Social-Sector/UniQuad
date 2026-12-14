@@ -2876,6 +2876,15 @@ class TestCLATAdmission(IntegrationTestCase):
 		# default remarks: worked out for the candidate
 		self.assertIn("Allotment List), AY 2027-28.", e)
 		self.assertIn("are adjusted against the Tuition and Facilities fee.", e)
+		# the old Jinja name still works (a format cached by a running worker during a deploy)
+		from slcm.admission.clat import receipt as receipts
+
+		self.assertIn(
+			"slcm.admission.clat.receipt.clat_e_receipt_remarks", frappe.get_hooks("jinja")["methods"]
+		)
+		self.assertEqual(
+			receipts.clat_e_receipt_remarks(cand), receipts.clat_receipt_remarks(cand, "e_receipt")
+		)
 
 		# the office's own wording, with the candidate's values
 		frappe.db.set_single_value(
