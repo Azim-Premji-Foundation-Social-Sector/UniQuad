@@ -36,7 +36,14 @@ export const portalApi = {
 	replyTicket: (token, ticket, message, files) => callMethod(P + "reply_ticket", { token, ticket, message, files }),
 };
 
+// Public documents (FAQs, Admission Notification …): the login page and Helpdesk → Useful links.
+// No token: anyone may read them (slcm/admission/clat/public_documents.py).
+export const publicApi = {
+	documents: (level) => callMethod(P + "list_public_documents", { level: level || undefined }, { get: true }),
+};
+
 export const fileLinks = {
+	publicDocument: (id) => fileUrl(P + "download_public_document", { id }),
 	document: (token, documentType, download) =>
 		fileUrl(P + "view_document", { token, document_type: documentType, download: download ? 1 : 0 }),
 	receipt: (token, kind) => fileUrl(P + "download_receipt", { token, kind }),

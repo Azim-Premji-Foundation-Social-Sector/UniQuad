@@ -1,7 +1,8 @@
 <template>
 	<!-- Candidates → Send mail: a CLAT template (or a mail written here), changed for this send only,
-	     with files attached; one personal mail per ticked candidate (bulk_mail.send_bulk_mail) -->
-	<Dialog v-model:open="open" :title="`Send mail to ${count} candidate${count === 1 ? '' : 's'}`" size="5xl">
+	     with files attached; one personal mail per candidate (bulk_mail.send_bulk_mail). The ticked
+	     candidates come in as recipients; more are added or removed here. -->
+	<Dialog v-model:open="open" :title="count ? `Send mail to ${count} candidate${count === 1 ? '' : 's'}` : 'Send mail'" size="5xl">
 		<div v-if="result" class="space-y-3">
 			<Alert v-if="result.queued" theme="blue" :title="`Sending to ${result.count} candidates in the background. You will get a notification when it is done.`" />
 			<template v-else>
@@ -11,7 +12,8 @@
 				</ul>
 			</template>
 		</div>
-		<div v-else class="grid gap-5 lg:grid-cols-2">
+		<RecipientPicker v-if="!result" v-model="recipients" v-model:labels="names" :max="options.data?.max_candidates || 1000" :disabled="sending || confirming" class="mb-4" />
+		<div v-if="!result" class="grid gap-5 lg:grid-cols-2">
 			<div class="min-w-0 space-y-3">
 				<ErrorMessage v-if="options.error" :message="options.error" />
 				<FormControl v-model="template" type="select" label="Mail template" :options="templateOptions" :disabled="sending" />
@@ -39,6 +41,7 @@
 					<div class="rounded-4 bg-surface-gray-1 px-3 py-2 text-sm"><span class="text-ink-gray-5">Subject: </span><b>{{ preview.data.subject }}</b></div>
 					<EditablePreview :html="preview.data.html" class="!h-[380px]" />
 				</template>
+				<p v-else-if="!count" class="py-10 text-center text-p-sm text-ink-gray-4">Add candidates to see the mail as they get it.</p>
 				<p v-else-if="!body.trim()" class="py-10 text-center text-p-sm text-ink-gray-4">Choose a template or write the mail to see it here.</p>
 			</div>
 		</div>
@@ -70,6 +73,7 @@ import { officeApi } from "../../services/office";
 import CodeArea from "../mail/CodeArea.vue";
 import EditablePreview from "../mail/EditablePreview.vue";
 import AttachmentPicker from "./AttachmentPicker.vue";
+import RecipientPicker from "./RecipientPicker.vue";
 
 const props = defineProps({
 	names: { type: Array, required: true }, // candidate IDs
@@ -79,7 +83,8 @@ const emit = defineEmits(["done"]);
 const open = defineModel("open", { type: Boolean, default: false });
 
 const BLANK = "__blank__";
-const recipients = ref([]); // fixed when the dialog opens: ticking rows behind it changes nothing
+const recipients = ref([]); // the ticked rows when the dialog opens; edited in the dialog only
+const names = ref({}); // ID -> "Name (admit card)": the list's rows plus candidates added here
 const count = computed(() => recipients.value.length);
 const template = ref(BLANK);
 const subject = ref("");
@@ -100,13 +105,14 @@ const templateOptions = computed(() => [
 	...(options.data?.templates || []).map((t) => ({ label: t.name.replace(/^CLAT - /, ""), value: t.name })),
 ]);
 const insertOptions = MAIL_FIELDS.flatMap((g) => g.items.map(([l, code]) => ({ label: `${g.group} · ${l}`, value: code })));
-const label = (n) => props.labels[n] || n;
+const label = (n) => names.value[n] || n;
 const previewOptions = computed(() => recipients.value.slice(0, 200).map((n) => ({ label: label(n), value: n })));
 const canSend = computed(() => count.value > 0 && subject.value.trim() && body.value.trim() && !preview.data?.error);
 
 watch(open, (o) => {
 	if (!o) return;
 	recipients.value = [...props.names];
+	names.value = { ...props.labels };
 	template.value = BLANK;
 	subject.value = "";
 	body.value = "";
@@ -117,6 +123,11 @@ watch(open, (o) => {
 	result.value = null;
 	preview.data = null;
 	if (!options.data) options.reload();
+});
+
+watch(recipients, (list) => {
+	confirming.value = false;
+	if (!list.includes(previewName.value)) previewName.value = list[0] || "";
 });
 
 let loadSeq = 0;

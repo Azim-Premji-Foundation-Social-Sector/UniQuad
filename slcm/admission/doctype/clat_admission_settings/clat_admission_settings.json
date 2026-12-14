@@ -25,6 +25,8 @@
   "financial_aid_form_url_pg",
   "pm_vidyalaxmi_url",
   "admit_card_undertaking_url",
+  "portal_documents_section",
+  "portal_documents",
   "receipts_section",
   "receipt_series",
   "bank_account_holder",
@@ -234,6 +236,19 @@
    "fieldtype": "Data",
    "label": "Admit Card Undertaking Template URL",
    "description": "For candidates whose CLAT Admit Card is not signed by the invigilator. Linked from the note under the admit card on the portal's Documents tab."
+  },
+  {
+   "collapsible": 0,
+   "description": "Public files on the CLAT portal: shown on the login page to anyone, and under Helpdesk → Useful links after login. Only upload what may be public. Each Active round's Admission Notification is listed too.",
+   "fieldname": "portal_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Portal documents"
+  },
+  {
+   "fieldname": "portal_documents",
+   "fieldtype": "Table",
+   "label": "Portal documents",
+   "options": "CLAT Portal Document"
   },
   {
    "fieldname": "receipts_section",
@@ -585,10 +600,10 @@
   {
    "default": "Razorpay",
    "fieldname": "payment_gateway",
-   "fieldtype": "Link",
+   "fieldtype": "Select",
    "label": "Payment Gateway",
-   "options": "Payment Gateway",
-   "description": "Gateway for the University Fee payment link."
+   "options": "Razorpay\nEasebuzz",
+   "description": "Gateway for the University Fee payment link. Easebuzz needs Easebuzz Settings enabled with its keys; a candidate whose last attempt used the other gateway simply starts a new one."
   },
   {
    "fieldname": "templates_tab",
@@ -735,7 +750,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-14 13:45:00.000000",
+ "modified": "2026-12-14 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

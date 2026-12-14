@@ -216,29 +216,33 @@ def fill_and_submit(cand):
 
 def cleanup_test_data():
 	cands = frappe.get_all(CANDIDATE, {"admission_round": ["like", "_Test CLAT%"]}, pluck="name")
-	for sm in frappe.get_all("Student Master", {"application_number": ["in", cands or [""]]}, pluck="name"):
-		frappe.delete_doc("Student Master", sm, force=1, ignore_permissions=True)
+	# Only with test candidates: an "in" filter on [""] would match every Student Master, mail,
+	# Communication and unattached File (folders included) of the site that has the field empty.
 	if cands:
-		# submitted test payment requests: plain row delete (they never reached a gateway)
-		frappe.db.delete(
-			"SLCM Payment Request", {"reference_doctype": CANDIDATE, "reference_name": ["in", cands]}
-		)
-	frappe.db.delete("CLAT Offline Payment", {"candidate": ["in", cands or [""]]})
-	for table, field in (
-		("Email Queue", "reference_name"),
-		("Communication", "reference_name"),
-	):
-		for n in frappe.get_all(table, {field: ["in", cands or [""]]}, pluck="name"):
-			frappe.delete_doc(table, n, force=1, ignore_permissions=True, delete_permanently=True)
-	# candidates before their files: document files are protected while the candidate exists
-	for n in cands:
-		frappe.delete_doc(CANDIDATE, n, force=1, ignore_permissions=True)
-	for n in frappe.get_all("File", {"attached_to_name": ["in", cands or [""]]}, pluck="name"):
-		frappe.delete_doc("File", n, force=1, ignore_permissions=True, delete_permanently=True)
+		_cleanup_candidates(cands)
 	for n in frappe.get_all("CLAT Admission Round", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("CLAT Admission Round", n, force=1, ignore_permissions=True)
 	_restore_site_fees()
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- test cleanup of rows another hook already committed
+
+
+def _cleanup_candidates(cands: list[str]):
+	for sm in frappe.get_all("Student Master", {"application_number": ["in", cands]}, pluck="name"):
+		frappe.delete_doc("Student Master", sm, force=1, ignore_permissions=True)
+	# submitted test payment requests: plain row delete (they never reached a gateway)
+	frappe.db.delete("SLCM Payment Request", {"reference_doctype": CANDIDATE, "reference_name": ["in", cands]})
+	frappe.db.delete("CLAT Offline Payment", {"candidate": ["in", cands]})
+	for table, field in (
+		("Email Queue", "reference_name"),
+		("Communication", "reference_name"),
+	):
+		for n in frappe.get_all(table, {field: ["in", cands]}, pluck="name"):
+			frappe.delete_doc(table, n, force=1, ignore_permissions=True, delete_permanently=True)
+	# candidates before their files: document files are protected while the candidate exists
+	for n in cands:
+		frappe.delete_doc(CANDIDATE, n, force=1, ignore_permissions=True)
+	for n in frappe.get_all("File", {"attached_to_doctype": CANDIDATE, "attached_to_name": ["in", cands]}, pluck="name"):
+		frappe.delete_doc("File", n, force=1, ignore_permissions=True, delete_permanently=True)
 
 
 REVIEWER = "clat-reviewer@example.com"

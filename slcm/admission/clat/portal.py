@@ -934,6 +934,7 @@ def _payment_attempts(candidate_name) -> list[dict]:
 			"docstatus",
 			"gateway_status",
 			"razorpay_payment_id",
+			"gateway_payment_id",
 			"failure_message",
 			"paid_on",
 		],
@@ -952,7 +953,7 @@ def _payment_attempts(candidate_name) -> list[dict]:
 			else "Cancelled"
 			if r.status == "Cancelled" or r.docstatus == 2  # cancelled when the candidate tried again
 			else "Pending",
-			"payment_id": r.razorpay_payment_id,
+			"payment_id": r.razorpay_payment_id or r.gateway_payment_id,
 			"message": (r.failure_message or "")[:200] if r.status == "Failed" else None,
 		}
 		for r in rows
@@ -992,27 +993,14 @@ def download_annexure(token: str):
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
 @rate_limit(limit=6, seconds=60)
 def check_fee_payment(token: str):
-	"""Ask Razorpay about the candidate's latest unpaid attempt and book it if it was captured
-	(e.g. the browser closed before the confirmation came back)."""
+	"""Ask the gateway (Razorpay or Easebuzz) about the candidate's latest unpaid attempt and book it
+	if it was captured (e.g. the browser closed before the confirmation came back, or the candidate is
+	back from Easebuzz's payment page)."""
 	c = _candidate(token)
 	if c.university_fee_status != "Paid":
-		latest = frappe.get_all(
-			"SLCM Payment Request",
-			filters={
-				"reference_doctype": CANDIDATE,
-				"reference_name": c.name,
-				"status": ["in", ["Draft", "Requested"]],
-				"docstatus": ["<", 2],
-				"razorpay_order_id": ["is", "set"],
-			},
-			pluck="name",
-			order_by="creation desc",
-			limit_page_length=1,
-		)
-		if latest:
-			from slcm.admission.clat.payment import sync_after_webhook
+		from slcm.admission.clat.payment import refresh_latest
 
-			sync_after_webhook(latest[0])
+		refresh_latest(c)
 	return get_portal_data(token)
 
 
@@ -1050,4 +1038,10 @@ from slcm.admission.clat.helpdesk import (  # noqa: E402
 	get_ticket,  # noqa: F401
 	get_tickets,  # noqa: F401
 	reply_ticket,  # noqa: F401
+)
+
+# Login page and Helpdesk → Useful links: public documents (FAQs, Admission Notification …)
+from slcm.admission.clat.public_documents import (  # noqa: E402
+	download_public_document,  # noqa: F401
+	list_public_documents,  # noqa: F401
 )

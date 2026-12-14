@@ -29,6 +29,8 @@ const stored = (key) => {
 // which no longer opens the record. Drop any query from the address bar either way.
 const params = new URLSearchParams(window.location.search);
 const resetToken = params.get("reset") || "";
+// back from Easebuzz's payment page (/clat-admission/fee?payment_ref=…): the Fee step checks the payment once
+const returnedFromPayment = params.has("payment_ref");
 if (window.location.search) history.replaceState(null, "", window.location.pathname + window.location.hash);
 
 export const boot = readBoot(); // { university_name, short_name, admissions_email }
@@ -36,6 +38,7 @@ export const boot = readBoot(); // { university_name, short_name, admissions_ema
 export const portal = reactive({
 	token: resetToken ? "" : stored(SESSION_KEY),
 	state: null, // get_portal_data
+	paymentReturn: returnedFromPayment,
 	loading: false,
 	loadError: "",
 	draft: {}, // the form as typed (fields, declarations, schooling rows)

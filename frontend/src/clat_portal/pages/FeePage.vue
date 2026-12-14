@@ -1,5 +1,5 @@
 <template>
-	<SectionCard title="University Fee" :description="f.stage_open ? '' : 'Your fee as per the round\'s fee table:'">
+	<SectionCard title="University Fee" :description="f.stage_open ? '' : 'Your fee as per the University\'s fee structure:'">
 		<Alert v-if="notice" class="mb-4" :theme="notice.theme" :title="notice.text" role="alert" />
 		<div class="overflow-hidden rounded-4 border border-outline-gray-1">
 			<table class="w-full text-base">
@@ -56,7 +56,7 @@
 
 <script setup>
 import { Alert, Button } from "frappe-ui";
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import SectionCard from "../components/common/SectionCard.vue";
 import StepFooter from "../components/common/StepFooter.vue";
 import FeeAttempts from "../components/fee/FeeAttempts.vue";
@@ -92,11 +92,20 @@ const rows = computed(() => {
 	];
 });
 
+// Easebuzz: a full-page hosted checkout. Only Easebuzz's own payment pages are followed.
+const EASEBUZZ_PAGE = /^https:\/\/(test)?pay\.easebuzz\.in\//;
+
 async function pay() {
 	paying.value = true;
 	try {
-		const [order, Razorpay] = await Promise.all([createFeeOrder(), loadRazorpay()]);
+		const order = await createFeeOrder();
 		if (order.already_paid) return await load();
+		if (order.gateway === "Easebuzz") {
+			if (!EASEBUZZ_PAGE.test(order.checkout_url || "")) throw new Error("Could not start the payment. Please try again.");
+			window.location.assign(order.checkout_url); // back on this page with ?payment_ref=…
+			return;
+		}
+		const Razorpay = await loadRazorpay();
 		const checkout = new Razorpay({
 			key: order.key_id, order_id: order.order_id, amount: order.amount, currency: order.currency,
 			name: boot.short_name || "NLSIU", description: order.description,
@@ -131,6 +140,14 @@ async function pay() {
 		paying.value = false;
 	}
 }
+
+// back from Easebuzz's page (the store read ?payment_ref before clearing the address): the payment is
+// usually recorded already by the return; ask the gateway once in case it is not
+onMounted(async () => {
+	if (!portal.paymentReturn) return;
+	portal.paymentReturn = false;
+	await check();
+});
 
 async function check() {
 	checking.value = true;

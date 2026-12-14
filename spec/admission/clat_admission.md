@@ -20,7 +20,7 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 | 3A. Correction review (second check) | CLAT Correction Reviewer | Another person (never the one who asked) approves or rejects each document. Approved → Returned for Correction, the portal reopens and the correction mail goes out. Rejected → back to the verifier as To verify, with the reviewer's note. Every decision is kept in **Review Decisions** (add-only audit trail) | Returned for Correction (or back to the verifier) |
 | 4. Provisional acceptance (by D+8) | AAD | The team checks on the Consortium portal that the Confirmation Fee is paid, then **Mark Provisionally Accepted** (form, or list bulk action with the paid-on date); records the Consortium fee as paid. No mail. Only from Provisionally Verified; the fee link needs Provisionally Accepted | Provisionally Accepted |
 | 5. Confirmation Fee (Consortium) | Candidate | Not collected here. Record it with **Confirmation Fee paid to the Consortium** and **Consortium Status** (Freeze / Float / Exit), or re-import the Consortium list | — |
-| 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays by Razorpay on the portal. Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
+| 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays online on the portal (Razorpay or Easebuzz, per Settings). Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
 | 6A. Financial aid | FA committee | Handled by the office only: the portal shows no financial aid question or links (2026-12-11). The office records the status and decision on the Fees tab. The portal still asks about the PM Vidyalaxmi loan | — |
 | 7. Reporting Day | AAD | **Send Reporting Day Mails**, then **Mark Reported on Campus** (originals verified, parent present) | Admission Confirmed |
 | Student record | AAD | **Create Student** (or automatically, see Settings) | Enrolled |
@@ -254,6 +254,19 @@ The flow uses the existing Razorpay setup (`SLCM Payment Request`, reference = t
 - The Razorpay webhook (`slcm.payment.razorpay_webhook`) and the 15-minute reconciler also
   complete CLAT payments, because `CLAT Admission Candidate` is now one of the admission
   reference doctypes in `slcm/api/service/razorpay_utils.py`.
+- **Easebuzz** (2026-12-14): CLAT Admission Settings → Fee Structure → *Payment Gateway* is a
+  choice of Razorpay or Easebuzz. With Easebuzz, **Pay** creates the same SLCM Payment Request
+  (gateway Easebuzz) and an Easebuzz hosted checkout through `slcm.api.easebuzz_payment`
+  (flow `clat_fee`, intent = candidate + request, Integration Request name = txnid). The candidate
+  goes to Easebuzz's page and comes back to `/clat-admission/fee`; the return (surl/furl), the
+  webhook and the 15-minute `reconcile_pending` settle it after the hash check, and the amount must
+  match the intent. `easebuzz_success` marks the request Paid (gateway ids, mode, bank reference) and
+  books the fee once; `easebuzz_failure` marks it Failed, but only for the request's latest checkout
+  (a second tab's abandoned checkout leaves the live one alone). An amount mismatch or a second
+  payment after the fee is paid is logged for refund. *Check payment status* asks the gateway of the
+  latest attempt (`refresh_latest`). Switching the gateway starts a fresh request on the next Pay.
+  Saving Settings with a gateway that is not set up (Easebuzz Settings disabled or without keys) is
+  refused. The student fee ledger is not used for CLAT (`SELF_LEDGER_FLOWS`).
 - Offline receipts: **Record Offline Payment** (amount, UTR / receipt number).
 
 ## Fee documents, stage reminders, undertakings (2026-12-13)
@@ -493,7 +506,14 @@ reminder** goes the same day at **20:00** to candidates still at Form Sent.
 
 ## Bulk mail from the Candidates list (2026-12-14)
 
-Staff app → **Candidates** → tick candidates → **Send mail**. One personal mail per candidate.
+Staff app → **Candidates** → **Send mail**. One personal mail per candidate.
+
+- **To** (2026-12-14): *Send mail* works with or without ticked rows. The ticked candidates come in
+  as recipients; more are added by name or admit card (digits = admit card, as the list's search),
+  or **Add all** of a round (up to 1,000 per send; ones already in the list are not added twice).
+  Each can be removed, or *Remove all*. Search only finds candidates the user may see; the server
+  still checks write permission on every recipient. Changing the list in the dialog does not change
+  the ticks on the page.
 
 - **Mail template**: any enabled "CLAT - …" Email Template, or *Write my own mail*. The subject and
   text can be changed for this send only; the saved template is not touched. *Insert field* adds a
@@ -513,6 +533,33 @@ Staff app → **Candidates** → tick candidates → **Send mail**. One personal
 - Access: **write** permission on every selected candidate (checked on the server for each one,
   so a verifier reaches only their own candidates). Code: `slcm/admission/clat/bulk_mail.py`
   (`get_options`, `get_template`, `send_bulk_mail`), `BulkMailDialog.vue`, `AttachmentPicker.vue`.
+
+## Portal documents (2026-12-14)
+
+Public files on the candidate portal: FAQs, brochure, fee structure, Admission Notification and so on.
+
+- **Where they are edited:** CLAT Admission Settings → General → **Portal documents** (desk form or
+  the office app's Settings page; the Settings' own permissions decide who can edit). Each row: Title,
+  File, For (All / UG / PG), Show on portal, Order (lower first), Description (one line).
+- **Also listed:** the **Admission Notification (PDF)** of every **Active** round, titled
+  "Admission Notification – <round>", with its date and the round's level. Draft and Closed rounds
+  are not listed.
+- **Login page** (`/clat-admission`, before login): a **Documents & notices** card beside the login
+  form (below it on a phone), with Download per row and All / B.A., LL.B. / LL.M. buttons when both
+  levels have documents. No documents → no card.
+- **After login:** Helpdesk → the same list for the candidate's programme (their level + All), above
+  Useful links (the FAQ link and the other Settings links stay as they are).
+- **Security:** guest GET endpoints, rate-limited per IP: `portal.list_public_documents(level)`
+  (60/min) and `portal.download_public_document(id)` (30/min), in
+  `slcm/admission/clat/public_documents.py`. The list carries ids (`doc:<row>`, `round:<round>`),
+  never file paths. A download is allowed only for an id that is listed right now (shown row or
+  Active round); anything else is a 404. Files are streamed, so private files work and no other
+  file of the site can be reached. Only upload documents that may be public.
+- Code: DocType **CLAT Portal Document** (child of Settings), `components/common/PublicDocuments.vue`,
+  `composables/usePublicDocuments.js`, `App.vue` (login page), `components/helpdesk/HelpLinks.vue`.
+- Tests: `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_portal_documents`;
+  e2e `slcm/tests/clat/ui/clat_portal_documents.spec.js`.
+- Deployment: `bench migrate` (new DocType + Settings field), `bench build --app slcm`, restart.
 
 ## Helpdesk on the candidate portal (2026-12-14)
 
@@ -566,6 +613,9 @@ enters it once per programme instead of on every round.
 - **Fee Structure (BA LLB)** is used by every UG round, **Fee Structure (LLM)** by every PG round.
   Rows and columns are the same as the old round Fee Table (CLAT Round Fee). Total Fee and Net Fee
   Payable are worked out on save; the same category group twice is refused.
+- In the office app the table shows every fee column (Student Refundable Deposit, Total, both
+  "Less" fees, Net) like the desk grid: office child tables list the *In List View* fields while
+  their *Columns* widths fit in 10 (default width 2), and scroll sideways on narrow screens.
 - **Payment Gateway** (default Razorpay) moved to the same tab; the University Fee payment link uses it.
 - Saving a changed fee structure queues a job that re-saves every unpaid candidate of that
   programme in rounds that are not **Closed**, so their fee follows the new figures. A candidate who

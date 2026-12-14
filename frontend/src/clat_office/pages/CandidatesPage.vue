@@ -23,7 +23,7 @@
 					<span v-if="selected.length" class="text-sm text-ink-gray-6">{{ selected.length }} selected</span>
 					<BulkBar v-if="meta && selected.length" record-key="candidates" :meta="meta" :names="selected" @done="afterBulk" />
 					<Button v-if="can('rounds')" icon-left="lucide-calendar-clock" label="Interview slots" @click="slotsOpen = true" />
-					<Button v-if="can('write')" icon-left="lucide-mail" label="Send mail" :disabled="!selected.length" :title="selected.length ? '' : 'Tick the candidates to mail first'" @click="mailOpen = true" />
+					<Button v-if="can('write')" icon-left="lucide-mail" :label="selected.length ? `Send mail (${selected.length})` : 'Send mail'" @click="mailOpen = true" />
 					<Button v-if="can('write')" variant="solid" icon-left="lucide-zap" label="Stage action" :disabled="!selected.length" @click="bulkOpen = true" />
 				</div>
 			</template>

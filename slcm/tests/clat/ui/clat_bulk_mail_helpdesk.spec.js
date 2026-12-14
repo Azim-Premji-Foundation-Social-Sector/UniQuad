@@ -55,7 +55,7 @@ test.describe("Candidates → Send mail", () => {
 
 		await page.goto("/clat-office/candidates");
 		const mailButton = page.getByRole("button", { name: "Send mail" });
-		await expect(mailButton).toBeDisabled(); // nothing ticked yet
+		await expect(mailButton).toBeEnabled(); // also with nothing ticked: recipients are added in the dialog
 
 		const boxes = page.getByRole("checkbox", { name: /^Select (?!all)/ });
 		await expect(boxes.nth(1)).toBeVisible();
@@ -96,6 +96,76 @@ test.describe("Candidates → Send mail", () => {
 		expect(sent.template).toMatch(/^CLAT - /);
 		expect(sent.body.length).toBeGreaterThan(0);
 		expect(problems).toEqual([]);
+	});
+
+	test("with nothing ticked: add candidates by name, admit card or round, and remove them", async ({ page }) => {
+		const problems = watch(page);
+		let sent = null;
+		await page.route("**/api/v2/method/slcm.admission.clat.bulk_mail.send_bulk_mail", async (route) => {
+			sent = route.request().postDataJSON();
+			await route.fulfill({ json: { data: { done: sent.names.length, failed: [] } } });
+		});
+		// two real candidates to search for
+		const res = await page.request.get('/api/v2/document/CLAT Admission Candidate?limit=2&order_by=clat_rank asc&fields=["name","candidate_name","admit_card_number"]');
+		const [a, b] = (await res.json()).data;
+
+		await page.goto("/clat-office/candidates");
+		await page.getByRole("button", { name: "Send mail" }).click();
+		const dialog = page.getByRole("dialog", { name: "Send mail" });
+		await expect(dialog.getByText("No candidates yet.")).toBeVisible();
+		await expect(dialog.getByText("Add candidates to see the mail as they get it.")).toBeVisible();
+
+		const search = dialog.getByRole("combobox", { name: "Add a candidate" });
+		await search.fill(a.candidate_name);
+		await dialog.getByRole("option", { name: new RegExp(a.admit_card_number) }).click();
+		await search.fill(b.admit_card_number);
+		await expect(dialog.getByRole("option", { name: new RegExp(b.admit_card_number) })).toBeVisible();
+		await search.press("Enter"); // keyboard: the first match
+		await expect(page.getByRole("dialog", { name: "Send mail to 2 candidates" })).toBeVisible();
+
+		await dialog.getByRole("button", { name: `Remove ${a.candidate_name} (${a.admit_card_number})` }).click();
+		await expect(page.getByRole("dialog", { name: "Send mail to 1 candidate" })).toBeVisible();
+
+		// a whole round; candidates already in the list are not added twice
+		await pick(page, dialog.getByRole("combobox", { name: "Or a whole round" }), 0);
+		await dialog.getByRole("button", { name: "Add all" }).click();
+		await expect(dialog.getByRole("button", { name: `Remove ${a.candidate_name} (${a.admit_card_number})` })).toBeVisible();
+
+		await dialog.getByLabel("Subject").fill("E2E: hello {{ doc.candidate_name }}");
+		await dialog.locator("textarea").first().fill("<p>Dear {{ doc.candidate_name | e }}</p>");
+		await expect(dialog.getByText(/^Subject: E2E: hello/)).toBeVisible({ timeout: 15_000 });
+		const sendButton = dialog.getByRole("button", { name: /^Send to \d+$/ });
+		const n = Number((await sendButton.textContent()).match(/\d+/)[0]);
+		await sendButton.click();
+		await dialog.getByRole("button", { name: "Send now" }).click();
+		await expect(dialog.getByText(new RegExp(`Sent to ${n} candidate`))).toBeVisible();
+		expect(new Set(sent.names).size).toBe(n);
+		expect(sent.names).toContain(a.name);
+		expect(sent.names).toContain(b.name);
+		expect(problems).toEqual([]);
+	});
+
+	test("Enter right after typing never acts on the previous search's results", async ({ page }) => {
+		// regression: stale results let Enter remove the candidate just added
+		const res = await page.request.get('/api/v2/document/CLAT Admission Candidate?limit=2&order_by=clat_rank asc&fields=["name","candidate_name","admit_card_number"]');
+		const [a, b] = (await res.json()).data;
+		await page.goto("/clat-office/candidates");
+		await page.getByRole("button", { name: "Send mail" }).click();
+		const dialog = page.getByRole("dialog", { name: "Send mail" });
+		const search = dialog.getByRole("combobox", { name: "Add a candidate" });
+		await search.fill(a.admit_card_number);
+		await expect(dialog.getByRole("option", { name: new RegExp(a.admit_card_number) })).toBeVisible();
+		await search.press("Enter");
+		await search.fill(b.admit_card_number);
+		await search.press("Enter"); // before the new results arrive
+		await expect(dialog.getByRole("button", { name: `Remove ${a.candidate_name} (${a.admit_card_number})` })).toBeVisible();
+		await expect(dialog.getByRole("option", { name: new RegExp(b.admit_card_number) })).toBeVisible();
+		await search.press("Enter");
+		await expect(page.getByRole("dialog", { name: "Send mail to 2 candidates" })).toBeVisible();
+		// Remove all empties the list and blocks sending
+		await dialog.getByRole("button", { name: "Remove all" }).click();
+		await expect(dialog.getByText("No candidates yet.")).toBeVisible();
+		await expect(page.getByRole("dialog", { name: "Send mail" }).getByRole("button", { name: /^Send to/ })).toBeDisabled();
 	});
 
 	test("a template syntax mistake blocks sending", async ({ page }) => {

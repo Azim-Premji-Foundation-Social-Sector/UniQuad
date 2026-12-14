@@ -148,7 +148,7 @@ NO_VALUE = (*LAYOUT, "HTML", "Button", "Image", "Fold", "Heading")
 FIELD_KEYS = (
 	"fieldname", "label", "fieldtype", "options", "reqd", "read_only", "hidden", "depends_on",
 	"mandatory_depends_on", "read_only_depends_on", "in_list_view", "in_standard_filter",
-	"description", "default", "collapsible", "bold", "set_only_once", "precision",
+	"description", "default", "collapsible", "bold", "set_only_once", "precision", "columns",
 )  # fmt: skip
 BULK_LIMIT = 200
 
