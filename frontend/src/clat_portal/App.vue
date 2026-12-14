@@ -4,11 +4,7 @@
 		<div class="flex min-h-screen flex-col text-ink-gray-8">
 			<TopBar />
 			<main class="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-5 sm:py-8">
-				<!-- login page: the login card, and the public documents beside it (below on a phone) -->
-				<div v-if="!portal.token" class="flex flex-col items-center gap-5 lg:flex-row lg:items-start lg:justify-center">
-					<AuthCard class="w-full lg:mx-0" />
-					<PublicDocuments card class="w-full max-w-md lg:max-w-lg" />
-				</div>
+				<LoginPage v-if="!portal.token" />
 				<div v-else-if="!portal.state" class="mx-auto max-w-md">
 					<SectionCard v-if="portal.loadError" title="We could not open your admission record">
 						<ErrorMessage :message="portal.loadError" />
@@ -37,8 +33,7 @@
 <script setup>
 import { Button, ErrorMessage, FrappeUIProvider, LoadingText, Skeleton } from "frappe-ui";
 import { onMounted, watch } from "vue";
-import AuthCard from "./components/auth/AuthCard.vue";
-import PublicDocuments from "./components/common/PublicDocuments.vue";
+import LoginPage from "./components/auth/LoginPage.vue";
 import SectionCard from "./components/common/SectionCard.vue";
 import TopBar from "./components/layout/TopBar.vue";
 import PortalLayout from "./layouts/PortalLayout.vue";

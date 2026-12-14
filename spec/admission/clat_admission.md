@@ -397,13 +397,19 @@ the login.
 link-only portal before). The mails link to this login page; the link alone opens nothing.
 - **Step 1:** the candidate enters only the CLAT Admit Card Number. The server answers what comes next:
   - a password is already set → **Password** (log in);
-  - first visit → **Date of Birth** (from the Consortium list) + a new password: 8 to 128
-    characters, letters and numbers, not containing the admit card.
-  An unknown admit card gets the same first-visit screen, so step 1 does not reveal whether an
-  admit card exists (only that a password has been set, for candidates who set one).
+  - first visit → **Email me the link** (changed 2026-12-14; it asked the date of birth before).
+    `request_first_login_link` mails a one-hour, one-use set-password link to the email registered
+    with CLAT, at most one mail per admit card every 2 minutes ("Send again in Ns" on the page).
+    The candidate then sets a password: 8 to 128 characters, letters and numbers, not containing
+    the admit card. Once a password is set, no more first-visit links are sent (use Forgot password).
+  An unknown admit card gets the same first-visit screen and the same reply, so step 1 does not
+  reveal whether an admit card exists (only that a password has been set, for candidates who set
+  one). The date of birth is asked in the admission form instead ("As given in your CLAT admit
+  card."). The patch `clat_login_without_dob` rewords the login help in the saved CLAT mail
+  templates (exact old text only; templates the office reworded keep their wording).
 - **Forgot password:** a one-hour, one-use reset link goes to the email registered with CLAT.
   The office can also use **Portal → Reset Portal Password** on the candidate. That ends the
-  candidate's sessions, and they get the first-visit screen again.
+  candidate's sessions, and at the next visit they get a set-password link by mail.
 - Passwords are hashed in `__Auth` (as Frappe's user passwords), on every record of the admit
   card, so a candidate allotted again in a later round keeps the same password.
 - A login gives a random 256-bit session token, kept in the browser tab's `sessionStorage`
@@ -416,7 +422,7 @@ link-only portal before). The mails link to this login page; the link alone open
   per IP. Only the candidate's own form fields can change. Allotment data and the University's
   decisions cannot. Financial aid is not on the portal: `save_form` ignores `financial_aid_status`
   and `get_portal_data` returns neither it nor the financial aid links.
-- **CLAT data is locked on the form** (2026-12-09). Gender, date of birth, mobile and alternate
+- **CLAT data is locked on the form** (2026-12-09). Gender, mobile and alternate
   mobile that came from the Consortium list are shown greyed out ("From your CLAT record") and
   `save_form` ignores them. The hidden candidate field **Consortium Fields** records which ones
   the list gave: set when the candidate is created (import or by hand) and when a re-import fills
@@ -424,7 +430,8 @@ link-only portal before). The mails link to this login page; the link alone open
   data on the desk form; a field the office empties becomes editable on the portal again.
   The patch `clat_lock_consortium_fields` fills Consortium Fields for candidates imported before
   this (a filled field counts as the Consortium's unless the Version log shows the candidate,
-  as Guest, filled it from empty).
+  as Guest, filled it from empty). Date of birth is not locked since 2026-12-14: the import still
+  fills it, and the candidate confirms or corrects it on the form.
 - Uploads are limited by type and size and checked by content (PDF / JPEG / PNG signatures,
   plus Frappe's own PDF check), and stored as private files.
 - The page sets `<meta name="referrer" content="no-referrer">` (a reset link carries a one-time
@@ -545,8 +552,11 @@ Public files on the candidate portal: FAQs, brochure, fee structure, Admission N
 - **Also listed:** the **Admission Notification (PDF)** of every **Active** round, titled
   "Admission Notification – <round>", with its date and the round's level. Draft and Closed rounds
   are not listed.
-- **Login page** (`/clat-admission`, before login): a **Documents & notices** card beside the login
-  form (below it on a phone), with Download per row and All / UG / PG buttons when both
+- **Login page** (`/clat-admission`, before login; `components/auth/LoginPage.vue`, redesigned
+  2026-12-14): a short welcome ("CLAT admission at <university>"), then the login card with a
+  **Documents & notices** card beside it (below it on a phone), then **How admission works** (the
+  five steps of the progress list after login). With no documents the login card stands alone,
+  centred. A load error shows in full with **Try again**. Download per row and All / UG / PG buttons when both
   levels have documents. Since 2026-12-14 the UG / PG buttons and row labels are the names of that level's enabled
   CLAT Programmes (e.g. *B.A., LL.B. (Hons.)*), sent by the server as `level_label`. No documents → no card.
 - **After login:** Helpdesk → the same list for the candidate's programme (their level + All), above
@@ -557,8 +567,14 @@ Public files on the candidate portal: FAQs, brochure, fee structure, Admission N
   never file paths. A download is allowed only for an id that is listed right now (shown row or
   Active round); anything else is a 404. Files are streamed, so private files work and no other
   file of the site can be reached. Only upload documents that may be public.
+- **Logged in to the site in the same browser** (fixed 2026-12-14): a browser also logged in as a
+  Website User (an applicant or student) got "Not permitted" on the CLAT login page, because
+  `slcm/security/api_guard.py` closes every `slcm.admission.*` method to website users. The guard
+  now lets through the CLAT portal's Guest (`allow_guest`) methods under `slcm.admission.clat.portal.`
+  only; they identify the candidate by the portal token, never the site user, and anyone may call
+  them logged out anyway. Staff-only CLAT methods stay closed (`slcm/security/test_api_guard.py`).
 - Code: DocType **CLAT Portal Document** (child of Settings), `components/common/PublicDocuments.vue`,
-  `composables/usePublicDocuments.js`, `App.vue` (login page), `components/helpdesk/HelpLinks.vue`.
+  `composables/usePublicDocuments.js`, `components/auth/LoginPage.vue` (login page), `components/helpdesk/HelpLinks.vue`.
 - Tests: `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_portal_documents`;
   e2e `slcm/tests/clat/ui/clat_portal_documents.spec.js`.
 - Deployment: `bench migrate` (new DocType + Settings field), `bench build --app slcm`, restart.

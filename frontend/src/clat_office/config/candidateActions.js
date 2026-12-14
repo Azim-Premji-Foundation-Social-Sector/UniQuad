@@ -128,8 +128,8 @@ export function moreActions(d, can, mailTypes) {
 			dialog: { title: "Resend a mail", confirmLabel: "Send", fields: [{ name: "mail_type", label: "Mail", type: "select", required: true, options: mailTypes }], build: (v) => v },
 		},
 		{
-			key: "reset_password", label: "Reset portal password", icon: "lucide-key-round", method: "action_reset_portal_password", done: "Password reset: the candidate sets a new one with their date of birth.",
-			dialog: { title: "Reset the portal password?", confirmLabel: "Reset", message: "The candidate is logged out and sets a new password at the next visit, with their date of birth.", fields: [], build: () => ({}) },
+			key: "reset_password", label: "Reset portal password", icon: "lucide-key-round", method: "action_reset_portal_password", done: "Password reset: at the next visit the candidate gets a link by email to set a new one.",
+			dialog: { title: "Reset the portal password?", confirmLabel: "Reset", message: "The candidate is logged out. At the next visit they get a link at the email registered with CLAT to set a new password.", fields: [], build: () => ({}) },
 		},
 		...(closed ? [] : [{
 			key: "close", label: "Withdraw / cancel", icon: "lucide-circle-x", theme: "red", method: "action_close", done: "Candidate closed.",

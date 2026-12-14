@@ -11,7 +11,10 @@ export const STATES = [...Object.keys(INDIA), OUTSIDE_INDIA];
 export const districtsOf = (state) => INDIA[state] || [];
 
 /** A note shown under a field (form and read-only view). */
-export const FIELD_HINTS = { hostel_required: "Housing fee once paid is non-refundable." };
+export const FIELD_HINTS = {
+	date_of_birth: "As given in your CLAT admit card.",
+	hostel_required: "Housing fee once paid is non-refundable.",
+};
 
 /** Answers that decide the required documents: saved at once so the Documents list follows. */
 export const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];

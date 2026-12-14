@@ -249,7 +249,7 @@ function add_link_buttons(frm) {
 	}
 	if (frm.doc.portal_password_set_on) {
 		frm.add_custom_button(__("Reset Portal Password"), () =>
-			frappe.confirm(__("The candidate is logged out and sets a new password at the next visit (Admit Card Number, then Date of Birth). Continue?"), () =>
+			frappe.confirm(__("The candidate is logged out. At the next visit they enter the Admit Card Number and get a link at the email registered with CLAT to set a new password. Continue?"), () =>
 				run(frm, "action_reset_portal_password", {}, __("Portal password reset. The candidate sets a new password at the next visit."))), __("Portal"));
 	}
 }

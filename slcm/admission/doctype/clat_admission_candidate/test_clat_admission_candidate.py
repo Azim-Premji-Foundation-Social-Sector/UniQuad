@@ -187,6 +187,30 @@ def _tok(cand):
 	return portal._start_session(cand.name)["token"]
 
 
+def _mailed_link_token(cand_name):
+	"""The token of the last set-password / reset link mailed to the candidate (?reset=<token>)."""
+	import email
+	import re
+
+	msg = frappe.get_all(
+		"Email Queue",
+		filters={"reference_doctype": CANDIDATE, "reference_name": cand_name},
+		fields=["message"],
+		order_by="creation desc",
+		limit=1,
+	)[0].message
+	body = "".join(
+		part.get_payload(decode=True).decode()
+		for part in email.message_from_string(msg).walk()
+		if part.get_content_type() == "text/html"
+	)
+	return re.search(r"reset=([A-Za-z0-9_-]{30,64})", body).group(1)
+
+
+def _link_mails(cand_name):
+	return frappe.db.count("Email Queue", {"reference_doctype": CANDIDATE, "reference_name": cand_name})
+
+
 def fill_and_submit(cand):
 	form = {
 		"gender": "Female",
@@ -245,7 +269,9 @@ def _cleanup_candidates(cands: list[str]):
 	for sm in frappe.get_all("Student Master", {"application_number": ["in", cands]}, pluck="name"):
 		frappe.delete_doc("Student Master", sm, force=1, ignore_permissions=True)
 	# submitted test payment requests: plain row delete (they never reached a gateway)
-	frappe.db.delete("SLCM Payment Request", {"reference_doctype": CANDIDATE, "reference_name": ["in", cands]})
+	frappe.db.delete(
+		"SLCM Payment Request", {"reference_doctype": CANDIDATE, "reference_name": ["in", cands]}
+	)
 	frappe.db.delete("CLAT Offline Payment", {"candidate": ["in", cands]})
 	for table, field in (
 		("Email Queue", "reference_name"),
@@ -256,7 +282,9 @@ def _cleanup_candidates(cands: list[str]):
 	# candidates before their files: document files are protected while the candidate exists
 	for n in cands:
 		frappe.delete_doc(CANDIDATE, n, force=1, ignore_permissions=True)
-	for n in frappe.get_all("File", {"attached_to_doctype": CANDIDATE, "attached_to_name": ["in", cands]}, pluck="name"):
+	for n in frappe.get_all(
+		"File", {"attached_to_doctype": CANDIDATE, "attached_to_name": ["in", cands]}, pluck="name"
+	):
 		frappe.delete_doc("File", n, force=1, ignore_permissions=True, delete_permanently=True)
 
 
@@ -659,23 +687,36 @@ class TestCLATAdmission(IntegrationTestCase):
 				portal.get_portal_data(bad)
 
 	def test_portal_first_login_then_login(self):
+		"""First visit: no date of birth; a set-password link goes to the registered email."""
 		cand = make_candidate(self.round.name, "900000101", date_of_birth="2008-01-01")
-		# lockout counters outlive a run (they are kept through clear-cache): start clean
-		for admit in ("900000101", "900000999"):
+		# lockout counters and the mail gap outlive a run (kept through clear-cache): start clean
+		for admit in ("900000101", "900000999", "900000997"):
 			frappe.cache.delete_value(portal._fail_key(admit))
+			frappe.cache.delete_value(f"clat_portal_first_link:{admit}")
+		self.assertFalse(hasattr(portal, "first_login"))  # the date-of-birth login is gone
 		frappe.set_user("Guest")
 		# step 1: a new admit card and an unknown one get the same answer
 		self.assertEqual(portal.check_admit_card("900000101"), {"next": "first"})
 		self.assertEqual(portal.check_admit_card("900000997"), {"next": "first"})
-		with self.assertRaises(frappe.AuthenticationError):
-			portal.first_login("900000101", "2008-01-02", "Abcd1234x")  # wrong date of birth
+		# step 2: the same reply for both; only the real candidate gets a mail, and one per gap
+		before = _link_mails(cand.name)
+		reply = portal.request_first_login_link("900000101")
+		self.assertEqual(reply, portal.request_first_login_link("900000997"))
+		self.assertEqual(_link_mails(cand.name), before + 1)
+		portal.request_first_login_link("900000101")  # asked again at once: no second mail
+		self.assertEqual(_link_mails(cand.name), before + 1)
+		token = _mailed_link_token(cand.name)
 		with self.assertRaises(frappe.ValidationError):
-			portal.first_login("900000101", "2008-01-01", "short")  # weak password
-		tok = portal.first_login("900000101", "2008-01-01", "Abcd1234x")["token"]
+			portal.reset_password(token, "short")  # weak password; the link still works after
+		tok = portal.reset_password(token, "Abcd1234x")["token"]
+		with self.assertRaises(frappe.AuthenticationError):
+			portal.reset_password(token, "Again1234x")  # one use only
 		self.assertEqual(portal.check_admit_card("900000101"), {"next": "password"})
 		self.assertEqual(portal.get_portal_data(tok)["profile"]["admit_card_number"], "900000101")
-		with self.assertRaises(frappe.ValidationError):
-			portal.first_login("900000101", "2008-01-01", "Other1234x")  # already set: log in instead
+		# a password is set: no more set-password mails (Forgot password is the way)
+		frappe.cache.delete_value("clat_portal_first_link:900000101")
+		self.assertEqual(portal.request_first_login_link("900000101"), reply)
+		self.assertEqual(_link_mails(cand.name), before + 1)
 		# a wrong password and an unknown admit card give the same answer
 		msgs = []
 		for admit, pwd in (("900000101", "Wrong1234x"), ("900000999", "Abcd1234x")):
@@ -837,7 +878,8 @@ class TestCLATAdmission(IntegrationTestCase):
 			portal.save_form(tok, {"alternate_mobile": "9845012345"}, 0)  # same as the mobile
 
 	def test_portal_consortium_fields_locked(self):
-		"""What the Consortium list gives (gender, DOB, mobiles) is greyed out and cannot be changed."""
+		"""What the Consortium list gives (gender, mobiles) is greyed out and cannot be changed. The date
+		of birth is only filled in: the candidate confirms it in the form, as on the CLAT admit card."""
 		parsed = [
 			(
 				2,
@@ -859,9 +901,10 @@ class TestCLATAdmission(IntegrationTestCase):
 		frappe.set_user("Guest")
 		tok = _tok(cand)
 		data = portal.get_portal_data(tok)
-		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile"])
+		self.assertEqual(data["locked_fields"], ["gender", "mobile"])
 
-		# locked fields are ignored; the alternate mobile (not in the list) is the candidate's to fill
+		self.assertEqual(str(data["candidate"]["date_of_birth"]), "2007-05-04")  # filled in from the list
+		# locked fields are ignored; the alternate mobile (not in the list) and the date of birth are the candidate's
 		data = portal.save_form(
 			tok,
 			{
@@ -876,10 +919,10 @@ class TestCLATAdmission(IntegrationTestCase):
 		c = data["candidate"]
 		self.assertEqual(
 			(c["gender"], str(c["date_of_birth"]), c["mobile"], c["alternate_mobile"], c["city"]),
-			("Female", "2007-05-04", "9000000108", "9822222222", "Pune"),
+			("Female", "2001-01-01", "9000000108", "9822222222", "Pune"),
 		)
 		# filled by the candidate: stays editable
-		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile"])
+		self.assertEqual(data["locked_fields"], ["gender", "mobile"])
 		data = portal.save_form(tok, {"alternate_mobile": "9833333333"}, 0)
 		self.assertEqual(data["candidate"]["alternate_mobile"], "9833333333")
 		# the alternate mobile is still checked against the (locked) mobile
@@ -892,7 +935,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		_import_rows(self.round.name, parsed)
 		frappe.set_user("Guest")
 		data = portal.get_portal_data(tok)
-		self.assertEqual(data["locked_fields"], ["gender", "date_of_birth", "mobile", "alternate_mobile"])
+		self.assertEqual(data["locked_fields"], ["gender", "mobile", "alternate_mobile"])
 		self.assertEqual(data["candidate"]["alternate_mobile"], "9100000108")
 
 		# the office can still correct the data; a field it empties becomes the candidate's to fill
@@ -973,7 +1016,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		make_candidate(self.round.name, "900000103", date_of_birth="2008-01-01")
 		frappe.cache.delete_value(portal._fail_key("900000103"))
 		frappe.set_user("Guest")
-		portal.first_login("900000103", "2008-01-01", "Abcd1234x")
+		portal._set_password("900000103", "Abcd1234x")
 		for _i in range(portal.LOCK_AFTER):
 			with self.assertRaises(frappe.AuthenticationError):
 				portal.login("900000103", "Wrong1234x")
@@ -985,7 +1028,7 @@ class TestCLATAdmission(IntegrationTestCase):
 	def test_portal_office_reset_and_mailed_reset(self):
 		cand = make_candidate(self.round.name, "900000104", date_of_birth="2008-01-01")
 		frappe.set_user("Guest")
-		tok = portal.first_login("900000104", "2008-01-01", "Abcd1234x")["token"]
+		tok = _tok(cand)
 		frappe.set_user("Administrator")
 		frappe.get_doc(CANDIDATE, cand.name).action_reset_portal_password()
 		frappe.set_user("Guest")
@@ -993,28 +1036,19 @@ class TestCLATAdmission(IntegrationTestCase):
 			portal.get_portal_data(tok)  # the office reset ends the session
 		with self.assertRaises(frappe.AuthenticationError):
 			portal.login("900000104", "Abcd1234x")  # and the old password
-		portal.first_login("900000104", "2008-01-01", "Newpass123")
+		# after the office reset the next visit is a first visit again: a set-password link by mail
+		self.assertEqual(portal.check_admit_card("900000104"), {"next": "first"})
+		frappe.cache.delete_value("clat_portal_first_link:900000104")
+		portal.request_first_login_link("900000104")
+		frappe.set_user("Administrator")
+		first = _mailed_link_token(cand.name)
+		frappe.set_user("Guest")
+		portal.reset_password(first, "Newpass123")
 		# forgot password: same reply for unknown admit cards; the link works once
 		reply = portal.request_password_reset("900000104")
 		self.assertEqual(reply, portal.request_password_reset("900000998"))
 		frappe.set_user("Administrator")
-		import re
-
-		msg = frappe.get_all(
-			"Email Queue",
-			filters={"reference_doctype": CANDIDATE, "reference_name": cand.name},
-			fields=["message"],
-			order_by="creation desc",
-			limit=1,
-		)[0].message
-		import email
-
-		body = "".join(
-			part.get_payload(decode=True).decode()
-			for part in email.message_from_string(msg).walk()
-			if part.get_content_type() == "text/html"
-		)
-		reset = re.search(r"reset=([A-Za-z0-9_-]{30,64})", body).group(1)
+		reset = _mailed_link_token(cand.name)
 		frappe.set_user("Guest")
 		self.assertTrue(portal.reset_password(reset, "Reset1234x")["token"])
 		with self.assertRaises(frappe.AuthenticationError):

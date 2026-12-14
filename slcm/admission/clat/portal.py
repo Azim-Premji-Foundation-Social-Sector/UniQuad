@@ -2,10 +2,10 @@
 # For license information, please see license.txt
 """Candidate portal API (/clat-admission).
 
-Candidates log in with their CLAT Admit Card Number and a password. The first time, they prove
-who they are with their Date of Birth (from the Consortium list) and set the password; a
-forgotten password is reset through a link mailed to their registered email, or by the office
-(Portal → Reset Portal Password). Passwords are hashed in __Auth like Frappe's own.
+Candidates log in with their CLAT Admit Card Number and a password. The first time, a one-hour
+link to set the password is mailed to the email registered with CLAT (the Consortium list), which
+proves who they are; a forgotten password is reset the same way, or by the office
+(Portal → Reset Portal Password). The Date of Birth is asked in the application form instead. Passwords are hashed in __Auth like Frappe's own.
 
 A login returns a random 256-bit session token (kept in the browser tab's sessionStorage, sent
 with every call; 4 hours, renewed on use). Every endpoint is Guest, resolves the candidate only
@@ -40,7 +40,7 @@ XII_APPEARING = "Appearing (Declaration)"
 
 # Fields the candidate may fill. Allotment data from the Consortium (name, admit card, rank,
 # category, email) and every office field stay read-only; so do the form fields the Consortium
-# list gave (gender, date of birth, mobiles: consortium_locked_fields).
+# list gave (gender, mobiles: consortium_locked_fields). The date of birth is the candidate's to give.
 FORM_FIELDS = (
 	"gender",
 	"date_of_birth",
@@ -153,7 +153,6 @@ LOCK_SECONDS = 15 * 60
 PASSWORD_FIELD = "portal_password"
 CLOSED = ("Withdrawn", "Cancelled", "Rejected")
 BAD_LOGIN = "The admit card number or password is not correct."
-BAD_FIRST = "The admit card number or date of birth does not match our records."
 
 
 def _session_key(token: str) -> str:
@@ -245,7 +244,7 @@ def _start_session(name: str) -> dict:
 
 
 def clear_portal_password(admit: str):
-	"""Office reset: the candidate sets a new password at the next first login (Date of Birth)."""
+	"""Office reset: at the next visit the candidate gets a link by mail to set a new password."""
 	for r in _records(admit):
 		remove_encrypted_password(CANDIDATE, r.name, fieldname=PASSWORD_FIELD)
 		frappe.db.set_value(CANDIDATE, r.name, "portal_password_set_on", None, update_modified=False)
@@ -296,27 +295,41 @@ def login(admit_card_number: str, password: str):
 	return _start_session(current.name)
 
 
+FIRST_LINK_GAP = 120  # seconds between two set-password mails for one admit card
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
-@rate_limit(limit=5, seconds=60)
-def first_login(admit_card_number: str, date_of_birth: str, new_password: str):
-	"""First visit: admit card + Date of Birth from the Consortium list, then a new password."""
-	admit = _clean_admit(admit_card_number)
-	_check_lock(admit)
-	current = _current(_records(admit))
+@rate_limit(limit=3, seconds=60)
+def request_first_login_link(admit_card_number: str):
+	"""First visit: mail a one-hour link to set the password to the email registered with CLAT.
+	Getting the mail proves who the candidate is (admit card numbers are easy to guess). The reply
+	is the same whatever the admit card, so the form cannot be used to find admit card numbers;
+	one mail per admit card every FIRST_LINK_GAP seconds."""
+	reply = _(
+		"If this admit card is on the CLAT allotment list, we have sent a link to set your password "
+		"to the email registered with CLAT. The link works for one hour. If it does not arrive in a "
+		"few minutes, check your spam folder or write to the Admissions Office."
+	)
 	try:
-		dob_ok = bool(
-			current and current.date_of_birth and getdate(date_of_birth) == getdate(current.date_of_birth)
-		)
-	except Exception:
-		dob_ok = False
-	if not dob_ok:
-		_failed(admit, BAD_FIRST)
-	if any(r.portal_password_set_on for r in _records(admit)):
-		frappe.throw(_("You have already set a password. Please log in with it, or use 'Forgot password'."))
-	_validate_new_password(new_password, admit)
-	frappe.cache.delete_value(_fail_key(admit))
-	_set_password(admit, new_password)
-	return _start_session(current.name)
+		admit = _clean_admit(admit_card_number)
+	except frappe.AuthenticationError:
+		return reply
+	records = _records(admit)
+	current = _current(records)
+	# a candidate with a password logs in with it (or uses Forgot password)
+	if not current or not current.email or any(r.portal_password_set_on for r in records):
+		return reply
+	gap_key = f"clat_portal_first_link:{admit}"
+	if frappe.cache.get_value(gap_key):
+		return reply
+	frappe.cache.set_value(gap_key, 1, expires_in_sec=FIRST_LINK_GAP)
+	token = secrets.token_urlsafe(32)
+	frappe.cache.set_value(f"clat_portal_reset:{token}", admit, expires_in_sec=RESET_TTL)
+	from slcm.admission.clat import portal_url
+	from slcm.admission.clat.mailer import send_portal_reset_mail
+
+	send_portal_reset_mail(current, f"{portal_url()}?reset={token}", first=True)
+	return reply
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep

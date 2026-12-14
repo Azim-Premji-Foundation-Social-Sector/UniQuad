@@ -37,6 +37,9 @@ STAFF_PREFIXES = (
 	"slcm.slcm.page.",
 )
 
+# The CLAT admission portal: Guest methods that identify the candidate by the portal token.
+CLAT_PORTAL_PREFIX = "slcm.admission.clat.portal."
+
 # Methods under STAFF_PREFIXES that the website pages (www/, web forms, templates) call.
 WEBSITE_ADMISSION_METHODS = frozenset({
 	"slcm.admission.api.profile.update_profile",
@@ -130,6 +133,18 @@ _METHOD_PATH = re.compile(r"^/api/(?:v1/|v2/)?method/(.+?)/?$")
 _DOC_WRITE_PATH = re.compile(r"^/api/(?:v1/)?resource/|^/api/v2/document/")
 
 
+def _is_clat_portal_guest_method(method: str) -> bool:
+	"""A CLAT portal method anyone may call logged out (allow_guest). A browser that is also logged
+	in to the site as an applicant or student must not lose the portal (login, documents list)."""
+	if not method.startswith(CLAT_PORTAL_PREFIX):
+		return False
+	try:
+		fn = frappe.get_attr(method)
+	except Exception:
+		return False
+	return fn in frappe.guest_methods
+
+
 def guard():
 	request = getattr(frappe.local, "request", None)
 	if not request:
@@ -147,6 +162,8 @@ def guard():
 		method = m.group(1) if m else ""
 
 	reason = None
+	if _is_clat_portal_guest_method(method):
+		return  # the CLAT portal is Guest-only: it reads the candidate from its own token, not the user
 	if method.startswith(STAFF_PREFIXES) and method not in WEBSITE_ADMISSION_METHODS:
 		reason = "staff-only admission method"
 	elif path.startswith("/api/v2/mcp"):

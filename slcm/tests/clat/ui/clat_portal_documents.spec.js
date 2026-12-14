@@ -11,10 +11,10 @@ const LIST = "**/api/method/slcm.admission.clat.portal.list_public_documents*";
 const PDF = Buffer.from("%PDF-1.4\n%e2e\n");
 
 const DOCS = [
-	{ id: "round:R1", title: "Admission Notification – CLAT 2027 - BA LLB - First List", description: "", level: "UG", date: "2026-12-01", file_type: "pdf" },
+	{ id: "round:R1", title: "Admission Notification – CLAT 2027 - BA LLB - First List", description: "", level: "UG", level_label: "B.A., LL.B.", date: "2026-12-01", file_type: "pdf" },
 	{ id: "doc:a", title: "Counselling FAQs", description: "Answers to the common questions.", level: "All", date: null, file_type: "pdf" },
-	{ id: "doc:b", title: "B.A., LL.B. brochure", description: "", level: "UG", date: null, file_type: "pdf" },
-	{ id: "doc:c", title: "LL.M. fee structure", description: "<b>not html</b>", level: "PG", date: null, file_type: "pdf" },
+	{ id: "doc:b", title: "B.A., LL.B. brochure", description: "", level: "UG", level_label: "B.A., LL.B.", date: null, file_type: "pdf" },
+	{ id: "doc:c", title: "LL.M. fee structure", description: "<b>not html</b>", level: "PG", level_label: "LL.M.", date: null, file_type: "pdf" },
 ];
 
 function watch(page) {
@@ -81,6 +81,26 @@ test.describe("Login page → Documents & notices", () => {
 		await expect(page.getByRole("textbox").first()).toBeVisible();
 		await page.waitForTimeout(500);
 		await expect(page.getByRole("heading", { name: "Documents & notices" })).toHaveCount(0);
+		// the login card then stands alone, centred, not in a half-empty two-column grid
+		const box = await page.getByRole("heading", { name: "Candidate login" }).boundingBox();
+		const width = page.viewportSize().width;
+		expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(width / 4);
+		await expect(page.getByRole("heading", { name: "How admission works" })).toBeVisible();
+	});
+
+	test("a load error is shown in full with Try again", async ({ page }) => {
+		let calls = 0;
+		await page.route(LIST, (route) => {
+			calls += 1;
+			if (calls === 1) return route.fulfill({ status: 403, json: { exc_type: "PermissionError", _server_messages: JSON.stringify([JSON.stringify({ message: "Not permitted" })]) } });
+			return route.fulfill({ json: { message: DOCS } });
+		});
+		await page.goto("/clat-admission");
+		await expect(page.getByText("The documents could not be loaded")).toBeVisible();
+		await expect(page.getByText("Not permitted")).toBeVisible();
+		await page.getByRole("button", { name: "Try again" }).click();
+		await expect(page.getByText("Counselling FAQs")).toBeVisible();
+		expect(calls).toBe(2);
 	});
 
 	test("fits a 360px phone: documents below the login form, no sideways scrolling", async ({ browser }) => {

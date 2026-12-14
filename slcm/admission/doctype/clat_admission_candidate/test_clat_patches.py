@@ -264,3 +264,28 @@ class TestCLATPatchOrder(IntegrationTestCase):
 		finally:
 			frappe.db.rollback(save_point="clat_programmes_patch")
 			frappe.clear_cache(doctype="CLAT Programme")
+
+
+class TestCLATLoginWithoutDobPatch(IntegrationTestCase):
+	"""clat_login_without_dob rewords only the exact old first-time login text, and is safe to rerun."""
+
+	def test_rewords_old_text_keeps_office_wording(self):
+		from slcm.admission.clat.defaults import LOGIN_TEXT_UPGRADES, TEMPLATES
+		from slcm.patches.v2_0 import clat_login_without_dob
+
+		apply_defaults()
+		names = [name for name, _subject, _body in TEMPLATES.values()]
+		(box_old, box_new), (hint_old, hint_new) = LOGIN_TEXT_UPGRADES
+		old_tpl, reworded_tpl = names[0], names[1]
+		frappe.db.set_value(
+			"Email Template", old_tpl, "response_html", f"<p>Hi</p>{box_old}<p>{hint_old}</p>"
+		)
+		office_text = "<p>Our own wording: confirm your date of birth when you log in.</p>"
+		frappe.db.set_value("Email Template", reworded_tpl, "response_html", office_text)
+
+		clat_login_without_dob.execute()
+		clat_login_without_dob.execute()  # second run changes nothing
+
+		html = frappe.db.get_value("Email Template", old_tpl, "response_html")
+		self.assertEqual(html, f"<p>Hi</p>{box_new}<p>{hint_new}</p>")
+		self.assertEqual(frappe.db.get_value("Email Template", reworded_tpl, "response_html"), office_text)

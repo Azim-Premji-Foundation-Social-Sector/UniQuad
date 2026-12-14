@@ -7,8 +7,8 @@ const P = "slcm.admission.clat.portal.";
 export const authApi = {
 	checkAdmitCard: (admit) => callMethod(P + "check_admit_card", { admit_card_number: admit }),
 	login: (admit, password) => callMethod(P + "login", { admit_card_number: admit, password }),
-	firstLogin: (admit, dob, password) =>
-		callMethod(P + "first_login", { admit_card_number: admit, date_of_birth: dob, new_password: password }),
+	// first visit: a one-hour link to set the password goes to the email registered with CLAT
+	requestFirstLink: (admit) => callMethod(P + "request_first_login_link", { admit_card_number: admit }),
 	requestReset: (admit) => callMethod(P + "request_password_reset", { admit_card_number: admit }),
 	resetPassword: (resetToken, password) => callMethod(P + "reset_password", { reset_token: resetToken, new_password: password }),
 	logout: (token) => callMethod(P + "logout", { token }),

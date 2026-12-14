@@ -197,17 +197,46 @@ LOGIN_BOX = (
 	'line-height:1.55;color:#1f1f1f">'
 	'<b style="color:#920C24">How to log in</b><br>'
 	"Login ID: your CLAT Admit Card Number <b>{{ doc.admit_card_number }}</b><br>"
-	"<b>First time:</b> enter your Admit Card Number, confirm your date of birth as given in your "
-	"CLAT application, and set a password of your choice.<br>"
+	"<b>First time:</b> enter your Admit Card Number and click <i>Email me the link</i>; set a password "
+	"of your choice from the link we send to this email address.<br>"
 	"<b>After that:</b> log in with your Admit Card Number and that password. If you forget it, "
 	"use <i>Forgot password?</i> on the login page."
 	"</td></tr></table>"
 )
 LOGIN_HINT = (
 	'<p style="font-size:13px;color:#3b3b3b;margin:0 0 14px">Log in with your CLAT Admit Card Number '
-	"<b>{{ doc.admit_card_number }}</b> and your portal password (first time: confirm your date of birth "
-	"and set a password).</p>"
+	"<b>{{ doc.admit_card_number }}</b> and your portal password (first time: enter your Admit Card Number "
+	"and set a password from the link we email you).</p>"
 )
+# Wording of the first-time login before 2026-12-14 (date of birth), replaced in saved templates by
+# the clat_login_without_dob patch (exact text only: templates the office reworded stay as they are).
+LOGIN_TEXT_UPGRADES = [
+	(
+		"<b>First time:</b> enter your Admit Card Number, confirm your date of birth as given in your "
+		"CLAT application, and set a password of your choice.<br>",
+		"<b>First time:</b> enter your Admit Card Number and click <i>Email me the link</i>; set a password "
+		"of your choice from the link we send to this email address.<br>",
+	),
+	(
+		"(first time: confirm your date of birth and set a password)",
+		"(first time: enter your Admit Card Number and set a password from the link we email you)",
+	),
+]
+
+
+def upgrade_login_text():
+	"""Patch helper: the first-time login no longer asks for the date of birth (see LOGIN_TEXT_UPGRADES)."""
+	for _field, (name, _subject, _body) in TEMPLATES.items():
+		current = frappe.db.get_value("Email Template", name, "response_html")
+		if not current:
+			continue
+		upgraded = current
+		for old, new in LOGIN_TEXT_UPGRADES:
+			upgraded = upgraded.replace(old, new)
+		if upgraded != current:
+			frappe.db.set_value("Email Template", name, "response_html", upgraded)
+
+
 LOGIN_UPGRADES = [
 	(button("Fill the Admission Form"), button("Log in and Fill the Admission Form") + LOGIN_BOX),
 	*[

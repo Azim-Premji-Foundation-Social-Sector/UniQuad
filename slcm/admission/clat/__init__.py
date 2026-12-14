@@ -25,7 +25,9 @@ SETTINGS = "CLAT Admission Settings"
 # Portal form fields the Consortium allotment list can fill. Once the Consortium (the import, or the
 # office entering the list by hand) gives a value, the candidate sees it greyed out and cannot change
 # it; the office corrects it on the desk form. The candidate field `consortium_fields` records which.
-CONSORTIUM_FORM_FIELDS = ("gender", "date_of_birth", "mobile", "alternate_mobile")
+# Not the date of birth (2026-12-14): the candidate confirms it in the form, as on the CLAT admit card
+# (it no longer proves who they are at first login); a Consortium value only fills it in.
+CONSORTIUM_FORM_FIELDS = ("gender", "mobile", "alternate_mobile")
 
 CLOSED_STATUSES = ("Withdrawn", "Cancelled", "Rejected")
 

@@ -1302,7 +1302,7 @@ class CLATAdmissionCandidate(Document):
 	@frappe.whitelist(methods=["POST"])
 	def action_reset_portal_password(self):
 		"""Forget the candidate's portal password (every record of this admit card) and end their
-		sessions. At the next visit they use 'First time login' (Date of Birth) and set a new one."""
+		sessions. At the next visit a link to set a new one is mailed to their registered email."""
 		self.check_permission("write")
 		from slcm.admission.clat.portal import clear_portal_password
 

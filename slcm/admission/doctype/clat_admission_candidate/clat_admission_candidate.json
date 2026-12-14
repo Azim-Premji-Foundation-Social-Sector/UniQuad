@@ -448,7 +448,7 @@
    "label": "Candidate portal"
   },
   {
-   "description": "The candidate portal's login page. Candidates log in with their Admit Card Number and password (first time: Date of Birth, then they set a password).",
+   "description": "The candidate portal's login page. Candidates log in with their Admit Card Number and password (first time: a link to set the password is mailed to their registered email).",
    "fieldname": "portal_link",
    "fieldtype": "Small Text",
    "label": "Portal Link",
@@ -1460,7 +1460,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-14 18:00:00.000000",
+ "modified": "2026-12-14 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

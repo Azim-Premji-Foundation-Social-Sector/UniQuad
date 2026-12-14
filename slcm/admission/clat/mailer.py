@@ -183,27 +183,38 @@ def maybe_send(candidate, mail_type: str, send: bool | None = None, extra: dict 
 	return bool(send)
 
 
-def send_portal_reset_mail(candidate, reset_link: str) -> None:
-	"""The 'forgot password' mail of the candidate portal (one-hour link)."""
+def send_portal_reset_mail(candidate, reset_link: str, first: bool = False) -> None:
+	"""The candidate portal's one-hour link to set the password: the first visit (first=True) or
+	'Forgot password'."""
 	settings = get_settings()
 	sender = None
 	if settings.sender_email_account:
 		sender = frappe.db.get_value("Email Account", settings.sender_email_account, "email_id")
 	name = frappe.utils.escape_html(candidate.candidate_name or "")
 	link = frappe.utils.escape_html(reset_link)
-	frappe.sendmail(
-		recipients=[candidate.email],
-		sender=sender,
-		reply_to=settings.admissions_email or None,
-		subject=_("{0} CLAT Admission portal: reset your password")
-		.format(settings.university_short_name or "")
-		.strip(),
-		message=_(
+	short = settings.university_short_name or ""
+	if first:
+		subject = _("{0} CLAT Admission portal: set your password").format(short).strip()
+		message = _(
+			"<p>Dear {0},</p><p>To log in to the CLAT Admission portal for the first time, set your "
+			'password here (the link works for one hour): <a href="{1}">{1}</a></p>'
+			"<p>After that, log in with your CLAT Admit Card Number and this password.</p>"
+			"<p>If you did not ask for this, ignore this mail.</p><p>Admissions Office</p>"
+		).format(name, link)
+	else:
+		subject = _("{0} CLAT Admission portal: reset your password").format(short).strip()
+		message = _(
 			"<p>Dear {0},</p><p>We received a request to reset your CLAT Admission portal password. "
 			'Set a new password here (the link works for one hour): <a href="{1}">{1}</a></p>'
 			"<p>If you did not ask for this, ignore this mail: your password stays the same.</p>"
 			"<p>Admissions Office</p>"
-		).format(name, link),
+		).format(name, link)
+	frappe.sendmail(
+		recipients=[candidate.email],
+		sender=sender,
+		reply_to=settings.admissions_email or None,
+		subject=subject,
+		message=message,
 		reference_doctype="CLAT Admission Candidate",
 		reference_name=candidate.name,
 	)
