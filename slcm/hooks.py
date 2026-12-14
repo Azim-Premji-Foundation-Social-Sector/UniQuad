@@ -78,7 +78,7 @@ app_include_js = [
     "/assets/slcm/js/tree_route_filters.js?v=1",
     # Multi-step dialogs: a progress card over the dialog while a request
     # runs, and Esc going back one view before closing
-    "/assets/slcm/js/slcm_dialog.js?v=1",
+    "/assets/slcm/js/slcm_dialog.js?v=2",
 ]
 app_include_css = ["/assets/slcm/css/sidebar_toggle.css?v=6"]
 

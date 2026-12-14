@@ -8,6 +8,10 @@ frappe.provide("slcm.class_time_table");
 
 const CTT_METHOD = "slcm.slcm.doctype.classes.class_time_table.";
 
+// Edit dialog, Apply Changes To: the server's scope (update / delete_class_time_table)
+const CTT_SCOPE_THIS = "this";
+const CTT_SCOPE_FUTURE = "future";
+
 const CTT_STEPS = [
 	// s1_slots / sb_skip exist only when creating (edit keeps one time + venue)
 	{ label: __("Schedule"), sections: ["s1", "s1_repeat", "s1_slots", "sb_skip", "s1_term"] },
@@ -274,6 +278,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		this.info = info;
 		this.cls = info.class;
 		this.edit = edit || null;  // get_session_for_edit + on_saved, in edit mode
+		this.scope = CTT_SCOPE_THIS; // edit mode: Apply Changes To
 		this.step = 0;
 		this.plan = null;       // {summary, sessions} from preview_class_time_table
 		this.schedule_key = null;
@@ -403,9 +408,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		const me = this;
 		return [
 			{ fieldtype: "Section Break", fieldname: "s1" },
-			{ fieldtype: "Select", fieldname: "apply_to", label: __("Apply Changes To"),
-				options: ["This Session", "This Session and following Sessions"].join("\n"), default: "This Session",
-				onchange: () => me.on_apply_to_change() },
+			{ fieldtype: "HTML", fieldname: "apply_to_html" },
 			{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1 },
 			{ fieldtype: "Table MultiSelect", fieldname: "faculty", label: __("Faculty"), options: "Class Faculty", reqd: 1,
 				description: __("Filled with the class's faculty. Remove anyone who does not take these sessions; the first is the lead faculty.") },
@@ -507,7 +510,10 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		Promise.all(faculty.map((f) => frappe.utils.fetch_link_title("Faculty", f))).catch(() => null).then(() => {
 			if (!(this.d.get_value("faculty") || []).length) this.d.set_value("faculty", ctt_faculty_rows(faculty));
 		});
-		if (e) this.on_apply_to_change();
+		if (e) {
+			this.render_scope();
+			this.set_scope(CTT_SCOPE_THIS);
+		}
 		this.limit_dates_to_term();
 		this.render_term();
 		this.d.fields_dict.cp_help.$wrapper.html(`<div class="ctt-help">
@@ -631,8 +637,9 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		this.render_context();
 		this.d.get_secondary_btn().toggle(step > 0);
 		if (this.edit) {
-			// Editing is the Schedule step alone
-			this.d.fields_dict.steps_html.$wrapper.empty();
+			// Editing is the Schedule step alone: no step bar (its section, with
+			// the divider under it, would be an empty band above the form)
+			this.d.fields_dict.steps_html.$wrapper.closest(".form-section").hide();
 			this.d.set_primary_action(__("Save"), () => this.save_edit());
 			return;
 		}
@@ -783,17 +790,47 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		if (!e || this.edit_future()) return;
 		const v = this.d.get_values(true) || {};
 		if ((v.repeat_frequency || "Never") === (e.repeat_frequency || "Never") && (v.repeats_till || "") === (e.repeats_till || "")) return;
-		this.d.set_value("apply_to", "This and following occurrences");
-		frappe.show_alert({ message: __("Repeat applies to the series: changes will apply to this and the following occurrences."), indicator: "blue" }, 6);
+		this.set_scope(CTT_SCOPE_FUTURE);
+		frappe.show_alert({ message: __("Repeat applies to the series: changes will apply to this and the following sessions."), indicator: "blue" }, 6);
 	}
 
 	/* ---------------- edit mode ---------------- */
 
 	edit_future() {
-		return this.d.get_value("apply_to") === "This and following occurrences";
+		return this.scope === CTT_SCOPE_FUTURE;
 	}
 
-	/** This occurrence: its own date, time, venue ... This and following: the
+	/** Apply Changes To: two radio buttons side by side (both labels always in
+	 * full), the help under them following the choice. */
+	render_scope() {
+		const id = `ctt-scope-${frappe.utils.get_random(6)}`;
+		const option = (scope, label) => `<label class="ctt-scope-opt" data-scope="${scope}">
+			<input type="radio" name="${id}" value="${scope}">
+			<span>${label}</span>
+		</label>`;
+		const $w = this.d.fields_dict.apply_to_html.$wrapper;
+		$w.html(`<div class="form-group">
+			<div class="control-label" id="${id}-label">${__("Apply Changes To")}</div>
+			<div class="ctt-scope" role="radiogroup" aria-labelledby="${id}-label" aria-describedby="${id}-help">
+				${option(CTT_SCOPE_THIS, __("This session"))}
+				${option(CTT_SCOPE_FUTURE, `${__("This and following")} <span class="ctt-scope-count">${cint(this.edit.following)}</span>`)}
+			</div>
+			<p class="help-box small text-muted ctt-scope-help" id="${id}-help"></p>
+		</div>`);
+		$w.on("change", "input[type=radio]", (ev) => this.set_scope(ev.target.value));
+	}
+
+	set_scope(scope) {
+		this.scope = scope;
+		this.d.fields_dict.apply_to_html.$wrapper.find(".ctt-scope-opt").each((_, el) => {
+			const on = el.dataset.scope === scope;
+			el.classList.toggle("active", on);
+			el.querySelector("input").checked = on;
+		});
+		this.on_apply_to_change();
+	}
+
+	/** This session: its own date, time, venue ... This and following: the
 	 * same for every later session; a new Schedule Date, Repeat or Repeats Till
 	 * rebuilds the series from that date. */
 	on_apply_to_change() {
@@ -802,7 +839,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		this.d.set_df_property("schedule_date", "description", future
 			? __("First session from here on. A new date rebuilds the following sessions from it.")
 			: __("Date of this session."));
-		this.d.set_df_property("apply_to", "description", future
+		this.d.fields_dict.apply_to_html.$wrapper.find(".ctt-scope-help").text(future
 			? __("{0} session(s) from {1} to {2}. Changing the Schedule Date, Repeat or Repeats Till rebuilds them from the new date; sessions with marked attendance are kept. Availability is checked before anything changes.",
 				[e.following, ctt_date(e.schedule_date), ctt_date(e.series_end)])
 			: __("Only the session on {0} is updated. Availability is checked before anything changes.", [ctt_date(e.schedule_date)]));
@@ -869,7 +906,12 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		}
 
 		// 2. Confirm, then save (the server checks again)
-		frappe.confirm(this.edit_confirm_html(check), async () => {
+		const count = check.rebuild ? check.create : check.update;
+		ctt_confirm({
+			title: __("Review Changes"),
+			html: this.edit_confirm_html(check),
+			primary: count === 1 ? __("Update Session") : __("Update {0} Sessions", [count]),
+		}, async () => {
 			const m = await this.run_busy(__("Updating the Time Table..."), [
 				{ label: "Updating", text: __("Updating sessions..."), unit: __("Session {0} of {1}"), from: 0, to: 100 },
 			], () => frappe.call({ method: CTT_METHOD + "update_class_time_table", args }));
@@ -897,7 +939,12 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 			frappe.msgprint({ title: __("Cannot Delete"), message: check.errors.join("<br>"), indicator: "orange" });
 			return;
 		}
-		frappe.confirm(this.delete_confirm_html(check, future), async () => {
+		ctt_confirm({
+			title: future ? __("Delete Sessions") : __("Delete Session"),
+			html: this.delete_confirm_html(check, future),
+			primary: check.delete === 1 ? __("Delete Session") : __("Delete {0} Sessions", [check.delete]),
+			danger: true,
+		}, async () => {
 			const m = await this.run_busy(__("Deleting sessions..."), [
 				{ label: "Deleting", text: __("Deleting sessions..."), unit: __("Session {0} of {1}"), from: 0, to: 100 },
 			], () => frappe.call({ method: CTT_METHOD + "delete_class_time_table", args }));
@@ -968,20 +1015,20 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 			<td><span class="ctt-badge ${badge[r.status] || ""}">${label[r.status] || ctt_esc(r.status)}</span></td>
 			<td>${ctt_esc(r.note)}</td>
 		</tr>`).join("");
+		const busy = check.rows.filter((r) => r.status === "faculty_warn").length;
 		const head = check.rebuild
 			? __("{0} session(s) from this one will be replaced by <b>{1}</b> new session(s).", [check.replace, check.create])
 				+ (check.keep ? " " + __("{0} session(s) with marked attendance are kept.", [check.keep]) : "")
 				+ ((check.drop_weeks || []).length ? " " + __("{0} Class Participation week(s) will be deleted.", [check.drop_weeks.length]) : "")
-			: __("<b>{0}</b> session(s) will be updated. Every date is available.", [check.update]);
-		const warn = check.rows.some((r) => r.status === "faculty_warn")
-			? `<div class="ctt-banner warn">${__("A faculty of this session has another session at this time on some dates; kindly confirm their availability.")}</div>` : "";
+			: __("<b>{0}</b> session(s) will be updated.", [check.update]) + (busy ? "" : " " + __("Every date is available."));
+		const warn = busy
+			? `<div class="ctt-banner warn">${__("A faculty of this session has another session at this time on {0} date(s); kindly confirm their availability.", [busy])}</div>` : "";
 		return `<div class="ctt-dialog">
 			<div class="ctt-banner ok">${head}</div>${warn}
 			<div class="ctt-table-wrap" style="max-height:300px"><table class="ctt-table">
 				<thead><tr><th>${__("Date")}</th><th>${__("Status")}</th><th>${__("Note")}</th></tr></thead>
 				<tbody>${rows}</tbody>
 			</table></div>
-			<div class="ctt-muted" style="margin-top:8px">${__("Save these changes?")}</div>
 		</div>`;
 	}
 
@@ -1368,6 +1415,26 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 	}
 };
 
+/** Confirm over a dialog with buttons that say what happens (frappe.confirm
+ * only has Yes / No). Back closes it and nothing changes. */
+function ctt_confirm({ title, html, primary, danger = false }, on_confirm) {
+	const d = new frappe.ui.Dialog({
+		title,
+		size: "large",
+		fields: [{ fieldtype: "HTML", options: html }],
+		primary_action_label: primary,
+		primary_action: () => {
+			d.hide();
+			on_confirm();
+		},
+		secondary_action_label: __("Back"),
+		secondary_action: () => d.hide(),
+	});
+	if (danger) ctt_make_danger(d.get_primary_btn());
+	d.show();
+	return d;
+}
+
 /** What Delete will do: each session and whether it goes or stays. */
 function ctt_delete_confirm_html(check, future) {
 	const rows = check.rows.map((r) => `<tr>
@@ -1392,7 +1459,7 @@ function ctt_delete_confirm_html(check, future) {
 			<thead><tr><th>${__("Date")}</th><th>${__("Time")}</th><th>${__("Venue")}</th><th>${__("Action")}</th><th>${__("Note")}</th></tr></thead>
 			<tbody>${rows}</tbody>
 		</table></div>
-		<div class="ctt-muted" style="margin-top:8px">${__("This cannot be undone. Delete these sessions?")}</div>
+		<div class="ctt-muted" style="margin-top:8px">${__("This cannot be undone.")}</div>
 	</div>`;
 }
 
@@ -1410,7 +1477,12 @@ slcm.class_time_table.delete_session = (time_table, on_done) => {
 			frappe.msgprint({ title: __("Cannot Delete"), message: check.errors.join("<br>"), indicator: "orange" });
 			return;
 		}
-		frappe.confirm(ctt_delete_confirm_html(check, false), () => {
+		ctt_confirm({
+			title: __("Delete Session"),
+			html: ctt_delete_confirm_html(check, false),
+			primary: __("Delete Session"),
+			danger: true,
+		}, () => {
 			frappe.call({ method: CTT_METHOD + "delete_class_time_table", args, freeze: true,
 				freeze_message: __("Deleting the session...") }).then(({ message: m }) => {
 				if (!m) return;
@@ -1929,6 +2001,28 @@ function ctt_inject_css() {
 		.ctt-dialog .ctt-session-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); }
 		.ctt-dialog .ctt-session-value { font-size: 13.5px; font-weight: 600; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 		.ctt-dialog .modal-content { position: relative; }
+		/* Edit dialog, Apply Changes To: two options side by side */
+		.ctt-dialog .ctt-scope {
+			display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px;
+			border-radius: var(--border-radius-md, 8px); background: var(--control-bg);
+		}
+		.ctt-dialog .ctt-scope-opt {
+			position: relative; display: flex; align-items: center; justify-content: center; gap: 6px;
+			min-height: 30px; margin: 0; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+			font-size: 13px; font-weight: 500; line-height: 1.3; text-align: center; color: var(--text-muted);
+		}
+		.ctt-dialog .ctt-scope-opt:hover { color: var(--text-color); }
+		.ctt-dialog .ctt-scope-opt input { position: absolute; opacity: 0; pointer-events: none; }
+		.ctt-dialog .ctt-scope-opt.active {
+			background: var(--card-bg, #fff); color: var(--text-color); font-weight: 600;
+			box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.08));
+		}
+		.ctt-dialog .ctt-scope-opt:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 1px; }
+		.ctt-dialog .ctt-scope-count {
+			min-width: 20px; padding: 0 6px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+			background: var(--control-bg); font-variant-numeric: tabular-nums;
+		}
+		.ctt-dialog .ctt-scope-opt.active .ctt-scope-count { background: var(--primary); color: #fff; }
 		/* Edit dialog footer: Cancel Session and Delete, left of Save */
 		.ctt-dialog .ctt-edit-actions { display: flex; align-items: center; gap: 8px; }
 		/* Calendar fetching a month: a quiet note, not a blocking card (spinner: slcm_dialog.js) */
