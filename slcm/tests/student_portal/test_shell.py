@@ -103,7 +103,7 @@ class TestStudentPortalShell(IntegrationTestCase):
 		for key in ("dashboard", "fees", "results", "hostel", "notifications"):
 			self.assertIn(key, b["menu"])
 		# Server-only settings never reach the page
-		for secret in ("enable_google_login", "google_login_allowed_domain", "reminder_from_email", "re_exam_receipt_print_format"):
+		for secret in ("enable_google_login", "enable_password_login", "google_login_allowed_domain", "reminder_from_email", "re_exam_receipt_print_format"):
 			self.assertNotIn(secret, b["settings"])
 		self.assertTrue(b["settings"]["font_family_css"])
 
