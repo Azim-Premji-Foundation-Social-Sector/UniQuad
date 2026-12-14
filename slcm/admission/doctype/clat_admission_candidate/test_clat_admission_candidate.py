@@ -1178,7 +1178,31 @@ class TestCLATAdmission(IntegrationTestCase):
 				},
 				1,
 			)
+		# LLM concentration preferences: all four needed on submit, each concentration once
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, {"llb_year": now_datetime().year - 1}, 1)
+		self.assertIn("Concentration Preference 1", str(e.exception))
+		with self.assertRaisesRegex(frappe.ValidationError, "different concentration"):
+			portal.save_form(
+				tok,
+				{"concentration_preference_1": "Public Law", "concentration_preference_2": "Public Law"},
+				0,
+			)
+		prefs = ("Public Law", "Law and Technology", "Commercial Law", "General Stream")
+		portal.save_form(tok, {f"concentration_preference_{i}": v for i, v in enumerate(prefs, 1)}, 0)
 		frappe.set_user("Administrator")
+		cand.reload()
+		self.assertEqual(
+			tuple(cand.get(f"concentration_preference_{i}") for i in range(1, 5)),
+			prefs,
+		)
+		# a BA LLB candidate cannot set them
+		ug = make_candidate(self.round.name, "900000398")
+		ug.send_form()
+		frappe.set_user("Guest")
+		portal.save_form(_tok(ug), {"concentration_preference_1": "Public Law"}, 0)
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.get_value(CANDIDATE, ug.name, "concentration_preference_1"))
 
 		# University accommodation: the Housing Fee only when opted in
 		cand.reload()

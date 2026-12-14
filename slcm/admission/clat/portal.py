@@ -28,6 +28,7 @@ from frappe.utils.password import check_password, remove_encrypted_password, upd
 
 from slcm.admission.clat import (
 	CANDIDATE,
+	CONCENTRATION_FIELDS,
 	ROUND,
 	XII_FINAL_LABEL,
 	consortium_locked_fields,
@@ -85,6 +86,7 @@ FORM_FIELDS = (
 	"llb_year",
 	"llb_percentage",
 	"llb_certificate_type",
+	*CONCENTRATION_FIELDS,
 	"previous_counselling_fee_details",
 	"applied_pm_vidyalaxmi",
 	"decl_information_accurate",
@@ -127,6 +129,7 @@ REQUIRED_PG = (
 	"llb_year",
 	"llb_percentage",
 	"llb_certificate_type",
+	*CONCENTRATION_FIELDS,
 )
 DECLARATIONS = (
 	"decl_information_accurate",
@@ -617,6 +620,9 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 
 	locked = consortium_locked_fields(c)
 	values = {f: data.get(f) for f in FORM_FIELDS if f in data and f not in locked}
+	if c.programme_level != "PG":
+		for f in CONCENTRATION_FIELDS:  # LLM only
+			values.pop(f, None)
 	from slcm.admission.clat.form_rules import clean_and_validate
 
 	values = clean_and_validate(values, c)  # field formats (PIN code, mobiles, ID number, years, …)

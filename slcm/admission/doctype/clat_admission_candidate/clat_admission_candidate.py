@@ -16,6 +16,7 @@ from frappe.utils import cint, flt, get_datetime, get_time, getdate, now_datetim
 
 from slcm.admission.clat import (
 	CLOSED_STATUSES,
+	CONCENTRATION_FIELDS,
 	CONSORTIUM_FORM_FIELDS,
 	FINAL_STATUSES,
 	MAIL_TYPES,
@@ -176,6 +177,7 @@ class CLATAdmissionCandidate(Document):
 		if self.programme_level == "PG":
 			# LLM admission needs a completed law undergraduate degree
 			self.llb_status = "Completed"
+		self._validate_concentration_preferences()
 		if self.get("interview_verifiers"):
 			self.verifier = self.interview_verifiers[0].user
 		if self.interview_start_time and self.interview_end_time:
@@ -223,6 +225,12 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_("Admit Card {0} is already in this round as {1}.").format(self.admit_card_number, dup)
 			)
+
+	def _validate_concentration_preferences(self):
+		"""LLM concentration preferences 1-4: each concentration at most once."""
+		chosen = [self.get(f) for f in CONCENTRATION_FIELDS if self.get(f)]
+		if len(chosen) != len(set(chosen)):
+			frappe.throw(_("Choose a different concentration for each preference."))
 
 	def _derive_flags(self):
 		"""Fill PwD / Karnataka from the Consortium's horizontal category (never clears what staff set)."""

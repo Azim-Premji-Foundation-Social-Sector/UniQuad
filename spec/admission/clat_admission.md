@@ -123,6 +123,16 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   Marksheets** always; **LLB Degree Certificate**, or **LLB Provisional Degree Certificate** when the
   degree certificate is not issued yet (conditions *LLB Degree Certificate* / *LLB Provisional Degree
   Certificate*).
+- **LL.M. concentration preferences** (2026-12-14): PG candidates rank four concentrations on the
+  portal form (section *LLM concentration preferences*, Preference 1-4, all mandatory on submit).
+  Options: Public Law, Law and Technology, Commercial Law, Criminal Law, General Stream. Each
+  concentration can be chosen once (checked on the page and in the candidate's `validate`). Fields
+  `concentration_preference_1` … `_4` on CLAT Admission Candidate (desk section shown for PG only);
+  a BA LLB candidate's portal save ignores them. Under the section the portal shows, in purple:
+  "Note: The allotment of concentrations will be made on the basis of a combination of your
+  expressed preferences and your CLAT 2027 (PG) rank. The allotment is also subject to the
+  completion of the admission process, including payment of fees, within the timelines that will
+  be communicated to you separately."
 - **Documents follow the allotted seat** (2026-12-07), not the candidate's own category. The seat is
   the vertical category (Allotted Category: General / EWS / OBC / SC / ST; `KA-Students` = General)
   plus the horizontal reservations read from the Consortium's Horizontal Category, in any

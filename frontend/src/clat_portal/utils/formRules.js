@@ -1,6 +1,6 @@
 // Field formats and the submit check: the same rules as slcm/admission/clat/form_rules.py and
 // portal.py _validate_submission (the server checks them again). They read the draft object.
-import { DECLARATIONS, formSchema } from "../config/schema";
+import { CONCENTRATION_FIELDS, DECLARATIONS, formSchema } from "../config/schema";
 
 const THIS_YEAR = new Date().getFullYear();
 const str = (v) => String(v ?? "").trim();
@@ -62,6 +62,15 @@ export const FIELD_RULES = {
 	llb_percentage: { ...percent, check: (v) => (percent.check(v) ? "Enter the % (0-100) or CGPA (0-10)" : "") },
 	address: { maxlength: 300 },
 };
+// LLM concentration preferences: each concentration at most once
+for (const f of CONCENTRATION_FIELDS) {
+	FIELD_RULES[f] = {
+		check: (v, d) => {
+			const i = CONCENTRATION_FIELDS.findIndex((o) => o !== f && str(d[o]) === v);
+			return i < 0 ? "" : `Already chosen as preference ${i + 1}`;
+		},
+	};
+}
 
 /** Parents are required unless both parents' details are unavailable; then the guardian is. */
 export function isRequired(req, draft) {

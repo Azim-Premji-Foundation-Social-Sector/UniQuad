@@ -16,6 +16,10 @@ export const FIELD_HINTS = {
 	hostel_required: "Housing fee once paid is non-refundable.",
 };
 
+/** LLM concentrations, ranked 1-4 (the CLAT Admission Candidate options; each at most once). */
+export const CONCENTRATIONS = ["Public Law", "Law and Technology", "Commercial Law", "Criminal Law", "General Stream"];
+export const CONCENTRATION_FIELDS = [1, 2, 3, 4].map((i) => `concentration_preference_${i}`);
+
 /** Answers that decide the required documents: saved at once so the Documents list follows. */
 export const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];
 
@@ -96,6 +100,15 @@ export function formSchema(profile) {
 						["llb_certificate_type", "Which degree certificate will you upload?", "select",
 							["Degree Certificate", "Provisional Degree Certificate"], 1],
 					],
+				}
+			: null,
+		pg
+			? {
+					title: "LLM concentration preferences",
+					note: "Rank four concentrations in your order of preference. Choose a different concentration for each preference.",
+					// shown in purple under the section (form and read-only view)
+					disclaimer: "Note: The allotment of concentrations will be made on the basis of a combination of your expressed preferences and your CLAT 2027 (PG) rank. The allotment is also subject to the completion of the admission process, including payment of fees, within the timelines that will be communicated to you separately.",
+					fields: CONCENTRATION_FIELDS.map((f, i) => [f, `Preference ${i + 1}`, "select", CONCENTRATIONS, 1]),
 				}
 			: null,
 	].filter(Boolean);

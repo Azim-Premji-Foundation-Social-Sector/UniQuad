@@ -99,6 +99,12 @@
   "llb_year",
   "llb_percentage",
   "llb_certificate_type",
+  "concentration_section",
+  "concentration_preference_1",
+  "concentration_preference_2",
+  "cb_concentration",
+  "concentration_preference_3",
+  "concentration_preference_4",
   "karnataka_section",
   "schooling",
   "karnataka_years_total",
@@ -765,6 +771,41 @@
    "label": "Degree Certificate Uploaded",
    "options": "\nDegree Certificate\nProvisional Degree Certificate",
    "description": "Decides the mandatory upload: the LLB Degree Certificate, or the Provisional Degree Certificate when the degree certificate is not issued yet."
+  },
+  {
+   "depends_on": "eval:doc.programme_level=='PG'",
+   "fieldname": "concentration_section",
+   "fieldtype": "Section Break",
+   "label": "LLM Concentration Preferences",
+   "description": "Allotment is made on a combination of the candidate's preferences and CLAT (PG) rank."
+  },
+  {
+   "fieldname": "concentration_preference_1",
+   "fieldtype": "Select",
+   "label": "Concentration Preference 1",
+   "options": "\nPublic Law\nLaw and Technology\nCommercial Law\nCriminal Law\nGeneral Stream"
+  },
+  {
+   "fieldname": "concentration_preference_2",
+   "fieldtype": "Select",
+   "label": "Concentration Preference 2",
+   "options": "\nPublic Law\nLaw and Technology\nCommercial Law\nCriminal Law\nGeneral Stream"
+  },
+  {
+   "fieldname": "cb_concentration",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "concentration_preference_3",
+   "fieldtype": "Select",
+   "label": "Concentration Preference 3",
+   "options": "\nPublic Law\nLaw and Technology\nCommercial Law\nCriminal Law\nGeneral Stream"
+  },
+  {
+   "fieldname": "concentration_preference_4",
+   "fieldtype": "Select",
+   "label": "Concentration Preference 4",
+   "options": "\nPublic Law\nLaw and Technology\nCommercial Law\nCriminal Law\nGeneral Stream"
   },
   {
    "depends_on": "is_karnataka_student",
@@ -1460,7 +1501,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-14 18:30:00.000000",
+ "modified": "2026-12-14 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

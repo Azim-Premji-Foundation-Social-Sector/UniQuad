@@ -2,9 +2,19 @@
 	<!-- A CLAT mail template the office can change without knowing the template syntax: plain-word
 	     "Insert field" at the cursor, and a live preview with a real candidate (office.preview_mail_template) -->
 	<div class="space-y-4">
-		<Alert v-if="canWrite" theme="blue" title="Change the words freely. Keep the parts in {{ }} and {% %}: they fill in each candidate's details. Use “Insert field” to add one." />
-		<Alert v-else theme="amber" title="View only: mail templates are changed by a System Manager or NLSIU Admin." />
+		<!-- after the template loads: until then the access isn't known (no "View only" flash) -->
+		<Alert v-if="doc && canWrite === true" theme="blue" title="Change the words freely. Keep the parts in {{ }} and {% %}: they fill in each candidate's details. Use “Insert field” to add one." />
+		<Alert v-else-if="doc && canWrite === false" theme="amber" title="View only: mail templates are changed by a System Manager or NLSIU Admin." />
 		<ErrorMessage v-if="loadError" :message="loadError" />
+		<!-- loading: the Edit and Preview cards in grey -->
+		<div v-if="!doc && !loadError" class="grid gap-4 xl:grid-cols-2" role="status" aria-busy="true">
+			<span class="sr-only">Loading the mail template…</span>
+			<div v-for="i in 2" :key="i" class="space-y-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4 shadow-sm sm:p-5">
+				<Skeleton class="h-5 w-24" />
+				<Skeleton class="h-8 w-full" />
+				<Skeleton class="h-72 w-full" />
+			</div>
+		</div>
 		<div v-if="doc" class="grid gap-4 xl:grid-cols-2">
 			<SectionCard title="Edit" icon="lucide-pencil">
 				<div class="space-y-3">
@@ -54,7 +64,7 @@
 </template>
 
 <script setup>
-import { Alert, Button, ErrorMessage, FormControl, toast } from "frappe-ui";
+import { Alert, Button, ErrorMessage, FormControl, Skeleton, toast } from "frappe-ui";
 import { computed, nextTick, ref, watch } from "vue";
 import { errorMessage } from "../../../shared/clat/notify";
 import SectionCard from "../common/SectionCard.vue";
@@ -84,8 +94,8 @@ let lastPush = 0;
 let restoring = false;
 const state = () => ({ subject: doc.value?.subject || "", body: doc.value?.response_html || "" });
 const previewCandidate = ref("");
-const canWrite = ref(false);
-loadMeta("mail-templates").then((m) => (canWrite.value = !!m?.can?.write)).catch(() => {});
+const canWrite = ref(null); // null until known: read-only meanwhile, and neither notice shows
+loadMeta("mail-templates").then((m) => (canWrite.value = !!m?.can?.write)).catch(() => (canWrite.value = false));
 
 const insertOptions = MAIL_FIELDS.flatMap((g) => g.items.map(([label, code]) => ({ label: `${g.group} · ${label}`, value: code })));
 const snapshot = (d) => JSON.stringify([d.subject, d.response_html, !!d.enabled]);

@@ -17,6 +17,12 @@
 			<p v-if="!ready" class="text-p-sm text-ink-gray-5">Choose {{ missing.join(", ") }} to run the report.</p>
 
 			<ErrorMessage v-if="error" :message="error" />
+			<!-- first run: a grey table until the columns arrive (later runs keep the old rows + the button spinner) -->
+			<div v-if="loading && !columns.length" class="space-y-2 rounded-xl border border-outline-gray-2 bg-surface-base p-4 shadow-sm" role="status" aria-busy="true">
+				<span class="sr-only">Running the report…</span>
+				<Skeleton class="h-8 w-full" />
+				<Skeleton v-for="i in 6" :key="i" class="h-6 w-full" />
+			</div>
 			<div v-if="columns.length" class="overflow-x-auto rounded-xl border border-outline-gray-2 bg-surface-base shadow-sm">
 				<table class="w-full min-w-[720px] text-sm">
 					<thead class="bg-surface-gray-1 text-left text-xs text-ink-gray-5">
@@ -46,7 +52,7 @@
 
 <script setup>
 import PageHeader from "../components/layout/PageHeader.vue";
-import { Button, ErrorMessage } from "frappe-ui";
+import { Button, ErrorMessage, Skeleton } from "frappe-ui";
 import { computed, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import { errorMessage } from "../../shared/clat/notify";

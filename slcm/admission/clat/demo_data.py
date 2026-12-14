@@ -135,6 +135,10 @@ def _form_values(i, gender, level):
 				"llb_year": 2025,
 				"llb_percentage": 64 + i % 15,
 				"llb_certificate_type": "Degree Certificate" if i % 2 else "Provisional Degree Certificate",
+				"concentration_preference_1": "Public Law",
+				"concentration_preference_2": "Law and Technology",
+				"concentration_preference_3": "Commercial Law",
+				"concentration_preference_4": "Criminal Law",
 			}
 		)
 	return v
