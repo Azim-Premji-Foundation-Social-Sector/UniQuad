@@ -294,7 +294,7 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
   Fee received mail; the fees paid to CLAT are adjusted against Tuition), *CLAT Fee Receipt*
   (gross, with the Confirmation and Counselling fees paid to CLAT), *CLAT Fee Certificate* (shown as **Fee Structure** since 2026-12-14; fee per
   academic year, 5 years BA LLB / 1 year LLM, with the University bank account from Settings; any
-  candidate whose fee is worked out). All three on the candidate (Fee menu) and the portal Fee tab.
+  candidate whose fee is worked out). All three on the candidate (Fee menu); the portal Fee tab offers the Fee Receipt and Fee Structure only (2026-12-15).
 - **Report CLAT Outstanding Fee**: Finance's student-wise format (components + total), unpaid only.
 - **Stage reminders**: Settings > Automation > Reminder Rules (CLAT Reminder Rule): stage, *days
   before a deadline* (form, correction, interview, Consortium fee, University Fee, reporting, Class
@@ -802,6 +802,17 @@ From the Admissions Office's review of the portal Fee step.
   **Fee Receipt Remarks** (same placeholders; empty = Finance's wording about the CLAT fees, shown only
   when there are CLAT fees). Without a signature image, "\*\*\* This is a computer generated receipt…
   \*\*\*" is centred at the bottom, as on the Electronic Fee Receipt.
+- **Portal Fee step once paid** (2026-12-15): the table ends with *Net Fee*, *Less: Amount Paid* and
+  **Balance Payable** (₹0 in green; what is left, in red, if a payment was short) instead of *Net Fee
+  Payable*, and the "Pay by …" deadline line is hidden. Unpaid: unchanged (*Net Fee Payable*).
+- **No Electronic Fee Receipt on the portal** (2026-12-15): the Fee step offers the **Fee Receipt** and
+  the **Fee Structure** only; `portal.download_receipt` refuses `kind=e_receipt` (default kind is now
+  `receipt`). The Electronic Fee Receipt is still attached to the *Fee received* mail and available to
+  staff (office Fees tab, desk Fee menu).
+- **Pay button label** (2026-12-15): "Pay ₹… **again**" only when the newest online attempt *Failed* or
+  was *Cancelled*. Clicking Pay creates a Payment Request at once, so a checkout opened and closed
+  without paying leaves a *Pending* attempt; the next Pay reuses that request, so the button stays
+  "Pay ₹…" (before, any earlier attempt added "again").
 - **Both receipts, online payments**: Payment Reference is the gateway's payment id (Razorpay or
   Easebuzz) and Bank is that gateway (the Electronic Fee Receipt said "Razorpay" for Easebuzz payments).
 

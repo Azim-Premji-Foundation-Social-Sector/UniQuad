@@ -8,20 +8,35 @@
 						<td class="px-3 py-2 text-ink-gray-7">{{ k }}</td>
 						<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums" :class="minus ? 'text-ink-gray-6' : 'text-ink-gray-8'">{{ v }}</td>
 					</tr>
-					<tr class="bg-clat-accent-soft">
+					<!-- paid: the fee, what was paid and what is left (nothing, unless a payment was short) -->
+					<template v-if="paid">
+						<tr>
+							<td class="px-3 py-2 text-base-semibold text-ink-gray-8">Net Fee</td>
+							<td class="whitespace-nowrap px-3 py-2 text-right text-base-semibold tabular-nums text-ink-gray-8">{{ money(f.net_fee_payable) }}</td>
+						</tr>
+						<tr>
+							<td class="px-3 py-2 text-ink-gray-7">Less: Amount Paid</td>
+							<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink-gray-6">- {{ money(f.paid_amount) }}</td>
+						</tr>
+						<tr :class="balance > 0 ? 'bg-clat-accent-soft' : 'bg-surface-green-1'">
+							<td class="px-3 py-2.5 text-base-semibold text-ink-gray-9">Balance Payable</td>
+							<td class="whitespace-nowrap px-3 py-2.5 text-right text-lg-semibold tabular-nums" :class="balance > 0 ? 'text-clat-accent' : 'text-ink-green-7'">{{ money(balance) }}</td>
+						</tr>
+					</template>
+					<tr v-else class="bg-clat-accent-soft">
 						<td class="px-3 py-2.5 text-base-semibold text-ink-gray-9">Net Fee Payable</td>
 						<td class="whitespace-nowrap px-3 py-2.5 text-right text-lg-semibold tabular-nums text-clat-accent">{{ money(f.net_fee_payable) }}</td>
 					</tr>
 				</tbody>
 			</table>
 		</div>
-		<p v-if="s.round.fee_deadline" class="mt-2 text-p-sm text-ink-gray-5">Pay by {{ fmtDT(s.round.fee_deadline) }}. Candidates who Freeze must pay by this date.</p>
+		<p v-if="s.round.fee_deadline && !paid" class="mt-2 text-p-sm text-ink-gray-5">Pay by {{ fmtDT(s.round.fee_deadline) }}. Candidates who Freeze must pay by this date.</p>
 
 		<div class="mt-4">
-			<Alert v-if="f.status === 'Paid'" theme="green" :title="`Paid ${money(f.paid_amount)} on ${fmtDT(f.paid_on)}`"
+			<Alert v-if="paid" theme="green" :title="`Paid ${money(f.paid_amount)} on ${fmtDT(f.paid_on)}`"
 				:description="`Reference: ${f.reference || '-'}${f.receipt_number ? ' · Receipt No. ' + f.receipt_number : ''}`" />
 			<div v-else-if="f.can_pay" class="flex flex-wrap gap-2">
-				<Button variant="solid" size="md" icon-left="lucide-credit-card" :label="`Pay ${money(f.net_fee_payable)}${attempts.length ? ' again' : ''}`" :loading="paying" @click="pay" />
+				<Button variant="solid" size="md" icon-left="lucide-credit-card" :label="`Pay ${money(f.net_fee_payable)}${retry ? ' again' : ''}`" :loading="paying" @click="pay" />
 				<Button v-if="pending" size="md" label="Check payment status" icon-left="lucide-refresh-cw" :loading="checking" @click="check" />
 			</div>
 			<Alert v-else-if="!f.stage_open" theme="blue" :title="`When can I pay? ${f.reason || 'Payment opens later in the process.'}`"
@@ -41,10 +56,8 @@
 					</p>
 				</div>
 				<div v-if="f.receipt">
-					<div class="flex flex-wrap gap-2">
-						<Button variant="solid" icon-left="lucide-file-down" label="Electronic Fee Receipt (PDF)" :href="doc('e_receipt')" />
-						<Button icon-left="lucide-file-down" label="Fee Receipt (PDF)" :href="doc('receipt')" />
-					</div>
+					<!-- the Electronic Fee Receipt is not offered here (it goes with the fee received mail) -->
+					<Button variant="solid" icon-left="lucide-file-down" label="Fee Receipt (PDF)" :href="doc('receipt')" />
 					<p class="mt-2 text-p-sm text-ink-gray-5">
 						This document may be submitted to the bank upon disbursement of the educational loan or retained for future reference.
 					</p>
@@ -79,7 +92,13 @@ import { loadRazorpay } from "../utils/razorpay";
 const s = computed(() => portal.state);
 const f = computed(() => portal.state.fee);
 const attempts = computed(() => f.value.attempts || []);
+const paid = computed(() => f.value.status === "Paid");
+// whole rupees, so paise rounding never shows a balance of ₹0.00x
+const balance = computed(() => Math.max(Math.round((f.value.net_fee_payable || 0) - (f.value.paid_amount || 0)), 0));
 const pending = computed(() => attempts.value.find((a) => a.status === "Pending"));
+// "Pay … again" only after an attempt that did not go through (newest first). A request opened and
+// closed without paying stays "Pending" and is reused by the next Pay: that is not a retry.
+const retry = computed(() => ["Failed", "Cancelled"].includes(attempts.value[0]?.status));
 const notice = computed(() => (portal.payNotice && f.value.status !== "Paid" ? portal.payNotice : null));
 const paying = ref(false);
 const checking = ref(false);

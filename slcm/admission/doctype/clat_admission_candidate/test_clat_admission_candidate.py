@@ -2991,6 +2991,26 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			portal.download_receipt(_tok(cand), kind="something")
 
+	def test_portal_offers_fee_receipt_and_structure_only(self):
+		"""The Electronic Fee Receipt is not offered on the portal (it goes with the fee received mail);
+		the Fee Receipt and the Fee Structure are, and the default document is the Fee Receipt."""
+		cand = self._paid("900000073")
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		with self.assertRaisesRegex(frappe.ValidationError, "Unknown fee document"):
+			portal.download_receipt(_tok(cand), kind="e_receipt")
+		for kind, name in (("receipt", "Fee-Receipt"), ("certificate", "Fee-Structure")):
+			portal.download_receipt(_tok(cand), kind=kind)
+			self.assertTrue(frappe.response.filecontent.startswith(b"%PDF"))
+			self.assertTrue(frappe.response.filename.startswith(name))
+		portal.download_receipt(_tok(cand))
+		self.assertTrue(frappe.response.filename.startswith("Fee-Receipt"))
+		# the office still has it, and the fee received mail still carries it
+		frappe.set_user("Administrator")
+		from slcm.admission.clat.receipt import receipt_pdf
+
+		self.assertTrue(receipt_pdf(cand, "e_receipt").startswith(b"%PDF"))
+
 	def test_fee_certificate_before_payment(self):
 		cand = self._accepted("900000071")
 		from slcm.admission.clat.receipt import FORMATS

@@ -986,15 +986,21 @@ def _payment_attempts(candidate_name) -> list[dict]:
 	]
 
 
+# fee PDFs a candidate can download from the portal (receipt.FORMATS keys)
+PORTAL_FEE_DOCUMENTS = ("receipt", "certificate")
+
+
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
 @rate_limit(limit=20, seconds=60)
-def download_receipt(token: str, kind: str = "e_receipt"):
-	"""The candidate's own fee PDF: the receipts once the fee is paid (kind e_receipt / receipt),
-	the fee certificate (kind certificate) whenever their fee is worked out."""
+def download_receipt(token: str, kind: str = "receipt"):
+	"""The candidate's own fee PDF: the Fee Receipt once the fee is paid (kind receipt), the Fee
+	Structure (kind certificate) whenever their fee is worked out. The Electronic Fee Receipt is not
+	offered on the portal (the office decided candidates don't need it there; it goes with the fee
+	received mail)."""
 	c = _candidate(token)
-	from slcm.admission.clat.receipt import FORMATS, receipt_file_name, receipt_pdf
+	from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
 
-	if kind not in FORMATS:
+	if kind not in PORTAL_FEE_DOCUMENTS:
 		frappe.throw(_("Unknown fee document."))
 	frappe.response.filename = receipt_file_name(c, kind)
 	frappe.response.filecontent = receipt_pdf(c, kind)
