@@ -53,6 +53,23 @@ export function listColumns(fields) {
 	return (marked.length ? marked : usable.slice(0, 4)).slice(0, 5);
 }
 
+/**
+ * Child-table columns, picked like the desk grid: the "in list view" fields in order while their
+ * column widths (default 2) fit in 10, so the table shows what the desk form shows.
+ */
+export function gridColumns(fields) {
+	const marked = fields.filter((f) => f.fieldname && !f.hidden && !NOT_IN_LIST.has(f.fieldtype) && f.in_list_view);
+	if (!marked.length) return listColumns(fields).slice(0, 4);
+	const out = [];
+	let used = 0;
+	for (const f of marked) {
+		used += Number(f.columns) || 2;
+		if (used > 10) break;
+		out.push(f);
+	}
+	return out.length ? out : marked.slice(0, 1);
+}
+
 /** Fields offered as list filters: the DocType's standard filters, else its Select / Link / Check fields. */
 export function filterFields(fields) {
 	const ok = (f) => f.fieldname && !f.hidden && ["Select", "Link", "Check", "Data"].includes(f.fieldtype);
@@ -85,12 +102,14 @@ export function changedFields(before, after, fields) {
 
 const isEmpty = (v) => (Array.isArray(v) ? !v.length : v === null || v === undefined || String(v).trim() === "");
 
-/** Required fields left empty (visible ones only), as labels. */
+/** Required fields left empty (visible, user-filled ones only), as labels. */
 export function missingRequired(fields, doc, children) {
 	const missing = [];
 	for (const f of fields) {
 		if (!f.fieldname || !isVisible(f, doc)) continue;
-		if (isRequired(f, doc) && f.fieldtype !== "Check" && isEmpty(doc[f.fieldname])) missing.push(f.label || f.fieldname);
+		// a read-only fetched field is set by the server on save (fetch_from), not by the user
+		const serverSet = !!f.read_only && !!f.fetch_from;
+		if (!serverSet && isRequired(f, doc) && f.fieldtype !== "Check" && isEmpty(doc[f.fieldname])) missing.push(f.label || f.fieldname);
 		if (f.fieldtype === "Table" && Array.isArray(doc[f.fieldname])) {
 			doc[f.fieldname].forEach((row, i) => {
 				for (const cf of children?.[f.options] || []) {

@@ -17,14 +17,13 @@
   "interview_slot_capacity",
   "links_section",
   "faq_url",
-  "fee_details_url_ug",
-  "fee_details_url_pg",
   "cb_links",
   "financial_aid_policy_url",
   "financial_aid_form_url",
-  "financial_aid_form_url_pg",
   "pm_vidyalaxmi_url",
   "admit_card_undertaking_url",
+  "portal_documents_section",
+  "portal_documents",
   "receipts_section",
   "receipt_series",
   "bank_account_holder",
@@ -41,6 +40,10 @@
   "cb_fee_documents",
   "fee_doc_signature",
   "receipts_help",
+  "e_receipt_remarks",
+  "fee_receipt_remarks",
+  "fee_structure_intro",
+  "fee_structure_bank_note",
   "rules_tab",
   "upload_section",
   "max_upload_size_mb",
@@ -53,18 +56,6 @@
   "cb_rules",
   "karnataka_min_years",
   "pwd_min_benchmark",
-  "verifier_team_section",
-  "verifiers_ug",
-  "cb_verifiers",
-  "verifiers_pg",
-  "document_verifier_team_section",
-  "document_verifiers_ug",
-  "cb_document_verifiers",
-  "document_verifiers_pg",
-  "correction_reviewer_section",
-  "correction_reviewers_ug",
-  "cb_correction_reviewers",
-  "correction_reviewers_pg",
   "checklist_section",
   "verifier_checklist",
   "document_section",
@@ -81,11 +72,13 @@
   "reminders_section",
   "reminders_help",
   "reminder_rules",
+  "fees_tab",
+  "programmes_help",
+  "payment_section",
+  "payment_gateway",
   "templates_tab",
   "templates_help",
   "tpl_stage1",
-  "tpl_form_ug",
-  "tpl_form_pg",
   "tpl_form_reminder",
   "cb_tpl1",
   "tpl_interview",
@@ -93,10 +86,6 @@
   "tpl_form_received",
   "tpl_corrections_received",
   "tpl_stage2",
-  "tpl_acceptance_ug",
-  "tpl_acceptance_pg",
-  "tpl_fee_ug",
-  "tpl_fee_pg",
   "cb_tpl2",
   "tpl_fee_reminder",
   "tpl_fee_received",
@@ -105,7 +94,15 @@
   "tpl_stage3",
   "tpl_reporting",
   "cb_tpl3",
-  "tpl_xii_reminder"
+  "tpl_xii_reminder",
+  "appearance_tab",
+  "appearance_section",
+  "appearance_editor",
+  "app_name",
+  "app_logo",
+  "brand_color",
+  "body_font",
+  "heading_font"
  ],
  "fields": [
   {
@@ -188,16 +185,6 @@
    "label": "Counselling FAQ URL"
   },
   {
-   "fieldname": "fee_details_url_ug",
-   "fieldtype": "Data",
-   "label": "Fee Details URL (BA LLB)"
-  },
-  {
-   "fieldname": "fee_details_url_pg",
-   "fieldtype": "Data",
-   "label": "Fee Details URL (LLM)"
-  },
-  {
    "fieldname": "cb_links",
    "fieldtype": "Column Break"
   },
@@ -209,13 +196,8 @@
   {
    "fieldname": "financial_aid_form_url",
    "fieldtype": "Data",
-   "label": "Financial Aid Application Form URL (BA LLB)"
-  },
-  {
-   "fieldname": "financial_aid_form_url_pg",
-   "fieldtype": "Data",
-   "label": "Financial Aid Application Form URL (LLM)",
-   "description": "Empty = the BA LLB form is used for LLM too."
+   "label": "Financial Aid Application Form URL",
+   "description": "Used for every programme whose CLAT Programme has no form URL of its own."
   },
   {
    "default": "https://pmvidyalaxmi.co.in",
@@ -228,6 +210,19 @@
    "fieldtype": "Data",
    "label": "Admit Card Undertaking Template URL",
    "description": "For candidates whose CLAT Admit Card is not signed by the invigilator. Linked from the note under the admit card on the portal's Documents tab."
+  },
+  {
+   "collapsible": 0,
+   "description": "Public files on the CLAT portal: shown on the login page to anyone, and under Helpdesk → Useful links after login. Only upload what may be public. Each Active round's Admission Notification is listed too.",
+   "fieldname": "portal_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Portal documents"
+  },
+  {
+   "fieldname": "portal_documents",
+   "fieldtype": "Table",
+   "label": "Portal documents",
+   "options": "CLAT Portal Document"
   },
   {
    "fieldname": "receipts_section",
@@ -313,6 +308,18 @@
    "options": "<p class='text-muted small'>Shown on the Fee Certificate (fee structure) that every candidate can download from the portal, for remitting the fee (e.g. an education loan).</p>"
   },
   {
+   "fieldname": "e_receipt_remarks",
+   "fieldtype": "Small Text",
+   "label": "E-Receipt Remarks",
+   "description": "The Remarks line of the Electronic Fee Receipt, worked out for each candidate. Empty = Finance's default wording. You can use: {{ clat_year }}, {{ academic_year }} (e.g. 2027-28), {{ allotment_list }}, {{ candidate_name }}, {{ payment_mode }}, {{ amt(clat_fees) }} (Confirmation + Counselling Registration Fee paid to CLAT), {{ amt(financial_aid) }} (University Financial Aid fee waiver in all), {{ amt(aid_tuition) }} / {{ amt(aid_housing) }} (the waiver on Tuition and Facilities / on Housing), {{ amt(amount_paid) }}, any candidate field as {{ doc.fieldname }}, and conditions such as {% if clat_fees %}…{% endif %}. Default: University Fee, CLAT {{ clat_year }} counselling ({{ allotment_list }} Allotment List), AY {{ academic_year }}.{% if clat_fees %} Confirmation Fee and Counselling Registration Fee paid to CLAT ({{ amt(clat_fees) }}) are adjusted against the Tuition and Facilities fee.{% endif %}"
+  },
+  {
+   "fieldname": "fee_receipt_remarks",
+   "fieldtype": "Small Text",
+   "label": "Fee Receipt Remarks",
+   "description": "The note under the table of the Fee Receipt, worked out for each candidate. Empty = Finance's default wording: {% if clat_fees %}The Confirmation fee and Counselling registration fee are paid to CLAT directly. These amounts will be transferred to the University from CLAT once the admission process is completed.{% endif %} Same placeholders as E-Receipt Remarks."
+  },
+  {
    "fieldname": "rules_tab",
    "fieldtype": "Tab Break",
    "label": "Rules"
@@ -377,84 +384,6 @@
    "fieldname": "pwd_min_benchmark",
    "fieldtype": "Int",
    "label": "PwD: minimum benchmark disability (%)"
-  },
-  {
-   "fieldname": "verifier_team_section",
-   "fieldtype": "Section Break",
-   "label": "Interview verifiers",
-   "description": "The staff who take the online verification interviews. Schedule Interview and the round's interview slots offer only these people. Empty = any user.",
-   "hidden": 1
-  },
-  {
-   "fieldname": "verifiers_ug",
-   "fieldtype": "Table MultiSelect",
-   "label": "Interview Verifiers (BA LLB)",
-   "options": "CLAT Verifier",
-   "hidden": 1
-  },
-  {
-   "fieldname": "cb_verifiers",
-   "fieldtype": "Column Break",
-   "hidden": 1
-  },
-  {
-   "fieldname": "verifiers_pg",
-   "fieldtype": "Table MultiSelect",
-   "label": "Interview Verifiers (LLM)",
-   "options": "CLAT Verifier",
-   "hidden": 1
-  },
-  {
-   "fieldname": "document_verifier_team_section",
-   "fieldtype": "Section Break",
-   "label": "Document verifiers",
-   "description": "The staff who check the uploaded documents (Verified / Not Verified). Each candidate gets one Document Verifier from this list. Empty = any user.",
-   "hidden": 1
-  },
-  {
-   "fieldname": "document_verifiers_ug",
-   "fieldtype": "Table MultiSelect",
-   "label": "Document Verifiers (BA LLB)",
-   "options": "CLAT Verifier",
-   "hidden": 1
-  },
-  {
-   "fieldname": "cb_document_verifiers",
-   "fieldtype": "Column Break",
-   "hidden": 1
-  },
-  {
-   "fieldname": "document_verifiers_pg",
-   "fieldtype": "Table MultiSelect",
-   "label": "Document Verifiers (LLM)",
-   "options": "CLAT Verifier",
-   "hidden": 1
-  },
-  {
-   "fieldname": "correction_reviewer_section",
-   "fieldtype": "Section Break",
-   "label": "Correction reviewers",
-   "description": "The second check: when a verifier returns a document for correction, these people read the comment and approve (the candidate is mailed) or reject it (back to the verifier). Saving gives them the CLAT Correction Reviewer role. Empty = anyone with that role.",
-   "hidden": 1
-  },
-  {
-   "fieldname": "correction_reviewers_ug",
-   "fieldtype": "Table MultiSelect",
-   "label": "Correction Reviewers (BA LLB)",
-   "options": "CLAT Verifier",
-   "hidden": 1
-  },
-  {
-   "fieldname": "cb_correction_reviewers",
-   "fieldtype": "Column Break",
-   "hidden": 1
-  },
-  {
-   "fieldname": "correction_reviewers_pg",
-   "fieldtype": "Table MultiSelect",
-   "label": "Correction Reviewers (LLM)",
-   "options": "CLAT Verifier",
-   "hidden": 1
   },
   {
    "fieldname": "checklist_section",
@@ -549,6 +478,30 @@
    "options": "CLAT Reminder Rule"
   },
   {
+   "fieldname": "fees_tab",
+   "fieldtype": "Tab Break",
+   "label": "Fee Structure"
+  },
+  {
+   "fieldname": "programmes_help",
+   "fieldtype": "HTML",
+   "label": "Programmes",
+   "options": "<p class='text-muted small'>Each programme (BA LLB, LLM, ...) is a <b>CLAT Programme</b> record with its own fee structure, Admission Form / Provisional Acceptance / University Fee mails and fee links. Add a CLAT Programme to admit to a new programme.</p>"
+  },
+  {
+   "fieldname": "payment_section",
+   "fieldtype": "Section Break",
+   "label": "Online payment"
+  },
+  {
+   "default": "Razorpay",
+   "fieldname": "payment_gateway",
+   "fieldtype": "Select",
+   "label": "Payment Gateway",
+   "options": "Razorpay\nEasebuzz",
+   "description": "Gateway for the University Fee payment link. Easebuzz needs Easebuzz Settings enabled with its keys; a candidate whose last attempt used the other gateway simply starts a new one."
+  },
+  {
    "fieldname": "templates_tab",
    "fieldtype": "Tab Break",
    "label": "Mail Templates"
@@ -557,24 +510,13 @@
    "fieldname": "templates_help",
    "fieldtype": "HTML",
    "label": "Templates Help",
-   "options": "<p class='text-muted small'>Each mail is an <b>Email Template</b>. Use Jinja: <code>{{ doc.candidate_name }}</code>, <code>{{ round.fee_deadline }}</code>, <code>{{ portal_link }}</code>, <code>{{ settings.faq_url }}</code>, <code>{{ fmt_datetime(round.form_deadline) }}</code>, <code>{{ fmt_money(doc.net_fee_payable) }}</code>.</p>"
+   "options": "<p class='text-muted small'>Each mail is an <b>Email Template</b>. Use Jinja: <code>{{ doc.candidate_name }}</code>, <code>{{ round.fee_deadline }}</code>, <code>{{ portal_link }}</code>, <code>{{ settings.faq_url }}</code>, <code>{{ fmt_datetime(round.form_deadline) }}</code>, <code>{{ fmt_money(doc.net_fee_payable) }}</code>. The Admission Form, Provisional Acceptance and University Fee mails are set on each CLAT Programme; <code>{{ programme_name }}</code> is the candidate's programme.</p>"
   },
   {
    "fieldname": "tpl_stage1",
    "fieldtype": "Section Break",
-   "label": "Admission form and interview"
-  },
-  {
-   "fieldname": "tpl_form_ug",
-   "fieldtype": "Link",
-   "label": "Admission Form Mail (BA LLB)",
-   "options": "Email Template"
-  },
-  {
-   "fieldname": "tpl_form_pg",
-   "fieldtype": "Link",
-   "label": "Admission Form Mail (LLM)",
-   "options": "Email Template"
+   "label": "Admission form and interview",
+   "description": "The Admission Form Mail is set on each CLAT Programme."
   },
   {
    "fieldname": "tpl_form_reminder",
@@ -614,31 +556,8 @@
   {
    "fieldname": "tpl_stage2",
    "fieldtype": "Section Break",
-   "label": "Acceptance and fees"
-  },
-  {
-   "fieldname": "tpl_acceptance_ug",
-   "fieldtype": "Link",
-   "label": "Provisional Acceptance Mail (BA LLB)",
-   "options": "Email Template"
-  },
-  {
-   "fieldname": "tpl_acceptance_pg",
-   "fieldtype": "Link",
-   "label": "Provisional Acceptance Mail (LLM)",
-   "options": "Email Template"
-  },
-  {
-   "fieldname": "tpl_fee_ug",
-   "fieldtype": "Link",
-   "label": "University Fee Payment Mail (BA LLB)",
-   "options": "Email Template"
-  },
-  {
-   "fieldname": "tpl_fee_pg",
-   "fieldtype": "Link",
-   "label": "University Fee Payment Mail (LLM)",
-   "options": "Email Template"
+   "label": "Acceptance and fees",
+   "description": "The Provisional Acceptance and University Fee Payment Mails are set on each CLAT Programme."
   },
   {
    "fieldname": "cb_tpl2",
@@ -688,12 +607,79 @@
    "fieldtype": "Link",
    "label": "Class XII Marksheet Reminder Mail",
    "options": "Email Template"
+  },
+  {
+   "fieldname": "fee_structure_intro",
+   "fieldtype": "Small Text",
+   "label": "Fee Structure Intro",
+   "description": "The paragraph under the heading \"For Education Loan Purpose\" on the Fee Structure, worked out for each candidate. Empty = the current wording (This is to certify that <name> … is required to pay following fee). Same placeholders as E-Receipt Remarks, plus {{ programme }} (e.g. five years B.A., LL.B (Hons.))."
+  },
+  {
+   "fieldname": "fee_structure_bank_note",
+   "fieldtype": "Small Text",
+   "label": "Fee Structure Bank Transfer Note",
+   "description": "The sentence above the University's bank account on the Fee Structure. Empty = \"The amount sanctioned towards fees may be remitted to the University bank account provided below:\". Same placeholders as Fee Structure Intro."
+  },
+  {
+   "fieldname": "appearance_tab",
+   "fieldtype": "Tab Break",
+   "label": "Appearance"
+  },
+  {
+   "fieldname": "appearance_section",
+   "fieldtype": "Section Break",
+   "label": "Office app appearance",
+   "description": "The name, logo, colour and fonts of the CLAT office app (/clat-office)."
+  },
+  {
+   "fieldname": "appearance_editor",
+   "fieldtype": "HTML",
+   "label": "Appearance editor",
+   "options": "<p class='text-muted small'>Change the name, logo, colour and fonts in the CLAT office app: Settings → Appearance.</p>"
+  },
+  {
+   "fieldname": "app_name",
+   "fieldtype": "Data",
+   "label": "App name",
+   "default": "CLAT Admissions",
+   "hidden": 1,
+   "length": 60
+  },
+  {
+   "fieldname": "app_logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo",
+   "hidden": 1
+  },
+  {
+   "fieldname": "brand_color",
+   "fieldtype": "Data",
+   "label": "Brand colour",
+   "default": "#920C24",
+   "hidden": 1,
+   "length": 7
+  },
+  {
+   "fieldname": "body_font",
+   "fieldtype": "Select",
+   "label": "Body font",
+   "options": "Merriweather\nInter\nRoboto\nOpen Sans\nLato\nPoppins\nNoto Sans\nLora\nSource Serif 4\nPlayfair Display\nSystem Default",
+   "default": "Merriweather",
+   "hidden": 1
+  },
+  {
+   "fieldname": "heading_font",
+   "fieldtype": "Select",
+   "label": "Heading font",
+   "options": "Merriweather\nInter\nRoboto\nOpen Sans\nLato\nPoppins\nNoto Sans\nLora\nSource Serif 4\nPlayfair Display\nSystem Default",
+   "default": "Merriweather",
+   "hidden": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-13 23:00:00.000000",
+ "modified": "2026-12-15 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

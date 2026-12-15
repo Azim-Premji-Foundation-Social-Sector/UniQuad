@@ -1,6 +1,6 @@
 <template>
 	<div>
-		<h3 class="text-lg-semibold text-ink-gray-9">Payment attempts</h3>
+		<h3 class="text-lg-semibold text-ink-gray-9">Online payments</h3>
 		<div class="mt-2 overflow-x-auto rounded-4 border border-outline-gray-1">
 			<table class="w-full min-w-[520px] text-left text-base">
 				<thead class="bg-surface-gray-1 text-sm text-ink-gray-5">
@@ -9,6 +9,7 @@
 						<th class="px-3 py-2 text-right font-normal">Amount</th>
 						<th class="px-3 py-2 font-normal">Status</th>
 						<th class="px-3 py-2 font-normal">Payment ID</th>
+						<th v-if="receiptUrl" class="px-3 py-2 font-normal">Receipt</th>
 					</tr>
 				</thead>
 				<tbody class="divide-y divide-outline-gray-1">
@@ -20,6 +21,9 @@
 							<div v-if="a.message" class="mt-1 text-p-xs text-ink-gray-5">{{ a.message }}</div>
 						</td>
 						<td class="px-3 py-2 tabular-nums text-ink-gray-6">{{ a.payment_id || "-" }}</td>
+						<td v-if="receiptUrl" class="px-3 py-2">
+							<a v-if="a.status === 'Paid'" :href="receiptUrl" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />Fee Receipt</a>
+						</td>
 					</tr>
 				</tbody>
 			</table>
@@ -34,6 +38,7 @@ import { fmtDT, money } from "../../../shared/clat/format";
 
 defineProps({
 	attempts: { type: Array, required: true }, // [{ on, amount, status, message, payment_id }]
+	receiptUrl: { type: String, default: "" }, // the Fee Receipt, once the fee is paid
 });
 const THEME = { Paid: "green", Failed: "red", Pending: "amber", Cancelled: "gray" };
 </script>

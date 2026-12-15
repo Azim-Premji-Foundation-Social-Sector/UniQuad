@@ -546,7 +546,11 @@ Sheets mirror the office spreadsheets. Header labels equal field labels, so Data
 
 - A Fee Payment / Concession sheet with a blank mandatory cell is rejected when attached (it is not defaulted to today / Cash).
 - **Upload History** (Student Fee Management): lists each fee Data Import with what it created and how much is still active. **Delete upload** reverses every active record through its own cancel logic, all or nothing. Reversed records stay as Cancelled / Reversed.
-- **Download failed rows** (Upload History, download icon): for an upload with failed rows (State *Error* or *Partial Success*), downloads a CSV of just those rows as uploaded plus an **Import Error** column with the reason. Fix the rows and import the file again; Data Import ignores the extra column. Needs read access on Data Import (the button is hidden otherwise); API `slcm.slcm.fee.bulk_history.download_failed_rows` (POST).
+- **Download failed rows** (Upload History, download icon): for an upload with failed rows (State *Error* or *Partial Success*), downloads `<Type> failed rows - <upload date>.xlsx`:
+  - **Failed Rows** sheet (the active sheet): only the failed rows, as uploaded, led by **Row No.** (row in the uploaded file) and **Import Error** (red). Header frozen, filter on, columns sized. Validation messages are shown as is; a Frappe exception shows only its message; a code error (e.g. `TypeError`) is marked "System error, not a problem in this row: ask support".
+  - **Summary** sheet: upload, type, uploader, date, file, status, rows / imported / failed, and each distinct error with its count and row numbers.
+  - Fix the rows and import the same file again: Row No. and Import Error match no field, so Data Import ignores them. Values starting with `=` are written as text, never as formulas.
+  - Needs read access on Data Import (the button is hidden otherwise); API `slcm.slcm.fee.bulk_history.download_failed_rows` (POST).
 
 ---
 

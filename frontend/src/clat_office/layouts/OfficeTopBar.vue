@@ -5,10 +5,11 @@
 			<span class="lucide-menu size-5" aria-hidden="true" />
 		</button>
 		<RouterLink :to="{ name: 'dashboard' }" class="flex min-w-0 items-center gap-2.5">
-			<span class="flex size-7 shrink-0 items-center justify-center rounded-md bg-white text-clat-accent">
-				<span class="lucide-scale size-4" aria-hidden="true" />
+			<span class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white text-clat-accent">
+				<img v-if="appearance.app_logo" :src="appearance.app_logo" alt="" class="size-full object-contain p-0.5" />
+				<span v-else class="lucide-scale size-4" aria-hidden="true" />
 			</span>
-			<span class="clat-heading truncate text-lg font-bold tracking-tight">CLAT Admissions</span>
+			<span class="clat-heading truncate text-lg font-bold tracking-tight">{{ appearance.app_name }}</span>
 		</RouterLink>
 
 		<div class="flex-1" />
@@ -41,6 +42,7 @@ import { Dropdown } from "frappe-ui";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { session } from "../stores/session";
+import { appearance } from "../utils/theme";
 
 const emit = defineEmits(["menu", "logout"]);
 const router = useRouter();
@@ -48,7 +50,8 @@ const query = ref("");
 const name = computed(() => session.boot.user.full_name || session.boot.user.name);
 const initial = computed(() => (name.value || "?").trim().charAt(0).toUpperCase());
 const menu = computed(() => [
-	{ label: "Open the desk", icon: "lucide-layout-grid", onClick: () => (window.location.href = "/desk") },
+	// a new tab, so the office app stays open
+	{ label: "Open the desk", icon: "lucide-external-link", onClick: () => window.open("/desk", "_blank", "noopener") },
 	{ label: "Log out", icon: "lucide-log-out", onClick: () => emit("logout") },
 ]);
 

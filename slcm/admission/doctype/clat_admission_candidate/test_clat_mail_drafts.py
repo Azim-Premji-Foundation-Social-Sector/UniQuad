@@ -90,9 +90,13 @@ class TestCLATMailDrafts(IntegrationTestCase):
 				interview_time="11:00 - 12:00",
 				meeting_link="https://teams.microsoft.com/l/test",
 			)
+			programme = frappe.get_doc("CLAT Programme", rnd.clat_programme)
 			for mail_type, spec in MAIL_TYPES.items():
-				fields = (spec["template"],) if isinstance(spec["template"], str) else spec["template"]
-				for f in fields:
+				f = spec["template"]
+				if spec.get("per_programme"):
+					self.assertTrue(programme.meta.has_field(f), f"CLAT Programme has no field {f}")
+					self.assertTrue(programme.get(f), f"{programme.name}: {f}")
+				else:
 					self.assertTrue(meta.has_field(f), f"Settings has no field {f}")
 					self.assertTrue(frappe.db.get_single_value("CLAT Admission Settings", f), f)
 				subject, body = mailer.render_mail(cand, mail_type)

@@ -6,11 +6,10 @@
 		<PageSkeleton v-else-if="res.loading && !res.data" />
 
 		<template v-else-if="res.data">
-			<div v-if="all.length" class="grid grid-cols-2 fp-gap lg:grid-cols-4">
+			<div v-if="all.length" class="grid grid-cols-2 fp-gap lg:grid-cols-3">
 				<KpiTile label="Courses" icon="lucide-library" :value="summary.courses" sub="All classes you teach" />
 				<KpiTile label="Students" icon="lucide-users" :value="summary.students" sub="Distinct students enrolled" />
-				<KpiTile label="Current courses" icon="lucide-circle-check" :value="summary.active" sub="In an active academic year" />
-				<KpiTile label="Sessions held" icon="lucide-calendar-check" :value="summary.sessions" sub="With attendance marked" />
+				<KpiTile class="col-span-2 lg:col-span-1" label="Sessions held" icon="lucide-calendar-check" :value="summary.sessions" sub="With attendance marked" />
 			</div>
 
 			<div v-if="!all.length" class="fp-card">

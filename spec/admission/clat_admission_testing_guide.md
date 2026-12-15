@@ -33,11 +33,11 @@ Open **CLAT Admission Settings**.
 3. Schedule tab: set **D** to now, click **Schedule → Fill Dates from D**, and check the dates:
    form deadline D+1 14:00, verification D+1 to D+3, D+8 13:00, fee opens D+9.
    *For testing payments today*, change **University Fee opens** to today and the **fee deadline** to next week.
-4. Fee Table: add General, OBC/BC/EWS/PwD and SC/ST rows. **Total** and **Net** fill in by themselves.
+4. Fees: in **CLAT Admission Settings → Fee Structure**, add General, OBC/BC/EWS/PwD and SC/ST rows to *Fee Structure (BA LLB)* (and *LLM* for PG rounds). **Total** and **Net** fill in by themselves. Rounds have no fee table of their own.
 5. Interview Slots: add 2 slots (capacity 2 each) with a Teams link, meeting ID and passcode.
 6. Save.
 
-**Expected:** a "From" later than "To", or the same category twice, is refused on save.
+**Expected:** a "From" later than "To" is refused on the round's save; the same category twice is refused on the Settings save.
 
 ## 3. Import the allotment list (Stage 1)
 

@@ -11,12 +11,10 @@
 			@click="$emit('update:modelValue', modelValue === r.exam_plan ? '' : r.exam_plan)"
 		>
 			<div class="px-4 pb-3 pt-3.5">
-				<div class="text-2xs font-bold uppercase tracking-[0.06em] text-ink-gray-5">{{ r.term || "Assessment" }}</div>
-				<div class="mt-0.5 line-clamp-2 text-base-semibold text-ink-gray-9">{{ r.exam_name }}</div>
+				<!-- The term and year only, as in the page header; the exam plan's name is left out -->
+				<div class="line-clamp-2 text-base-semibold text-ink-gray-9">{{ r.term || r.exam_name }}</div>
 				<div class="mt-2 flex flex-wrap items-center gap-1.5">
-					<span class="inline-flex items-center gap-1 rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-6">
-						<span class="lucide-calendar size-3" aria-hidden="true" />Published {{ formatDate(r.published_on) }}
-					</span>
+					<StatusBadge status="Published" tone="success" />
 					<StatusBadge :status="r.has_any_fail ? 'Fail' : r.pending_count ? 'Pending' : 'Pass'" :label="r.has_any_fail ? 'Has fail' : r.pending_count ? 'Pending' : 'All clear'" />
 				</div>
 			</div>
@@ -39,7 +37,6 @@
 
 <script setup>
 import StatusBadge from "../common/StatusBadge.vue";
-import { formatDate } from "../../utils/format";
 
 defineProps({
 	// published assessments (get_results → results)

@@ -206,7 +206,7 @@ function add_fee_buttons(frm) {
 		frm.add_custom_button(__("Fee Receipt (PDF)"), () => pdf("CLAT Fee Receipt"), __("Fee"));
 	}
 	if (frm.doc.total_fee) {
-		frm.add_custom_button(__("Fee Certificate (PDF)"), () => pdf("CLAT Fee Certificate"), __("Fee"));
+		frm.add_custom_button(__("Fee Structure (PDF)"), () => pdf("CLAT Fee Certificate"), __("Fee"));
 	}
 	if (frm.doc.university_fee_status && frm.doc.university_fee_status !== "Not Due") {
 		frm.add_custom_button(__("Payment Attempts"), () =>
@@ -249,7 +249,7 @@ function add_link_buttons(frm) {
 	}
 	if (frm.doc.portal_password_set_on) {
 		frm.add_custom_button(__("Reset Portal Password"), () =>
-			frappe.confirm(__("The candidate is logged out and sets a new password at the next visit (Admit Card Number, then Date of Birth). Continue?"), () =>
+			frappe.confirm(__("The candidate is logged out. At the next visit they enter the Admit Card Number and get a link at the email registered with CLAT to set a new password. Continue?"), () =>
 				run(frm, "action_reset_portal_password", {}, __("Portal password reset. The candidate sets a new password at the next visit."))), __("Portal"));
 	}
 }
@@ -293,7 +293,7 @@ const clat_hhmm = (t) => (t || "").slice(0, 5);
 function schedule_interview_dialog(frm) {
 	frappe.db.get_doc("CLAT Admission Round", frm.doc.admission_round).then((round) => {
 		const platform = (frm.doc.__onload && frm.doc.__onload.meeting_platform) || "Zoom";
-		const programme = frm.doc.programme_level === "PG" ? __("LLM") : __("BA LLB");
+		const programme = frm.doc.clat_programme || __("this programme");
 		// Verifier: the Interview Verifiers team of the candidate's round
 		function verifier_field() {
 			const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
@@ -442,7 +442,7 @@ function offline_payment_dialog(frm) {
 function assign_verifiers_dialog(frm) {
 	const esc = frappe.utils.escape_html;
 	const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
-	const programme = frm.doc.programme_level === "PG" ? __("LLM") : __("BA LLB");
+	const programme = frm.doc.clat_programme || __("this programme");
 	if (!team.length) {
 		frappe.msgprint(__("No verifier team for {0}. Add it on the round → Verifiers tab.", [programme]));
 		return;
@@ -479,7 +479,7 @@ function reported_dialog(frm) {
 	const names = { Father: frm.doc.father_name, Mother: frm.doc.mother_name, Guardian: frm.doc.guardian_name };
 	const first = ["Father", "Mother", "Guardian"].find((r) => names[r]) || "";
 	const stay = frm.doc.programme_level === "PG"
-		? (frm.doc.hostel_required === "Yes" ? __("LLM: off-campus accommodation, only if available") : __("Not opted"))
+		? (frm.doc.hostel_required === "Yes" ? __("{0}: off-campus accommodation, only if available", [frm.doc.clat_programme || __("PG")]) : __("Not opted"))
 		: (frm.doc.is_bengaluru_resident === "Yes" || !frm.doc.accommodation_eligible ? __("Not provided (Bengaluru address)")
 			: frm.doc.hostel_required === "Yes" ? __("Residential accommodation on campus") : __("Not opted"));
 	const list = docs.length ? docs.map((d) => `<label class="clat-orig">

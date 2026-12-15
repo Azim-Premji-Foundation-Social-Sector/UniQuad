@@ -314,7 +314,7 @@ def _programme_duration(student):
 			"Programme", student.programme_of_study, ["program_name", "program_duration"]
 		) or (None, 0)
 		master = master or name
-	texts = (name, master, student.programme_of_study)
+	texts = (student.programme_of_study, name, master)
 	for text in texts:
 		years = _office_duration(text)
 		if years:
@@ -344,19 +344,46 @@ def _programme_title(programme, duration):
 
 
 def _year_offset(student, academic_year_doc):
-	if not student or not student.academic_year:
+	"""Years from the student's first programme year to academic_year_doc (0 = first year)."""
+	joined = _first_year_start(student) if student else None
+	if joined is None or not academic_year_doc.year_start_date:
 		return None
-	try:
-		batch_start = frappe.get_doc("Academic Year", student.academic_year)
-	except frappe.DoesNotExistError:
+	return getdate(academic_year_doc.year_start_date).year - joined
+
+
+def _first_year_start(student):
+	"""Start year of the student's first programme year. Counted back from the Student
+	Master's year of study in the current Academic Year, because the Student Master's
+	Academic Year is not always the joining year (a 2nd-year student can show the current
+	year there). Falls back to that Academic Year when no year of study is recorded."""
+	year_no = _year_of_study(student)
+	current_ay = get_current_academic_year() if year_no else None
+	if current_ay:
+		start = frappe.db.get_value("Academic Year", current_ay, "year_start_date")
+		if start:
+			return getdate(start).year - (year_no - 1)
+	if not student.academic_year:
 		return None
-	return academic_year_doc.year_start_date.year - batch_start.year_start_date.year
+	start = frappe.db.get_value("Academic Year", student.academic_year, "year_start_date")
+	return getdate(start).year if start else None
+
+
+def _year_of_study(student):
+	"""Student Master year of study: Current Year No ("2"), else Current Year ("2nd Year");
+	0 for an applicant or when neither is set."""
+	if student.get("is_applicant"):
+		return 0
+	for value in (student.get("current_year"), student.get("year_of_study")):
+		year = cint("".join(ch for ch in str(value or "") if ch.isdigit()))
+		if year:
+			return year
+	return 0
 
 
 def _ordinal_year_for(student, academic_year_doc):
 	"""Roman-numeral ordinal (I/II/III...) of the student's year of study in
-	academic_year_doc, counted from their joining year (Student Master academic_year):
-	joined 2023-24 -> 2023-24 I, 2024-25 II, 2025-26 III, 2026-27 IV."""
+	academic_year_doc, counted from their first programme year (_first_year_start):
+	a 2nd-year student in 2026-27 -> 2025-26 I, 2026-27 II, 2027-28 III."""
 	diff = _year_offset(student, academic_year_doc)
 	if diff is None or diff < 0:
 		return ""
@@ -634,10 +661,9 @@ def get_fee_certificate_context(request_name):
 		# Scholarship per component, so a waiver stays with the fee it was given on.
 		component_waivers = {c: flt(a["waiver"]) for c, a in totals.items() if flt(a["waiver"])}
 		ay = frappe.get_doc("Academic Year", row.academic_year) if row.academic_year else None
-		programme_year = cint(row.get("programme_year"))
-		if not programme_year and ay:
-			offset = _year_offset(student, ay)
-			programme_year = offset + 1 if offset is not None and offset >= 0 else 0
+		# Worked out now, not the saved row's value: the year of study may have changed since.
+		offset = _year_offset(student, ay) if ay else None
+		programme_year = offset + 1 if offset is not None and offset >= 0 else cint(row.get("programme_year"))
 		years.append(
 			{
 				"label": row.year_label or row.academic_year or "",
@@ -730,9 +756,8 @@ def get_fee_certificate_context(request_name):
 		years[cert_index] if years else None,
 	)
 
-	programme = (
-		frappe.db.get_value("Programme", student.programme_of_study, "program_name") or student.programme_of_study or ""
-	)
+	# The programme exactly as set on the Student Master (Programme of Study).
+	programme = student.programme_of_study or ""
 	placeholders = {
 		"student_name": student.first_name or "",
 		"admit_card_number": request.admit_card_number or student.admit_card_number or "-",

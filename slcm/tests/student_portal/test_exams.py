@@ -107,9 +107,9 @@ class TestAccess(ExamsTestCase):
 	def test_schedule_and_timetable_shape(self):
 		frappe.set_user(STUDENT_USER)
 		tt = api.get_exam_timetable()
-		self.assertEqual(set(tt), {"plans", "upcoming_count", "next_exam"})
+		self.assertEqual(set(tt), {"plans", "upcoming_count", "next_exam", "term"})
 		es = api.get_exam_schedule()
-		self.assertEqual(set(es), {"plans", "upcoming_count", "next_date", "next_course"})
+		self.assertEqual(set(es), {"plans", "upcoming_count", "next_date", "next_course", "term"})
 
 
 class TestResults(ExamsTestCase):

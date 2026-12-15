@@ -2,8 +2,8 @@
 	<div>
 		<PageHeader
 			:title="name"
-			:subtitle="round.data ? `${round.data.programme_level === 'PG' ? 'LLM' : 'BA LLB'} · CLAT ${round.data.clat_year} · ${round.data.status}` : ''"
-			:crumbs="[{ label: 'Rounds', to: { name: 'rounds' } }, { label: name }]"
+			:subtitle="round.data ? `${round.data.clat_programme || ''} · CLAT ${round.data.clat_year} · ${round.data.status}` : ''"
+			:crumbs="[{ label: 'Master', to: { name: 'rounds' } }, { label: name }]"
 		>
 			<template #actions>
 				<Button icon-left="lucide-users" label="Candidates" :route="{ name: 'candidates', query: { round: name } }" />
@@ -63,7 +63,7 @@ const router = useRouter();
 const summary = useAsync(() => officeApi.roundSummary(props.name));
 const round = useAsync(() => officeApi.round(props.name));
 // URL ?tab= ↔ the form's Tab Break (the first tab has none: "_main"); old links (overview, edit) open Details
-const TABS = ["details", "schedule", "fees", "slots", "verifiers", "reporting"];
+const TABS = ["details", "schedule", "slots", "verifiers", "reporting"];
 const OLD = { overview: "details", edit: "details" };
 const route = useRoute();
 if (OLD[route.query.tab]) router.replace({ query: { ...route.query, tab: undefined } });

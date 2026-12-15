@@ -1,6 +1,6 @@
 // Field formats and the submit check: the same rules as slcm/admission/clat/form_rules.py and
 // portal.py _validate_submission (the server checks them again). They read the draft object.
-import { DECLARATIONS, formSchema } from "../config/schema";
+import { CONCENTRATION_FIELDS, DECLARATIONS, formSchema } from "../config/schema";
 
 const THIS_YEAR = new Date().getFullYear();
 const str = (v) => String(v ?? "").trim();
@@ -41,8 +41,8 @@ export const FIELD_RULES = {
 			|| (v.replace(/\D/g, "").slice(-10) === str(d.mobile).replace(/\D/g, "").slice(-10) ? "Must be different from the mobile number" : ""),
 	},
 	father_email: email, mother_email: email, guardian_email: email,
-	father_name: name, mother_name: name, guardian_name: name, city: name, district: name,
-	state: name, nationality: name, religion: name, class_xii_city: name, llb_city: name,
+	father_name: name, mother_name: name, guardian_name: name, city: name,
+	nationality: name, religion: name, class_xii_city: name, llb_city: name,
 	id_proof_number: {
 		maxlength: 20, upper: true,
 		check: (v, d) => {
@@ -62,6 +62,15 @@ export const FIELD_RULES = {
 	llb_percentage: { ...percent, check: (v) => (percent.check(v) ? "Enter the % (0-100) or CGPA (0-10)" : "") },
 	address: { maxlength: 300 },
 };
+// LLM concentration preferences: each concentration at most once
+for (const f of CONCENTRATION_FIELDS) {
+	FIELD_RULES[f] = {
+		check: (v, d) => {
+			const i = CONCENTRATION_FIELDS.findIndex((o) => o !== f && str(d[o]) === v);
+			return i < 0 ? "" : `Already chosen as preference ${i + 1}`;
+		},
+	};
+}
 
 /** Parents are required unless both parents' details are unavailable; then the guardian is. */
 export function isRequired(req, draft) {
@@ -110,7 +119,7 @@ export function validateSubmission(state, draft, locked) {
 		const msg = fieldError(f, draft, locked);
 		if (msg && !errors[f]) errors[f] = msg;
 	}
-	if (p.programme_level === "PG" && Number(draft.llb_year) > THIS_YEAR) errors.llb_year = "LL.M. admission needs a completed law degree";
+	if (p.programme_level === "PG" && Number(draft.llb_year) > THIS_YEAR) errors.llb_year = `${p.programme_name || "LL.M."} admission needs a completed law degree`;
 	if (draft.class_xii_status === "Passed" && !str(draft.class_xii_board)) errors.class_xii_board = "Required when Class XII is Passed";
 	if (draft.is_bengaluru_resident === "Yes" && draft.hostel_required === "Yes") {
 		errors.hostel_required = "Bengaluru residents are not given University accommodation: choose No";

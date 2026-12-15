@@ -1,6 +1,6 @@
 <template>
 	<div>
-		<PageHeader title="Rounds" subtitle="Allotment-list rounds and their candidates">
+		<PageHeader title="Master" subtitle="Allotment-list rounds and their candidates">
 			<template #actions>
 				<Button icon-left="lucide-list" label="List view" :route="{ name: 'records', params: { recordKey: 'rounds' } }" />
 				<Button v-if="can('round_create')" variant="solid" icon-left="lucide-plus" label="New round" :route="{ name: 'record', params: { recordKey: 'rounds', name: 'new' } }" />
@@ -20,7 +20,7 @@
 					<div class="text-base font-semibold text-ink-gray-9 group-hover:text-clat-accent">{{ r.name }}</div>
 					<Badge :label="r.status" :theme="r.status === 'Active' ? 'green' : 'gray'" />
 				</div>
-				<div class="mt-1 text-sm text-ink-gray-5">{{ r.programme_level === "PG" ? "LLM" : "BA LLB" }} · CLAT {{ r.clat_year }}</div>
+				<div class="mt-1 text-sm text-ink-gray-5">{{ r.clat_programme }} · CLAT {{ r.clat_year }}</div>
 				<div class="mt-3 flex items-baseline gap-2">
 					<Skeleton v-if="!overview.data" class="h-6 w-16" />
 					<template v-else>

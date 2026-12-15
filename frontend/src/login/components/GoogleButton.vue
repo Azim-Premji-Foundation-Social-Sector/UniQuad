@@ -18,30 +18,29 @@
 			</template>
 			Sign in with Google
 		</Button>
-		<ErrorMessage class="mt-2" :message="error" />
 	</div>
 </template>
 
 <script setup>
 import { ref } from "vue";
-import { Button, ErrorMessage } from "frappe-ui";
+import { Button } from "frappe-ui";
 import { googleSignInUrl } from "../api";
 
 const props = defineProps({
 	tab: { type: String, required: true },
 	redirectTo: { type: String, default: "" },
 });
+const emit = defineEmits(["start", "error"]);
 
 const loading = ref(false);
-const error = ref("");
 
 async function start() {
 	loading.value = true;
-	error.value = "";
+	emit("start");
 	try {
 		window.location.href = await googleSignInUrl(props.tab, props.redirectTo);
 	} catch (e) {
-		error.value = e.message;
+		emit("error", e.message);
 		loading.value = false;
 	}
 }

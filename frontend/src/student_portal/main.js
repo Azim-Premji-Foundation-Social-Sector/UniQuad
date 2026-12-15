@@ -5,6 +5,8 @@ import App from "./App.vue";
 import { router } from "./router";
 import { session } from "./stores/session";
 import { applyTheme } from "./utils/theme";
+import { attention } from "./composables/useNotifications";
+import { ATTENTION_KEY } from "../shared/notifications/attention";
 import { configurePWA } from "../shared/pwa";
 import "./index.css";
 import "../shared/notifications/notifications.css";
@@ -12,4 +14,4 @@ import "../shared/notifications/notifications.css";
 configurePWA("student");
 applyTheme(session.settings);
 
-createApp(App).use(router).mount("#student-portal");
+createApp(App).use(router).provide(ATTENTION_KEY, attention).mount("#student-portal");

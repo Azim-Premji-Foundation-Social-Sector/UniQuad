@@ -1,7 +1,7 @@
 {
  "app": "slcm",
  "bg_color": "gray",
- "creation": "2026-02-26 11:03:59.804675",
+ "creation": "2026-12-09 15:37:19.541928",
  "docstatus": 0,
  "doctype": "Desktop Icon",
  "hidden": 0,
@@ -9,9 +9,9 @@
  "icon_type": "Link",
  "idx": 1,
  "label": "NLSAT",
- "link_to": "Admission",
+ "link_to": "NLSAT",
  "link_type": "Workspace Sidebar",
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-10 10:15:00.000000",
  "modified_by": "Administrator",
  "name": "NLSAT",
  "owner": "Administrator",
@@ -23,8 +23,11 @@
   },
   {
    "role": "System Manager"
+  },
+  {
+   "role": "NLSIU Admin"
   }
  ],
- "sidebar": "Admission",
+ "sidebar": "NLSAT",
  "standard": 1
 }

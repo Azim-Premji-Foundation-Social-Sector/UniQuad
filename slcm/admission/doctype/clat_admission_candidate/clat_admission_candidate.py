@@ -16,6 +16,7 @@ from frappe.utils import cint, flt, get_datetime, get_time, getdate, now_datetim
 
 from slcm.admission.clat import (
 	CLOSED_STATUSES,
+	CONCENTRATION_FIELDS,
 	CONSORTIUM_FORM_FIELDS,
 	FINAL_STATUSES,
 	MAIL_TYPES,
@@ -23,11 +24,13 @@ from slcm.admission.clat import (
 	XII_FINAL_LABEL,
 	check_verifier,
 	fee_category_group,
+	fee_structure,
 	get_settings,
 	mailer,
 	mark_consortium_fields,
 	parse_verifiers,
 	portal_url,
+	programme_of,
 	seat_reservation,
 	verifier_options,
 )
@@ -141,6 +144,27 @@ def late_correction_open(doc) -> bool:
 	)
 
 
+def _money(v) -> str:
+	return frappe.format_value(flt(v), {"fieldtype": "Currency", "options": "INR"})
+
+
+# fee amounts the Admissions Office can set by hand (fee_set_by_hand; permlevel 1 in the DocType)
+MANUAL_FEE_FIELDS = (
+	"admission_fee",
+	"tuition_fee",
+	"housing_fee",
+	"refundable_deposit",
+	"less_counselling_fee",
+	"less_confirmation_fee",
+)
+# University Financial Aid: one fee waiver per component (Tuition and Facilities, Housing)
+AID_FIELDS = ("aid_tuition_fee", "aid_housing_fee")
+
+
+def _inr(v) -> str:
+	return frappe.format_value(flt(v), {"fieldtype": "Currency", "options": "INR"})
+
+
 class CLATAdmissionCandidate(Document):
 	# ------------------------------------------------------------------ lifecycle
 	def before_insert(self):
@@ -174,6 +198,7 @@ class CLATAdmissionCandidate(Document):
 		if self.programme_level == "PG":
 			# LLM admission needs a completed law undergraduate degree
 			self.llb_status = "Completed"
+		self._validate_concentration_preferences()
 		if self.get("interview_verifiers"):
 			self.verifier = self.interview_verifiers[0].user
 		if self.interview_start_time and self.interview_end_time:
@@ -193,8 +218,10 @@ class CLATAdmissionCandidate(Document):
 			self.status = "Form Submitted" if self.form_submitted_on else "Form Sent"
 			self.interview_status = ""
 		self.sync_required_documents()
+		self._guard_paid_fee()
 		if self.university_fee_status != "Paid":
 			self.compute_fee(silent=True)
+		self._validate_financial_aid()
 		self.portal_link = portal_url()
 
 	def onload(self):
@@ -221,6 +248,12 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_("Admit Card {0} is already in this round as {1}.").format(self.admit_card_number, dup)
 			)
+
+	def _validate_concentration_preferences(self):
+		"""LLM concentration preferences 1-4: each concentration at most once."""
+		chosen = [self.get(f) for f in CONCENTRATION_FIELDS if self.get(f)]
+		if len(chosen) != len(set(chosen)):
+			frappe.throw(_("Choose a different concentration for each preference."))
 
 	def _derive_flags(self):
 		"""Fill PwD / Karnataka from the Consortium's horizontal category (never clears what staff set)."""
@@ -404,24 +437,41 @@ class CLATAdmissionCandidate(Document):
 		return [d.document_type for d in self.documents if d.is_mandatory and not d.file]
 
 	# ------------------------------------------------------------------ fee
+	def _guard_paid_fee(self):
+		"""A paid fee has receipts issued against it: its amounts no longer change."""
+		before = None if self.is_new() else self.get_doc_before_save()
+		if not before or before.university_fee_status != "Paid":
+			return
+		changed = [f for f in ("fee_set_by_hand", *MANUAL_FEE_FIELDS) if self.has_value_changed(f)]
+		if changed:
+			frappe.throw(_("The University Fee is already paid, so its amounts can't be changed."))
+
 	def compute_fee(self, silent: bool = False):
 		group = fee_category_group(self)
 		self.fee_category_group = group
-		row = None
+		if self.fee_set_by_hand:
+			# set by hand by the Admissions Office (permlevel 1): keep the amounts, only add them up
+			self._total_manual_fee()
+			return
+		row = programme = None
 		if self.admission_round:
-			round_doc = frappe.get_cached_doc(ROUND, self.admission_round)
-			row = next((r for r in round_doc.fees if r.fee_category == group), None)
+			# one fee structure per programme, kept on the round's CLAT Programme
+			programme = programme_of(self)
+			row = next(
+				(r for r in fee_structure(programme.name if programme else None) if r.fee_category == group),
+				None,
+			)
 		if not row:
 			if not silent:
 				frappe.throw(
-					_("Round {0} has no fee row for {1}. Add it on the round's Fee Table.").format(
-						self.admission_round, group
-					)
+					_(
+						"The {0} fee structure has no row for {1}. Add it on the CLAT Programme → Fee Structure."
+					).format(programme.name if programme else _("programme's"), group)
 				)
 			self.total_fee = self.housing_fee = 0
 			self.admission_fee = self.tuition_fee = self.refundable_deposit = 0
 			self.less_counselling_fee = self.less_confirmation_fee = self.net_fee_payable = 0
-			self.less_financial_aid = 0
+			self.less_financial_aid = self.less_aid_tuition_fee = self.less_aid_housing_fee = 0
 			return
 		# the round's Total includes the Housing Fee; it is charged only to candidates who opt for
 		# University accommodation and are eligible for it
@@ -434,10 +484,62 @@ class CLATAdmissionCandidate(Document):
 		self.total_fee = flt(row.total_fee) - (0 if opted else flt(row.housing_fee))
 		self.less_counselling_fee = flt(self.counselling_fee_paid) or flt(row.counselling_registration_fee)
 		self.less_confirmation_fee = flt(row.confirmation_fee)
-		due = max(self.total_fee - self.less_counselling_fee - self.less_confirmation_fee, 0)
-		# Finance: University financial aid is a fee waiver, taken off the fee still to pay
-		aid = flt(self.financial_aid_amount) if self.financial_aid_status == "Approved" else 0
-		self.less_financial_aid = min(max(aid, 0), due)
+		self._set_net_fee()
+
+	def _total_manual_fee(self):
+		for f in MANUAL_FEE_FIELDS:
+			if flt(self.get(f)) < 0:
+				frappe.throw(_("{0} can't be negative.").format(_(self.meta.get_label(f))))
+		self.total_fee = (
+			flt(self.admission_fee)
+			+ flt(self.tuition_fee)
+			+ flt(self.housing_fee)
+			+ flt(self.refundable_deposit)
+		)
+		self._set_net_fee()
+
+	def _aid_caps(self) -> dict:
+		"""What each fee waiver can cover. The fees paid to CLAT are adjusted against the Tuition and
+		Facilities Fee (Finance's receipts), so the tuition waiver covers what is left of it."""
+		clat_fees = flt(self.less_counselling_fee) + flt(self.less_confirmation_fee)
+		return {
+			"aid_tuition_fee": max(flt(self.tuition_fee) - clat_fees, 0),
+			"aid_housing_fee": max(flt(self.housing_fee), 0),
+		}
+
+	def _validate_financial_aid(self):
+		"""Finance: University Financial Aid is a waiver on the Tuition and Facilities Fee and the Housing
+		Fee only (never the Admission Fee or the Refundable Deposit), one amount per component, as
+		SLCM's University Financial Aid. Total = the two waivers."""
+		for f in AID_FIELDS:
+			if flt(self.get(f)) < 0:
+				frappe.throw(_("{0} can't be negative.").format(_(self.meta.get_label(f))))
+		self.financial_aid_amount = sum(flt(self.get(f)) for f in AID_FIELDS)
+		# a waiver larger than its fee is refused when the office enters it; a fee that drops later
+		# (accommodation given up, fee structure changed) only caps what is taken off
+		if self.financial_aid_status != "Approved" or self.university_fee_status == "Paid":
+			return
+		caps = self._aid_caps()
+		for f in AID_FIELDS:
+			if self.has_value_changed(f) and flt(self.get(f)) > caps[f] + 0.005:
+				frappe.throw(
+					_("{0} ({1}) is more than the fee it waives ({2}).").format(
+						_(self.meta.get_label(f)), _inr(self.get(f)), _inr(caps[f])
+					)
+				)
+
+	def _set_net_fee(self):
+		due = max(flt(self.total_fee) - flt(self.less_counselling_fee) - flt(self.less_confirmation_fee), 0)
+		# Finance: University financial aid is a waiver on each component, taken off the fee still to pay
+		approved = self.financial_aid_status == "Approved"
+		caps = self._aid_caps()
+		self.less_aid_tuition_fee = (
+			min(max(flt(self.aid_tuition_fee), 0), caps["aid_tuition_fee"]) if approved else 0
+		)
+		self.less_aid_housing_fee = (
+			min(max(flt(self.aid_housing_fee), 0), caps["aid_housing_fee"]) if approved else 0
+		)
+		self.less_financial_aid = min(flt(self.less_aid_tuition_fee) + flt(self.less_aid_housing_fee), due)
 		self.net_fee_payable = due - self.less_financial_aid
 
 	# ------------------------------------------------------------------ helpers
@@ -799,7 +901,7 @@ class CLATAdmissionCandidate(Document):
 		for every document in the request. Approved: the candidate is asked to correct it (portal
 		reopens, correction mail). Rejected: back to the verifier as To verify with the reviewer's note.
 		Each decision is logged in Review Decisions."""
-		from slcm.admission.clat.permissions import can_review_corrections
+		from slcm.admission.clat.permissions import can_review_corrections, may_review_own_request
 
 		if not in_correction_review(self):
 			frappe.throw(_("There is no correction request waiting for review."), title=_("Not allowed"))
@@ -812,7 +914,7 @@ class CLATAdmissionCandidate(Document):
 				),
 				frappe.PermissionError,
 			)
-		if user == self.correction_requested_by:
+		if user == self.correction_requested_by and not may_review_own_request(user):
 			frappe.throw(
 				_("You asked for these corrections: another reviewer must check them."),
 				frappe.PermissionError,
@@ -918,7 +1020,7 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_(
 					"Net Fee Payable is zero: Total Fee {0} minus Counselling Registration Fee {1} minus Confirmation Fee {2}. "
-					"Check the {3} row of the round's Fee Table (the counselling fee is what the candidate paid "
+					"Check the {3} row of the Fee Structure in CLAT Admission Settings (the counselling fee is what the candidate paid "
 					"the Consortium, from the allotment list)."
 				).format(
 					money(self.total_fee),
@@ -1177,13 +1279,171 @@ class CLATAdmissionCandidate(Document):
 		send_mail: int = 1,
 		bank: str | None = None,
 	):
+		"""Finance records the (rest of the) fee received outside the portal. Bank transfers the office
+		already accepted count too: together they must reach the Net Fee Payable (a part payment comes
+		from the candidate's bank transfer details on the portal)."""
 		self.check_permission("write")
-		if flt(amount) <= 0 or not (reference or "").strip():
-			frappe.throw(_("Amount and payment reference are required."))
+		from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import TOLERANCE, _join
+
+		amount, reference = flt(amount), (reference or "").strip()
 		if self.university_fee_status == "Paid":
 			frappe.throw(_("The University Fee is already recorded as paid."))
-		self.payment_bank = (bank or "").strip()[:140] or None
-		self.record_fee_payment(flt(amount), "Offline", reference.strip(), paid_on, send_mail=cint(send_mail))
+		parts = self._accepted_transfers()
+		received = sum(flt(r.amount) for r in parts)
+		if amount < 0 or (amount == 0 and not received) or not reference:
+			frappe.throw(_("Amount and payment reference are required."))
+		balance = flt(self.net_fee_payable) - received
+		if received + amount < flt(self.net_fee_payable) - TOLERANCE:
+			frappe.throw(
+				_(
+					"{0} leaves {1} of the University Fee unpaid (balance {2}). Record the full balance; a part payment is sent by the candidate as bank transfer details on the portal and accepted under Offline Payments."
+				).format(_money(amount), _money(balance - amount), _money(balance))
+			)
+		self.offline_received = received
+		self.payment_bank = _join([r.bank_name for r in parts] + [(bank or "").strip()]) or None
+		self.record_fee_payment(
+			received + amount,
+			"Offline",
+			_join([r.utr for r in parts] + [reference]),
+			paid_on,
+			send_mail=cint(send_mail),
+		)
+
+	def _accepted_transfers(self):
+		return frappe.get_all(
+			"CLAT Offline Payment",
+			filters={"candidate": self.name, "status": "Accepted"},
+			fields=["name", "amount", "utr", "bank_name", "payment_date"],
+			order_by="payment_date asc, creation asc",
+		)
+
+	def book_offline_transfers(self, send_mail: int = 1, accepted=None) -> dict:
+		"""After the office accepted a bank transfer: add up the accepted transfers; when they reach the
+		Net Fee Payable the University Fee is booked as paid (receipt, fee received mail), otherwise it
+		is a part payment and the balance stays due (the candidate can send the next transfer)."""
+		from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import TOLERANCE, _join
+
+		parts = self._accepted_transfers()
+		received = sum(flt(r.amount) for r in parts)
+		net = flt(self.net_fee_payable)
+		if accepted:
+			self.add_comment(
+				"Info",
+				_(
+					"Offline payment {0} accepted (UTR {1}, {2}). Received by bank transfer: {3} of {4}."
+				).format(accepted.name, accepted.utr, _money(accepted.amount), _money(received), _money(net)),
+			)
+		if net > 0 and received >= net - TOLERANCE:
+			self.offline_received = received
+			self.payment_bank = _join(r.bank_name for r in parts) or None
+			self.record_fee_payment(
+				received,
+				"Offline",
+				_join(r.utr for r in parts),
+				str(max(r.payment_date for r in parts)),
+				send_mail=send_mail,
+			)
+			return {
+				"complete": True,
+				"received": received,
+				"balance": 0,
+				"message": _("Payment accepted. The University Fee is booked as paid."),
+			}
+		self.db_set("offline_received", received)
+		balance = max(net - received, 0)
+		return {
+			"complete": False,
+			"received": received,
+			"balance": balance,
+			"message": _("Part payment accepted: {0} received, balance {1} still due.").format(
+				_money(received), _money(balance)
+			),
+		}
+
+	def resync_offline_transfers(self, corrected, before):
+		"""The office corrected an accepted bank transfer (`corrected`, `before` = its old values): carry
+		the change to the fee booked on this candidate, so the receipts show the corrected details.
+		Runs as a consequence of a permitted save of the transfer, so it writes with db_set."""
+		from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import TOLERANCE, _join
+
+		parts = self._accepted_transfers()
+		received = sum(flt(r.amount) for r in parts)
+		net = flt(self.net_fee_payable)
+		if self.university_fee_status != "Paid":
+			if net > 0 and received >= net - TOLERANCE:
+				# the corrected amount completes the fee: book it as accepting would have
+				result = self.book_offline_transfers(send_mail=1)
+				frappe.msgprint(_("The accepted transfers now cover the fee. {0}").format(result["message"]))
+			else:
+				self.db_set("offline_received", received)
+			return
+		if self.payment_mode != "Offline":
+			self.db_set("offline_received", received)
+			return
+		old = [before if r.name == corrected.name else r for r in parts]
+		direct = max(flt(self.fee_paid_amount) - sum(flt(r.amount) for r in old), 0)
+		if received + direct < net - TOLERANCE:
+			# the bank statement shows less: the fee is not paid after all, the balance is due again
+			# (CLATOfflinePayment refuses this once the candidate has moved on from Fee Paid)
+			self.add_comment(
+				"Info",
+				_(
+					"Accepted offline payment {0} corrected to {1}: payments received come to {2} of {3}. The University Fee booked as paid ({4}, {5}) is set back to unpaid."
+				).format(
+					corrected.name,
+					_money(corrected.amount),
+					_money(received + direct),
+					_money(net),
+					_money(self.fee_paid_amount),
+					self.payment_reference,
+				),
+			)
+			# the receipt number is kept: it is reused when the fee is booked again
+			self.db_set(
+				{
+					"university_fee_status": "Pending",
+					"status": "Fee Pending",
+					"offline_received": received,
+					"fee_paid_amount": 0,
+					"fee_paid_on": None,
+					"payment_mode": None,
+					"payment_reference": None,
+					"payment_bank": None,
+				}
+			)
+			frappe.msgprint(
+				_("The University Fee is set back to unpaid: balance {0} is due.").format(
+					_money(net - received)
+				)
+			)
+			return
+		values = {"offline_received": received}
+		if set((self.payment_reference or "").split(", ")) == {r.utr for r in old}:
+			# booked from the bank transfers alone: rebuild from them
+			values.update(
+				payment_reference=_join(r.utr for r in parts),
+				payment_bank=_join(r.bank_name for r in parts) or None,
+				fee_paid_amount=received,
+				fee_paid_on=get_datetime(str(max(getdate(r.payment_date) for r in parts))),
+			)
+		else:
+			# Finance recorded the balance directly too: swap only this transfer's details
+			def swap(text, old_value, new_value):
+				items = [new_value if t == old_value else t for t in (text or "").split(", ")]
+				return _join(items) or None
+
+			values.update(
+				payment_reference=swap(self.payment_reference, before.utr, corrected.utr),
+				payment_bank=swap(self.payment_bank, before.bank_name, corrected.bank_name),
+				fee_paid_amount=flt(self.fee_paid_amount) + flt(corrected.amount) - flt(before.amount),
+			)
+		self.db_set(values)
+		self.add_comment(
+			"Info",
+			_(
+				"Accepted offline payment {0} corrected by the office: the fee payment details are updated."
+			).format(corrected.name),
+		)
 
 	@frappe.whitelist()
 	def action_send_reporting_mail(self):
@@ -1261,9 +1521,42 @@ class CLATAdmissionCandidate(Document):
 		self.save()
 
 	@frappe.whitelist(methods=["POST"])
+	def action_verify_documents(self, rows: list[str]):
+		"""Verify several uploaded documents at once (the staff app's ticked rows), in one save.
+		Only documents still To verify are accepted: a stale page that ticked one decided since is
+		refused, so nothing is changed behind the verifier's back."""
+		self.check_permission("write")
+		if isinstance(rows, str):
+			rows = frappe.parse_json(rows)
+		rows = list(dict.fromkeys(r for r in rows or [] if isinstance(r, str) and r))
+		if not rows:
+			frappe.throw(_("Tick the documents to verify first."))
+		by_name = {d.name: d for d in self.documents}
+		missing = [r for r in rows if r not in by_name]
+		if missing:
+			frappe.throw(
+				_("{0} document(s) are not on this candidate. Reload the page.").format(len(missing))
+			)
+		not_ready = [
+			by_name[r].document_type
+			for r in rows
+			if not by_name[r].file or by_name[r].verification_status != "Pending"
+		]
+		if not_ready:
+			frappe.throw(
+				_(
+					"Only uploaded documents still To verify can be verified together: {0}. Reload the page."
+				).format(", ".join(not_ready))
+			)
+		for r in rows:
+			by_name[r].verification_status = "Verified"
+		self.save()
+		return len(rows)
+
+	@frappe.whitelist(methods=["POST"])
 	def action_reset_portal_password(self):
 		"""Forget the candidate's portal password (every record of this admit card) and end their
-		sessions. At the next visit they use 'First time login' (Date of Birth) and set a new one."""
+		sessions. At the next visit a link to set a new one is mailed to their registered email."""
 		self.check_permission("write")
 		from slcm.admission.clat.portal import clear_portal_password
 

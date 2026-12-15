@@ -13,6 +13,7 @@
 			<template v-if="filled.length">Not filled: {{ empty.join(" · ") }}</template>
 			<template v-else>Nothing filled in this section.</template>
 		</p>
+		<p v-if="disclaimer" class="mt-2 text-p-sm text-purple-700">{{ disclaimer }}</p>
 	</div>
 </template>
 
@@ -25,6 +26,7 @@ const props = defineProps({
 	title: { type: String, required: true },
 	fields: { type: Array, required: true }, // schema entries [fieldname, label, type, ...]
 	values: { type: Object, required: true }, // the candidate record
+	disclaimer: { type: String, default: "" }, // shown in purple under the section
 });
 const shown = (type, v) => {
 	if (type === "number" && !v) return "";

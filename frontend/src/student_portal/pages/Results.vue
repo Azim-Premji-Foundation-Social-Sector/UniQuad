@@ -116,8 +116,8 @@ const STATUS_OPTIONS = [
 	{ label: "Pending", value: "Pending" },
 ];
 const VIEW_OPTIONS = [
-	{ value: "grid", label: "Cards", icon: "lucide-layout-grid" },
 	{ value: "list", label: "List", icon: "lucide-list" },
+	{ value: "grid", label: "Cards", icon: "lucide-layout-grid" },
 ];
 
 const page = examsApi.results();
@@ -138,12 +138,12 @@ const exam = ref("");
 const examSelect = computed({ get: () => exam.value || "all", set: (v) => (exam.value = v === "all" ? "" : v) });
 const examOptions = computed(() => [
 	{ label: "All assessments", value: "all" },
-	...results.value.map((r) => ({ label: r.term ? `${r.exam_name} · ${r.term}` : r.exam_name, value: r.exam_plan })),
+	...results.value.map((r) => ({ label: r.term || r.exam_name, value: r.exam_plan })),
 ]);
 const status = ref("all");
 const query = ref("");
 
-// Card or list view, remembered on this device (as the old page)
+// List or card view, remembered on this device; list is the default
 const VIEW_KEY = "spr-view";
 const view = ref(readView());
 watch(view, (v) => {
@@ -155,9 +155,9 @@ watch(view, (v) => {
 });
 function readView() {
 	try {
-		return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+		return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "list";
 	} catch {
-		return "grid";
+		return "list";
 	}
 }
 

@@ -197,17 +197,46 @@ LOGIN_BOX = (
 	'line-height:1.55;color:#1f1f1f">'
 	'<b style="color:#920C24">How to log in</b><br>'
 	"Login ID: your CLAT Admit Card Number <b>{{ doc.admit_card_number }}</b><br>"
-	"<b>First time:</b> enter your Admit Card Number, confirm your date of birth as given in your "
-	"CLAT application, and set a password of your choice.<br>"
+	"<b>First time:</b> enter your Admit Card Number and click <i>Email me the link</i>; set a password "
+	"of your choice from the link we send to this email address.<br>"
 	"<b>After that:</b> log in with your Admit Card Number and that password. If you forget it, "
 	"use <i>Forgot password?</i> on the login page."
 	"</td></tr></table>"
 )
 LOGIN_HINT = (
 	'<p style="font-size:13px;color:#3b3b3b;margin:0 0 14px">Log in with your CLAT Admit Card Number '
-	"<b>{{ doc.admit_card_number }}</b> and your portal password (first time: confirm your date of birth "
-	"and set a password).</p>"
+	"<b>{{ doc.admit_card_number }}</b> and your portal password (first time: enter your Admit Card Number "
+	"and set a password from the link we email you).</p>"
 )
+# Wording of the first-time login before 2026-12-14 (date of birth), replaced in saved templates by
+# the clat_login_without_dob patch (exact text only: templates the office reworded stay as they are).
+LOGIN_TEXT_UPGRADES = [
+	(
+		"<b>First time:</b> enter your Admit Card Number, confirm your date of birth as given in your "
+		"CLAT application, and set a password of your choice.<br>",
+		"<b>First time:</b> enter your Admit Card Number and click <i>Email me the link</i>; set a password "
+		"of your choice from the link we send to this email address.<br>",
+	),
+	(
+		"(first time: confirm your date of birth and set a password)",
+		"(first time: enter your Admit Card Number and set a password from the link we email you)",
+	),
+]
+
+
+def upgrade_login_text():
+	"""Patch helper: the first-time login no longer asks for the date of birth (see LOGIN_TEXT_UPGRADES)."""
+	for _field, (name, _subject, _body) in TEMPLATES.items():
+		current = frappe.db.get_value("Email Template", name, "response_html")
+		if not current:
+			continue
+		upgraded = current
+		for old, new in LOGIN_TEXT_UPGRADES:
+			upgraded = upgraded.replace(old, new)
+		if upgraded != current:
+			frappe.db.set_value("Email Template", name, "response_html", upgraded)
+
+
 LOGIN_UPGRADES = [
 	(button("Fill the Admission Form"), button("Log in and Fill the Admission Form") + LOGIN_BOX),
 	*[
@@ -663,6 +692,31 @@ REMINDER_RULES = [
 ]
 
 
+# The Admissions Office's process (2026-12-14): the CLAT list arrives ~10:00, candidates get the login
+# mail by ~12:00 and have 24 hours (form deadline 12:00 the next day); the first reminder goes the same
+# evening to those who have not filled the form. On by default (confirmed by the office).
+FORM_EVENING_REMINDER = {
+	"enabled": 1,
+	"stage": "Form Sent",
+	"timing": "Days after reaching the stage",
+	"days": "0",
+	"send_time": "20:00:00",
+	"email_template": "CLAT - Form Reminder",
+	"note": "First reminder: same day at 20:00 to candidates who have not submitted the form (login mail ~12:00).",
+}
+
+
+def add_form_evening_reminder(settings) -> bool:
+	"""Add the same-evening form reminder once (the office may change or switch it off later)."""
+	for r in settings.reminder_rules or []:
+		if r.stage == "Form Sent" and r.timing == "Days after reaching the stage" and r.send_time:
+			return False
+	if not frappe.db.exists("Email Template", FORM_EVENING_REMINDER["email_template"]):
+		return False
+	settings.append("reminder_rules", FORM_EVENING_REMINDER)
+	return True
+
+
 def apply_reminder_defaults(settings) -> bool:
 	"""Starter reminder templates, and the starter rules (off) when the table was never filled."""
 	for name, (subject, body) in REMINDER_TEMPLATES.items():
@@ -693,6 +747,7 @@ def apply_reminder_defaults(settings) -> bool:
 					"note": "Starter rule: set the time gap and wording, then switch it on.",
 				},
 			)
+	add_form_evening_reminder(settings)
 	return True
 
 
@@ -727,6 +782,43 @@ def apply_undertaking_defaults():
 			).insert(ignore_permissions=True)  # setup: runs from a patch
 
 
+# The two programmes CLAT admission started with. A fresh site gets them (with their mails); further
+# programmes are added as CLAT Programme records by the office.
+DEFAULT_PROGRAMMES = {
+	"BA LLB": {"programme_name": "B.A., LL.B. (Hons.)", "programme_level": "UG"},
+	"LLM": {"programme_name": "LL.M.", "programme_level": "PG"},
+}
+# TEMPLATES keys of the mails that differ per programme -> (default programme, CLAT Programme field)
+PROGRAMME_TEMPLATES = {
+	"tpl_form_ug": ("BA LLB", "tpl_form"),
+	"tpl_form_pg": ("LLM", "tpl_form"),
+	"tpl_acceptance_ug": ("BA LLB", "tpl_acceptance"),
+	"tpl_acceptance_pg": ("LLM", "tpl_acceptance"),
+	"tpl_fee_ug": ("BA LLB", "tpl_fee"),
+	"tpl_fee_pg": ("LLM", "tpl_fee"),
+}
+
+
+def apply_programme_defaults():
+	"""A site with no CLAT Programme yet gets BA LLB and LLM; the default programmes' empty mail fields
+	get their default templates. Programmes the office removed are not brought back."""
+	if not frappe.db.table_exists("CLAT Programme"):
+		return  # an older patch running before the DocType is synced
+	if not frappe.db.count("CLAT Programme"):
+		for name, values in DEFAULT_PROGRAMMES.items():
+			frappe.get_doc({"doctype": "CLAT Programme", "short_name": name, "enabled": 1, **values}).insert(
+				ignore_permissions=True  # setup: runs from a patch
+			)
+	for key, (programme, field) in PROGRAMME_TEMPLATES.items():
+		template = TEMPLATES[key][0]
+		if (
+			frappe.db.exists("CLAT Programme", programme)
+			and frappe.db.exists("Email Template", template)
+			and not frappe.db.get_value("CLAT Programme", programme, field)
+		):
+			frappe.db.set_value("CLAT Programme", programme, field, template)
+
+
 def apply_defaults():
 	"""Create the default Email Templates and fill empty CLAT settings. Safe to run again."""
 	settings = frappe.get_single("CLAT Admission Settings")
@@ -744,9 +836,10 @@ def apply_defaults():
 					"enabled": 1,
 				}
 			).insert(ignore_permissions=True)  # setup: runs from a patch
-		if not settings.get(field):
+		if field not in PROGRAMME_TEMPLATES and not settings.get(field):
 			settings.set(field, name)
 			changed = True
+	apply_programme_defaults()
 
 	if not settings.document_requirements:
 		for doc_type, applies_to, when, mandatory, guidance in DOCUMENT_REQUIREMENTS:

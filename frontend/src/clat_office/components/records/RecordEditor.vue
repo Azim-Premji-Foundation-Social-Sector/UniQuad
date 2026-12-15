@@ -2,7 +2,14 @@
 	<!-- Edit one record: Save / Discard / Delete above its form. Used by every record page. -->
 	<div class="space-y-4">
 		<ErrorMessage v-if="state.error" :message="errorText" />
-		<div v-if="state.loading" class="space-y-3"><Skeleton class="h-12 w-full rounded-6" /><Skeleton class="h-72 w-full rounded-6" /></div>
+		<!-- loading: the save bar and the form's sections in grey -->
+		<div v-if="state.loading" class="space-y-4">
+			<div class="flex items-center justify-between gap-2 rounded-xl border border-outline-gray-2 bg-surface-base px-3 py-2 shadow-sm" aria-hidden="true">
+				<Skeleton class="h-5 w-40" />
+				<Skeleton class="h-7 w-20" />
+			</div>
+			<FormSkeleton carded :tabs="skeletonTabs" :sections="2" :fields="6" :notes="false" />
+		</div>
 		<template v-else-if="state.meta && state.doc">
 			<div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-outline-gray-2 bg-surface-base/95 px-3 py-2 shadow-sm backdrop-blur">
 				<div class="flex items-center gap-2 text-sm">
@@ -13,7 +20,7 @@
 					<span v-if="!isNew && state.doc.modified" class="hidden text-xs text-ink-gray-5 sm:inline">Last changed {{ fmtDT(state.doc.modified) }}</span>
 				</div>
 				<div class="flex flex-wrap gap-2">
-					<slot name="actions" :doc="state.doc" :set="setValues" />
+					<slot name="actions" :doc="state.doc" :set="setValues" :dirty="dirty" />
 					<Button v-if="canDelete" theme="red" variant="subtle" icon-left="lucide-trash-2" label="Delete" @click="askDelete" />
 					<Button v-if="!readOnly && dirty && !isNew" label="Discard" @click="discard" />
 					<Button v-if="!readOnly" variant="solid" icon-left="lucide-save" :label="isNew ? 'Create' : 'Save'" :loading="state.saving" :disabled="!dirty" @click="onSave" />
@@ -41,6 +48,7 @@ import { computed, ref, useSlots, watch } from "vue";
 import { fmtDT } from "../../../shared/clat/format";
 import { errorMessage } from "../../../shared/clat/notify";
 import { useRecord } from "../../composables/useRecord";
+import FormSkeleton from "../../../shared/clat/FormSkeleton.vue";
 import RecordForm from "./RecordForm.vue";
 
 const props = defineProps({
@@ -51,6 +59,7 @@ const props = defineProps({
 	// Bump when the record changed elsewhere on the page (e.g. a document verified): the form
 	// refreshes in place, unless it has unsaved edits.
 	version: { type: [String, Number], default: "" },
+	skeletonTabs: { type: Number, default: 0 }, // tab labels drawn while loading (the record's tab count)
 });
 const emit = defineEmits(["saved", "deleted"]);
 const tab = defineModel("tab", { type: String, default: "" }); // the form tab (Tab Break fieldname)

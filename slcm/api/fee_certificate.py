@@ -36,6 +36,9 @@ def generate_certificate(purpose, academic_year):
 	)
 	if name:
 		doc = frappe.get_doc("Fee Certificate Request", name)
+		# Rebuild the year columns and identity from today's Student Master record.
+		doc.set("years", [])
+		doc.save(ignore_permissions=True)
 	else:
 		doc = frappe.get_doc(
 			{

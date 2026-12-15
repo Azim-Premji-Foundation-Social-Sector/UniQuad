@@ -2,7 +2,9 @@
 	<!-- One record of any office type (new or existing): the full form with Save / Delete -->
 	<div>
 		<PageHeader :title="name === 'new' ? `New ${section.singular}` : name" :crumbs="[{ label: section.label, to: back }, { label: name === 'new' ? 'New' : name }]" />
+		<MailTemplateEditor v-if="recordKey === 'mail-templates' && name !== 'new'" :name="name" />
 		<RecordEditor
+			v-else
 			:record-key="recordKey"
 			:name="name"
 			:name-prefix="section.namePrefix || ''"
@@ -11,8 +13,8 @@
 			@saved="onSaved"
 			@deleted="onDeleted"
 		>
-			<template v-if="recordKey === 'offline-payments'" #actions="{ doc }">
-				<OfflinePaymentActions v-if="doc" :doc="doc" :can-write="can('write')" @changed="refreshKey++" />
+			<template v-if="recordKey === 'offline-payments'" #actions="{ doc, dirty }">
+				<OfflinePaymentActions v-if="doc" :doc="doc" :dirty="dirty" :can-write="can('write')" @changed="refreshKey++" />
 			</template>
 		</RecordEditor>
 	</div>
@@ -25,6 +27,7 @@ import { useRouter } from "vue-router";
 import RecordEditor from "../components/records/RecordEditor.vue";
 import { sectionFor } from "../config/sections";
 import OfflinePaymentActions from "../components/candidate/OfflinePaymentActions.vue";
+import MailTemplateEditor from "../components/mail/MailTemplateEditor.vue";
 import { can, loadBoot } from "../stores/session";
 
 const props = defineProps({
@@ -37,11 +40,11 @@ const section = computed(() => sectionFor(props.recordKey));
 const back = computed(() => section.value.route || { name: "records", params: { recordKey: props.recordKey } });
 
 function onDeleted() {
-	if (props.recordKey === "rounds") loadBoot();
+	if (["rounds", "programmes"].includes(props.recordKey)) loadBoot();
 	router.push(back.value);
 }
 function onSaved(saved) {
-	if (props.recordKey === "rounds") loadBoot(); // round pickers list the new round
+	if (["rounds", "programmes"].includes(props.recordKey)) loadBoot(); // round / programme pickers list the new one
 	if (props.name !== "new" || !saved) return;
 	const detail = section.value.detail;
 	router.replace(detail ? { name: detail, params: { name: saved } } : { name: "record", params: { recordKey: props.recordKey, name: saved } });

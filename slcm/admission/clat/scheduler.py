@@ -1,7 +1,8 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
 """Daily CLAT jobs (hooks.py, 10:00): fee reminders, fee default, Class XII marksheet reminders and
-the stage reminders set up in CLAT Admission Settings."""
+the stage reminders set up in CLAT Admission Settings; reminders with a "Send at" time run every
+15 minutes (send_timed_stage_reminders)."""
 
 import frappe
 from frappe.utils import cint, date_diff, get_datetime, getdate, now_datetime, today
@@ -125,12 +126,26 @@ def _days(raw) -> set[int]:
 	return {cint(x) for x in str(raw or "").replace(";", ",").split(",") if x.strip().lstrip("-").isdigit()}
 
 
-def due_stage_reminders(on=None) -> list[tuple]:
+def _send_at(day, rule):
+	"""When a timed rule's reminder may go out on `day` (None: an untimed rule, the daily run)."""
+	if not rule.send_time:
+		return None
+	return get_datetime(f"{getdate(day)} {rule.send_time}")
+
+
+def due_stage_reminders(on=None, timed: bool = False, now=None) -> list[tuple]:
 	"""(candidate, rule, days, key) for every stage reminder due on `on` (default today) and not
 	sent yet. A key is one candidate + rule + day count + the date counted from, so a candidate
-	gets each reminder once, and again only if they reach the stage anew or the deadline moves."""
-	on = getdate(on or today())
-	rules = [r for r in (get_settings().reminder_rules or []) if cint(r.enabled) and r.email_template]
+	gets each reminder once, and again only if they reach the stage anew or the deadline moves.
+	timed=False: the rules without a "Send at" time (daily run); timed=True: the rules with one,
+	due once their time of day has passed (`now`, default the current time)."""
+	now = get_datetime(now or now_datetime())
+	on = getdate(on or now)
+	rules = [
+		r
+		for r in (get_settings().reminder_rules or [])
+		if cint(r.enabled) and r.email_template and bool(r.send_time) == bool(timed)
+	]
 	if not rules:
 		return []
 	rounds = {
@@ -161,9 +176,15 @@ def due_stage_reminders(on=None) -> list[tuple]:
 		]
 		for c in frappe.get_all(CANDIDATE, filters=filters, fields=fields):
 			if rule.timing == "Days after reaching the stage":
-				start = getdate(c.stage_since or c.modified)
+				since = get_datetime(c.stage_since or c.modified)
+				start = getdate(since)
 				n = date_diff(on, start)
 				anchor = start
+				send_at = _send_at(on, rule)
+				# timed: not before the time of day, and only for candidates already in the stage then
+				# (form sent at 22:00 does not get the 20:00 reminder late)
+				if send_at and (now < send_at or since > send_at):
+					continue
 			else:
 				where, field = DEADLINE_FIELDS.get(rule.deadline, (None, None))
 				if not field:
@@ -173,6 +194,9 @@ def due_stage_reminders(on=None) -> list[tuple]:
 					continue
 				anchor = getdate(value)
 				n = date_diff(anchor, on)
+				send_at = _send_at(on, rule)
+				if send_at and now < send_at:
+					continue
 			if n in days:
 				key = f"{c.name}|{rule.name}|{n}|{anchor}"
 				due.append((c.name, rule, n, key))
@@ -186,8 +210,17 @@ def due_stage_reminders(on=None) -> list[tuple]:
 	return [d for d in due if d[3] not in sent]
 
 
-def send_stage_reminders():
-	for name, rule, n, key in due_stage_reminders():
+def send_timed_stage_reminders():
+	"""Every 15 minutes (hooks.py): the stage reminders with a "Send at" time, e.g. the evening
+	reminder to candidates who have not filled the form on the day the login mail went out."""
+	try:
+		send_stage_reminders(timed=True)
+	except Exception:
+		frappe.log_error(title="CLAT timed stage reminders failed")
+
+
+def send_stage_reminders(timed: bool = False, now=None):
+	for name, rule, n, key in due_stage_reminders(timed=timed, now=now):
 		frappe.db.savepoint("clat_stage_reminder")
 		try:
 			doc = frappe.get_doc(CANDIDATE, name)

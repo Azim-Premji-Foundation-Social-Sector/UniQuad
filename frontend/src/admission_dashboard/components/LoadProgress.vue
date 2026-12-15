@@ -16,10 +16,10 @@
 			<LoadingIndicator class="size-4 shrink-0 text-ink-gray-6" />
 			<div class="min-w-0 flex-1">
 				<div class="flex items-baseline justify-between gap-2 text-p-sm">
-					<span class="truncate text-ink-gray-8">{{ message }}</span>
-					<span v-if="steps" class="shrink-0 tabular-nums text-ink-gray-6">{{ pct }}%</span>
+					<span class="truncate text-ink-gray-8">{{ displayMessage }}</span>
+					<span v-if="showProgress" class="shrink-0 tabular-nums text-ink-gray-6">{{ pct }}%</span>
 				</div>
-				<div v-if="steps" class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-gray-3">
+				<div v-if="showProgress" class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-gray-3">
 					<div class="h-full rounded-full bg-surface-gray-7 transition-[width] duration-300" :style="{ width: `${pct}%` }" />
 				</div>
 			</div>
@@ -34,14 +34,26 @@ import { LoadingIndicator } from "frappe-ui";
 const props = defineProps({
 	// [{ label, done }] — one per request; omit for a single request (spinner only).
 	steps: { type: Array, default: null },
+	// Direct 0..100 progress when a single logical fetch is chunked (e.g. paginated sessions).
+	percent: { type: Number, default: null },
+	message: { type: String, default: "" },
 	loading: { type: Boolean, default: false },
 	label: { type: String, default: "Loading data" },
 });
 
+const hasPercent = computed(() => props.percent !== null && props.percent !== undefined);
+const showProgress = computed(() => hasPercent.value || Boolean(props.steps));
 const done = computed(() => (props.steps || []).filter((s) => s.done).length);
-const active = computed(() => (props.steps ? done.value < props.steps.length : props.loading));
-const pct = computed(() => (props.steps?.length ? Math.round((done.value / props.steps.length) * 100) : 0));
-const message = computed(() => {
+const pct = computed(() => {
+	if (hasPercent.value) return Math.min(100, Math.max(0, Math.round(props.percent)));
+	return props.steps?.length ? Math.round((done.value / props.steps.length) * 100) : 0;
+});
+const active = computed(() => {
+	if (hasPercent.value) return props.loading || pct.value < 100;
+	return props.steps ? done.value < props.steps.length : props.loading;
+});
+const displayMessage = computed(() => {
+	if (props.message) return props.message;
 	if (!props.steps) return `${props.label}…`;
 	const next = props.steps.find((s) => !s.done);
 	return next ? `Loading ${next.label.toLowerCase()}…` : props.label;

@@ -1,10 +1,24 @@
 // The application form, as the old portal and slcm/admission/clat/portal.py (_validate_submission).
 // A field is [fieldname, label, type, options, required]. `required` is 1, or "parents" /
 // "guardian": required by the answer to parents_unavailable (see utils/formRules.js isRequired).
+import INDIA from "../../../../slcm/admission/clat/india_districts.json";
+
 const YN = ["Yes", "No"];
+export const OUTSIDE_INDIA = "Outside India";
+/** States and union territories (slcm/admission/clat/india_districts.json, also the server's check). */
+export const STATES = [...Object.keys(INDIA), OUTSIDE_INDIA];
+/** The districts of a state, for the District dropdown (empty: not in India / no state yet). */
+export const districtsOf = (state) => INDIA[state] || [];
 
 /** A note shown under a field (form and read-only view). */
-export const FIELD_HINTS = { hostel_required: "Housing fee once paid is non-refundable." };
+export const FIELD_HINTS = {
+	date_of_birth: "As given in your CLAT admit card.",
+	hostel_required: "Housing fee once paid is non-refundable.",
+};
+
+/** LLM concentrations, ranked 1-4 (the CLAT Admission Candidate options; each at most once). */
+export const CONCENTRATIONS = ["Public Law", "Law and Technology", "Commercial Law", "Criminal Law", "General Stream"];
+export const CONCENTRATION_FIELDS = [1, 2, 3, 4].map((i) => `concentration_preference_${i}`);
 
 /** Answers that decide the required documents: saved at once so the Documents list follows. */
 export const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];
@@ -32,8 +46,8 @@ export function formSchema(profile) {
 			fields: [
 				["address", "Address", "textarea", null, 1],
 				["city", "City", "text", null, 1],
-				["district", "District", "text"],
-				["state", "State", "text", null, 1],
+				["state", "State", "combobox", STATES, 1],
+				["district", "District", "district"],
 				["pincode", "PIN code", "text", null, 1],
 				["is_bengaluru_resident", "Does your CLAT Admit Card show a Bengaluru address?", "select", YN, 1],
 				["hostel_required", "Do you want to opt for University arranged accommodation?", "select", YN, 1],
@@ -74,7 +88,7 @@ export function formSchema(profile) {
 		pg
 			? {
 					title: "Law degree (LL.B.)",
-					note: "LL.M. admission requires a completed law undergraduate degree. Upload the degree certificate, or the provisional degree certificate if the degree certificate is not issued yet, with your transcript.",
+					note: `${profile.programme_name || "LL.M."} admission requires a completed law undergraduate degree. Upload the degree certificate, or the provisional degree certificate if the degree certificate is not issued yet, with your transcript.`,
 					fields: [
 						["llb_degree", "Law undergraduate degree", "select",
 							["LL.B. (3-year)", "Integrated LL.B. (5-year, e.g. B.A., LL.B.)"], 1],
@@ -88,13 +102,15 @@ export function formSchema(profile) {
 					],
 				}
 			: null,
-		{
-			title: "Fees and education loan",
-			fields: [
-				["applied_pm_vidyalaxmi", "Have you applied for an education loan under the PM Vidyalaxmi Scheme?", "select", YN],
-				["previous_counselling_fee_details", "Fees paid in previous counselling to another university (if any)", "textarea"],
-			],
-		},
+		pg
+			? {
+					title: "LLM concentration preferences",
+					note: "Rank four concentrations in your order of preference. Choose a different concentration for each preference.",
+					// shown in purple under the section (form and read-only view)
+					disclaimer: "Note: The allotment of concentrations will be made on the basis of a combination of your expressed preferences and your CLAT 2027 (PG) rank. The allotment is also subject to the completion of the admission process, including payment of fees, within the timelines that will be communicated to you separately.",
+					fields: CONCENTRATION_FIELDS.map((f, i) => [f, `Preference ${i + 1}`, "select", CONCENTRATIONS, 1]),
+				}
+			: null,
 	].filter(Boolean);
 }
 

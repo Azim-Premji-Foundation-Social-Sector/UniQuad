@@ -14,18 +14,26 @@ const pages = {
 	reporting: () => import("../pages/ReportingPage.vue"),
 	xii: () => import("../pages/ClassXiiPage.vue"),
 	undertakings: () => import("../pages/UndertakingsPage.vue"),
-	help: () => import("../pages/HelpPage.vue"),
+	helpdesk: () => import("../pages/HelpdeskPage.vue"),
 };
 
 // Old links opened a tab by hash (/clat-admission#documents): move them to the path.
+// The Help tab is now part of Helpdesk.
 const hash = window.location.hash.replace("#", "");
-if (hash && TAB_PATHS[hash]) history.replaceState(null, "", `/clat-admission/${TAB_PATHS[hash]}`);
+const hashPath = hash === "help" ? TAB_PATHS.helpdesk : TAB_PATHS[hash];
+if (hashPath) history.replaceState(null, "", `/clat-admission/${hashPath}`);
 
 export const router = createRouter({
 	history: createWebHistory("/clat-admission/"),
 	routes: [
 		{ path: "/", name: "home", component: { render: () => null } },
-		...Object.entries(TAB_PATHS).map(([key, path]) => ({ path: `/${path}`, name: key, component: pages[key] })),
+		...Object.entries(TAB_PATHS).map(([key, path]) =>
+			// /helpdesk/<ticket>: one ticket (the link in the office's reply mails)
+			key === "helpdesk"
+				? { path: `/${path}/:ticket?`, name: key, component: pages[key], props: true }
+				: { path: `/${path}`, name: key, component: pages[key] },
+		),
+		{ path: "/help", redirect: { name: "helpdesk" } }, // the old Help tab, now inside Helpdesk
 		{ path: "/:pathMatch(.*)*", redirect: "/" },
 	],
 	scrollBehavior: () => ({ top: 0 }),

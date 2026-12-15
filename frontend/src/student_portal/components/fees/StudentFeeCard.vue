@@ -14,7 +14,7 @@
 			</div>
 			<p v-if="meta.length" class="mt-0.5 text-sm text-ink-gray-6">{{ meta.join(" | ") }}</p>
 		</div>
-		<dl class="grid flex-[1_1_100%] grid-cols-2 gap-x-6 gap-y-2 text-sm sm:flex-[0_1_auto] sm:grid-cols-3">
+		<dl class="grid flex-[1_1_100%] grid-cols-2 gap-x-6 gap-y-2 text-sm sm:flex-[0_1_auto]">
 			<div v-for="f in facts" :key="f.label" class="min-w-0">
 				<dt class="text-2xs font-semibold uppercase tracking-[0.05em] text-ink-gray-5">{{ f.label }}</dt>
 				<dd class="break-words text-ink-gray-9">{{ f.value || "—" }}</dd>
@@ -27,7 +27,6 @@
 <script setup>
 import { computed, ref } from "vue";
 import StatusBadge from "../common/StatusBadge.vue";
-import { academicYear } from "../../utils/format";
 
 const props = defineProps({
 	// { full_name, student_id, photo, status, programme, term, batch, academic_year }
@@ -40,7 +39,6 @@ const broken = ref(false);
 const meta = computed(() => [props.student.programme, props.student.term, props.student.batch ? `Batch ${props.student.batch}` : ""].filter(Boolean));
 const facts = computed(() => [
 	{ label: "Enrolment No.", value: props.student.student_id },
-	{ label: "Academic Year", value: academicYear(props.student.academic_year) },
 	{ label: "Programme", value: props.student.programme },
 ]);
 const statusClass = computed(() =>

@@ -1,13 +1,14 @@
 <template>
 	<!-- Step 1 asks only the admit card; the server says what comes next: password (a password is
-	     set) or first (first visit: date of birth + a new password). Also forgot / reset. -->
+	     set) or first (first visit: a link to set the password is mailed to the email registered
+	     with CLAT). Also forgot / reset (the mailed link opens the reset step). -->
 	<div class="mx-auto max-w-md">
 		<SectionCard :title="copy.title" :description="copy.sub">
 			<Alert
 				v-if="auth.message"
 				class="mb-4"
 				:theme="auth.ok ? 'green' : 'red'"
-				:title="auth.message"
+				v-bind="alertText"
 				role="alert"
 			/>
 			<form class="space-y-4" @submit.prevent="submit">
@@ -37,8 +38,7 @@
 					maxlength="128"
 					required
 				/>
-				<DobSelect v-if="mode === 'first'" v-model="dob" />
-				<template v-if="mode === 'first' || mode === 'reset'">
+				<template v-if="mode === 'reset'">
 					<FormControl
 						v-model="newPassword"
 						:type="show ? 'text' : 'password'"
@@ -50,9 +50,17 @@
 					/>
 					<FormControl v-model="confirm" :type="show ? 'text' : 'password'" label="Confirm new password" autocomplete="new-password" maxlength="128" required />
 				</template>
-				<FormControl v-if="['password', 'first', 'reset'].includes(mode)" v-model="show" type="checkbox" label="Show password" />
+				<FormControl v-if="['password', 'reset'].includes(mode)" v-model="show" type="checkbox" label="Show password" />
 
-				<Button type="submit" variant="solid" size="md" class="w-full" :label="copy.button" :loading="busy" />
+				<Button
+					type="submit"
+					variant="solid"
+					size="md"
+					class="w-full"
+					:label="mode === 'first' && sent ? (wait ? `Send again in ${wait}s` : 'Send the link again') : copy.button"
+					:disabled="mode === 'first' && wait > 0"
+					:loading="busy"
+				/>
 			</form>
 			<div class="mt-3 flex justify-end">
 				<Button v-if="mode === 'password'" variant="ghost" label="Forgot password?" @click="go('forgot')" />
@@ -68,12 +76,11 @@
 
 <script setup>
 import { Alert, Button, FormControl } from "frappe-ui";
-import { computed, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { authApi, boot, portal, showAuth, signedIn } from "../../stores/portal";
 import { router } from "../../router";
 import { errorMessage, notify } from "../../../shared/clat/notify";
 import SectionCard from "../common/SectionCard.vue";
-import DobSelect from "./DobSelect.vue";
 
 const auth = portal.auth;
 const mode = computed(() => auth.mode);
@@ -82,31 +89,47 @@ const password = ref("");
 const newPassword = ref("");
 const confirm = ref("");
 const show = ref(false);
-const dob = reactive({ d: "", m: "", y: "" });
 const busy = ref(false);
+// first visit: the link was sent; "Send again" after a short wait (the server sends one per 2 minutes)
+const sent = ref(false);
+const wait = ref(0);
+let timer = null;
+function startWait(seconds) {
+	clearInterval(timer);
+	wait.value = seconds;
+	timer = setInterval(() => {
+		wait.value -= 1;
+		if (wait.value <= 0) clearInterval(timer);
+	}, 1000);
+}
+onBeforeUnmount(() => clearInterval(timer));
 
 const COPY = {
 	admit: ["Candidate login", "Enter your CLAT Admit Card Number to continue.", "Continue"],
 	password: ["Welcome back", "Enter the password you set for the CLAT Admission portal.", "Log in"],
-	first: ["Set up your login", "This is your first visit. Confirm the date of birth in your CLAT application, then choose a password for next time.", "Set password and continue"],
+	first: ["Set up your login", "This is your first visit. We will email a link to set your password to the email address registered with CLAT.", "Email me the link"],
 	forgot: ["Forgot password", "We will send a link to set a new password to the email registered with CLAT.", "Send reset link"],
-	reset: ["Set a new password", "Choose a new password for the CLAT Admission portal.", "Set new password"],
+	reset: ["Set your password", "Choose a password for the CLAT Admission portal. You will log in with your Admit Card Number and this password.", "Set password and continue"],
 };
 const copy = computed(() => {
 	const [title, sub, button] = COPY[mode.value];
 	return { title, sub, button };
 });
 
+// frappe-ui's Alert keeps its title on one line (cut short); a longer message goes in the description,
+// which wraps (the "we have sent a link" reply, the lockout message)
+const alertText = computed(() =>
+	auth.message.length <= 60
+		? { title: auth.message }
+		: { title: auth.ok ? "Check your email" : "Please check", description: auth.message },
+);
+
 function go(next, message = "", ok = false) {
 	password.value = newPassword.value = confirm.value = "";
+	sent.value = false;
+	clearInterval(timer);
+	wait.value = 0;
 	showAuth(next, message, ok);
-}
-
-function dobValue() {
-	if (!dob.d || !dob.m || !dob.y) return "";
-	const iso = `${dob.y}-${dob.m}-${dob.d}`;
-	// 31 February etc.: the Date object rolls over to another month
-	return new Date(`${iso}T00:00:00`).getMonth() + 1 === Number(dob.m) ? iso : null;
 }
 function passwordProblem() {
 	if (newPassword.value !== confirm.value) return "The two passwords do not match.";
@@ -118,12 +141,7 @@ function passwordProblem() {
 async function submit() {
 	auth.message = "";
 	const m = mode.value;
-	let date = "";
-	if (m === "first") {
-		date = dobValue();
-		if (!date) return showAuth(m, date === "" ? "Please select your date of birth." : "That date does not exist. Please check the day and month.");
-	}
-	if (m === "first" || m === "reset") {
+	if (m === "reset") {
 		const problem = passwordProblem();
 		if (problem) return showAuth(m, problem);
 	}
@@ -135,8 +153,13 @@ async function submit() {
 			return go(r.next === "password" ? "password" : "first");
 		}
 		if (m === "forgot") return go("admit", await authApi.requestReset(auth.admit), true);
+		if (m === "first") {
+			showAuth(m, await authApi.requestFirstLink(auth.admit), true);
+			sent.value = true;
+			startWait(120);
+			return;
+		}
 		const r = m === "password" ? await authApi.login(auth.admit, password.value)
-			: m === "first" ? await authApi.firstLogin(auth.admit, date, newPassword.value)
 			: await authApi.resetPassword(portal.resetToken, newPassword.value);
 		portal.resetToken = "";
 		if (await signedIn(r.token)) {
@@ -145,8 +168,7 @@ async function submit() {
 		}
 	} catch (err) {
 		const message = errorMessage(err);
-		// a password was set meanwhile (e.g. in another tab): ask for it instead
-		showAuth(m === "first" && /already set a password/.test(message) ? "password" : m, message);
+		showAuth(m, message);
 	} finally {
 		busy.value = false;
 	}

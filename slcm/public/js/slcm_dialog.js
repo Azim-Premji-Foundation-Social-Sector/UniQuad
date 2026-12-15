@@ -26,7 +26,8 @@ slcm.dialog.back_on_escape = (dialog, back) => {
  * labels) onto an overall percentage: [{label, text, unit, from, to}];
  * without phases the bar runs indeterminate. opts.note: show "keep this
  * window open" (default true; pass false for reads). Resolves to r.message,
- * or null when the request failed (frappe.call shows its error). */
+ * or null when the request failed (frappe.call shows server errors; the
+ * ones it shows nothing for are reported here). */
 slcm.dialog.run_busy = async (dialog, message, request, { phases = [], note = true } = {}) => {
 	const card = new SlcmBusyCard(dialog, message, note);
 	const on_progress = (p) => card.progress(phases, p);
@@ -36,12 +37,37 @@ slcm.dialog.run_busy = async (dialog, message, request, { phases = [], note = tr
 		if (phases.length) card.set_percent(100);
 		return (r && r.message) || null;
 	} catch (e) {
+		slcm_report_unshown_error(e);
 		return null;
 	} finally {
 		if (phases.length) frappe.realtime.off("time_table_bulk_progress", on_progress);
 		card.remove();
 	}
 };
+
+/** Failures Frappe shows nothing for: no answer at all (offline, server down:
+ * jQuery status 0), or a 5xx whose body is an HTML page, not Frappe's JSON
+ * (a proxy's error page; Frappe's 500 handler fails parsing it). 502 and 504
+ * have their own Frappe messages. */
+function slcm_report_unshown_error(xhr) {
+	if (!xhr || typeof xhr.status !== "number" || xhr.statusText === "abort") return;
+	if (xhr.status === 0) {
+		frappe.msgprint({
+			title: __("No Connection"),
+			message: __("The server could not be reached or did not answer. Kindly check your connection and try again. If you were saving, reload first to see whether the change went through."),
+			indicator: "red",
+		});
+		return;
+	}
+	const json = String(xhr.getResponseHeader?.("content-type") || "").includes("application/json");
+	if (xhr.status >= 500 && ![502, 504].includes(xhr.status) && !json) {
+		frappe.msgprint({
+			title: __("Server Error"),
+			message: __("The server could not complete the request (error {0}). Kindly try again; if it keeps happening, contact the administrator.", [xhr.status]),
+			indicator: "red",
+		});
+	}
+}
 
 /** A close attempt while busy: say why the dialog stays open. */
 slcm.dialog.nudge_busy = (dialog) => {

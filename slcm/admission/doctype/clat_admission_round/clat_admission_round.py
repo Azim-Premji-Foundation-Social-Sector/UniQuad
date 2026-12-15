@@ -15,11 +15,31 @@ SLOT_SYNC_LIMIT = 40
 
 class CLATAdmissionRound(Document):
 	def validate(self):
+		self._apply_programme()
 		self._validate_dates()
-		self._validate_fees()
 		self._validate_slots()
 		if not self.certificate_reference_date and self.list_published_on:
 			self.certificate_reference_date = get_datetime(self.list_published_on).date()
+
+	def _apply_programme(self):
+		"""Level and SLCM Programme come from the CLAT Programme. A round saved with only a level
+		(older callers) gets that level's first programme."""
+		from slcm.admission.clat import default_programme, get_programme
+
+		if not self.clat_programme:
+			self.clat_programme = default_programme(self.programme_level)
+		if not self.clat_programme:
+			frappe.throw(_("Add the programme as a CLAT Programme first, then pick it on the round."))
+		programme = get_programme(self.clat_programme)
+		if not programme:
+			frappe.throw(_("CLAT Programme {0} not found.").format(self.clat_programme))
+		if self.is_new() and not programme.enabled:
+			frappe.throw(
+				_("CLAT Programme {0} is disabled: enable it to start a new round.").format(programme.name)
+			)
+		self.programme_level = programme.programme_level
+		if not self.programme and programme.programme:
+			self.programme = programme.programme
 
 	def _validate_dates(self):
 		pairs = [
@@ -38,22 +58,6 @@ class CLATAdmissionRound(Document):
 						_(self.meta.get_label(end)), _(self.meta.get_label(start))
 					)
 				)
-
-	def _validate_fees(self):
-		seen = set()
-		for row in self.fees:
-			if row.fee_category in seen:
-				frappe.throw(_("Fee Table row {0}: {1} appears twice.").format(row.idx, row.fee_category))
-			seen.add(row.fee_category)
-			row.total_fee = (
-				flt(row.admission_fee)
-				+ flt(row.tuition_fee)
-				+ flt(row.housing_fee)
-				+ flt(row.refundable_deposit)
-			)
-			row.net_payable = max(
-				row.total_fee - flt(row.counselling_registration_fee) - flt(row.confirmation_fee), 0
-			)
 
 	def _validate_slots(self):
 		from slcm.admission.clat.interview_slots import max_per_slot
@@ -104,10 +108,7 @@ class CLATAdmissionRound(Document):
 				row.capacity = 1
 
 	def on_update(self):
-		# candidate fees follow the round's fee table until they are paid
-		before = self.get_doc_before_save()
-		if before and _fee_fingerprint(before) != _fee_fingerprint(self):
-			frappe.enqueue(refresh_candidate_fees, round_name=self.name, enqueue_after_commit=True)
+		# fees come from CLAT Admission Settings (Fee Structure); its save recalculates unpaid fees
 		self.grant_reviewer_role()
 
 	def grant_reviewer_role(self):
@@ -461,15 +462,9 @@ def run_slot_assignment(
 	return result
 
 
-def _fee_fingerprint(doc) -> list:
-	return sorted(
-		(r.fee_category, flt(r.total_fee), flt(r.counselling_registration_fee), flt(r.confirmation_fee))
-		for r in doc.fees
-	)
-
-
 def refresh_candidate_fees(round_name: str):
-	"""Background job: recompute unpaid candidates' fees after the round's fee table changed."""
+	"""Background job: recompute unpaid candidates' fees of one round. Kept for jobs queued before
+	the fee table moved to CLAT Admission Settings (see its refresh_candidate_fees)."""
 	for name in frappe.get_all(
 		CANDIDATE, {"admission_round": round_name, "university_fee_status": ["!=", "Paid"]}, pluck="name"
 	):
@@ -590,6 +585,8 @@ def _count(filters) -> int:
 
 def get_round_summary(round_name: str) -> dict:
 	"""Counts for the round's control panel and the dashboard (permission-aware)."""
+	from slcm.admission.clat import fee_structure
+
 	base = {"admission_round": round_name}
 	by_status = frappe.get_list(
 		CANDIDATE,
@@ -643,5 +640,5 @@ def get_round_summary(round_name: str) -> dict:
 			"count": len(round_doc.interview_slots),
 			"capacity": sum(r.capacity or 0 for r in round_doc.interview_slots),
 		},
-		"fee_rows": len(round_doc.fees),
+		"fee_rows": len(fee_structure(round_doc.clat_programme)),
 	}

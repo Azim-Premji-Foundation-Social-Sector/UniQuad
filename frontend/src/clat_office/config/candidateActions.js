@@ -90,7 +90,7 @@ export function nextActions(d, can) {
 	if (["Form Sent", "Form Submitted", "Interview Scheduled", "Returned for Correction"].includes(s)) out.push(schedule(d));
 	if (CORRECTION_STAGES.includes(s) && !inCorrectionReview(d)) out.push(requestDocs());
 	// the second check: opens the Documents tab, where the reviewer decides per document
-	if (inCorrectionReview(d) && can.review_corrections_for?.[d.admission_round] && d.correction_requested_by !== can.me) out.push({ key: "review", label: "Review corrections", icon: "lucide-shield-check", variant: "solid", tab: "documents" });
+	if (inCorrectionReview(d) && can.review_corrections_for?.[d.admission_round] && (d.correction_requested_by !== can.me || can.review_own_corrections)) out.push({ key: "review", label: "Review corrections", icon: "lucide-shield-check", variant: "solid", tab: "documents" });
 	if (s === "Interview Scheduled") out.push({
 		key: "cancel_interview", label: "Cancel interview", icon: "lucide-calendar-x", method: "action_cancel_interview", done: "Interview cancelled.",
 		dialog: { title: "Cancel the interview", confirmLabel: "Cancel interview", fields: [{ name: "reason", label: "Reason", type: "textarea" }], build: (v) => v },
@@ -128,8 +128,8 @@ export function moreActions(d, can, mailTypes) {
 			dialog: { title: "Resend a mail", confirmLabel: "Send", fields: [{ name: "mail_type", label: "Mail", type: "select", required: true, options: mailTypes }], build: (v) => v },
 		},
 		{
-			key: "reset_password", label: "Reset portal password", icon: "lucide-key-round", method: "action_reset_portal_password", done: "Password reset: the candidate sets a new one with their date of birth.",
-			dialog: { title: "Reset the portal password?", confirmLabel: "Reset", message: "The candidate is logged out and sets a new password at the next visit, with their date of birth.", fields: [], build: () => ({}) },
+			key: "reset_password", label: "Reset portal password", icon: "lucide-key-round", method: "action_reset_portal_password", done: "Password reset: at the next visit the candidate gets a link by email to set a new one.",
+			dialog: { title: "Reset the portal password?", confirmLabel: "Reset", message: "The candidate is logged out. At the next visit they get a link at the email registered with CLAT to set a new password.", fields: [], build: () => ({}) },
 		},
 		...(closed ? [] : [{
 			key: "close", label: "Withdraw / cancel", icon: "lucide-circle-x", theme: "red", method: "action_close", done: "Candidate closed.",

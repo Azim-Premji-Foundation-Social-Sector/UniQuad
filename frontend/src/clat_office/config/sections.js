@@ -3,9 +3,10 @@
 export const SECTIONS = [
 	{ group: "Admissions", key: "dashboard", label: "Dashboard", icon: "lucide-layout-dashboard", route: { name: "dashboard" }, always: true },
 	{ group: "Admissions", key: "candidates", label: "Candidates", singular: "Candidate", icon: "lucide-users", route: { name: "candidates" }, detail: "candidate", match: ["candidates", "candidate"] },
-	{ group: "Admissions", key: "rounds", label: "Rounds", singular: "Round", icon: "lucide-calendar-range", route: { name: "rounds" }, detail: "round", match: ["rounds", "round"], description: "Allotment-list rounds" },
+	{ group: "Admissions", key: "rounds", label: "Master", singular: "Round", icon: "lucide-calendar-range", route: { name: "rounds" }, detail: "round", match: ["rounds", "round"], description: "Allotment-list rounds" },
 	{ group: "Admissions", key: "offline-payments", label: "Offline Payments", singular: "Offline Payment", icon: "lucide-landmark", description: "Bank transfer details candidates sent with their proof: check them and accept or reject" },
 	{ group: "Admissions", key: "payments", label: "Payments", singular: "Payment", icon: "lucide-indian-rupee", description: "Online and recorded fee payments of CLAT candidates (view only)" },
+	{ group: "Setup", key: "programmes", label: "Programmes", singular: "Programme", icon: "lucide-graduation-cap", description: "Each programme admitted through CLAT: level, fee structure, its own mails and links" },
 	{ group: "Setup", key: "undertakings", label: "Undertakings", singular: "Undertaking", icon: "lucide-file-signature", description: "Forms candidates sign and upload once you switch them on" },
 	{ group: "Setup", key: "mail-templates", label: "Mail Templates", singular: "Mail Template", icon: "lucide-mail", description: "The wording of every CLAT mail (names start with “CLAT - ”)", namePrefix: "CLAT - " },
 	{ group: "Setup", key: "reminder-log", label: "Reminder Log", singular: "Reminder", icon: "lucide-bell-ring", description: "Reminder mails sent by the daily job (view only)" },
@@ -25,7 +26,7 @@ export const REPORTS = [
 		description: "Candidates who still owe the University Fee",
 		filters: [
 			ROUND_FILTER,
-			{ fieldname: "programme_level", label: "Programme", fieldtype: "Select", options: "\nUG\nPG" },
+			{ fieldname: "clat_programme", label: "Programme", fieldtype: "Link", options: "CLAT Programme" },
 			{ fieldname: "status", label: "Status", fieldtype: "Select", options: "\nProvisionally Verified\nProvisionally Accepted\nFee Pending\nForm Sent\nForm Submitted\nInterview Scheduled\nReturned for Correction\nAllotted" },
 		],
 	},
@@ -37,7 +38,7 @@ export const REPORTS = [
 			{ fieldname: "to_date", label: "To Date", fieldtype: "Date" },
 			{ fieldname: "date_based_on", label: "Date Based On", fieldtype: "Select", options: "Payment Date\nSettlement Date", default: "Payment Date" },
 			ROUND_FILTER,
-			{ fieldname: "programme_level", label: "Programme", fieldtype: "Select", options: "\nUG\nPG" },
+			{ fieldname: "clat_programme", label: "Programme", fieldtype: "Link", options: "CLAT Programme" },
 			{ fieldname: "status", label: "Payment Status", fieldtype: "Select", options: "\nPaid\nRequested\nFailed\nDraft\nCancelled" },
 			{ fieldname: "settlement_status", label: "Settlement Status", fieldtype: "Select", options: "\nSettled\nProcessing\nNot settled yet\nFailed" },
 		],
@@ -49,7 +50,7 @@ export const REPORTS = [
 			{ fieldname: "from_date", label: "Payment From", fieldtype: "Date" },
 			{ fieldname: "to_date", label: "Payment To", fieldtype: "Date" },
 			ROUND_FILTER,
-			{ fieldname: "status", label: "Status", fieldtype: "Select", options: "\nPending Verification\nAccepted\nRejected" },
+			{ fieldname: "status", label: "Status", fieldtype: "Select", options: "\nAwaiting Approval\nApproved\nRejected" },
 		],
 	},
 ];

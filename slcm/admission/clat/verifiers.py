@@ -220,7 +220,7 @@ def get_verifier_board(round_name: str):
 	from slcm.admission.clat.permissions import is_verifier_scoped
 
 	frappe.get_doc(ROUND, round_name).check_permission("read")
-	level = frappe.db.get_value(ROUND, round_name, "programme_level")
+	programme = frappe.db.get_value(ROUND, round_name, "clat_programme")
 	rows = _rows(round_name)
 
 	def board(kind, users_of):
@@ -261,7 +261,7 @@ def get_verifier_board(round_name: str):
 	interview, waiting = board("interview", lambda c: c.users)
 	document, document_waiting = board("document", lambda c: [u for u in [c.document_verifier] if u])
 	return {
-		"programme": "LLM" if level == "PG" else "BA LLB",
+		"programme": programme or "",
 		"verifiers": interview,
 		"waiting": waiting,
 		"document_verifiers": document,

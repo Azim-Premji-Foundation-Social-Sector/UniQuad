@@ -13,7 +13,7 @@ from frappe import _
 from frappe.utils import flt
 
 from slcm.admission.clat import MAIL_TYPES
-from slcm.admission.clat.permissions import can_review_corrections, is_verifier_scoped
+from slcm.admission.clat.permissions import can_review_corrections, is_verifier_scoped, may_review_own_request
 
 CANDIDATE = "CLAT Admission Candidate"
 ROUND = "CLAT Admission Round"
@@ -45,6 +45,8 @@ def get_boot() -> dict:
 			# second check of correction requests (CLAT Correction Reviewer); the server checks it again
 			"review_corrections": can_review_corrections()
 			and bool(frappe.has_permission(CANDIDATE, "write")),
+			# Administrator / System Manager may also decide their own correction request
+			"review_own_corrections": may_review_own_request(),
 			# per round: Round → Verifiers → Correction Reviewers (empty list = anyone with the role)
 			"review_corrections_for": {
 				r: can_review_corrections(round_name=r) and bool(frappe.has_permission(CANDIDATE, "write"))
@@ -52,8 +54,10 @@ def get_boot() -> dict:
 			},
 		},
 		"verifier_scoped": is_verifier_scoped(),
+		"appearance": _appearance(),
 		"statuses": [s for s in statuses if s],
 		"rounds": _rounds() if can_round else [],
+		"programmes": _programmes(),
 		"mail_types": [{"value": k, "label": _(v["label"])} for k, v in MAIL_TYPES.items()],
 		"records": {k: bool(frappe.has_permission(v["doctype"], "read")) for k, v in RECORDS.items()},
 		"reports": [r for r in REPORTS if _report_allowed(r)],
@@ -64,6 +68,16 @@ def get_boot() -> dict:
 	}
 
 
+APPEARANCE_FIELDS = ("app_name", "app_logo", "brand_color", "body_font", "heading_font")
+
+
+def _appearance():
+	"""The office app's name, logo, colour and fonts (CLAT Admission Settings → Appearance).
+	Branding only, shown to every staff user, so it is read without the settings permission."""
+	settings = frappe.get_cached_doc("CLAT Admission Settings")
+	return {f: settings.get(f) for f in APPEARANCE_FIELDS}
+
+
 REPORTS = ("CLAT Interview Schedule", "CLAT Outstanding Fee", "CLAT Fee Collection", "CLAT Offline Payments")
 
 
@@ -71,10 +85,22 @@ def _report_allowed(name):
 	return frappe.db.exists("Report", name) and frappe.get_doc("Report", name).is_permitted()
 
 
+def _programmes():
+	"""CLAT Programmes for the app's pickers and labels (enabled first)."""
+	if not frappe.has_permission("CLAT Programme", "read"):
+		return []
+	return frappe.get_list(
+		"CLAT Programme",
+		fields=["name", "programme_name", "programme_level", "enabled"],
+		order_by="enabled desc, creation asc",
+		limit_page_length=100,
+	)
+
+
 def _rounds():
 	return frappe.get_list(
 		ROUND,
-		fields=["name", "status", "programme_level", "clat_year"],
+		fields=["name", "status", "clat_programme", "programme_level", "clat_year"],
 		order_by="creation desc",
 		limit_page_length=200,
 	)
@@ -125,10 +151,13 @@ def get_overview(admission_round: str | None = None) -> dict:
 # Only these DocTypes are served to the app's generic list / form (anything else is refused, so the
 # app can't become an editor for unrelated records). "filters" scopes a shared DocType to CLAT;
 # "view_only" records are kept as the system wrote them (payments, the reminder log): the app only
-# lists and opens them. Every read and write still goes through Frappe's permission checks.
+# lists and opens them. "edit_only" records are made elsewhere (the candidate portal): the app edits them
+# one at a time (no new, delete or bulk edit). Every read and write still goes through Frappe's
+# permission checks.
 RECORDS = {
 	"candidates": {"doctype": CANDIDATE},
 	"rounds": {"doctype": ROUND},
+	"programmes": {"doctype": "CLAT Programme"},
 	"undertakings": {"doctype": "CLAT Undertaking"},
 	"mail-templates": {"doctype": "Email Template", "filters": [["name", "like", "CLAT - %"]]},
 	"payments": {
@@ -137,8 +166,9 @@ RECORDS = {
 		"view_only": True,
 	},
 	"reminder-log": {"doctype": "CLAT Reminder Log", "view_only": True},
-	# the candidate's own entries: the office only accepts or rejects them (CLATOfflinePayment.accept/reject)
-	"offline-payments": {"doctype": "CLAT Offline Payment", "view_only": True},
+	# the candidate's own entries: the office accepts or rejects them (CLATOfflinePayment.accept/reject);
+	# who may correct the payment details is the DocType's permlevel 1 write
+	"offline-payments": {"doctype": "CLAT Offline Payment", "edit_only": True},
 	"settings": {"doctype": "CLAT Admission Settings"},
 }
 LAYOUT = ("Section Break", "Column Break", "Tab Break")
@@ -146,7 +176,8 @@ NO_VALUE = (*LAYOUT, "HTML", "Button", "Image", "Fold", "Heading")
 FIELD_KEYS = (
 	"fieldname", "label", "fieldtype", "options", "reqd", "read_only", "hidden", "depends_on",
 	"mandatory_depends_on", "read_only_depends_on", "in_list_view", "in_standard_filter",
-	"description", "default", "collapsible", "bold", "set_only_once", "precision",
+	"description", "default", "collapsible", "bold", "set_only_once", "precision", "columns",
+	"fetch_from", "fetch_if_empty",
 )  # fmt: skip
 BULK_LIMIT = 200
 
@@ -180,6 +211,7 @@ def get_record_meta(key: str) -> dict:
 	frappe.has_permission(doctype, "read", throw=True)
 	meta = frappe.get_meta(doctype)
 	view_only = bool(cfg.get("view_only"))
+	fixed_set = view_only or bool(cfg.get("edit_only"))  # no new or deleted records from the app
 	read_levels = set(meta.get_permlevel_access("read")) | {0}
 	write_levels = set(meta.get_permlevel_access("write"))
 
@@ -205,8 +237,9 @@ def get_record_meta(key: str) -> dict:
 		"can": {
 			"read": True,
 			"write": perm("write") and not view_only,
-			"create": perm("create") and not view_only and not meta.issingle,
-			"delete": perm("delete") and not view_only and not meta.issingle,
+			"create": perm("create") and not fixed_set and not meta.issingle,
+			"delete": perm("delete") and not fixed_set and not meta.issingle,
+			"bulk_edit": perm("write") and not fixed_set,
 			"export": perm("export"),
 		},
 	}
@@ -241,7 +274,7 @@ def _each(names, fn) -> dict:
 def bulk_delete(key: str, names: str | list) -> dict:
 	"""Delete the selected records; frappe.delete_doc checks delete permission on each."""
 	cfg = _record(key)
-	if cfg.get("view_only") or frappe.get_meta(cfg["doctype"]).issingle:
+	if cfg.get("view_only") or cfg.get("edit_only") or frappe.get_meta(cfg["doctype"]).issingle:
 		frappe.throw(_("These records can't be deleted here."), frappe.PermissionError)
 	frappe.has_permission(cfg["doctype"], "delete", throw=True)
 	return _each(_names(names), lambda n: frappe.delete_doc(cfg["doctype"], n))
@@ -253,8 +286,8 @@ def bulk_update(key: str, names: str | list, fieldname: str, value: str | int | 
 	cfg = _record(key)
 	doctype = cfg["doctype"]
 	meta = frappe.get_meta(doctype)
-	if cfg.get("view_only") or meta.issingle:
-		frappe.throw(_("These records can't be edited here."), frappe.PermissionError)
+	if cfg.get("view_only") or cfg.get("edit_only") or meta.issingle:
+		frappe.throw(_("These records can't be edited in bulk."), frappe.PermissionError)
 	frappe.has_permission(doctype, "write", throw=True)
 	df = meta.get_field(fieldname) if isinstance(fieldname, str) else None
 	write_levels = set(meta.get_permlevel_access("write"))
@@ -275,3 +308,85 @@ def bulk_update(key: str, names: str | list, fieldname: str, value: str | int | 
 		doc.save()
 
 	return _each(_names(names), apply)
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_mail_template(subject: str = "", body: str = "", candidate: str | None = None) -> dict:
+	"""Mail Templates editor: the subject and body as a candidate would get them (not saved, not sent).
+	A syntax mistake comes back as `error` instead of failing."""
+	frappe.has_permission("Email Template", "read", throw=True)  # a preview changes nothing
+	if candidate:
+		frappe.get_doc(CANDIDATE, candidate).check_permission("read")
+	else:
+		# a recent candidate this user may read, preferably one far along (more details to show)
+		rows = frappe.get_list(
+			CANDIDATE,
+			filters={
+				"status": [
+					"in",
+					["Fee Paid", "Fee Pending", "Interview Scheduled", "Returned for Correction"],
+				]
+			},
+			pluck="name",
+			order_by="modified desc",
+			limit=1,
+		) or frappe.get_list(CANDIDATE, pluck="name", order_by="modified desc", limit=1)
+		if not rows:
+			frappe.throw(_("There is no candidate to preview the mail with."))
+		candidate = rows[0]
+	from slcm.admission.clat.mailer import build_context
+
+	cand = frappe.get_doc(CANDIDATE, candidate)
+	# sample values for the mails that receive extra details
+	extra = {
+		"days_left": 1,
+		"days": 1,
+		"corrected_documents": ["Government Photo ID"],
+		"offline_payment": frappe._dict(
+			utr="UTR123456789",
+			amount=cand.net_fee_payable,
+			office_remarks="The amount is not in the bank statement.",
+		),
+	}
+	ctx = build_context(cand, extra)
+	out = {
+		"candidate": cand.name,
+		"candidate_name": cand.candidate_name,
+		"subject": "",
+		"html": "",
+		"error": "",
+	}
+	for part, text in ((_("Subject"), subject), (_("Mail text"), body)):
+		problem = _template_problem(text or "")
+		if problem:
+			out["error"] = f"{part}: {problem}"
+			return out
+	try:
+		# the office's own template text, in Frappe's sandboxed Jinja, as the real mails (mailer.py)
+		out["subject"] = frappe.render_template(subject or "", ctx)  # nosemgrep: frappe-ssti
+		out["html"] = frappe.render_template(body or "", ctx)  # nosemgrep: frappe-ssti
+	except Exception as e:
+		out["error"] = _("The template has a mistake near: {0}").format(str(e)[:300])
+	return out
+
+
+def _template_problem(text: str) -> str:
+	"""A template syntax mistake in plain words with its line, or "" (the office edits the mails)."""
+	from jinja2 import TemplateSyntaxError
+
+	try:
+		frappe.get_jenv().parse(text)
+	except TemplateSyntaxError as e:
+		msg = str(e.message or e)
+		if "print statement" in msg:
+			hint = _("a {{ is not closed: add }}")
+		elif "end of template" in msg:
+			hint = _("a {% if %} or {% for %} is not closed: add {% endif %} or {% endfor %}")
+		elif "Encountered unknown tag" in msg:
+			hint = _("an unknown {% %} instruction")
+		elif "unexpected" in msg or "expected token" in msg:
+			hint = _("a {{ }} or {% %} part is broken or incomplete")
+		else:
+			hint = msg
+		return _("line {0}: {1}").format(e.lineno, hint)
+	return ""

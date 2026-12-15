@@ -68,6 +68,7 @@ The IT Team workspace adds number cards (Active Students, Total / Active / Pendi
 | Student | *Student Portal → Helpdesk* (`/student-portal/support`) | The Helpdesk customer portal in an iframe: `/helpdesk/my-tickets`, `/helpdesk/my-tickets/new`, or one ticket (`?ticket=`). The page mirrors the iframe's route into its own URL so a refresh keeps the place. |
 | Faculty | *Faculty Portal → Helpdesk* (`/faculty-portal/support`) | Helpdesk in an iframe. |
 | NLSAT / PACE applicant | `/nlsat/helpdesk`, `/pace/helpdesk` (page `www/admission/helpdesk`) | Needs role Applicant or PACE Applicant (or System Manager). Guests are sent to their portal login. |
+| CLAT candidate | *CLAT Admission portal → Helpdesk* (`/clat-admission/helpdesk`) | Candidates have no Frappe user: the portal raises the HD Ticket for them (type **CLAT Admission** → team **CLAT Admission Team**). See `spec/admission/clat_admission.md` → *Helpdesk on the candidate portal*. |
 | AAD / AAD Staff | Helpdesk app as a customer | Users with AAD / AAD Staff get the **HD Customer** role automatically (User validate hook). They see only tickets they raised. |
 | Anyone | Email to the support inbox | Ticket created by Helpdesk from the email. |
 

@@ -62,12 +62,17 @@ from slcm.utils.faculty_portal import is_admin_preview
 # ---------------------------------------------------------------------------
 
 def _require_faculty():
-	"""Signed-in faculty member with the Faculty Portal role (slcm.faculty_portal.access)."""
-	return require_faculty()
+	"""Signed-in faculty member with the Faculty Portal role (slcm.faculty_portal.access), and the
+	Grades page switched on (Faculty Portal Settings > Navigation Menus > Grades)."""
+	faculty = require_faculty()
+	if not portal_settings()["menu_grades"]:
+		frappe.throw(_(GRADES_OFF), frappe.PermissionError)
+	return faculty
 
 
 # Faculty Portal Settings switches for the Grades page (defaults = the DocType's)
 _SETTING_DEFAULTS = {
+	"menu_grades": 1,
 	"enable_marks_entry": 1,
 	"enable_grade_remarks": 1,
 	"show_class_grade_statistics": 1,
@@ -81,6 +86,7 @@ def portal_settings():
 
 
 MARKS_ENTRY_OFF = "Marks entry is turned off in the Faculty Portal."
+GRADES_OFF = "The Grades page is turned off in the Faculty Portal."
 
 
 def _portal_edit_block():

@@ -2,6 +2,8 @@
 	<div>
 		<PageHeader title="Candidates" :subtitle="total === null ? 'CLAT candidates in every round' : `${total} candidate${total === 1 ? '' : 's'} match these filters`">
 			<template #actions>
+				<Button icon-left="lucide-download" label="Download" @click="downloadOpen = true" />
+				<Button v-if="can('round_write') && meta?.can.create" icon-left="lucide-upload" label="Import allotment list" @click="importOpen = true" />
 				<Button v-if="meta?.can.create" variant="solid" icon-left="lucide-plus" label="New candidate" :route="{ name: 'record', params: { recordKey: 'candidates', name: 'new' } }" />
 			</template>
 		</PageHeader>
@@ -20,10 +22,16 @@
 				<div class="flex items-center gap-2">
 					<span v-if="selected.length" class="text-sm text-ink-gray-6">{{ selected.length }} selected</span>
 					<BulkBar v-if="meta && selected.length" record-key="candidates" :meta="meta" :names="selected" @done="afterBulk" />
+					<Button v-if="can('rounds')" icon-left="lucide-calendar-clock" label="Interview slots" @click="slotsOpen = true" />
+					<Button v-if="can('write')" icon-left="lucide-mail" :label="selected.length ? `Send mail (${selected.length})` : 'Send mail'" @click="mailOpen = true" />
 					<Button v-if="can('write')" variant="solid" icon-left="lucide-zap" label="Stage action" :disabled="!selected.length" @click="bulkOpen = true" />
 				</div>
 			</template>
 			<ErrorMessage v-if="list.error" :message="list.error" />
+			<div v-if="allChecked && total > selected.length" class="mb-2 rounded-4 bg-surface-gray-1 px-3 py-2 text-p-sm text-ink-gray-7">
+				All {{ list.data.rows.length }} candidates on this page are ticked.
+				<Button variant="ghost" size="sm" :label="total > SELECT_ALL_MAX ? `Tick the first ${SELECT_ALL_MAX} matching these filters` : `Tick all ${total} matching these filters`" :loading="selectingAll" @click="selectAllMatching" />
+			</div>
 			<div class="overflow-x-auto" :class="list.loading && list.data ? 'opacity-60' : ''">
 				<table class="w-full min-w-[860px] text-base">
 					<thead class="text-left text-sm text-ink-gray-5">
@@ -44,7 +52,7 @@
 							<td class="py-2 pr-3">
 								<RouterLink :to="{ name: 'candidate', params: { name: c.name }, query: { tab: 'edit' } }" class="block hover:underline" @click.stop>
 									<span class="text-base-medium text-ink-gray-9">{{ c.candidate_name }}</span>
-									<span class="block text-sm tabular-nums text-ink-gray-5">{{ c.admit_card_number }} · {{ c.programme_level === "PG" ? "LLM" : "BA LLB" }}</span>
+									<span class="block text-sm tabular-nums text-ink-gray-5">{{ c.admit_card_number }} · {{ c.clat_programme }}</span>
 								</RouterLink>
 							</td>
 							<td class="px-2 py-2 text-right tabular-nums">{{ c.clat_rank || "—" }}</td>
@@ -69,16 +77,25 @@
 		</SectionCard>
 		</div>
 		<BulkActionDialog v-model:open="bulkOpen" :names="selected" @done="reload" />
+		<BulkMailDialog v-model:open="mailOpen" :names="selected" :labels="labels" />
+		<SlotsDialog v-model:open="slotsOpen" :names="selected" :initial-round="round" @done="reload" />
+		<DownloadDialog v-model:open="downloadOpen" :initial-round="round" />
+		<ImportAllotmentDialog v-model:open="importOpen" :round="round" choose-round @done="reload" />
 	</div>
 </template>
 
 <script setup>
-import { Button, ErrorMessage, FormControl, Skeleton } from "frappe-ui";
+import { Button, ErrorMessage, FormControl, Skeleton, toast } from "frappe-ui";
+import { errorMessage } from "../../shared/clat/notify";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import SectionCard from "../components/common/SectionCard.vue";
 import { fmtShort } from "../../shared/clat/format";
 import BulkActionDialog from "../components/candidates/BulkActionDialog.vue";
+import BulkMailDialog from "../components/candidates/BulkMailDialog.vue";
+import SlotsDialog from "../components/candidates/SlotsDialog.vue";
+import DownloadDialog from "../components/candidates/DownloadDialog.vue";
+import ImportAllotmentDialog from "../components/round/ImportAllotmentDialog.vue";
 import BulkBar from "../components/records/BulkBar.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
 import { loadMeta } from "../stores/meta";
@@ -97,6 +114,12 @@ const search = ref(route.query.q || "");
 const start = ref(0);
 const selected = ref([]);
 const bulkOpen = ref(false);
+const slotsOpen = ref(false);
+const mailOpen = ref(false);
+// "Name (admit card)" of every candidate seen on any page, for the mail dialog's preview and results
+const labels = ref({});
+const downloadOpen = ref(false);
+const importOpen = ref(false);
 const total = ref(null);
 const meta = ref(null);
 loadMeta("candidates").then((m) => (meta.value = m)).catch(() => {});
@@ -119,7 +142,11 @@ function filters() {
 	}
 	return f;
 }
-const list = useAsync(() => officeApi.candidates({ filters: filters(), orderBy: "clat_rank asc", start: start.value, limit: PAGE }));
+const list = useAsync(async () => {
+	const res = await officeApi.candidates({ filters: filters(), orderBy: "clat_rank asc", start: start.value, limit: PAGE });
+	for (const r of res.rows) labels.value[r.name] = `${r.candidate_name} (${r.admit_card_number || r.name})`;
+	return res;
+});
 async function reload() {
 	list.reload();
 	total.value = await officeApi.countCandidates(filters()).catch(() => null);
@@ -151,6 +178,20 @@ const page = (d) => {
 	start.value = Math.max(0, start.value + d * PAGE);
 	list.reload();
 };
+const SELECT_ALL_MAX = 1000; // bulk_mail.MAX_CANDIDATES
+const selectingAll = ref(false);
+async function selectAllMatching() {
+	selectingAll.value = true;
+	try {
+		const res = await officeApi.candidates({ fields: ["name", "candidate_name", "admit_card_number"], filters: filters(), orderBy: "clat_rank asc", limit: SELECT_ALL_MAX });
+		for (const r of res.rows) labels.value[r.name] = `${r.candidate_name} (${r.admit_card_number || r.name})`;
+		selected.value = [...new Set([...selected.value, ...res.rows.map((r) => r.name)])];
+	} catch (err) {
+		toast.error(errorMessage(err));
+	} finally {
+		selectingAll.value = false;
+	}
+}
 const allChecked = computed(() => !!list.data?.rows.length && list.data.rows.every((r) => selected.value.includes(r.name)));
 function toggleAll() {
 	const names = list.data.rows.map((r) => r.name);

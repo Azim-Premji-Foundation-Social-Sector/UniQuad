@@ -4,7 +4,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import nowdate
+from frappe.utils import flt, nowdate
 
 GENDER_MAP = {"Male": "Male", "Female": "Female", "Transgender": "Other"}
 QUOTA_MAP = {"General": "General", "SC": "SC", "ST": "ST", "OBC": "OBC-NCL", "EWS": "EWS"}
@@ -122,6 +122,7 @@ def create_student_from_candidate(candidate) -> str:
 	"""Create (or find) the Student Master for a confirmed candidate; returns its name."""
 	existing = frappe.db.get_value("Student Master", {"application_number": candidate.name}, "name")
 	if existing:
+		record_financial_aid(candidate, existing)
 		return existing
 	dup = frappe.db.get_value(
 		"Student Master", {"email": candidate.email, "student_status": "Active"}, "name"
@@ -136,4 +137,44 @@ def create_student_from_candidate(candidate) -> str:
 	student.flags.ignore_permissions = True
 	student.flags.ignore_mandatory = True
 	student.insert()
+	record_financial_aid(candidate, student.name)
 	return student.name
+
+
+def record_financial_aid(candidate, student: str) -> str | None:
+	"""Approved CLAT financial aid → SLCM's University Financial Aid for the admission year, the waiver
+	split as in SLCM (Tuition & Facilities, Hostel & Mess), so SLCM fees and reports see it. Once per
+	student and year (the DocType refuses a second); nothing without an academic year or a waiver."""
+	aid_tuition = flt(candidate.aid_tuition_fee)
+	aid_housing = flt(candidate.aid_housing_fee)
+	if (
+		candidate.financial_aid_status != "Approved"
+		or not candidate.academic_year
+		or not (aid_tuition or aid_housing)
+	):
+		return None
+	doctype = "University Financial Aid"
+	existing = frappe.db.get_value(
+		doctype, {"student": student, "academic_year": candidate.academic_year}, "name"
+	)
+	if existing:
+		return existing
+	ufa = frappe.new_doc(doctype)
+	ufa.update(
+		{
+			"student": student,
+			"academic_year": candidate.academic_year,
+			"email_id": candidate.email,
+			"year_of_study": "1st-year",
+			"tuition_facilities": aid_tuition,
+			"hostel_mess": aid_housing,
+			"status_of_acceptance": "Accepted",
+			"remarks": _("CLAT admission {0}: approved University Financial Aid (fee waiver).").format(
+				candidate.name
+			),
+		}
+	)
+	# system step of the admission (the office already approved the aid on the candidate)
+	ufa.flags.ignore_permissions = True
+	ufa.insert()
+	return ufa.name

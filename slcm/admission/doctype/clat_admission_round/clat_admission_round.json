@@ -9,6 +9,7 @@
   "clat_year",
   "allotment_list",
   "cb_round1",
+  "clat_programme",
   "programme_level",
   "programme",
   "academic_year",
@@ -41,10 +42,6 @@
   "cb_sched3",
   "orientation_date",
   "class_xii_deadline",
-  "fees_tab",
-  "fees_help",
-  "fees",
-  "payment_gateway",
   "slots_tab",
   "slots_help",
   "slots_schedule_html",
@@ -92,21 +89,34 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "UG = BA LLB (Hons), PG = LLM",
+   "fieldname": "clat_programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "CLAT Programme",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "description": "Fees, the programme's mails and links come from this CLAT Programme."
+  },
+  {
+   "description": "From the programme: UG or PG rules (documents, undertakings, reminders).",
    "fieldname": "programme_level",
    "fieldtype": "Select",
-   "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Programme Level",
    "options": "UG\nPG",
-   "reqd": 1
+   "reqd": 1,
+   "fetch_from": "clat_programme.programme_level",
+   "read_only": 1
   },
   {
    "fieldname": "programme",
    "fieldtype": "Link",
-   "label": "Programme",
+   "label": "SLCM Programme",
    "options": "Programme",
-   "reqd": 1
+   "reqd": 1,
+   "fetch_from": "clat_programme.programme",
+   "fetch_if_empty": 1
   },
   {
    "fieldname": "academic_year",
@@ -266,30 +276,6 @@
    "label": "Class XII marksheet deadline (declaration cases)"
   },
   {
-   "fieldname": "fees_tab",
-   "fieldtype": "Tab Break",
-   "label": "Fee Table"
-  },
-  {
-   "fieldname": "fees_help",
-   "fieldtype": "HTML",
-   "label": "Fee Help",
-   "options": "<p class='text-muted small'>Net Fee Payable = Total Fee - Counselling Registration Fee - Confirmation Fee (both already paid to the Consortium). Fees are provisional and subject to ratification.</p>"
-  },
-  {
-   "fieldname": "fees",
-   "fieldtype": "Table",
-   "label": "Fee Table",
-   "options": "CLAT Round Fee"
-  },
-  {
-   "default": "Razorpay",
-   "fieldname": "payment_gateway",
-   "fieldtype": "Link",
-   "label": "Payment Gateway",
-   "options": "Payment Gateway"
-  },
-  {
    "fieldname": "slots_tab",
    "fieldtype": "Tab Break",
    "label": "Interview Slots"
@@ -370,7 +356,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-13 21:40:00.000000",
+ "modified": "2026-12-14 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",

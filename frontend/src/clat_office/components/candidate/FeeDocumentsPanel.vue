@@ -1,19 +1,24 @@
 <template>
-	<!-- Fees tab: the University Fee receipts and the fee certificate as PDFs (Finance's print formats) -->
-	<SectionCard title="Receipts and certificate" icon="lucide-receipt-text" :description="receiptNo ? `Receipt No. ${receiptNo}` : ''">
+	<!-- Fees tab: the University Fee receipts and the fee structure as PDFs (Finance's print formats) -->
+	<SectionCard title="Receipts and fee structure" icon="lucide-receipt-text" :description="receiptNo ? `Receipt No. ${receiptNo}` : ''">
 		<div class="flex flex-wrap gap-2">
 			<template v-for="p in docs" :key="p.format">
 				<Button v-if="p.show" :href="officeLinks.pdf(doc.name, p.format)" target="_blank" icon-left="lucide-file-down" :label="p.label" />
 			</template>
 		</div>
-		<p v-if="!docs.some((p) => p.show)" class="text-p-sm text-ink-gray-5">The receipts appear once the University Fee is paid; the fee certificate once a fee is set.</p>
+		<p v-if="!docs.some((p) => p.show)" class="text-p-sm text-ink-gray-5">The receipts appear once the University Fee is paid; the fee structure once a fee is set.</p>
 		<div v-if="offline.length" class="mt-4 border-t border-outline-gray-1 pt-3">
 			<div class="mb-2 text-sm-medium text-ink-gray-8">Offline payment details from the candidate</div>
+			<!-- paid in parts: accepted transfers so far against the fee -->
+			<p v-if="!paid && doc.offline_received" class="mb-2 text-p-sm text-ink-gray-7">
+				Received by bank transfer {{ money(doc.offline_received) }} of {{ money(doc.net_fee_payable) }} ·
+				<b>balance {{ money(Math.max((doc.net_fee_payable || 0) - doc.offline_received, 0)) }}</b> (booked as paid when the accepted transfers reach the fee)
+			</p>
 			<ul class="divide-y divide-outline-gray-1">
 				<li v-for="p in offline" :key="p.name" class="flex flex-wrap items-center justify-between gap-2 py-2 text-p-sm">
 					<span class="text-ink-gray-8">{{ money(p.amount) }} · UTR {{ p.utr }} · {{ fmtDate(p.payment_date) }} · {{ p.bank_name }}</span>
 					<span class="flex items-center gap-2">
-						<Badge :theme="{ Accepted: 'green', Rejected: 'red' }[p.status] || 'orange'" :label="p.status" />
+						<Badge :theme="offlineTheme(p.status)" :label="offlineLabel(p.status)" />
 						<Button size="sm" :label="p.status === 'Pending Verification' ? 'Check' : 'Open'" :route="{ name: 'record', params: { recordKey: 'offline-payments', name: p.name } }" />
 					</span>
 				</li>
@@ -26,6 +31,7 @@
 import { Badge, Button } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import { fmtDate, money } from "../../../shared/clat/format";
+import { offlineLabel, offlineTheme } from "../../config/statuses";
 import { recordsApi } from "../../services/records";
 import { officeLinks } from "../../services/office";
 import SectionCard from "../common/SectionCard.vue";
@@ -49,6 +55,6 @@ const receiptNo = computed(() => props.doc.receipt_number || "");
 const docs = computed(() => [
 	{ format: "CLAT Electronic Fee Receipt", label: "Electronic Fee Receipt", show: paid.value },
 	{ format: "CLAT Fee Receipt", label: "Fee Receipt", show: paid.value },
-	{ format: "CLAT Fee Certificate", label: "Fee Certificate", show: !!props.doc.total_fee },
+	{ format: "CLAT Fee Certificate", label: "Fee Structure", show: !!props.doc.total_fee },
 ]);
 </script>

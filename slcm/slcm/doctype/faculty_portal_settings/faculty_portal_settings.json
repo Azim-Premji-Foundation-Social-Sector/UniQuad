@@ -63,6 +63,8 @@
   "layout_density",
   "show_faculty_id_sidebar",
   "show_department_sidebar",
+  "navigation_menus_section",
+  "menu_grades",
   "tab_features",
   "html_features_note",
   "dashboard_section",
@@ -131,6 +133,8 @@
   "login_security_section",
   "enable_google_login",
   "google_login_allowed_domain",
+  "col_break_login_security",
+  "enable_password_login",
   "advanced_section",
   "custom_css",
   "sidebar_active_text_color",
@@ -568,6 +572,19 @@
    "label": "Show Department in Sidebar"
   },
   {
+   "description": "Choose which menu items are visible in the faculty portal sidebar.",
+   "fieldname": "navigation_menus_section",
+   "fieldtype": "Section Break",
+   "label": "Navigation Menus"
+  },
+  {
+   "default": "1",
+   "description": "Show the Grades menu item. When off, faculty can't open the Grades page or its grade links.",
+   "fieldname": "menu_grades",
+   "fieldtype": "Check",
+   "label": "Grades"
+  },
+  {
    "fieldname": "tab_features",
    "fieldtype": "Tab Break",
    "label": "Dashboard Features"
@@ -984,7 +1001,7 @@
    "options": "<div class=\"alert\" style=\"background:#fefce8;border-left:4px solid #eab308;padding:10px 14px;border-radius:6px;margin-bottom:12px;\"><strong style=\"color:#854d0e;\">&#9888;&#65039; Advanced \u2014 Custom CSS</strong> &nbsp;Inject raw CSS that is appended after all portal stylesheets. Use CSS variables like <code>--fp-primary</code> and <code>--fp-secondary</code> for theme-consistent overrides. Incorrect CSS here can break the portal layout \u2014 test changes carefully before saving.</div>"
   },
   {
-   "description": "Controls the \"Sign in with NLS Google account\" option on the faculty login page",
+   "description": "Controls sign-in options on the faculty login page",
    "fieldname": "login_security_section",
    "fieldtype": "Section Break",
    "label": "Login & Security"
@@ -1001,6 +1018,17 @@
    "fieldname": "google_login_allowed_domain",
    "fieldtype": "Data",
    "label": "Allowed Google Account Domain"
+  },
+  {
+   "fieldname": "col_break_login_security",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Allow faculty to sign in with their email or username and password on the Faculty & Student login tab. If disabled, faculty must use Google SSO.",
+   "fieldname": "enable_password_login",
+   "fieldtype": "Check",
+   "label": "Enable Username/Password Login for Faculty"
   },
   {
    "collapsible": 1,
@@ -1038,7 +1066,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-14 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Faculty Portal Settings",

@@ -60,7 +60,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Dropdown } from "frappe-ui";
 import NotificationBell from "../../../shared/notifications/NotificationBell.vue";
-import { loadNotifications } from "../../composables/useNotifications";
+import { attention, loadNotifications } from "../../composables/useNotifications";
 import { session } from "../../stores/session";
 import { firstSection } from "../../router";
 import { confirmSignOut } from "../../composables/useSignOut";
@@ -124,18 +124,6 @@ const accountOptions = computed(() => [
 	},
 ]);
 
-// "Needs attention" in the bell: pending attendance and condonation requests, worked out live.
-// (Announcements arrive as stored notifications now, so they aren't repeated here.)
+// "Needs attention" in the bell (and on the Notifications page): see composables/useNotifications.js
 onMounted(() => setTimeout(loadNotifications, 500));
-const attention = computed(() =>
-	(session.notifications.items || [])
-		.filter((x) => x.type !== "announcement")
-		.map((x) => ({
-			title: x.title,
-			subtitle: x.subtitle,
-			icon: x.icon,
-			tone: x.priority === "Urgent" ? "danger" : x.priority === "Important" ? "warning" : "info",
-			to: x.to,
-		})),
-);
 </script>

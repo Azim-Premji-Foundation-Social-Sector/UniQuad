@@ -235,43 +235,69 @@ def is_improved(row):
 
 
 def grade_markers(course, exam_plan, students):
-	"""{student: "RR" | "R"}: the mark next to a student's grade for the course
-	in this exam plan.
+	"""{student: "R" | "RR" | "RRR" | ...}: the mark next to a student's grade
+	for the course in this exam plan.
 
-	  RR  carried-forward course: the student also has the course in an earlier
-	      exam plan (failed there) and takes it again in this one
-	  R   failed and rewrote it: a paid re-exam registration in this exam plan
+	  R    first re-exam attempt (paid Re Exam Registration or imported re_exam_grade)
+	  RR   second attempt / carried-forward course (1 prior attempt + re-exam or retake)
+	  RRR  third attempt, etc. ("R" * total_reexam_attempts)
 
 	With MFA the grade shows Mfa instead, and I (is_improved) only when there is
-	no R / RR: see grade_marker."""
+	no R / RR / RRR: see grade_marker."""
 	students = [s for s in (students or []) if s]
 	if not course or not exam_plan or not students:
 		return {}
 	term = frappe.db.get_value("Exam Plan", exam_plan, "term")
 	start = frappe.db.get_value("Academic Term", term, "term_start_date") if term else None
-	out = {}
-	for (student,) in frappe.db.sql(
-		"""
-		SELECT DISTINCT student FROM `tabRe Exam Registration`
-		WHERE course = %(course)s AND exam_plan = %(plan)s AND student IN %(students)s
-		  AND status = 'Registered' AND payment_status IN %(paid)s
-		""",
-		{"course": course, "plan": exam_plan, "students": tuple(students), "paid": PAID_STATUSES},
-	):
-		out[student] = "R"
-	if start:
-		for (student,) in frappe.db.sql(
+
+	has_current_reexam = set(
+		frappe.db.sql_list(
 			"""
-			SELECT DISTINCT scm.student
+			SELECT DISTINCT student FROM `tabRe Exam Registration`
+			WHERE course = %(course)s AND exam_plan = %(plan)s AND student IN %(students)s
+			  AND status = 'Registered' AND payment_status IN %(paid)s
+			""",
+			{"course": course, "plan": exam_plan, "students": tuple(students), "paid": PAID_STATUSES},
+		)
+	)
+	has_current_reexam.update(
+		frappe.db.sql_list(
+			"""
+			SELECT DISTINCT student FROM `tabStudent Course Marks`
+			WHERE course = %(course)s AND exam_plan = %(plan)s AND student IN %(students)s
+			  AND re_exam_grade IS NOT NULL AND re_exam_grade != ''
+			""",
+			{"course": course, "plan": exam_plan, "students": tuple(students)},
+		)
+	)
+
+	prior_attempts = {}
+	if start:
+		for r in frappe.db.sql(
+			"""
+			SELECT scm.student,
+			       COUNT(*) + SUM(CASE WHEN scm.re_exam_grade IS NOT NULL AND scm.re_exam_grade != '' THEN 1 ELSE 0 END) AS attempts
 			FROM `tabStudent Course Marks` scm
 			JOIN `tabExam Plan` ep ON ep.name = scm.exam_plan
 			JOIN `tabAcademic Term` t ON t.name = ep.term
 			WHERE scm.course = %(course)s AND scm.student IN %(students)s
 			  AND scm.exam_plan != %(plan)s AND t.term_start_date < %(start)s
+			GROUP BY scm.student
 			""",
 			{"course": course, "plan": exam_plan, "students": tuple(students), "start": start},
+			as_dict=True,
 		):
-			out[student] = "RR"
+			prior_attempts[r.student] = cint(r.attempts)
+
+	out = {}
+	for s in students:
+		prior = prior_attempts.get(s, 0)
+		if prior > 0:
+			# Carried-forward retake counts as at least 2 (RR), plus any extra re-exam attempts
+			total_r = max(2, prior + (1 if s in has_current_reexam else 0))
+			out[s] = arrear_badge(total_r)
+		elif s in has_current_reexam:
+			out[s] = "R"
 	return out
 
 
@@ -284,8 +310,8 @@ def grade_marker(mfa, arrear, improved):
 
 def apply_grade_marks(row, arrear):
 	"""Set row.arrear_marker / row.improved so the screens show one mark:
-	nothing else with Mfa, and I only without R / RR."""
+	nothing else with Mfa, and I only without R / RR / RRR."""
 	mark = grade_marker(row.get("mfa"), arrear, is_improved(row))
-	row["arrear_marker"] = mark if mark in ("R", "RR") else ""
+	row["arrear_marker"] = mark if mark and set(mark) == {"R"} else ""
 	row["improved"] = mark == "I"
 	return row

@@ -144,6 +144,10 @@ frappe.ui.form.on('Venue Booking', {
     },
 
     setup: function(frm) {
+        // Only the Venue Types open to the user's roles (Venue Type > Allowed Roles)
+        frm.set_query("venue_type", function() {
+            return { query: "slcm.slcm.doctype.venue_type.venue_type.venue_type_query" };
+        });
         frm.set_query("venue", function() {
             return {
                 query: "slcm.slcm.doctype.venue_booking.venue_booking.get_venue_query",

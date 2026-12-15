@@ -1,5 +1,5 @@
 <template>
-	<!-- Who is signed in: photo, name, status, programme | term | batch, Student ID, academic year -->
+	<!-- Who is signed in: photo, name, status, programme | batch, Student ID, academic year -->
 	<section class="sp-card sp-fade flex flex-wrap items-center gap-4 px-4 py-4 sm:px-5" aria-label="Student">
 		<div class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-sp-border bg-sp-accent-soft text-sp-accent">
 			<img v-if="student.photo && !photoFailed" :src="student.photo" alt="" class="size-full object-cover" @error="photoFailed = true" />
@@ -38,9 +38,7 @@ const photoFailed = ref(false);
 const status = computed(() => props.info.status || props.student.status || "");
 // Active = success; Graduated / Alumni = muted; anything else = warning (as before)
 const tone = computed(() => (status.value === "Active" ? "success" : ["Graduated", "Alumni"].includes(status.value) ? "neutral" : "warning"));
-const meta = computed(() =>
-	[props.student.programme, props.info.current_term, props.student.batch ? `Batch ${props.student.batch}` : ""].filter(Boolean),
-);
+const meta = computed(() => [props.student.programme, props.student.batch ? `Batch ${props.student.batch}` : ""].filter(Boolean));
 const facts = computed(() => [
 	{ label: "Student ID", value: props.student.student_id },
 	{ label: "Academic Year", value: props.info.academic_year || props.student.academic_year },

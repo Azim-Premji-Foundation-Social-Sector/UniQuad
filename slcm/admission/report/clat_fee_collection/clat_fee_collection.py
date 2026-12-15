@@ -43,7 +43,9 @@ def _candidates(filters, extra=None):
 	cond = dict(extra or {})
 	if filters.admission_round:
 		cond["admission_round"] = filters.admission_round
-	if filters.programme_level:
+	if filters.clat_programme:
+		cond["clat_programme"] = filters.clat_programme
+	if filters.programme_level:  # older saved filters
 		cond["programme_level"] = filters.programme_level
 	rows = frappe.get_list(
 		CANDIDATE,

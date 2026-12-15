@@ -104,7 +104,6 @@ const chips = computed(() => {
 	const h = data.value?.hostel || {};
 	return [
 		h.code && { icon: "lucide-hash", text: h.code },
-		h.type && { icon: "lucide-users", text: `${h.type} hostel` },
 		h.block && { icon: "lucide-building-2", text: `Block ${h.block}` },
 	].filter(Boolean);
 });

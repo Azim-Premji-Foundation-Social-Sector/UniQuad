@@ -87,7 +87,9 @@ def build(student: str) -> dict:
 
 
 def venue_types() -> list[str]:
-	return frappe.get_all("Venue Type", pluck="name", order_by="name asc", ignore_permissions=True)
+	from slcm.slcm.doctype.venue_type.venue_type import allowed_venue_types
+
+	return allowed_venue_types()
 
 
 def _dt(value) -> dict:
