@@ -50,6 +50,8 @@
   "allowed_file_types",
   "cb_upload",
   "allow_edit_after_submit",
+  "field_change_section",
+  "field_change_approvers",
   "verification_rules_section",
   "ews_certificate_max_age_days",
   "obc_certificate_max_age_days",
@@ -95,6 +97,10 @@
   "tpl_reporting",
   "cb_tpl3",
   "tpl_xii_reminder",
+  "tpl_change_requests",
+  "tpl_change_request_office",
+  "cb_tpl_change",
+  "tpl_change_request_decided",
   "appearance_tab",
   "appearance_section",
   "appearance_editor",
@@ -674,12 +680,48 @@
    "options": "Merriweather\nInter\nRoboto\nOpen Sans\nLato\nPoppins\nNoto Sans\nLora\nSource Serif 4\nPlayfair Display\nSystem Default",
    "default": "Merriweather",
    "hidden": 1
+  },
+  {
+   "fieldname": "field_change_section",
+   "fieldtype": "Section Break",
+   "label": "Requests to change locked fields",
+   "description": "Candidates can ask to change a field they cannot edit on the portal (given by the Consortium: gender, mobile numbers). Approving opens the field for them."
+  },
+  {
+   "fieldname": "field_change_approvers",
+   "fieldtype": "Table MultiSelect",
+   "label": "Who approves",
+   "options": "CLAT Verifier",
+   "description": "These users approve or reject the requests. Administrator and System Managers can always decide. Empty = only them."
+  },
+  {
+   "fieldname": "tpl_change_requests",
+   "fieldtype": "Section Break",
+   "label": "Requests to change locked fields"
+  },
+  {
+   "fieldname": "tpl_change_request_office",
+   "fieldtype": "Link",
+   "label": "Request Received Mail (to the approvers)",
+   "options": "Email Template",
+   "description": "Sent to the users in Rules → Who approves (or the office notification emails when no one is named) when a candidate asks."
+  },
+  {
+   "fieldname": "cb_tpl_change",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_change_request_decided",
+   "fieldtype": "Link",
+   "label": "Request Decided Mail (to the candidate)",
+   "options": "Email Template",
+   "description": "Sent to the candidate when the request is approved or rejected."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-15 10:00:00.000000",
+ "modified": "2026-12-15 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

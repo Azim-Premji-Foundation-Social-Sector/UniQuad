@@ -4,6 +4,8 @@ export const SECTIONS = [
 	{ group: "Admissions", key: "dashboard", label: "Dashboard", icon: "lucide-layout-dashboard", route: { name: "dashboard" }, always: true },
 	{ group: "Admissions", key: "candidates", label: "Candidates", singular: "Candidate", icon: "lucide-users", route: { name: "candidates" }, detail: "candidate", match: ["candidates", "candidate"] },
 	{ group: "Admissions", key: "rounds", label: "Master", singular: "Round", icon: "lucide-calendar-range", route: { name: "rounds" }, detail: "round", match: ["rounds", "round"], description: "Allotment-list rounds" },
+	// approvers only (CLAT Settings → Rules → Who approves): boot.can.decide_field_changes
+	{ group: "Admissions", key: "change-requests", label: "Change Requests", icon: "lucide-file-pen-line", route: { name: "change-requests" }, can: "decide_field_changes" },
 	{ group: "Admissions", key: "offline-payments", label: "Offline Payments", singular: "Offline Payment", icon: "lucide-landmark", description: "Bank transfer details candidates sent with their proof: check them and accept or reject" },
 	{ group: "Admissions", key: "payments", label: "Payments", singular: "Payment", icon: "lucide-indian-rupee", description: "Online and recorded fee payments of CLAT candidates (view only)" },
 	{ group: "Setup", key: "programmes", label: "Programmes", singular: "Programme", icon: "lucide-graduation-cap", description: "Each programme admitted through CLAT: level, fee structure, its own mails and links" },

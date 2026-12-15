@@ -53,7 +53,7 @@ const route = useRoute();
 // Only the areas the user may read (office.get_boot → records / reports); the server checks again.
 const items = computed(() => {
 	const allowed = session.boot.records || {};
-	const sections = SECTIONS.filter((s) => s.always || allowed[s.key]).map((s) => ({
+	const sections = SECTIONS.filter((s) => s.always || (s.can ? session.boot.can?.[s.can] : allowed[s.key])).map((s) => ({
 		...s,
 		to: s.route || { name: "records", params: { recordKey: s.key } },
 	}));

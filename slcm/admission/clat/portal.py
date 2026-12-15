@@ -435,6 +435,13 @@ def _can_reupload(candidate, row) -> bool:
 	return True
 
 
+def _can_change_form(candidate) -> bool:
+	"""The candidate can still change the form's fields (not only re-upload sent-back documents)."""
+	return _is_open(
+		candidate, frappe.get_cached_doc(ROUND, candidate.admission_round)
+	) and not _corrections_only(candidate)
+
+
 def _require_open(candidate):
 	if not _is_open(candidate, frappe.get_cached_doc(ROUND, candidate.admission_round)):
 		frappe.throw(_("The form is closed. Please write to the Admissions Office if you need a change."))
@@ -453,6 +460,7 @@ def get_portal_data(token: str):
 	c = _candidate(token)
 	r = frappe.get_cached_doc(ROUND, c.admission_round)
 	s = get_settings()
+	from slcm.admission.clat.field_changes import portal_field_changes
 	from slcm.admission.clat.payment import payment_window
 	from slcm.admission.clat.undertakings import portal_undertakings
 
@@ -462,6 +470,8 @@ def get_portal_data(token: str):
 		"candidate": {f: c.get(f) for f in FORM_FIELDS},
 		# given by the Consortium: shown greyed out, not editable (save_form ignores them)
 		"locked_fields": consortium_locked_fields(c),
+		# asking to change a locked field (Change requests tab; field_changes.py)
+		"field_changes": portal_field_changes(c, _can_change_form(c)),
 		"profile": {
 			"candidate_name": c.candidate_name,
 			"admit_card_number": c.admit_card_number,
@@ -1097,6 +1107,9 @@ from slcm.admission.clat.helpdesk import (  # noqa: E402
 	get_tickets,  # noqa: F401
 	reply_ticket,  # noqa: F401
 )
+
+# Change requests tab: ask to change a field given by the Consortium (field_changes.py)
+from slcm.admission.clat.field_changes import request_field_change  # noqa: E402, F401
 
 # Login page and Helpdesk → Useful links: public documents (FAQs, Admission Notification …)
 from slcm.admission.clat.public_documents import (  # noqa: E402

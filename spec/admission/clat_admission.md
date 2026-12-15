@@ -972,3 +972,40 @@ How it works:
 - The candidate portal keeps the University's maroon and Merriweather.
 
 "Open the desk" in the account menu now opens the desk in a new tab, so the office app stays open.
+
+## Requests to change a locked field (2026-12-15)
+
+Fields the Consortium list gave (gender, mobile, alternate mobile: `CONSORTIUM_FORM_FIELDS`) are
+greyed out on the candidate's form. A candidate who needs one changed asks for it on the portal:
+
+1. **Portal → Change requests** (shown while the candidate has a locked field or a request): pick
+   the field, see its value now, and say why (at least 10 characters). Each locked field on the
+   form also has a **Request a change** link, which opens this tab with the field chosen. One
+   waiting request per field. Requests are refused once the form is closed (deadline passed,
+   submitted, or only sent-back documents may change); the candidate is told to write to the
+   Admissions Office.
+2. **Office → Change Requests** (approvers only): Waiting / Approved / Rejected / All. **Approve**
+   (optional note) removes the field from the candidate's `consortium_fields`, so it opens on their
+   form. **Reject** needs a reason, and the field stays locked. Each decision is noted on the
+   candidate's timeline.
+3. The candidate sees the decision on the Change requests tab: "Approved. Change it on your
+   Application Form", or "Not approved: <reason>".
+
+**Who decides:** CLAT Settings → Rules → **Requests to change locked fields → Who approves**.
+Administrator and System Managers can always decide. When the list is empty, only they can.
+
+**Mails** (CLAT Settings → Mail Templates → "Requests to change locked fields"; editable in Mail
+Templates; patch `clat_change_request_mails` creates them):
+- **CLAT - Change Request Received (office)**: goes to the approvers when a candidate asks. It has the
+  field, the value now, the reason and a link to the Change Requests page. When "Who approves" is
+  empty, it goes to the office notification emails, or else the Admissions Email.
+- **CLAT - Change Request Decided**: goes to the candidate on Approve (the field is open, change it
+  by the form deadline, plus the office's note) or Reject (the reason).
+- Template fields: `change_request.field_label / current_value / reason / status / decision_note`,
+  and `office_link`.
+- A failed mail is logged and never stops the request or the decision.
+
+Records: **CLAT Field Change Request** (candidate, field, value then, reason, status, decided
+by / on, note). Code: `slcm/admission/clat/field_changes.py`. The portal call
+`request_field_change` (token) is re-exported from `portal.py`; the office calls
+`list_requests` / `decide_request` check the approver list on the server.

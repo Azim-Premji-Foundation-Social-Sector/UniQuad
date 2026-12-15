@@ -13,6 +13,7 @@ from frappe import _
 from frappe.utils import flt
 
 from slcm.admission.clat import MAIL_TYPES
+from slcm.admission.clat.field_changes import may_decide as may_decide_field_changes
 from slcm.admission.clat.permissions import can_review_corrections, is_verifier_scoped, may_review_own_request
 
 CANDIDATE = "CLAT Admission Candidate"
@@ -47,6 +48,8 @@ def get_boot() -> dict:
 			and bool(frappe.has_permission(CANDIDATE, "write")),
 			# Administrator / System Manager may also decide their own correction request
 			"review_own_corrections": may_review_own_request(),
+			# approve / reject requests to change a locked portal field (CLAT Settings → Who approves)
+			"decide_field_changes": may_decide_field_changes(),
 			# per round: Round → Verifiers → Correction Reviewers (empty list = anyone with the role)
 			"review_corrections_for": {
 				r: can_review_corrections(round_name=r) and bool(frappe.has_permission(CANDIDATE, "write"))
@@ -342,6 +345,14 @@ def preview_mail_template(subject: str = "", body: str = "", candidate: str | No
 		"days_left": 1,
 		"days": 1,
 		"corrected_documents": ["Government Photo ID"],
+		"change_request": frappe._dict(
+			field_label="Mobile",
+			current_value="9000000001",
+			reason="My mobile number has changed.",
+			status="Approved",
+			decision_note="Please update it on your form.",
+		),
+		"office_link": frappe.utils.get_url("/clat-office/change-requests"),
 		"offline_payment": frappe._dict(
 			utr="UTR123456789",
 			amount=cand.net_fee_payable,

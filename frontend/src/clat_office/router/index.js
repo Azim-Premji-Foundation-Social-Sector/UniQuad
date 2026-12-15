@@ -10,6 +10,7 @@ export const router = createRouter({
 		{ path: "/candidates/:name", name: "candidate", component: () => import("../pages/CandidatePage.vue"), props: true },
 		{ path: "/rounds", name: "rounds", component: () => import("../pages/RoundsPage.vue") },
 		{ path: "/rounds/:name", name: "round", component: () => import("../pages/RoundPage.vue"), props: true },
+		{ path: "/change-requests", name: "change-requests", component: () => import("../pages/ChangeRequestsPage.vue") },
 		{ path: "/settings", name: "settings", component: () => import("../pages/SettingsPage.vue") },
 		{ path: "/reports/:slug", name: "report", component: () => import("../pages/ReportPage.vue"), props: true },
 		{ path: "/records/:recordKey", name: "records", component: () => import("../pages/RecordListPage.vue"), props: true },

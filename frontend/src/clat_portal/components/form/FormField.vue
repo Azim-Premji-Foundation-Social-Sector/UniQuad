@@ -18,6 +18,13 @@
 			@update:model-value="update"
 			@blur="check"
 		/>
+		<!-- a locked field: ask the Admissions Office to open it (Change requests tab) -->
+		<p v-if="locked && change" class="mt-1 text-sm">
+			<span v-if="change.pending" class="text-ink-amber-4">Change requested: waiting for the Admissions Office</span>
+			<RouterLink v-else-if="canRequest" :to="{ name: 'requests', query: { field: name } }" class="font-medium text-clat-accent hover:underline">
+				Request a change
+			</RouterLink>
+		</p>
 	</div>
 </template>
 
@@ -53,6 +60,9 @@ const rule = computed(() => {
 	const id = ID_RULES[portal.draft.id_proof_type];
 	return { ...r, maxlength: id ? id[2] + 4 : 20, inputmode: id?.[3] ? "numeric" : "text" };
 });
+// this field among the ones the candidate may ask to change (portal data: field_changes)
+const change = computed(() => portal.state?.field_changes?.fields.find((f) => f.field === name.value));
+const canRequest = computed(() => !!portal.state?.field_changes?.can_request);
 const description = computed(() => {
 	if (props.locked) return "From your CLAT record";
 	return FIELD_HINTS[name.value];
