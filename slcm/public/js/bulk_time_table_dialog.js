@@ -1,12 +1,12 @@
 // Copyright (c) 2026, TFSS and contributors
 // For license information, please see license.txt
 
-// Bulk Time Table dialog, opened from the Classes list (Action > Bulk Time Table)
+// Time Table Creation dialog, opened from the Classes list (Action > Time Table Creation)
 // and the Time Table page. Needs slot_schedule_editor.js and timetable_week_preview.js.
 frappe.provide("slcm.classes");
 
 /* --------------------------------------------------------------------
-   Bulk Time Table: creates recurring sessions for one Class, with one or
+   Time Table Creation: creates recurring sessions for one Class, with one or
    more time slots per day, an optional venue per slot, and a preview.
 -------------------------------------------------------------------- */
 const BTT_METHOD = "slcm.slcm.doctype.time_table.bulk_schedule";
@@ -30,7 +30,7 @@ class BulkTimeTableDialog {
 			this.set_class(class_names[0]);
 		} else if (class_names.length > 1) {
 			frappe.show_alert({
-				message: __("Bulk Time Table schedules one class at a time. Select the class to schedule."),
+				message: __("Time Table Creation schedules one class at a time. Select the class to schedule."),
 				indicator: "orange",
 			});
 		}
@@ -43,7 +43,7 @@ class BulkTimeTableDialog {
 	make() {
 		const me = this;
 		this.dialog = new frappe.ui.Dialog({
-			title: __("Bulk Time Table"),
+			title: __("Time Table Creation"),
 			size: "extra-large",
 			fields: [
 				{ fieldname: "steps_html", fieldtype: "HTML" },
@@ -209,7 +209,7 @@ class BulkTimeTableDialog {
 			: `<span class="btt-ctx-pill">${__("No class selected")}</span>`;
 
 		this.dialog.fields_dict.steps_html.$wrapper.html(`
-			<div class="btt-steps-bar" role="navigation" aria-label="${__("Bulk Time Table Steps")}">
+			<div class="btt-steps-bar" role="navigation" aria-label="${__("Time Table Creation Steps")}">
 				<div class="btt-steps">
 					<button type="button" class="btt-step btt-step-nav-btn ${is_config ? "active" : "done"}" data-view="config" ${is_config ? 'aria-current="step"' : ""}>
 						<span class="btt-step-no">${is_config ? "1" : "✓"}</span>
@@ -909,7 +909,11 @@ class BttClassPicker {
 			this.query = (e.currentTarget.value || "").trim();
 			reload_debounced();
 		});
-		this.$area.on("keydown", ".btt-picker-q", (e) => e.key === "Enter" && e.preventDefault());
+		// Braces matter: a jQuery handler that returns false cancels the key, which
+		// blocked typing when the arrow returned `false` for every key but Enter.
+		this.$area.on("keydown", ".btt-picker-q", (e) => {
+			if (e.key === "Enter") e.preventDefault();
+		});
 		this.$area.on("change", ".btt-pick-cb", (e) => this.toggle_row($(e.currentTarget).attr("data-name"), e.currentTarget.checked));
 		this.$area.on("change", ".btt-picker-all", (e) => this.toggle_all(e.currentTarget.checked));
 		this.$area.on("click", ".btt-picker-more-btn", () => {
@@ -1150,11 +1154,11 @@ function add_bulk_tt_style() {
 		}
 
 		/* ==========================================================================
-		   CUSTOM BUTTON: DARK THEME FOR "BULK TIME TABLE"
+		   CUSTOM BUTTON: DARK THEME FOR "TIME TABLE CREATION"
 		   ========================================================================== */
 		.btn.btt-dark-btn,
-		button[data-label="Bulk%20Time%20Table"],
-		button[data-label="Bulk Time Table"] {
+		button[data-label="Time%20Table%20Creation"],
+		button[data-label="Time Table Creation"] {
 			background-color: #0f172a !important;
 			background: #0f172a !important;
 			color: #ffffff !important;
@@ -1172,8 +1176,8 @@ function add_bulk_tt_style() {
 		}
 
 		.btn.btt-dark-btn:hover,
-		button[data-label="Bulk%20Time%20Table"]:hover,
-		button[data-label="Bulk Time Table"]:hover {
+		button[data-label="Time%20Table%20Creation"]:hover,
+		button[data-label="Time Table Creation"]:hover {
 			background-color: #1e293b !important;
 			background: #1e293b !important;
 			border-color: #334155 !important;
@@ -1183,24 +1187,24 @@ function add_bulk_tt_style() {
 		}
 
 		.btn.btt-dark-btn:active,
-		button[data-label="Bulk%20Time%20Table"]:active,
-		button[data-label="Bulk Time Table"]:active {
+		button[data-label="Time%20Table%20Creation"]:active,
+		button[data-label="Time Table Creation"]:active {
 			background-color: #020617 !important;
 			background: #020617 !important;
 			transform: translateY(0);
 		}
 
 		.btn.btt-dark-btn svg,
-		button[data-label="Bulk%20Time%20Table"] svg,
-		button[data-label="Bulk Time Table"] svg {
+		button[data-label="Time%20Table%20Creation"] svg,
+		button[data-label="Time Table Creation"] svg {
 			stroke: #ffffff !important;
 			color: #ffffff !important;
 		}
 
 		/* Dark theme system compatibility */
 		[data-theme="dark"] .btn.btt-dark-btn,
-		[data-theme="dark"] button[data-label="Bulk%20Time%20Table"],
-		[data-theme="dark"] button[data-label="Bulk Time Table"] {
+		[data-theme="dark"] button[data-label="Time%20Table%20Creation"],
+		[data-theme="dark"] button[data-label="Time Table Creation"] {
 			background-color: #18181b !important;
 			background: #18181b !important;
 			border-color: #3f3f46 !important;
@@ -1208,8 +1212,8 @@ function add_bulk_tt_style() {
 			box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4) !important;
 		}
 		[data-theme="dark"] .btn.btt-dark-btn:hover,
-		[data-theme="dark"] button[data-label="Bulk%20Time%20Table"]:hover,
-		[data-theme="dark"] button[data-label="Bulk Time Table"]:hover {
+		[data-theme="dark"] button[data-label="Time%20Table%20Creation"]:hover,
+		[data-theme="dark"] button[data-label="Time Table Creation"]:hover {
 			background-color: #27272a !important;
 			background: #27272a !important;
 			border-color: #52525b !important;

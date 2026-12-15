@@ -93,6 +93,7 @@ doctype_js = {
         "public/js/class_student_picker.js",
         "public/js/slot_schedule_editor.js",
         "public/js/timetable_week_preview.js",
+        "public/js/timetable_session_list.js",
     ],
     # Edit Session / Cancel Session on a class's Time Table entry: the same dialogs
     "Time Table": "public/js/class_time_table.js",
@@ -111,7 +112,7 @@ doctype_list_js = {
     "Faculty": ["public/js/profile_images/common.js", "public/js/profile_images/upload.js", "public/js/profile_images/export.js"],
     # Create Class → Courses table (with faculty) and Add / Remove Students
     "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
-    # Bulk Time Table and Combine Class dialogs (also loaded by the Time Table page),
+    # Time Table Creation and Combine Class dialogs (also loaded by the Time Table page),
     # and the slot editor / week preview they share
     "Classes": [
         "public/js/bulk_time_table_dialog.js",

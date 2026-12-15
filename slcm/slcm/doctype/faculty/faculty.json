@@ -149,8 +149,7 @@
   {
    "fieldname": "photo",
    "fieldtype": "Attach Image",
-   "label": "Photo",
-   "reqd": 1
+   "label": "Photo"
   },
   {
    "fieldname": "specialization",
