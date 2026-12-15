@@ -1009,3 +1009,28 @@ Records: **CLAT Field Change Request** (candidate, field, value then, reason, st
 by / on, note). Code: `slcm/admission/clat/field_changes.py`. The portal call
 `request_field_change` (token) is re-exported from `portal.py`; the office calls
 `list_requests` / `decide_request` check the approver list on the server.
+
+## Fee reports and Bulk Approval page (2026-12-15)
+
+**Office → Reports** is one sidebar entry. It opens a Reports home page (`/clat-office/reports`, `pages/ReportsPage.vue`) with **Fee reports** (Outstanding Fee, Component-wise Fee, Offline Payments Report) and **Other reports** (Fee Collection, Interview Schedule). It shows only the reports the user may run.
+
+| Report | What it shows |
+|---|---|
+| Outstanding Fee | Candidates who still owe the University Fee, one column per component, with part payments received and the balance |
+| **Component-wise Fee** (new, `CLAT Fee Components`) | One row per component (Admission, Tuition and Facilities, Housing, Refundable Deposit): candidates, fee, less paid to CLAT, less Financial Aid waiver, net due, collected, outstanding, and a total. Summary: candidates, fee paid, fee not paid |
+| Offline Payments Report | Every bank transfer a candidate sent and the office's decision |
+
+Component-wise rules (same as Finance's receipt):
+- Fees paid to CLAT and the tuition waiver come off the Tuition and Facilities Fee; the housing waiver comes off the Housing Fee.
+- A candidate whose fee is **Paid** counts as collected on every component.
+- Part payments by bank transfer are not split by component, so they are shown on a line of their own.
+- Withdrawn, Cancelled and Rejected candidates are left out.
+
+**Office → Payment Approval** (`/clat-office/offline-approval`, shown to users with write access to CLAT Offline Payment; also opened from the "Approve in bulk" button on Offline Payments)
+- Lists the transfers awaiting approval, oldest first (up to 500). You can filter by round and search by name, admit card, UTR or bank.
+- Each row shows what approving it does: "Fee paid in full", "Part payment" with the balance left, or "Fee already paid" (reject these instead).
+- Tick rows, then **Approve** or **Reject** (a reason is required; the candidates see it), and choose whether to send the usual mails.
+- Each payment runs its own Accept / Reject (`offline_bulk.decide_selected` → `_apply`), so the permissions, receipts and mails are the same as the single buttons. Payments already decided are skipped. More than 25 run in the background, and you get a notification when they finish.
+- "Approve from Excel" (the sheet flow) is still on the page.
+
+Deployment: `bench migrate` (new Script Report), `bench build --app slcm`, restart.

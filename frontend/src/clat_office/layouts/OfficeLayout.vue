@@ -6,7 +6,7 @@
 			<div class="hidden h-full shrink-0 border-r border-outline-gray-2 md:block">
 				<OfficeSidebar v-model:expanded="expanded" collapsible />
 			</div>
-			<main class="min-w-0 flex-1 overflow-y-auto">
+			<main class="relative min-w-0 flex-1 overflow-y-auto">
 				<div class="px-4 pb-8 sm:px-6"><slot /></div>
 			</main>
 		</div>

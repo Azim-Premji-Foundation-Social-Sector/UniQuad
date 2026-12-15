@@ -378,3 +378,89 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		values = [[c.value for c in row] for row in ws.iter_rows()]
 		self.assertEqual(values[0][:2], ["Payment ID", "Admit Card No."])
 		self.assertIn(p.name, [r[0] for r in values[1:]])
+
+	# ------------------------------------------------------------------ Bulk Approval page
+	def test_bulk_approval_page_lists_and_decides(self):
+		one = self._accepted("900000221")
+		two = self._accepted("900000222")
+		for c in (one, two):
+			c.send_fee_link()
+			c.reload()
+		frappe.db.delete(OFFLINE, {"utr": ["like", "PAGEUTR%"]})
+		p1 = self._transfer(one, "PAGEUTR0001", one.net_fee_payable)  # full fee
+		p2 = self._transfer(two, "PAGEUTR0002", 50000)  # part payment
+		p3 = self._transfer(two, "PAGEUTR0003", 1000)  # not in the bank statement
+
+		mine = {p1.name, p2.name, p3.name}
+		listed = {r.name: r for r in offline_bulk.list_awaiting()["rows"] if r.name in mine}
+		self.assertEqual(set(listed), mine)
+		self.assertTrue(listed[p1.name].fee["completes"])
+		self.assertFalse(listed[p2.name].fee["completes"])
+		self.assertEqual(listed[p2.name].fee["balance_after"], flt(two.net_fee_payable) - 50000)
+
+		done = offline_bulk.decide_selected([p2.name, p1.name], "Accept", send_mail=0)
+		self.assertEqual(
+			(done["approved"], done["rejected"], done["fee_paid"], done["failed"], done["skipped"]),
+			(2, 0, 1, [], 0),
+		)
+		self.assertEqual(frappe.db.get_value(CANDIDATE, one.name, "university_fee_status"), "Paid")
+		self.assertEqual(flt(frappe.db.get_value(CANDIDATE, two.name, "offline_received")), 50000)
+
+		with self.assertRaises(frappe.ValidationError):
+			offline_bulk.decide_selected([p3.name], "Reject", "")  # the candidate must see a reason
+		# p1 is already decided: skipped, not rejected
+		done = offline_bulk.decide_selected(f'["{p3.name}", "{p1.name}"]', "Reject", "Not found", send_mail=0)
+		self.assertEqual((done["rejected"], done["skipped"]), (1, 1))
+		self.assertEqual(frappe.db.get_value(OFFLINE, p3.name, "office_remarks"), "Not found")
+		self.assertEqual(frappe.db.get_value(OFFLINE, p1.name, "status"), "Accepted")
+		self.assertFalse(mine & {r.name for r in offline_bulk.list_awaiting()["rows"]})
+
+	def test_bulk_approval_page_needs_write_permission(self):
+		user = "clat-bulk-noaccess@example.com"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc(
+				{"doctype": "User", "email": user, "first_name": "No Access", "send_welcome_email": 0}
+			).insert(ignore_permissions=True)
+		frappe.set_user(user)
+		with self.assertRaises(frappe.PermissionError):
+			offline_bulk.list_awaiting()
+		with self.assertRaises(frappe.PermissionError):
+			offline_bulk.decide_selected(["CLAT-OP-00001"], "Accept")
+
+	# ------------------------------------------------------------------ component-wise fee report
+	def test_fee_components_report(self):
+		from slcm.admission.report.clat_fee_components import clat_fee_components as report
+
+		paid = self._accepted("900000223")
+		aided = self._with_aid("900000224", tuition=40000, housing=10000)
+		for c in (paid, aided):
+			c.send_fee_link()
+			c.reload()
+		frappe.db.delete(OFFLINE, {"utr": ["like", "COMPUTR%"]})
+		self._transfer(paid, "COMPUTR0001", paid.net_fee_payable).accept(send_mail=0)
+		self._transfer(aided, "COMPUTR0002", 20000).accept(send_mail=0)
+		paid.reload()
+		aided.reload()
+		self.assertEqual(paid.university_fee_status, "Paid")
+
+		self.assertEqual(len(report.execute({})), 5)  # runs for every candidate (no round filter)
+		cands = frappe.get_list(
+			CANDIDATE,
+			filters={"name": ["in", [paid.name, aided.name]]},
+			fields=["name", "university_fee_status", *report.FIELDS],
+		)
+		data, summary = report.build_rows(cands), report.summary(cands)
+		rows = {r["component"]: r for r in data}
+		total = rows["Total"]
+		self.assertEqual(total["candidates"], 2)
+		self.assertEqual(total["net"], flt(paid.net_fee_payable) + flt(aided.net_fee_payable))
+		self.assertEqual(total["collected"], flt(paid.net_fee_payable) + 20000)
+		self.assertEqual(total["outstanding"], flt(aided.net_fee_payable) - 20000)
+		self.assertEqual(rows["Tuition and Facilities Fee"]["waiver"], 40000)
+		self.assertEqual(rows["Housing Fee"]["waiver"], 10000)
+		self.assertEqual(
+			rows["Tuition and Facilities Fee"]["clat_fees"],
+			sum(flt(c.less_counselling_fee) + flt(c.less_confirmation_fee) for c in (paid, aided)),
+		)
+		self.assertEqual(rows["Part payments by bank transfer (not split by component)"]["collected"], 20000)
+		self.assertEqual([s["value"] for s in summary], [2, 1, 1])

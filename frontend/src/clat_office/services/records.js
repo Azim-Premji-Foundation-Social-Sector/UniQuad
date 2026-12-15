@@ -7,6 +7,10 @@ const OFFICE = "slcm.admission.clat.office.";
 
 export const recordsApi = {
 	offlinePaymentAction: (name, method, params) => docMethod("CLAT Offline Payment", name, method, params),
+	// Bulk Approval page (slcm.admission.clat.offline_bulk): transfers awaiting approval, tick and decide
+	offlineAwaiting: () => callMethod("slcm.admission.clat.offline_bulk.list_awaiting"),
+	offlineDecideSelected: (payments, action, reason, sendMail) =>
+		callMethod("slcm.admission.clat.offline_bulk.decide_selected", { payments, action, reason: reason || "", send_mail: sendMail ? 1 : 0 }, { post: true }),
 	// what accepting this transfer does to the candidate's fee (CLATOfflinePayment.fee_position)
 	offlineFeePosition: (name) => docMethod("CLAT Offline Payment", name, "fee_position", {}, { post: false }),
 	candidateOfflinePayments: (candidate) =>
