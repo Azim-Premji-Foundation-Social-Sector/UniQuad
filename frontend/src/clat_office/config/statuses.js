@@ -7,6 +7,12 @@ export const STATUS_THEME = {
 };
 export const statusTheme = (s) => STATUS_THEME[s] || "gray";
 
+// CLAT Offline Payment status as the candidate and the Offline Payments Report show it
+// (the stored values stay Pending Verification / Accepted / Rejected)
+const OFFLINE_LABEL = { "Pending Verification": "Awaiting Approval", Accepted: "Approved" };
+export const offlineLabel = (s) => OFFLINE_LABEL[s] || s;
+export const offlineTheme = (s) => ({ Accepted: "green", Rejected: "red" })[s] || "amber";
+
 export const STAGES = [
 	{ label: "Form", icon: "lucide-file-pen", statuses: ["Allotted", "Form Sent"], hint: "Form not submitted yet" },
 	{ label: "Verification", icon: "lucide-file-search", statuses: ["Form Submitted", "Interview Scheduled", "Correction Review", "Returned for Correction"], hint: "Interview, document check and correction review" },

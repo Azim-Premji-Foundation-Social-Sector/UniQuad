@@ -9,10 +9,38 @@ import re
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, getdate, now_datetime, today
+from frappe.utils import cint, flt, getdate, now_datetime, today
 
 IFSC_RE = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
 OPEN = "Pending Verification"
+# what the candidate entered; the office can correct them (permlevel 1) until the payment is rejected:
+# corrections to an accepted transfer are carried to the fee booked on the candidate
+DETAILS = ("payment_date", "utr", "amount", "account_holder_name", "bank_name", "ifsc", "proof")
+CANDIDATE = "CLAT Admission Candidate"
+# a fee is complete when the transfers reach it; paise rounding must not leave a balance of ₹0.004
+TOLERANCE = 0.5
+
+
+def offline_totals(candidate: str, exclude: str | None = None) -> dict:
+	"""Accepted and awaiting-approval bank transfers of one candidate (internal: callers check access)."""
+	out = {"accepted": 0.0, "pending": 0.0}
+	for r in frappe.get_all(
+		"CLAT Offline Payment",
+		filters={"candidate": candidate, "status": ["in", ["Accepted", OPEN]], "name": ["!=", exclude or ""]},
+		fields=["status", "amount"],
+	):
+		out["accepted" if r.status == "Accepted" else "pending"] += flt(r.amount)
+	return out
+
+
+def _inr(v) -> str:
+	return frappe.format_value(flt(v), {"fieldtype": "Currency", "options": "INR"})
+
+
+def _join(values, limit=140) -> str:
+	"""Distinct values in order, comma separated, cut to a Data field's 140 characters."""
+	text = ", ".join(dict.fromkeys(v for v in values if v))
+	return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 class CLATOfflinePayment(Document):
@@ -40,18 +68,103 @@ class CLATOfflinePayment(Document):
 			frappe.throw(_("This Transaction ID / UTR number has already been submitted."))
 		if not self.submitted_on:
 			self.submitted_on = now_datetime()
+		self._guard_decided_details()
+		self._guard_accepted_amount()
+
+	def on_update(self):
+		# a new proof file is linked to this payment by Frappe (attach_files_to_document)
+		changed = self._changed_details()
+		if changed:
+			self.add_comment(
+				"Info",
+				_("Payment details corrected by the office: {0}.").format(
+					", ".join(_(self.meta.get_label(f)) for f in changed)
+				),
+			)
+			before = self.get_doc_before_save()
+			if before.status == "Accepted" and self.status == "Accepted":
+				frappe.get_doc(CANDIDATE, self.candidate).resync_offline_transfers(self, before)
+
+	def _changed_details(self) -> list[str]:
+		if self.is_new() or self.flags.in_insert or not self.get_doc_before_save():
+			return []
+		return [f for f in DETAILS if self.has_value_changed(f)]
+
+	def _guard_decided_details(self):
+		"""A rejected payment was answered on these details: the candidate sends new ones instead."""
+		before = None if self.is_new() else self.get_doc_before_save()
+		if before and before.status == "Rejected" and self._changed_details():
+			frappe.throw(
+				_("The payment details can't be changed: this payment is already {0}.").format(
+					_(before.status)
+				)
+			)
+
+	def _guard_accepted_amount(self):
+		"""Correcting an accepted transfer down below the fee un-books a paid fee (the balance is due
+		again); that is only possible while the candidate is still at Fee Paid."""
+		before = None if self.is_new() else self.get_doc_before_save()
+		if not before or before.status != "Accepted" or not self.has_value_changed("amount"):
+			return
+		cand = frappe.db.get_value(
+			CANDIDATE,
+			self.candidate,
+			["status", "net_fee_payable", "university_fee_status", "payment_mode", "fee_paid_amount"],
+			as_dict=True,
+		)
+		if (
+			cand.university_fee_status != "Paid"
+			or cand.payment_mode != "Offline"
+			or cand.status == "Fee Paid"
+		):
+			return
+		others = offline_totals(self.candidate, exclude=self.name)["accepted"]
+		# a balance Finance recorded directly (Record Offline Payment) is part of the booked amount
+		direct = max(flt(cand.fee_paid_amount) - others - flt(before.amount), 0)
+		total = others + flt(self.amount) + direct
+		if total < flt(cand.net_fee_payable) - TOLERANCE:
+			frappe.throw(
+				_(
+					"With this amount the payments received come to {0}, less than the Net Fee Payable {1}. The fee can't be set back to unpaid: the candidate is already {2}."
+				).format(_inr(total), _inr(cand.net_fee_payable), _(cand.status))
+			)
+
+	@frappe.whitelist(methods=["GET"])
+	def fee_position(self) -> dict:
+		"""For the office's Accept dialog: the candidate's fee and what accepting this transfer does."""
+		self.check_permission("read")
+		cand = frappe.db.get_value(
+			CANDIDATE, self.candidate, ["net_fee_payable", "university_fee_status"], as_dict=True
+		)
+		accepted = offline_totals(self.candidate, exclude=self.name)["accepted"]
+		after = accepted + flt(self.amount)
+		net = flt(cand.net_fee_payable)
+		return {
+			"net_fee_payable": net,
+			"accepted": accepted,
+			"after": after,
+			"balance_after": max(net - after, 0),
+			"completes": after >= net - TOLERANCE,
+			"already_paid": cand.university_fee_status == "Paid",
+		}
 
 	@frappe.whitelist(methods=["POST"])
-	def accept(self, send_mail: int = 1):
-		"""The money is in the University's account: book the University Fee on the candidate."""
+	def accept(self, send_mail: int = 1) -> dict:
+		"""The money is in the University's account. Each accepted transfer counts towards the fee; when
+		they reach the Net Fee Payable the University Fee is booked as paid (receipt and fee received
+		mail), before that it is a part payment and the balance stays due."""
 		self.check_permission("write")
 		self._expect_open()
-		cand = frappe.get_doc("CLAT Admission Candidate", self.candidate)
-		cand.action_record_offline_payment(
-			self.amount, self.utr, paid_on=str(self.payment_date), send_mail=send_mail, bank=self.bank_name
-		)
+		cand = frappe.get_doc(CANDIDATE, self.candidate)
+		cand.check_permission("write")
+		if cand.university_fee_status == "Paid":
+			frappe.throw(
+				_(
+					"The University Fee of this candidate is already paid. Reject these details (say the amount will be refunded) instead."
+				)
+			)
 		self._decide("Accepted", None)
-		cand.add_comment("Info", _("Offline payment {0} accepted (UTR {1}).").format(self.name, self.utr))
+		return cand.book_offline_transfers(send_mail=cint(send_mail), accepted=self)
 
 	@frappe.whitelist(methods=["POST"])
 	def reject(self, remarks: str, send_mail: int = 1):

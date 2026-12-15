@@ -531,45 +531,9 @@
     button_border_radius=portal_config.button_border_radius
 ) }}
 
-<!-- Meta Pixel Code -->
-<script>
-!function(f,b,e,v,n,t,s)
-{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];
-s.parentNode.insertBefore(t,s)}(window, document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init', '1279045953496223');
-fbq('track', 'PageView');
-</script>
-<noscript><img height="1" width="1" style="display:none"
-src="https://www.facebook.com/tr?id=1279045953496223&ev=PageView&noscript=1"
-/></noscript>
-
-<!-- End Meta Pixel Code -->
-
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=AW-11282568347"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'AW-11282568347');
-</script> 
-
-<!-- Event snippet for Page view conversion page -->
-<script>
-  gtag('event', 'conversion', {
-      'send_to': 'AW-17781995890/Vs1zCLjBw8wbEPLyjp9C',
-      'value': 1.0,
-      'currency': 'INR'
-  });
-</script>
 
 
+  {% include "slcm/templates/includes/nlsat_tracking.html" %}
 </head>
 <body>
 
@@ -1418,9 +1382,9 @@ async function doRegister() {
     }
     var success = lpHandleApiResponse(data, 'register', 'Registration failed. Please try again.');
     if (success) {
-      // TFSS team added this code from here...
-      if (typeof fbq === 'function') fbq('track', 'CompleteRegistration');
-      // ...to here (TFSS team)
+      // NLSAT ad tracking (Meta + Google) after the success message; the programme comes from
+      // redirect-to (…/application-form/new?program=ba-hons), "direct" when none was chosen
+      if (window.nlsatTrack) window.nlsatTrack.registration(lpProgrammeFromRedirect(redirectUrl));
       document.getElementById('reg-name').value = '';
       document.getElementById('reg-email').value = '';
       setTimeout(function() { lpTab('login'); }, 1000);
@@ -1433,6 +1397,14 @@ async function doRegister() {
     _lpRegInFlight = false;
     // ...to here (TFSS team)
   }
+}
+
+/* Programme slug the candidate chose before registering, for the ad tracking events */
+function lpProgrammeFromRedirect(url) {
+  try {
+    var u = new URL(url, window.location.origin);
+    return u.searchParams.get('program') || 'direct';
+  } catch (e) { return 'direct'; }
 }
 
 /* ── ANNOUNCEMENT MODAL ── */

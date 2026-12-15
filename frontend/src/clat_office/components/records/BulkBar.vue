@@ -1,7 +1,7 @@
 <template>
 	<!-- Delete the selected records, or set one field on all of them; shows what failed and why -->
 	<div class="flex flex-wrap items-center gap-2">
-		<Button v-if="meta.can.write && editable.length" icon-left="lucide-pencil-line" label="Edit field" @click="editOpen = true" />
+		<Button v-if="meta.can.bulk_edit && editable.length" icon-left="lucide-pencil-line" label="Edit field" @click="editOpen = true" />
 		<Button v-if="meta.can.delete" theme="red" variant="subtle" icon-left="lucide-trash-2" label="Delete" @click="askDelete" />
 
 		<Dialog v-model:open="editOpen" :title="`Edit ${names.length} selected`" size="lg">

@@ -5,14 +5,20 @@ import frappe
 from frappe import _
 
 OFFLINE = "CLAT Offline Payment"
+# the status as candidates and the office see it; the stored values stay as they are
+STATUS_LABEL = {"Pending Verification": "Awaiting Approval", "Accepted": "Approved", "Rejected": "Rejected"}
+# by label in any case: filters saved with the earlier "Awaiting approval" still work
+STATUS_VALUE = {label.lower(): value for value, label in STATUS_LABEL.items()}
 
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	cond = {}
-	for f in ("admission_round", "status"):
-		if filters.get(f):
-			cond[f] = filters.get(f)
+	if filters.get("admission_round"):
+		cond["admission_round"] = filters.admission_round
+	if filters.get("status"):
+		# the filter offers the labels; a stored value still works (older saved filters)
+		cond["status"] = STATUS_VALUE.get(str(filters.status).lower(), filters.status)
 	if filters.from_date and filters.to_date:
 		cond["payment_date"] = ["between", [filters.from_date, filters.to_date]]
 	elif filters.from_date:
@@ -47,6 +53,7 @@ def execute(filters=None):
 	)
 	for i, r in enumerate(rows, 1):
 		r.sl_no = i
+		r.status = _(STATUS_LABEL.get(r.status, r.status))
 	return _columns(), rows
 
 
@@ -69,7 +76,7 @@ def _columns():
 		col("bank_name", "Name of the Bank", width=150),
 		col("ifsc", "IFSC Code", width=110),
 		col("proof", "Proof of Payment", "Data", 220),
-		col("status", "Status", width=140),
+		col("status", "Status", width=150),
 		col("reviewed_by", "Checked By", "Link", 160, options="User"),
 		col("reviewed_on", "Checked On", "Datetime", 150),
 		col("office_remarks", "Remarks", width=220),

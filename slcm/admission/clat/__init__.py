@@ -29,6 +29,9 @@ SETTINGS = "CLAT Admission Settings"
 # (it no longer proves who they are at first login); a Consortium value only fills it in.
 CONSORTIUM_FORM_FIELDS = ("gender", "mobile", "alternate_mobile")
 
+# LLM (PG) candidates rank four concentrations on the portal form; the options are on the DocType.
+CONCENTRATION_FIELDS = tuple(f"concentration_preference_{i}" for i in range(1, 5))
+
 CLOSED_STATUSES = ("Withdrawn", "Cancelled", "Rejected")
 
 FINAL_STATUSES = (*CLOSED_STATUSES, "Enrolled")

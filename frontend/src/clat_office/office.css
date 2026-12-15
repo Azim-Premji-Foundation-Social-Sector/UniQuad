@@ -1,7 +1,12 @@
-/* The office app uses Merriweather throughout (University style). Loaded by clat-office.html. */
+/* Body and heading fonts: Settings → Appearance (utils/theme.js sets the variables); Merriweather,
+   the University style, by default (loaded by clat-office.html) */
 .slcm-fui.clat-office,
 .slcm-fui.clat-office * {
-	font-family: "Merriweather", Georgia, "Times New Roman", serif;
+	font-family: var(--clat-font-body, "Merriweather", Georgia, "Times New Roman", serif);
+}
+.slcm-fui.clat-office .clat-heading,
+.slcm-fui.clat-office .clat-heading * {
+	font-family: var(--clat-font-heading, "Merriweather", Georgia, "Times New Roman", serif);
 }
 .slcm-fui.clat-office { font-size: 13.5px; }
 /* HTML / code fields stay monospace so Jinja and tags are easy to read */

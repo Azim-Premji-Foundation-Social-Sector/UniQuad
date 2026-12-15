@@ -206,7 +206,7 @@ function add_fee_buttons(frm) {
 		frm.add_custom_button(__("Fee Receipt (PDF)"), () => pdf("CLAT Fee Receipt"), __("Fee"));
 	}
 	if (frm.doc.total_fee) {
-		frm.add_custom_button(__("Fee Certificate (PDF)"), () => pdf("CLAT Fee Certificate"), __("Fee"));
+		frm.add_custom_button(__("Fee Structure (PDF)"), () => pdf("CLAT Fee Certificate"), __("Fee"));
 	}
 	if (frm.doc.university_fee_status && frm.doc.university_fee_status !== "Not Due") {
 		frm.add_custom_button(__("Payment Attempts"), () =>

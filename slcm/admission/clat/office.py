@@ -13,6 +13,7 @@ from frappe import _
 from frappe.utils import flt
 
 from slcm.admission.clat import MAIL_TYPES
+from slcm.admission.clat.field_changes import may_decide as may_decide_field_changes
 from slcm.admission.clat.permissions import can_review_corrections, is_verifier_scoped, may_review_own_request
 
 CANDIDATE = "CLAT Admission Candidate"
@@ -47,6 +48,10 @@ def get_boot() -> dict:
 			and bool(frappe.has_permission(CANDIDATE, "write")),
 			# Administrator / System Manager may also decide their own correction request
 			"review_own_corrections": may_review_own_request(),
+			# approve / reject requests to change a locked portal field (CLAT Settings → Who approves)
+			"decide_field_changes": may_decide_field_changes(),
+			# Bulk Approval page: approve / reject bank transfers (offline_bulk checks it again per payment)
+			"approve_offline": bool(frappe.has_permission("CLAT Offline Payment", "write")),
 			# per round: Round → Verifiers → Correction Reviewers (empty list = anyone with the role)
 			"review_corrections_for": {
 				r: can_review_corrections(round_name=r) and bool(frappe.has_permission(CANDIDATE, "write"))
@@ -54,6 +59,7 @@ def get_boot() -> dict:
 			},
 		},
 		"verifier_scoped": is_verifier_scoped(),
+		"appearance": _appearance(),
 		"statuses": [s for s in statuses if s],
 		"rounds": _rounds() if can_round else [],
 		"programmes": _programmes(),
@@ -67,7 +73,23 @@ def get_boot() -> dict:
 	}
 
 
-REPORTS = ("CLAT Interview Schedule", "CLAT Outstanding Fee", "CLAT Fee Collection", "CLAT Offline Payments")
+APPEARANCE_FIELDS = ("app_name", "app_logo", "brand_color", "body_font", "heading_font")
+
+
+def _appearance():
+	"""The office app's name, logo, colour and fonts (CLAT Admission Settings → Appearance).
+	Branding only, shown to every staff user, so it is read without the settings permission."""
+	settings = frappe.get_cached_doc("CLAT Admission Settings")
+	return {f: settings.get(f) for f in APPEARANCE_FIELDS}
+
+
+REPORTS = (
+	"CLAT Interview Schedule",
+	"CLAT Outstanding Fee",
+	"CLAT Fee Components",
+	"CLAT Fee Collection",
+	"CLAT Offline Payments",
+)
 
 
 def _report_allowed(name):
@@ -140,7 +162,9 @@ def get_overview(admission_round: str | None = None) -> dict:
 # Only these DocTypes are served to the app's generic list / form (anything else is refused, so the
 # app can't become an editor for unrelated records). "filters" scopes a shared DocType to CLAT;
 # "view_only" records are kept as the system wrote them (payments, the reminder log): the app only
-# lists and opens them. Every read and write still goes through Frappe's permission checks.
+# lists and opens them. "edit_only" records are made elsewhere (the candidate portal): the app edits them
+# one at a time (no new, delete or bulk edit). Every read and write still goes through Frappe's
+# permission checks.
 RECORDS = {
 	"candidates": {"doctype": CANDIDATE},
 	"rounds": {"doctype": ROUND},
@@ -153,8 +177,9 @@ RECORDS = {
 		"view_only": True,
 	},
 	"reminder-log": {"doctype": "CLAT Reminder Log", "view_only": True},
-	# the candidate's own entries: the office only accepts or rejects them (CLATOfflinePayment.accept/reject)
-	"offline-payments": {"doctype": "CLAT Offline Payment", "view_only": True},
+	# the candidate's own entries: the office accepts or rejects them (CLATOfflinePayment.accept/reject);
+	# who may correct the payment details is the DocType's permlevel 1 write
+	"offline-payments": {"doctype": "CLAT Offline Payment", "edit_only": True},
 	"settings": {"doctype": "CLAT Admission Settings"},
 }
 LAYOUT = ("Section Break", "Column Break", "Tab Break")
@@ -163,6 +188,7 @@ FIELD_KEYS = (
 	"fieldname", "label", "fieldtype", "options", "reqd", "read_only", "hidden", "depends_on",
 	"mandatory_depends_on", "read_only_depends_on", "in_list_view", "in_standard_filter",
 	"description", "default", "collapsible", "bold", "set_only_once", "precision", "columns",
+	"fetch_from", "fetch_if_empty",
 )  # fmt: skip
 BULK_LIMIT = 200
 
@@ -196,6 +222,7 @@ def get_record_meta(key: str) -> dict:
 	frappe.has_permission(doctype, "read", throw=True)
 	meta = frappe.get_meta(doctype)
 	view_only = bool(cfg.get("view_only"))
+	fixed_set = view_only or bool(cfg.get("edit_only"))  # no new or deleted records from the app
 	read_levels = set(meta.get_permlevel_access("read")) | {0}
 	write_levels = set(meta.get_permlevel_access("write"))
 
@@ -221,8 +248,9 @@ def get_record_meta(key: str) -> dict:
 		"can": {
 			"read": True,
 			"write": perm("write") and not view_only,
-			"create": perm("create") and not view_only and not meta.issingle,
-			"delete": perm("delete") and not view_only and not meta.issingle,
+			"create": perm("create") and not fixed_set and not meta.issingle,
+			"delete": perm("delete") and not fixed_set and not meta.issingle,
+			"bulk_edit": perm("write") and not fixed_set,
 			"export": perm("export"),
 		},
 	}
@@ -257,7 +285,7 @@ def _each(names, fn) -> dict:
 def bulk_delete(key: str, names: str | list) -> dict:
 	"""Delete the selected records; frappe.delete_doc checks delete permission on each."""
 	cfg = _record(key)
-	if cfg.get("view_only") or frappe.get_meta(cfg["doctype"]).issingle:
+	if cfg.get("view_only") or cfg.get("edit_only") or frappe.get_meta(cfg["doctype"]).issingle:
 		frappe.throw(_("These records can't be deleted here."), frappe.PermissionError)
 	frappe.has_permission(cfg["doctype"], "delete", throw=True)
 	return _each(_names(names), lambda n: frappe.delete_doc(cfg["doctype"], n))
@@ -269,8 +297,8 @@ def bulk_update(key: str, names: str | list, fieldname: str, value: str | int | 
 	cfg = _record(key)
 	doctype = cfg["doctype"]
 	meta = frappe.get_meta(doctype)
-	if cfg.get("view_only") or meta.issingle:
-		frappe.throw(_("These records can't be edited here."), frappe.PermissionError)
+	if cfg.get("view_only") or cfg.get("edit_only") or meta.issingle:
+		frappe.throw(_("These records can't be edited in bulk."), frappe.PermissionError)
 	frappe.has_permission(doctype, "write", throw=True)
 	df = meta.get_field(fieldname) if isinstance(fieldname, str) else None
 	write_levels = set(meta.get_permlevel_access("write"))
@@ -325,6 +353,14 @@ def preview_mail_template(subject: str = "", body: str = "", candidate: str | No
 		"days_left": 1,
 		"days": 1,
 		"corrected_documents": ["Government Photo ID"],
+		"change_request": frappe._dict(
+			field_label="Mobile",
+			current_value="9000000001",
+			reason="My mobile number has changed.",
+			status="Approved",
+			decision_note="Please update it on your form.",
+		),
+		"office_link": frappe.utils.get_url("/clat-office/change-requests"),
 		"offline_payment": frappe._dict(
 			utr="UTR123456789",
 			amount=cand.net_fee_payable,

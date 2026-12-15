@@ -28,6 +28,7 @@ from frappe.utils.password import check_password, remove_encrypted_password, upd
 
 from slcm.admission.clat import (
 	CANDIDATE,
+	CONCENTRATION_FIELDS,
 	ROUND,
 	XII_FINAL_LABEL,
 	consortium_locked_fields,
@@ -85,6 +86,7 @@ FORM_FIELDS = (
 	"llb_year",
 	"llb_percentage",
 	"llb_certificate_type",
+	*CONCENTRATION_FIELDS,
 	"previous_counselling_fee_details",
 	"applied_pm_vidyalaxmi",
 	"decl_information_accurate",
@@ -127,6 +129,7 @@ REQUIRED_PG = (
 	"llb_year",
 	"llb_percentage",
 	"llb_certificate_type",
+	*CONCENTRATION_FIELDS,
 )
 DECLARATIONS = (
 	"decl_information_accurate",
@@ -432,6 +435,13 @@ def _can_reupload(candidate, row) -> bool:
 	return True
 
 
+def _can_change_form(candidate) -> bool:
+	"""The candidate can still change the form's fields (not only re-upload sent-back documents)."""
+	return _is_open(
+		candidate, frappe.get_cached_doc(ROUND, candidate.admission_round)
+	) and not _corrections_only(candidate)
+
+
 def _require_open(candidate):
 	if not _is_open(candidate, frappe.get_cached_doc(ROUND, candidate.admission_round)):
 		frappe.throw(_("The form is closed. Please write to the Admissions Office if you need a change."))
@@ -450,14 +460,18 @@ def get_portal_data(token: str):
 	c = _candidate(token)
 	r = frappe.get_cached_doc(ROUND, c.admission_round)
 	s = get_settings()
+	from slcm.admission.clat.field_changes import portal_field_changes
 	from slcm.admission.clat.payment import payment_window
 	from slcm.admission.clat.undertakings import portal_undertakings
 
 	can_pay, pay_reason = payment_window(c)
+	offline = _offline_position(c)
 	data = {
 		"candidate": {f: c.get(f) for f in FORM_FIELDS},
 		# given by the Consortium: shown greyed out, not editable (save_form ignores them)
 		"locked_fields": consortium_locked_fields(c),
+		# asking to change a locked field (Change requests tab; field_changes.py)
+		"field_changes": portal_field_changes(c, _can_change_form(c)),
 		"profile": {
 			"candidate_name": c.candidate_name,
 			"admit_card_number": c.admit_card_number,
@@ -549,6 +563,8 @@ def get_portal_data(token: str):
 			"less_counselling_fee": c.less_counselling_fee,
 			"less_confirmation_fee": c.less_confirmation_fee,
 			"less_financial_aid": c.less_financial_aid,
+			# University Financial Aid fee waiver, shown against its own component
+			"aid": {"tuition_fee": c.less_aid_tuition_fee, "housing_fee": c.less_aid_housing_fee},
 			"net_fee_payable": c.net_fee_payable,
 			"paid_amount": c.fee_paid_amount,
 			"paid_on": c.fee_paid_on,
@@ -557,7 +573,8 @@ def get_portal_data(token: str):
 			"reason": pay_reason,
 			"attempts": _payment_attempts(c.name),
 			"offline_payments": _offline_payments(c.name),
-			"can_submit_offline": _can_submit_offline(c),
+			"offline": offline,
+			"can_submit_offline": _can_submit_offline(c, offline),
 			"receipt": c.university_fee_status == "Paid",
 			"receipt_number": c.receipt_number,
 			"certificate": bool(c.total_fee),
@@ -617,6 +634,9 @@ def save_form(token: str, data: dict | str, submit: int = 0):
 
 	locked = consortium_locked_fields(c)
 	values = {f: data.get(f) for f in FORM_FIELDS if f in data and f not in locked}
+	if c.programme_level != "PG":
+		for f in CONCENTRATION_FIELDS:  # LLM only
+			values.pop(f, None)
 	from slcm.admission.clat.form_rules import clean_and_validate
 
 	values = clean_and_validate(values, c)  # field formats (PIN code, mobiles, ID number, years, …)
@@ -825,13 +845,27 @@ def _offline_payments(candidate_name) -> list[dict]:
 	]
 
 
-def _can_submit_offline(c) -> bool:
-	"""Fee link sent and unpaid, and nothing already waiting for the office's check."""
-	return (
-		c.status == "Fee Pending"
-		and c.university_fee_status in ("Pending", "Overdue")
-		and not frappe.db.exists(OFFLINE, {"candidate": c.name, "status": "Pending Verification"})
-	)
+def _offline_position(c) -> dict:
+	"""Bank transfers so far: accepted, awaiting approval, and how much more can still be sent. A fee
+	can be paid in parts (e.g. an education loan paid out in instalments): each transfer is sent on
+	its own; the fee is booked as paid when the accepted ones reach the Net Fee Payable."""
+	from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import offline_totals
+
+	t = offline_totals(c.name)
+	net = flt(c.net_fee_payable)
+	return {
+		"accepted": t["accepted"],
+		"pending": t["pending"],
+		"balance": max(net - t["accepted"], 0),
+		"can_send": max(net - t["accepted"] - t["pending"], 0),
+	}
+
+
+def _can_submit_offline(c, position: dict | None = None) -> bool:
+	"""Fee link sent and unpaid, and some of the fee not yet covered by transfers sent."""
+	if c.status != "Fee Pending" or c.university_fee_status not in ("Pending", "Overdue"):
+		return False
+	return (position or _offline_position(c))["can_send"] >= 1
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
@@ -840,15 +874,23 @@ def submit_offline_payment(token: str, data: dict | str, filename: str, filedata
 	"""Finance: a candidate who paid by bank transfer enters the payment details and the proof. The
 	office checks them against the bank statement and accepts (fee booked) or rejects them."""
 	c = _candidate(token)
-	if not _can_submit_offline(c):
+	position = _offline_position(c)
+	if not _can_submit_offline(c, position):
 		frappe.throw(
 			_(
-				"Payment details can be sent while your University Fee is due and no earlier details are being checked."
+				"Payment details can be sent while your University Fee is due and not yet covered by the transfers you sent."
 			)
 		)
 	data = frappe.parse_json(data) if isinstance(data, str) else (data or {})
 	if not isinstance(data, dict):
 		frappe.throw(_("Invalid payment details."))
+	# each transfer on its own; together they may not go over the fee
+	if flt(data.get("amount")) > position["can_send"] + 0.5:
+		frappe.throw(
+			_(
+				"The amount is more than the fee still to be covered ({0}). Enter the amount of this one transfer."
+			).format(frappe.format_value(position["can_send"], {"fieldtype": "Currency", "options": "INR"}))
+		)
 	ext, content = _read_upload(get_settings(), filename, filedata)
 	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "")[:20] or "clat"
 	f = save_candidate_file(
@@ -980,15 +1022,21 @@ def _payment_attempts(candidate_name) -> list[dict]:
 	]
 
 
+# fee PDFs a candidate can download from the portal (receipt.FORMATS keys)
+PORTAL_FEE_DOCUMENTS = ("receipt", "certificate")
+
+
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
 @rate_limit(limit=20, seconds=60)
-def download_receipt(token: str, kind: str = "e_receipt"):
-	"""The candidate's own fee PDF: the receipts once the fee is paid (kind e_receipt / receipt),
-	the fee certificate (kind certificate) whenever their fee is worked out."""
+def download_receipt(token: str, kind: str = "receipt"):
+	"""The candidate's own fee PDF: the Fee Receipt once the fee is paid (kind receipt), the Fee
+	Structure (kind certificate) whenever their fee is worked out. The Electronic Fee Receipt is not
+	offered on the portal (the office decided candidates don't need it there; it goes with the fee
+	received mail)."""
 	c = _candidate(token)
-	from slcm.admission.clat.receipt import FORMATS, receipt_file_name, receipt_pdf
+	from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
 
-	if kind not in FORMATS:
+	if kind not in PORTAL_FEE_DOCUMENTS:
 		frappe.throw(_("Unknown fee document."))
 	frappe.response.filename = receipt_file_name(c, kind)
 	frappe.response.filecontent = receipt_pdf(c, kind)
@@ -1059,6 +1107,9 @@ from slcm.admission.clat.helpdesk import (  # noqa: E402
 	get_tickets,  # noqa: F401
 	reply_ticket,  # noqa: F401
 )
+
+# Change requests tab: ask to change a field given by the Consortium (field_changes.py)
+from slcm.admission.clat.field_changes import request_field_change  # noqa: E402, F401
 
 # Login page and Helpdesk → Useful links: public documents (FAQs, Admission Notification …)
 from slcm.admission.clat.public_documents import (  # noqa: E402

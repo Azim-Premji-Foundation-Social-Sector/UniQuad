@@ -1,7 +1,11 @@
 <template>
 	<div>
 		<PageHeader title="Settings" subtitle="University details, documents, reminder rules, payment and mail options for CLAT admissions" />
-		<RecordEditor record-key="settings" name="CLAT Admission Settings">
+		<RecordEditor ref="editor" record-key="settings" name="CLAT Admission Settings" @saved="onSaved">
+			<!-- Appearance tab: name, logo, colour and fonts of this app -->
+			<template #field-appearance_editor="{ doc }">
+				<AppearanceEditor :doc="doc" />
+			</template>
 			<!-- Fee Structure tab: fees, programme mails and links live on each CLAT Programme -->
 			<template #field-programmes_help>
 				<div class="space-y-3">
@@ -31,10 +35,19 @@
 
 <script setup>
 import { Button } from "frappe-ui";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import PageHeader from "../components/layout/PageHeader.vue";
 import RecordEditor from "../components/records/RecordEditor.vue";
+import AppearanceEditor from "../components/settings/AppearanceEditor.vue";
 import { session } from "../stores/session";
+import { applyAppearance } from "../utils/theme";
 
 const programmes = computed(() => session.boot?.programmes || []);
+const editor = ref(null);
+
+// the saved appearance applies at once (other users get it when they next open the app)
+function onSaved() {
+	const doc = editor.value?.state?.doc;
+	if (doc) applyAppearance(doc);
+}
 </script>

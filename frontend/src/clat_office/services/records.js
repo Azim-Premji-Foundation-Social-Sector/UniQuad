@@ -7,6 +7,12 @@ const OFFICE = "slcm.admission.clat.office.";
 
 export const recordsApi = {
 	offlinePaymentAction: (name, method, params) => docMethod("CLAT Offline Payment", name, method, params),
+	// Bulk Approval page (slcm.admission.clat.offline_bulk): transfers awaiting approval, tick and decide
+	offlineAwaiting: () => callMethod("slcm.admission.clat.offline_bulk.list_awaiting"),
+	offlineDecideSelected: (payments, action, reason, sendMail) =>
+		callMethod("slcm.admission.clat.offline_bulk.decide_selected", { payments, action, reason: reason || "", send_mail: sendMail ? 1 : 0 }, { post: true }),
+	// what accepting this transfer does to the candidate's fee (CLATOfflinePayment.fee_position)
+	offlineFeePosition: (name) => docMethod("CLAT Offline Payment", name, "fee_position", {}, { post: false }),
 	candidateOfflinePayments: (candidate) =>
 		getList("CLAT Offline Payment", {
 			fields: ["name", "payment_date", "utr", "amount", "bank_name", "status", "submitted_on"],
@@ -36,6 +42,9 @@ export const recordsApi = {
 			update_existing: updateExisting ? 1 : 0,
 		})).result,
 	uploadFile,
+	/** Bulk Approve / Reject of bank transfers from Finance's sheet: preview (apply false) or do it. */
+	reviewOfflineSheet: (fileUrl, apply, sendMail = true) =>
+		callMethod("slcm.admission.clat.offline_bulk.review_offline_sheet", { file_url: fileUrl, apply: apply ? 1 : 0, send_mail: sendMail ? 1 : 0 }, { post: true }),
 	autoAssignVerifiers: (round, kind = "interview") => callMethod("slcm.admission.clat.verifiers.auto_assign", { round_name: round, kind }, { post: true }),
 	verifierBoard: (round) => callMethod("slcm.admission.clat.verifiers.get_verifier_board", { round_name: round }),
 };
@@ -44,4 +53,5 @@ export const recordLinks = {
 	masterSheet: (round) =>
 		`/api/method/run_doc_method?${new URLSearchParams({ dt: "CLAT Admission Round", dn: round, method: "download_master_sheet" })}`,
 	allotmentTemplate: "/api/method/slcm.admission.clat.importer.download_allotment_template",
+	offlineReviewSheet: "/api/method/slcm.admission.clat.offline_bulk.download_offline_review_sheet",
 };

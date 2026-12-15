@@ -53,19 +53,18 @@ const route = useRoute();
 // Only the areas the user may read (office.get_boot → records / reports); the server checks again.
 const items = computed(() => {
 	const allowed = session.boot.records || {};
-	const sections = SECTIONS.filter((s) => s.always || allowed[s.key]).map((s) => ({
+	const sections = SECTIONS.filter((s) => s.always || (s.can ? session.boot.can?.[s.can] : allowed[s.key])).map((s) => ({
 		...s,
 		to: s.route || { name: "records", params: { recordKey: s.key } },
 	}));
-	const reports = REPORTS.filter((r) => (session.boot.reports || []).includes(r.name)).map((r) => ({
-		key: `report-${r.slug}`, group: "Reports", label: r.label, icon: r.icon, report: r.slug,
-		to: { name: "report", params: { slug: r.slug } },
-	}));
+	// one Reports module: its home page lists the reports the user may run
+	const reports = REPORTS.some((r) => (session.boot.reports || []).includes(r.name))
+		? [{ key: "reports", group: "Reports", label: "Reports", icon: "lucide-chart-no-axes-combined", to: { name: "reports" }, match: ["reports", "report"] }]
+		: [];
 	return [...sections.filter((s) => s.group === "Admissions"), ...reports, ...sections.filter((s) => s.group !== "Admissions")];
 });
 
 function isActive(item) {
-	if (item.report) return route.name === "report" && route.params.slug === item.report;
 	if (item.match) return item.match.includes(route.name);
 	if (item.route) return route.name === item.route.name;
 	return ["records", "record"].includes(route.name) && route.params.recordKey === item.key;

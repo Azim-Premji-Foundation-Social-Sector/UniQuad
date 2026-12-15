@@ -99,6 +99,12 @@
   "llb_year",
   "llb_percentage",
   "llb_certificate_type",
+  "concentration_section",
+  "concentration_preference_1",
+  "concentration_preference_2",
+  "cb_concentration",
+  "concentration_preference_3",
+  "concentration_preference_4",
   "karnataka_section",
   "schooling",
   "karnataka_years_total",
@@ -147,6 +153,7 @@
   "fees_tab",
   "university_fee_section",
   "fee_category_group",
+  "fee_set_by_hand",
   "total_fee",
   "housing_fee",
   "admission_fee",
@@ -154,10 +161,13 @@
   "refundable_deposit",
   "less_counselling_fee",
   "less_confirmation_fee",
+  "less_aid_tuition_fee",
+  "less_aid_housing_fee",
   "less_financial_aid",
   "net_fee_payable",
   "cb_fee",
   "university_fee_status",
+  "offline_received",
   "fee_paid_amount",
   "fee_paid_on",
   "payment_mode",
@@ -169,6 +179,8 @@
   "applied_pm_vidyalaxmi",
   "financial_aid_status",
   "cb_fa",
+  "aid_tuition_fee",
+  "aid_housing_fee",
   "financial_aid_amount",
   "financial_aid_remarks",
   "admission_tab",
@@ -767,6 +779,41 @@
    "description": "Decides the mandatory upload: the LLB Degree Certificate, or the Provisional Degree Certificate when the degree certificate is not issued yet."
   },
   {
+   "depends_on": "eval:doc.programme_level=='PG'",
+   "fieldname": "concentration_section",
+   "fieldtype": "Section Break",
+   "label": "LLM Concentration Preferences",
+   "description": "Allotment is made on a combination of the candidate's preferences and CLAT (PG) rank."
+  },
+  {
+   "fieldname": "concentration_preference_1",
+   "fieldtype": "Select",
+   "label": "Concentration Preference 1",
+   "options": "\nPublic Law\nLaw and Technology\nCommercial Law\nCriminal Law\nGeneral Stream"
+  },
+  {
+   "fieldname": "concentration_preference_2",
+   "fieldtype": "Select",
+   "label": "Concentration Preference 2",
+   "options": "\nPublic Law\nLaw and Technology\nCommercial Law\nCriminal Law\nGeneral Stream"
+  },
+  {
+   "fieldname": "cb_concentration",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "concentration_preference_3",
+   "fieldtype": "Select",
+   "label": "Concentration Preference 3",
+   "options": "\nPublic Law\nLaw and Technology\nCommercial Law\nCriminal Law\nGeneral Stream"
+  },
+  {
+   "fieldname": "concentration_preference_4",
+   "fieldtype": "Select",
+   "label": "Concentration Preference 4",
+   "options": "\nPublic Law\nLaw and Technology\nCommercial Law\nCriminal Law\nGeneral Stream"
+  },
+  {
    "depends_on": "is_karnataka_student",
    "fieldname": "karnataka_section",
    "fieldtype": "Section Break",
@@ -1043,6 +1090,15 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "description": "Tick to change the fee amounts below by hand; the fee structure no longer overwrites them (Total and Net Fee Payable are still added up). Untick to go back to the fee structure. Locked once the fee is paid.",
+   "fieldname": "fee_set_by_hand",
+   "fieldtype": "Check",
+   "label": "Edit fee by hand",
+   "permlevel": 1,
+   "read_only_depends_on": "eval:doc.university_fee_status=='Paid'"
+  },
+  {
    "fieldname": "total_fee",
    "fieldtype": "Currency",
    "label": "Total Fee",
@@ -1054,52 +1110,58 @@
    "fieldtype": "Currency",
    "label": "Housing Fee (included in Total)",
    "options": "INR",
-   "read_only": 1,
    "no_copy": 1,
-   "description": "The round's Housing Fee when the candidate opted for University accommodation and is eligible; otherwise 0 and it is left out of the Total Fee."
+   "description": "The round's Housing Fee when the candidate opted for University accommodation and is eligible; otherwise 0 and it is left out of the Total Fee.",
+   "permlevel": 1,
+   "read_only_depends_on": "eval:!doc.fee_set_by_hand || doc.university_fee_status=='Paid'"
   },
   {
    "fieldname": "admission_fee",
    "fieldtype": "Currency",
    "label": "Admission Fee (one time)",
    "options": "INR",
-   "read_only": 1
+   "permlevel": 1,
+   "read_only_depends_on": "eval:!doc.fee_set_by_hand || doc.university_fee_status=='Paid'"
   },
   {
    "fieldname": "tuition_fee",
    "fieldtype": "Currency",
    "label": "Tuition and Facilities Fee",
    "options": "INR",
-   "read_only": 1
+   "permlevel": 1,
+   "read_only_depends_on": "eval:!doc.fee_set_by_hand || doc.university_fee_status=='Paid'"
   },
   {
    "fieldname": "refundable_deposit",
    "fieldtype": "Currency",
    "label": "Refundable Deposit (one time)",
    "options": "INR",
-   "read_only": 1
+   "permlevel": 1,
+   "read_only_depends_on": "eval:!doc.fee_set_by_hand || doc.university_fee_status=='Paid'"
   },
   {
    "fieldname": "less_counselling_fee",
    "fieldtype": "Currency",
    "label": "Less: Counselling Registration Fee",
    "options": "INR",
-   "read_only": 1
+   "permlevel": 1,
+   "read_only_depends_on": "eval:!doc.fee_set_by_hand || doc.university_fee_status=='Paid'"
   },
   {
    "fieldname": "less_confirmation_fee",
    "fieldtype": "Currency",
    "label": "Less: Confirmation Fee",
    "options": "INR",
-   "read_only": 1
+   "permlevel": 1,
+   "read_only_depends_on": "eval:!doc.fee_set_by_hand || doc.university_fee_status=='Paid'"
   },
   {
    "fieldname": "less_financial_aid",
    "fieldtype": "Currency",
-   "label": "Less: University Financial Aid",
+   "label": "Less: University Financial Aid Fee Waiver",
    "options": "INR",
    "read_only": 1,
-   "description": "The approved financial aid (fee waiver), taken off while the fee is unpaid."
+   "description": "Both fee waivers together, taken off while the fee is unpaid."
   },
   {
    "bold": 1,
@@ -1120,6 +1182,15 @@
    "in_standard_filter": 1,
    "label": "University Fee",
    "options": "Not Due\nPending\nPaid\nOverdue",
+   "read_only": 1
+  },
+  {
+   "description": "Bank transfers the office accepted so far (CLAT Offline Payment). The fee is booked as paid when they reach the Net Fee Payable.",
+   "fieldname": "offline_received",
+   "fieldtype": "Currency",
+   "label": "Received by bank transfer",
+   "no_copy": 1,
+   "options": "INR",
    "read_only": 1
   },
   {
@@ -1195,9 +1266,10 @@
    "depends_on": "eval:doc.financial_aid_status=='Approved'",
    "fieldname": "financial_aid_amount",
    "fieldtype": "Currency",
-   "label": "Financial Aid Approved",
+   "label": "Financial Aid Approved (total)",
    "options": "INR",
-   "description": "With University Financial Aid = Approved, this amount is taken off the Net Fee Payable (fee waiver) while the fee is unpaid. Approved after payment, it is reimbursed."
+   "description": "Fee Waiver: Tuition and Facilities + Fee Waiver: Housing. Approved while the fee is unpaid, it comes off the Net Fee Payable; approved after payment, it is reimbursed.",
+   "read_only": 1
   },
   {
    "fieldname": "financial_aid_remarks",
@@ -1456,11 +1528,47 @@
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks"
+  },
+  {
+   "depends_on": "eval:doc.financial_aid_status=='Approved'",
+   "fieldname": "aid_tuition_fee",
+   "fieldtype": "Currency",
+   "label": "Fee Waiver: Tuition and Facilities Fee",
+   "options": "INR",
+   "non_negative": 1,
+   "description": "University Financial Aid on the Tuition and Facilities Fee (after the fees paid to CLAT). Not more than that fee."
+  },
+  {
+   "depends_on": "eval:doc.financial_aid_status=='Approved'",
+   "fieldname": "aid_housing_fee",
+   "fieldtype": "Currency",
+   "label": "Fee Waiver: Housing Fee",
+   "options": "INR",
+   "non_negative": 1,
+   "description": "University Financial Aid on the Housing Fee. Only for a candidate charged the Housing Fee; not more than that fee."
+  },
+  {
+   "fieldname": "less_aid_tuition_fee",
+   "fieldtype": "Currency",
+   "label": "Less: Fee Waiver on Tuition and Facilities",
+   "options": "INR",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The tuition waiver taken off while the fee is unpaid (kept as it was once the fee is paid)."
+  },
+  {
+   "fieldname": "less_aid_housing_fee",
+   "fieldtype": "Currency",
+   "label": "Less: Fee Waiver on Housing",
+   "options": "INR",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The housing waiver taken off while the fee is unpaid (0 when no Housing Fee is charged)."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-14 18:30:00.000000",
+ "modified": "2026-12-15 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
@@ -1550,6 +1658,54 @@
    "share": 0,
    "create": 0,
    "delete": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Admission Admin",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Admission Manager",
+   "write": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "AAD",
+   "write": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Admission Officer",
+   "write": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "AAD Staff",
+   "write": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "slcm_FINO Officer",
+   "write": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "CLAT Correction Reviewer",
+   "write": 0
   }
  ],
  "row_format": "Dynamic",

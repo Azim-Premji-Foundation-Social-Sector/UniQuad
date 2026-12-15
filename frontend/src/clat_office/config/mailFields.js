@@ -34,6 +34,14 @@ export const MAIL_FIELDS = [
 		["Amount paid", "{{ fmt_money(doc.fee_paid_amount) }}"],
 		["Receipt number", "{{ doc.receipt_number }}"],
 	] },
+	{ group: "Change request (locked field)", items: [
+		["Field asked about", "{{ change_request.field_label | e }}"],
+		["Value now", "{{ change_request.current_value | e }}"],
+		["Candidate's reason", "{{ change_request.reason | e }}"],
+		["Decision (Approved / Rejected)", "{{ change_request.status }}"],
+		["Note from the office", "{{ change_request.decision_note | e }}"],
+		["Change Requests page (office mail)", "{{ office_link }}"],
+	] },
 	{ group: "University and links", items: [
 		["University name", "{{ settings.university_name }}"],
 		["University short name (NLSIU)", "{{ settings.university_short_name }}"],

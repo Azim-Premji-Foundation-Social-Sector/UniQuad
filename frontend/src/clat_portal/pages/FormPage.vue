@@ -20,8 +20,15 @@
 							@changed="onChanged"
 						/>
 					</div>
+					<p v-if="section.disclaimer" class="mt-3 text-p-sm text-purple-700">{{ section.disclaimer }}</p>
 				</div>
-				<ReadOnlySection v-else :title="section.title" :fields="shownReadOnly(section.fields)" :values="s.candidate" />
+				<ReadOnlySection
+					v-else
+					:title="section.title"
+					:fields="shownReadOnly(section.fields)"
+					:values="s.candidate"
+					:disclaimer="section.disclaimer"
+				/>
 			</template>
 			<KarnatakaSchooling v-if="s.profile.is_karnataka_student" :editable="editable" />
 		</div>

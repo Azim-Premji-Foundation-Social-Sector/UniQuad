@@ -95,7 +95,9 @@
    "fieldtype": "Date",
    "label": "Date of Payment",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "permlevel": 1,
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "utr",
@@ -103,7 +105,9 @@
    "label": "Transaction ID / UTR Number",
    "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "permlevel": 1,
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "amount",
@@ -111,7 +115,9 @@
    "label": "Amount Paid",
    "reqd": 1,
    "options": "INR",
-   "in_list_view": 1
+   "in_list_view": 1,
+   "permlevel": 1,
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "cb_2",
@@ -122,25 +128,33 @@
    "fieldtype": "Data",
    "label": "Account Holder Name",
    "reqd": 1,
-   "description": "Bank account holder from which the payment was transferred."
+   "description": "Bank account holder from which the payment was transferred.",
+   "permlevel": 1,
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "bank_name",
    "fieldtype": "Data",
    "label": "Name of the Bank",
-   "reqd": 1
+   "reqd": 1,
+   "permlevel": 1,
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "ifsc",
    "fieldtype": "Data",
    "label": "IFSC Code",
-   "reqd": 1
+   "reqd": 1,
+   "permlevel": 1,
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "proof",
    "fieldtype": "Attach",
    "label": "Proof of Payment",
-   "reqd": 1
+   "reqd": 1,
+   "permlevel": 1,
+   "read_only_depends_on": "eval:doc.status=='Rejected'"
   },
   {
    "fieldname": "review_section",
@@ -151,7 +165,8 @@
    "fieldname": "office_remarks",
    "fieldtype": "Small Text",
    "label": "Remarks",
-   "description": "Required to reject; the candidate sees it."
+   "description": "The reason sent to the candidate with Reject.",
+   "read_only": 1
   },
   {
    "fieldname": "cb_3",
@@ -173,7 +188,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-13 22:30:00.000000",
+ "modified": "2026-12-15 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Offline Payment",
@@ -250,6 +265,42 @@
    "print": 1,
    "email": 1,
    "share": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Admission Admin",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Admission Manager",
+   "write": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "AAD",
+   "write": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Admission Officer",
+   "write": 0
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "slcm_FINO Officer",
+   "write": 0
   }
  ],
  "sort_field": "creation",

@@ -1,0 +1,466 @@
+# Copyright (c) 2026, TFSS and contributors
+# For license information, please see license.txt
+"""Finance's CLAT fee items (2026-12-15):
+
+- University Financial Aid as a fee waiver per component (Tuition and Facilities, Housing only), as
+  SLCM's University Financial Aid: caps, net fee, portal, the three fee PDFs, Zoho, the Outstanding
+  Fee report, the data patch and the hand-over to SLCM on conversion
+- Fee Structure: "For Education Loan Purpose" heading, intro and bank note from Settings
+- Bulk Approve / Reject of bank transfers from an Excel sheet (preview, apply, permissions)
+"""
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import flt, today
+from frappe.utils.xlsxutils import make_xlsx
+
+from slcm.admission.clat import offline_bulk, portal
+from slcm.admission.clat.defaults import apply_defaults
+from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import (
+	CANDIDATE,
+	IGNORE_TEST_RECORD_DEPENDENCIES,  # read by the test runner
+	PDF,
+	_tok,
+	cleanup_test_data,
+	fill_and_submit,
+	make_candidate,
+	make_round,
+)
+
+OFFLINE = "CLAT Offline Payment"
+SETTINGS = "CLAT Admission Settings"
+DASH = "\u2013"  # the en dash in Finance's row labels, e.g. Fee Waiver <dash> Housing fee
+
+
+def amt(v) -> str:
+	"""As the fee PDFs print an amount (the site's number format)."""
+	return frappe.utils.fmt_money(v, precision=0, currency=None)
+
+
+class TestCLATFeeFinanceItems(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		apply_defaults()
+		cls._auto_mails = frappe.db.get_single_value(SETTINGS, "auto_send_mails")
+		if not frappe.db.get_value("Programme", {}, "name"):
+			raise cls.skipTest(cls, "needs at least one Programme")
+
+	@classmethod
+	def tearDownClass(cls):
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value(SETTINGS, "auto_send_mails", cls._auto_mails)
+		cleanup_test_data()
+		super().tearDownClass()
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value(SETTINGS, "auto_send_mails", 0)
+		self.round = make_round(round_title=f"_Test CLAT {self._testMethodName}")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	# ------------------------------------------------------------------ helpers
+	def _accepted(self, admit):
+		cand = make_candidate(self.round.name, admit)
+		cand.send_form()
+		fill_and_submit(cand)  # opts for University accommodation: Housing Fee charged
+		cand.reload()
+		cand.record_verification("Verified")
+		cand.mark_provisionally_accepted()
+		return cand
+
+	def _with_aid(self, admit, tuition=40000, housing=10000):
+		cand = self._accepted(admit)
+		cand.financial_aid_status = "Approved"
+		cand.aid_tuition_fee, cand.aid_housing_fee = tuition, housing
+		cand.save_as_system()
+		return cand
+
+	def _transfer(self, cand, utr, amount):
+		frappe.set_user("Guest")
+		try:
+			portal.submit_offline_payment(
+				_tok(cand),
+				{
+					"payment_date": today(),
+					"utr": utr,
+					"amount": amount,
+					"account_holder_name": "Ravi Kumar",
+					"bank_name": "HDFC Bank",
+					"ifsc": "HDFC0000361",
+				},
+				"proof.pdf",
+				PDF,
+			)
+		finally:
+			frappe.set_user("Administrator")
+		return frappe.get_doc(OFFLINE, {"utr": utr})
+
+	def _sheet(self, rows) -> str:
+		content = make_xlsx(rows, "Awaiting Approval").getvalue()
+		f = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": f"clat-review-{frappe.generate_hash(length=6)}.xlsx",
+				"is_private": 1,
+				"content": content,
+			}
+		).insert(ignore_permissions=True)
+		return f.file_url
+
+	# ------------------------------------------------------------------ financial aid by component
+	def test_aid_by_component_caps_and_net_fee(self):
+		"""The waiver is per component (tuition and housing only), capped at the fee it waives, and
+		comes off the Net Fee Payable; the total is the two together."""
+		cand = self._accepted("900000201")
+		due = cand.net_fee_payable
+		clat_fees = flt(cand.less_counselling_fee) + flt(cand.less_confirmation_fee)
+		tuition_left = flt(cand.tuition_fee) - clat_fees
+		self.assertTrue(cand.housing_fee, "the test candidate opted for accommodation")
+
+		cand.financial_aid_status = "Approved"
+		cand.aid_tuition_fee, cand.aid_housing_fee = 40000, 10000
+		cand.save_as_system()
+		self.assertEqual(
+			(
+				cand.less_aid_tuition_fee,
+				cand.less_aid_housing_fee,
+				cand.less_financial_aid,
+				cand.financial_aid_amount,
+			),
+			(40000, 10000, 50000, 50000),
+		)
+		self.assertEqual(cand.net_fee_payable, due - 50000)
+
+		# more than the fee it waives: refused when the office enters it
+		cand.aid_tuition_fee = tuition_left + 1
+		with self.assertRaisesRegex(frappe.ValidationError, "more than the fee it waives"):
+			cand.save_as_system()
+		cand.reload()
+		cand.aid_housing_fee = cand.housing_fee + 1
+		with self.assertRaisesRegex(frappe.ValidationError, "more than the fee it waives"):
+			cand.save_as_system()
+		cand.reload()
+		cand.aid_tuition_fee = -5
+		with self.assertRaisesRegex(frappe.ValidationError, "can't be negative"):
+			cand.save_as_system()
+		cand.reload()
+
+		# the fee drops later (accommodation given up): the housing waiver is only capped, no error
+		cand.hostel_required = "No"
+		cand.save_as_system()
+		self.assertEqual(
+			(cand.housing_fee, cand.less_aid_housing_fee, cand.less_financial_aid), (0, 0, 40000)
+		)
+		self.assertEqual(cand.aid_housing_fee, 10000)  # what the office approved is kept
+
+		# not approved: nothing comes off
+		cand.financial_aid_status = "Rejected"
+		cand.save_as_system()
+		self.assertEqual((cand.less_financial_aid, cand.less_aid_tuition_fee), (0, 0))
+
+	def test_aid_after_payment_keeps_the_paid_fee(self):
+		cand = self._with_aid("900000202")
+		paid_net = cand.net_fee_payable
+		cand.send_fee_link()
+		cand.action_record_offline_payment(cand.net_fee_payable, "UTRAID0202", send_mail=0)
+		cand.reload()
+		cand.aid_tuition_fee = 60000  # raised after payment: reimbursed, the paid fee stays
+		cand.save_as_system()
+		self.assertEqual(
+			(cand.net_fee_payable, cand.less_aid_tuition_fee, cand.financial_aid_amount),
+			(paid_net, 40000, 70000),
+		)
+
+	def test_aid_on_portal_pdfs_zoho_and_outstanding(self):
+		from slcm.admission.report.clat_outstanding_fee.clat_outstanding_fee import execute as outstanding
+		from slcm.slcm.report.fee_payment_zoho_journal_upload.journal_builders import _clat_credits
+
+		cand = self._with_aid("900000203")
+		clat_fees = flt(cand.less_counselling_fee) + flt(cand.less_confirmation_fee)
+		tuition_net = flt(cand.tuition_fee) - clat_fees - 40000
+		housing_net = flt(cand.housing_fee) - 10000
+
+		frappe.set_user("Guest")
+		fee = portal.get_portal_data(_tok(cand))["fee"]
+		frappe.set_user("Administrator")
+		self.assertEqual(fee["aid"], {"tuition_fee": 40000, "housing_fee": 10000})
+
+		# unpaid: the Outstanding Fee report nets each waiver off its own component
+		row = next(
+			r for r in outstanding({"admission_round": self.round.name})[1] if r["student_id"] == cand.name
+		)
+		self.assertEqual((row["tuition_fee"], row["housing_fee"]), (tuition_net, housing_net))
+		self.assertEqual(row["total"], cand.net_fee_payable)
+
+		cand.send_fee_link()
+		cand.action_record_offline_payment(cand.net_fee_payable, "UTRAID0203", send_mail=0)
+		cand.reload()
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+		e = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1)
+		# each component net of its own waiver; the rows add up to the amount paid
+		self.assertIn(f'Tuition and Facilities fee</td><td class="n">{amt(tuition_net)}', e)
+		self.assertIn(f'Housing Fee</td><td class="n">{amt(housing_net)}', e)
+		self.assertEqual(
+			flt(cand.admission_fee) + tuition_net + housing_net + flt(cand.refundable_deposit),
+			cand.fee_paid_amount,
+		)
+		self.assertIn("adjusted against the Housing fee", e)
+		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
+		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Tuition and Facilities fee", r)
+		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Housing Fee", r)
+		self.assertIn(f"({amt(10000)})", r)
+		self.assertNotIn("- " + amt(50000), r)  # no minus sign: brackets
+
+		# Zoho: one credit per component, each net of its waiver, adding up to the amount
+		credits = _clat_credits(cand, cand.fee_paid_amount)
+		self.assertAlmostEqual(sum(a for _l, a in credits), cand.fee_paid_amount, places=2)
+		self.assertIn(round(housing_net, 2), [round(a, 2) for _l, a in credits])
+
+		# Fee Structure (printed last: a print in a test drops the writes that follow it): heading and
+		# the waiver against each component (first year)
+		cert = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
+		self.assertIn("For Education Loan Purpose", cert)
+		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Tuition and Facilities fee", cert)
+		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Housing fee", cert)
+		self.assertIn(f"({amt(40000)})", cert)
+		self.assertIn(f"({amt(10000)})", cert)
+
+	def test_fee_structure_intro_and_bank_note_from_settings(self):
+		saved = {
+			f: frappe.db.get_single_value(SETTINGS, f)
+			for f in ("fee_structure_intro", "fee_structure_bank_note", "bank_account_number")
+		}
+		self.addCleanup(lambda: [frappe.db.set_single_value(SETTINGS, f, v) for f, v in saved.items()])
+		cand = self._accepted("900000204")
+
+		def html():
+			return frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
+
+		default = html()
+		self.assertIn("For Education Loan Purpose", default)
+		self.assertIn("is required to pay following fee", default)
+		frappe.db.set_single_value(
+			SETTINGS, "fee_structure_intro", "Finance intro for {{ candidate_name }}, AY {{ academic_year }}."
+		)
+		frappe.db.set_single_value(
+			SETTINGS, "fee_structure_bank_note", "Remit by bank transfer to the HDFC account below."
+		)
+		frappe.db.set_single_value(SETTINGS, "bank_account_number", "50200000000000")
+		custom = html()
+		self.assertIn(f"Finance intro for {cand.candidate_name}, AY ", custom)
+		self.assertNotIn("is required to pay following fee", custom)
+		self.assertIn("Remit by bank transfer to the HDFC account below.", custom)
+
+	def test_patch_moves_single_aid_to_tuition(self):
+		from slcm.patches.v2_0 import clat_aid_by_component
+
+		cand = self._accepted("900000205")
+		due = cand.net_fee_payable
+		# as before the change: one approved amount, no component waiver
+		frappe.db.set_value(
+			CANDIDATE,
+			cand.name,
+			{
+				"financial_aid_status": "Approved",
+				"financial_aid_amount": 30000,
+				"aid_tuition_fee": 0,
+				"aid_housing_fee": 0,
+			},
+		)
+		clat_aid_by_component.execute()
+		clat_aid_by_component.execute()  # safe to run twice
+		cand.reload()
+		self.assertEqual(
+			(cand.aid_tuition_fee, cand.aid_housing_fee, cand.less_aid_tuition_fee), (30000, 0, 30000)
+		)
+		self.assertEqual(cand.net_fee_payable, due - 30000)
+
+	def test_conversion_records_slcm_university_financial_aid(self):
+		from slcm.admission.clat.student import record_financial_aid
+
+		student = frappe.db.get_value("Student Master", {}, "name")
+		if not student:
+			self.skipTest("needs a Student Master")
+		taken = frappe.get_all("University Financial Aid", {"student": student}, pluck="academic_year")
+		year = frappe.db.get_value("Academic Year", {"name": ["not in", taken or [""]]}, "name")
+		if not year:
+			self.skipTest("needs an Academic Year without aid for that student")
+		cand = self._with_aid("900000206")
+		cand.academic_year = year
+		name = record_financial_aid(cand, student)
+		ufa = frappe.get_doc("University Financial Aid", name)
+		self.assertEqual(
+			(ufa.tuition_facilities, ufa.hostel_mess, ufa.total_financial_aid), (40000, 10000, 50000)
+		)
+		self.assertEqual(ufa.status_of_acceptance, "Accepted")
+		self.assertEqual(record_financial_aid(cand, student), name)  # once per student and year
+
+	# ------------------------------------------------------------------ bulk approve from Excel
+	def test_bulk_review_preview_and_apply(self):
+		one = self._accepted("900000207")
+		two = self._accepted("900000208")
+		for c in (one, two):
+			c.send_fee_link()
+		frappe.db.delete(OFFLINE, {"utr": ["like", "BULKUTR%"]})
+		p1 = self._transfer(one, "BULKUTR0001", one.net_fee_payable)  # full fee: books it
+		p2 = self._transfer(two, "BULKUTR0002", 100000)  # wrong details: rejected
+		p3 = self._transfer(two, "BULKUTR0003", 50000)  # left for later (no action)
+
+		head = offline_bulk.HEADERS
+		url = self._sheet(
+			[
+				head,
+				[p1.name, "", "", p1.utr, p1.amount, "", "", "Approve", ""],
+				[p2.name, "", "", p2.utr, p2.amount, "", "", "reject", "Not in the bank statement"],
+				[p3.name, "", "", p3.utr, p3.amount, "", "", "", ""],
+				["", "", "", "BULKUTR0003", 49000, "", "", "Approve", ""],  # amount differs
+				["", "", "", "NOSUCHUTR99", 1, "", "", "Approve", ""],  # unknown
+				[p2.name, "", "", "", "", "", "", "Reject", ""],  # same payment again, no reason
+				[p3.name, "", "", "", "", "", "", "Maybe", ""],  # bad action
+			]
+		)
+		preview = offline_bulk.review_offline_sheet(url, apply=0)
+		self.assertEqual(preview["summary"], {"approve": 1, "reject": 1, "skipped": 1, "errors": 4})
+		errors = {r["row"]: r["error"] for r in preview["rows"] if r["error"]}
+		self.assertIn("not the payment's amount", errors[5])
+		self.assertIn("No bank transfer", errors[6])
+		self.assertIn("Same payment as row 3", errors[7])
+		self.assertIn("Approve or Reject", errors[8])
+		self.assertEqual(
+			frappe.db.get_value(OFFLINE, p1.name, "status"), "Pending Verification"
+		)  # preview only
+
+		done = offline_bulk.review_offline_sheet(url, apply=1, send_mail=0)
+		self.assertEqual(
+			(done["approved"], done["rejected"], done["fee_paid"], done["failed"]), (1, 1, 1, [])
+		)
+		self.assertEqual(frappe.db.get_value(OFFLINE, p1.name, "status"), "Accepted")
+		self.assertEqual(
+			frappe.db.get_value(OFFLINE, p2.name, ["status", "office_remarks"]),
+			("Rejected", "Not in the bank statement"),
+		)
+		self.assertEqual(frappe.db.get_value(OFFLINE, p3.name, "status"), "Pending Verification")
+		self.assertEqual(frappe.db.get_value(CANDIDATE, one.name, "university_fee_status"), "Paid")
+
+		# the same sheet again: nothing left to do, each row says why
+		again = offline_bulk.review_offline_sheet(url, apply=0)
+		self.assertEqual(again["summary"]["approve"] + again["summary"]["reject"], 0)
+		self.assertIn("Already Approved", {r["row"]: r["error"] for r in again["rows"]}[2])
+
+	def test_bulk_review_needs_write_permission(self):
+		user = "clat-bulk-noaccess@example.com"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc(
+				{"doctype": "User", "email": user, "first_name": "No Access", "send_welcome_email": 0}
+			).insert(ignore_permissions=True)
+		url = self._sheet([offline_bulk.HEADERS])
+		frappe.set_user(user)
+		with self.assertRaises(frappe.PermissionError):
+			offline_bulk.review_offline_sheet(url, apply=0)
+		with self.assertRaises(frappe.PermissionError):
+			offline_bulk.download_offline_review_sheet()
+
+	def test_review_sheet_download_lists_awaiting_transfers(self):
+		cand = self._accepted("900000209")
+		cand.send_fee_link()
+		frappe.db.delete(OFFLINE, {"utr": ["like", "DLUTR%"]})
+		p = self._transfer(cand, "DLUTR00001", 1000)
+		offline_bulk.download_offline_review_sheet()
+		from io import BytesIO
+
+		from openpyxl import load_workbook
+
+		ws = load_workbook(BytesIO(frappe.response.filecontent)).active
+		values = [[c.value for c in row] for row in ws.iter_rows()]
+		self.assertEqual(values[0][:2], ["Payment ID", "Admit Card No."])
+		self.assertIn(p.name, [r[0] for r in values[1:]])
+
+	# ------------------------------------------------------------------ Bulk Approval page
+	def test_bulk_approval_page_lists_and_decides(self):
+		one = self._accepted("900000221")
+		two = self._accepted("900000222")
+		for c in (one, two):
+			c.send_fee_link()
+			c.reload()
+		frappe.db.delete(OFFLINE, {"utr": ["like", "PAGEUTR%"]})
+		p1 = self._transfer(one, "PAGEUTR0001", one.net_fee_payable)  # full fee
+		p2 = self._transfer(two, "PAGEUTR0002", 50000)  # part payment
+		p3 = self._transfer(two, "PAGEUTR0003", 1000)  # not in the bank statement
+
+		mine = {p1.name, p2.name, p3.name}
+		listed = {r.name: r for r in offline_bulk.list_awaiting()["rows"] if r.name in mine}
+		self.assertEqual(set(listed), mine)
+		self.assertTrue(listed[p1.name].fee["completes"])
+		self.assertFalse(listed[p2.name].fee["completes"])
+		self.assertEqual(listed[p2.name].fee["balance_after"], flt(two.net_fee_payable) - 50000)
+
+		done = offline_bulk.decide_selected([p2.name, p1.name], "Accept", send_mail=0)
+		self.assertEqual(
+			(done["approved"], done["rejected"], done["fee_paid"], done["failed"], done["skipped"]),
+			(2, 0, 1, [], 0),
+		)
+		self.assertEqual(frappe.db.get_value(CANDIDATE, one.name, "university_fee_status"), "Paid")
+		self.assertEqual(flt(frappe.db.get_value(CANDIDATE, two.name, "offline_received")), 50000)
+
+		with self.assertRaises(frappe.ValidationError):
+			offline_bulk.decide_selected([p3.name], "Reject", "")  # the candidate must see a reason
+		# p1 is already decided: skipped, not rejected
+		done = offline_bulk.decide_selected(f'["{p3.name}", "{p1.name}"]', "Reject", "Not found", send_mail=0)
+		self.assertEqual((done["rejected"], done["skipped"]), (1, 1))
+		self.assertEqual(frappe.db.get_value(OFFLINE, p3.name, "office_remarks"), "Not found")
+		self.assertEqual(frappe.db.get_value(OFFLINE, p1.name, "status"), "Accepted")
+		self.assertFalse(mine & {r.name for r in offline_bulk.list_awaiting()["rows"]})
+
+	def test_bulk_approval_page_needs_write_permission(self):
+		user = "clat-bulk-noaccess@example.com"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc(
+				{"doctype": "User", "email": user, "first_name": "No Access", "send_welcome_email": 0}
+			).insert(ignore_permissions=True)
+		frappe.set_user(user)
+		with self.assertRaises(frappe.PermissionError):
+			offline_bulk.list_awaiting()
+		with self.assertRaises(frappe.PermissionError):
+			offline_bulk.decide_selected(["CLAT-OP-00001"], "Accept")
+
+	# ------------------------------------------------------------------ component-wise fee report
+	def test_fee_components_report(self):
+		from slcm.admission.report.clat_fee_components import clat_fee_components as report
+
+		paid = self._accepted("900000223")
+		aided = self._with_aid("900000224", tuition=40000, housing=10000)
+		for c in (paid, aided):
+			c.send_fee_link()
+			c.reload()
+		frappe.db.delete(OFFLINE, {"utr": ["like", "COMPUTR%"]})
+		self._transfer(paid, "COMPUTR0001", paid.net_fee_payable).accept(send_mail=0)
+		self._transfer(aided, "COMPUTR0002", 20000).accept(send_mail=0)
+		paid.reload()
+		aided.reload()
+		self.assertEqual(paid.university_fee_status, "Paid")
+
+		self.assertEqual(len(report.execute({})), 5)  # runs for every candidate (no round filter)
+		cands = frappe.get_list(
+			CANDIDATE,
+			filters={"name": ["in", [paid.name, aided.name]]},
+			fields=["name", "university_fee_status", *report.FIELDS],
+		)
+		data, summary = report.build_rows(cands), report.summary(cands)
+		rows = {r["component"]: r for r in data}
+		total = rows["Total"]
+		self.assertEqual(total["candidates"], 2)
+		self.assertEqual(total["net"], flt(paid.net_fee_payable) + flt(aided.net_fee_payable))
+		self.assertEqual(total["collected"], flt(paid.net_fee_payable) + 20000)
+		self.assertEqual(total["outstanding"], flt(aided.net_fee_payable) - 20000)
+		self.assertEqual(rows["Tuition and Facilities Fee"]["waiver"], 40000)
+		self.assertEqual(rows["Housing Fee"]["waiver"], 10000)
+		self.assertEqual(
+			rows["Tuition and Facilities Fee"]["clat_fees"],
+			sum(flt(c.less_counselling_fee) + flt(c.less_confirmation_fee) for c in (paid, aided)),
+		)
+		self.assertEqual(rows["Part payments by bank transfer (not split by component)"]["collected"], 20000)
+		self.assertEqual([s["value"] for s in summary], [2, 1, 1])

@@ -1,15 +1,51 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
 
+import re
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
+
+HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
+DEFAULT_APP_NAME = "CLAT Admissions"
+DEFAULT_BRAND_COLOUR = "#920C24"
 
 
 class CLATAdmissionSettings(Document):
 	# fee structures, per-programme mails and links are on each CLAT Programme
 	def validate(self):
 		self._validate_gateway()
+		self._validate_receipt_remarks()
+		self._validate_appearance()
+
+	def _validate_appearance(self):
+		"""The office app's name, logo and colour are shown to every staff user: keep them usable."""
+		self.app_name = (self.app_name or "").strip() or DEFAULT_APP_NAME
+		self.brand_color = (self.brand_color or "").strip().upper() or DEFAULT_BRAND_COLOUR
+		if not HEX_COLOUR.match(self.brand_color):
+			frappe.throw(_("Brand colour: enter it as #RRGGBB, for example #920C24."))
+		# shown in every staff user's top bar: a public file only (a private one would not load
+		# for users who can't read these settings, e.g. verifiers)
+		if self.app_logo and not self.app_logo.startswith("/files/"):
+			frappe.throw(_("Logo: upload the image as a public file."))
+
+	def _validate_receipt_remarks(self):
+		"""Refuse a remarks template that can't be read, so a receipt never prints a broken one."""
+		from jinja2 import TemplateSyntaxError
+
+		for field in ("e_receipt_remarks", "fee_receipt_remarks"):
+			template = (self.get(field) or "").strip()
+			if not template:
+				continue
+			try:
+				frappe.get_jenv().parse(template)
+			except TemplateSyntaxError as e:
+				frappe.throw(
+					_("{0}: the template has a mistake on line {1}: {2}").format(
+						_(self.meta.get_label(field)), e.lineno, e.message
+					)
+				)
 
 	def _validate_gateway(self):
 		from slcm.slcm.fee.payment_gateway import EASEBUZZ, RAZORPAY, is_ready
