@@ -3556,3 +3556,27 @@ class TestCLATAdmission(IntegrationTestCase):
 		res = office.bulk_delete("candidates", [b.name])
 		self.assertEqual(res["done"], [b.name])
 		self.assertFalse(frappe.db.exists(CANDIDATE, b.name))
+
+	def test_office_appearance_checked_and_in_boot(self):
+		"""Settings → Appearance: a bad colour or a private logo is refused; the boot carries the look."""
+		from slcm.admission.clat import office
+
+		s = frappe.get_single("CLAT Admission Settings")
+		s.brand_color = "maroon"
+		with self.assertRaises(frappe.ValidationError):
+			s.save()
+		s.reload()
+		s.app_logo = "/private/files/logo.png"
+		with self.assertRaises(frappe.ValidationError):
+			s.save()
+		s.reload()
+		s.update({"app_name": "  NLSIU Admissions ", "brand_color": "#1e3a8a", "app_logo": "", "body_font": "Inter"})
+		s.save()
+		self.assertEqual((s.app_name, s.brand_color), ("NLSIU Admissions", "#1E3A8A"))
+		look = office.get_boot()["appearance"]
+		self.assertEqual(look["app_name"], "NLSIU Admissions")
+		self.assertEqual(look["brand_color"], "#1E3A8A")
+		self.assertEqual(look["body_font"], "Inter")
+		s.update({"app_name": "", "brand_color": ""})
+		s.save()  # blanks fall back to the defaults
+		self.assertEqual((s.app_name, s.brand_color), ("CLAT Admissions", "#920C24"))

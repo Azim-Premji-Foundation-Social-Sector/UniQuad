@@ -943,3 +943,32 @@ permission, review sheet download); updated `test_financial_aid_waiver_reduces_n
 `clat_aid_by_component`), `bench build --app slcm`, restart. Then: fill the HDFC account in Settings;
 paste Finance's Fee Structure sentences when they arrive; check the migrate log for aid capped at
 tuition.
+
+## Office app appearance (2026-12-15)
+
+Settings → **Appearance** sets how the CLAT office app (`/clat-office`) looks, the way Pathways
+Settings does:
+
+- **App name**: the title in the top bar and the browser tab. Default "CLAT Admissions".
+- **Logo**: an image in the top bar. It is uploaded as a public file, because every staff user
+  sees it, verifiers included. The server refuses a private logo. "Use the default mark" brings
+  back the scales icon.
+- **Brand colour**: six presets or any `#RRGGBB`. The top bar, primary buttons, headings and
+  highlights follow it. A warning shows when white text on the colour is hard to read.
+- **Body font / Heading font**: Merriweather (the default), Inter, Roboto, Open Sans, Lato,
+  Poppins, Noto Sans, Lora, Source Serif 4, Playfair Display or System Default. Fonts load from
+  Google Fonts.
+
+How it works:
+
+- The fields are on CLAT Admission Settings (`app_name`, `app_logo`, `brand_color`,
+  `body_font`, `heading_font`). They are hidden on the Desk form; the office app's Appearance tab
+  edits them, with a preview, and the page's Save stores them.
+- `office.get_boot` returns them as `appearance` to every staff user. It is branding only.
+- `clat_office/utils/theme.js` sets the CSS variables `--clat-accent*` and
+  `--clat-font-body` / `--clat-font-heading` that the app already uses.
+- Blank values fall back to the defaults when saved. Patch
+  `clat_office_appearance_defaults` fills them on existing sites.
+- The candidate portal keeps the University's maroon and Merriweather.
+
+"Open the desk" in the account menu now opens the desk in a new tab, so the office app stays open.

@@ -79,10 +79,16 @@ export async function deleteDoc(doctype, name) {
 }
 
 /** Upload a private file; resolves with its file_url. */
-export async function uploadFile(file) {
+/** Upload a file; private unless `isPrivate: false` (e.g. the app logo every user sees). */
+export async function uploadFile(file, { isPrivate = true, doctype, docname, fieldname } = {}) {
 	const form = new FormData();
 	form.append("file", file, file.name);
-	form.append("is_private", "1");
+	form.append("is_private", isPrivate ? "1" : "0");
+	if (doctype && docname) {
+		form.append("doctype", doctype);
+		form.append("docname", docname);
+		if (fieldname) form.append("fieldname", fieldname);
+	}
 	const json = await request("/api/method/upload_file", { method: "POST", form });
 	return json.message.file_url;
 }

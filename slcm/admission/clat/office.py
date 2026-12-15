@@ -54,6 +54,7 @@ def get_boot() -> dict:
 			},
 		},
 		"verifier_scoped": is_verifier_scoped(),
+		"appearance": _appearance(),
 		"statuses": [s for s in statuses if s],
 		"rounds": _rounds() if can_round else [],
 		"programmes": _programmes(),
@@ -65,6 +66,16 @@ def get_boot() -> dict:
 			for k, v in BULK_LABELS.items()
 		],
 	}
+
+
+APPEARANCE_FIELDS = ("app_name", "app_logo", "brand_color", "body_font", "heading_font")
+
+
+def _appearance():
+	"""The office app's name, logo, colour and fonts (CLAT Admission Settings → Appearance).
+	Branding only, shown to every staff user, so it is read without the settings permission."""
+	settings = frappe.get_cached_doc("CLAT Admission Settings")
+	return {f: settings.get(f) for f in APPEARANCE_FIELDS}
 
 
 REPORTS = ("CLAT Interview Schedule", "CLAT Outstanding Fee", "CLAT Fee Collection", "CLAT Offline Payments")
