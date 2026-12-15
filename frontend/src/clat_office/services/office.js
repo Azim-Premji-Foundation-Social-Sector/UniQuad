@@ -6,6 +6,7 @@ import { callMethod, docMethod, fileUrl, getCount, getDoc, getList, insertDoc, u
 const CANDIDATE = "CLAT Admission Candidate";
 const ROUND = "CLAT Admission Round";
 const OFFICE = "slcm.admission.clat.office.";
+const FIELD_CHANGES = "slcm.admission.clat.field_changes.";
 const SLOTS = "slcm.admission.clat.interview_slots.";
 const BULK_MAIL = "slcm.admission.clat.bulk_mail.";
 
@@ -16,6 +17,10 @@ export const LIST_FIELDS = [
 
 export const officeApi = {
 	boot: () => callMethod(OFFICE + "get_boot"),
+	// requests to change a locked portal field (slcm/admission/clat/field_changes.py)
+	fieldChangeRequests: (status) => callMethod(FIELD_CHANGES + "list_requests", { status }),
+	decideFieldChange: (name, decision, note) =>
+		callMethod(FIELD_CHANGES + "decide_request", { name, decision, note: note || "" }, { post: true }),
 	logout: () => callMethod("logout", {}, { post: true }),
 	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),
 

@@ -64,6 +64,16 @@ if (window.frappe && frappe.ui && frappe.ui.form && frappe.ui.form.ControlPhone)
 //    • No live eligibility banner; query-string prefill for /applicant-form/new?...
 // ═══════════════════════════════════════════════════════════════════
 
+// NLSAT ad tracking (Meta pixel + Google Ads, public/js/nlsat_tracking.js): the Web Form page has no
+// editable <head>, so the script is added here. The submit event fires in _doFinalSubmit.
+(function () {
+	if (window.nlsatTrack || document.getElementById('nlsat-tracking-js')) return;
+	var s = document.createElement('script');
+	s.id = 'nlsat-tracking-js';
+	s.src = '/assets/slcm/js/nlsat_tracking.js';
+	document.head.appendChild(s);
+})();
+
 // ───────────────────────────────────────────────────────────────────
 //  CSS
 // ───────────────────────────────────────────────────────────────────
@@ -3159,6 +3169,8 @@ function _doFinalSubmit(applicantName, targetStatus) {
 			if (msg && msg.status === 'success') {
 				var finalStatus = msg.doc_status || targetStatus || 'Submitted';
 				updateStatusBadge(finalStatus);
+				// NLSAT ad tracking: application submitted (once per application, also when paid later)
+				if (window.nlsatTrack) window.nlsatTrack.submitApplication(applicantName);
 				try {
 					if (frappe.web_form && frappe.web_form.doc) {
 						frappe.web_form.doc.status = finalStatus;

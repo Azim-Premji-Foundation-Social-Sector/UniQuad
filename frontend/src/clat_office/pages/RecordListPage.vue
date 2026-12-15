@@ -5,6 +5,7 @@
 			<template #actions>
 				<Button v-if="meta?.can.export && rows.length" icon-left="lucide-download" label="Export CSV" :loading="exporting" @click="exportCsv" />
 				<!-- Finance: approve / reject bank transfers in bulk from a sheet -->
+				<Button v-if="recordKey === 'offline-payments' && meta?.can.write" icon-left="lucide-list-checks" label="Approve in bulk" :route="{ name: 'offline-approval' }" />
 				<Button v-if="recordKey === 'offline-payments' && meta?.can.write" icon-left="lucide-file-spreadsheet" label="Approve from Excel" @click="bulkReview = true" />
 				<Button v-if="meta?.can.create" variant="solid" icon-left="lucide-plus" :label="`New ${section.singular}`" :route="{ name: 'record', params: { recordKey, name: 'new' } }" />
 			</template>

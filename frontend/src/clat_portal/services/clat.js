@@ -29,6 +29,8 @@ export const portalApi = {
 	checkFeePayment: (token) => callMethod(P + "check_fee_payment", { token }),
 	submitOfflinePayment: (token, data, filename, filedata) =>
 		callMethod(P + "submit_offline_payment", { token, data, filename, filedata }),
+	// Change requests tab: ask to change a field given by the Consortium (field_changes.py)
+	requestFieldChange: (token, field, reason) => callMethod(P + "request_field_change", { token, field, reason }),
 	// Helpdesk tab: the candidate's own tickets (slcm/admission/clat/helpdesk.py)
 	tickets: (token) => callMethod(P + "get_tickets", { token }, { get: true }),
 	ticket: (token, ticket) => callMethod(P + "get_ticket", { token, ticket }, { get: true }),

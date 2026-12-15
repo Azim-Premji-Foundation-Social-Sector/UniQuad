@@ -7,7 +7,7 @@ import { fmtShort } from "../../shared/clat/format";
 /** Route path segment per tab key. */
 export const TAB_PATHS = {
 	overview: "overview", form: "form", documents: "documents", submit: "submit", interview: "interview",
-	fee: "fee", reporting: "reporting", xii: "class-xii", undertakings: "undertakings", helpdesk: "helpdesk",
+	fee: "fee", reporting: "reporting", xii: "class-xii", undertakings: "undertakings", requests: "change-requests", helpdesk: "helpdesk",
 };
 
 const fixedDoc = (d) => d.uploaded && d.verification_status !== "Returned for Correction";
@@ -50,6 +50,13 @@ export function tabList(s) {
 					key: "undertakings", label: "Undertakings", icon: "lucide-signature",
 					badge: `${unds.filter((u) => !open(u)).length}/${unds.length}`,
 					attention: unds.some((u) => u.mandatory && open(u)),
+				}
+			: null,
+		// asking to change a field given by the Consortium (greyed out on the form)
+		s.field_changes?.fields.length || s.field_changes?.requests.length
+			? {
+					key: "requests", label: "Change requests", icon: "lucide-file-pen-line",
+					badge: s.field_changes.requests.filter((r) => r.status === "Pending").length ? "Pending" : null,
 				}
 			: null,
 		{ key: "helpdesk", label: "Helpdesk", icon: "lucide-messages-square" },

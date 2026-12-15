@@ -155,6 +155,15 @@ export async function submitOfflinePayment(data, file) {
 	setState(await guarded("submitOfflinePayment", () => portalApi.submitOfflinePayment(portal.token, data, file.name, filedata)));
 }
 
+/** Ask to change a locked field. Keeps what was typed in the form but not saved yet. */
+export async function requestFieldChange(field, reason) {
+	const typed = { ...portal.draft };
+	const state = await guarded("requestFieldChange", () => portalApi.requestFieldChange(portal.token, field, reason));
+	setState(state);
+	const locked = lockedFields();
+	for (const [f, v] of Object.entries(typed)) if (!locked.has(f)) portal.draft[f] = v;
+}
+
 // Helpdesk tab: files go as { filename, filedata } (base64), checked again on the server
 const asUploads = (files) => Promise.all(files.map(async (f) => ({ filename: f.name, filedata: await readAsDataUrl(f) })));
 export const loadTickets = () => guarded("tickets", () => portalApi.tickets(portal.token));
