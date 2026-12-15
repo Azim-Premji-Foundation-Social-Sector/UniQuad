@@ -65,6 +65,7 @@ import { session } from "../../stores/session";
 import { firstSection } from "../../router";
 import { confirmSignOut } from "../../composables/useSignOut";
 import { installAvailable, openInstallGuide } from "../../../shared/pwa";
+import { hasPreferences } from "../../utils/prefs";
 
 defineProps({ menuOpen: { type: Boolean, default: false } });
 defineEmits(["toggle-menu"]);
@@ -110,7 +111,7 @@ const accountOptions = computed(() => [
 		hideLabel: true,
 		options: [
 			{ label: "My Profile", icon: "lucide-user-cog", onClick: () => router.push({ name: "profile" }) },
-			{ label: "Settings", icon: "lucide-sliders-horizontal", onClick: () => router.push({ name: "settings" }) },
+			...(hasPreferences() ? [{ label: "Settings", icon: "lucide-sliders-horizontal", onClick: () => router.push({ name: "settings" }) }] : []),
 			...(session.menu.support ? [{ label: "Helpdesk", icon: "lucide-headset", onClick: () => router.push({ name: "support" }) }] : []),
 		],
 	},

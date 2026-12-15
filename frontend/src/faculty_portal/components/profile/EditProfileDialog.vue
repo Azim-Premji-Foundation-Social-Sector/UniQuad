@@ -3,15 +3,10 @@
 	<Dialog :open="open" title="Edit profile" size="2xl" @update:open="$emit('update:open', $event)">
 		<TabButtons v-model="tab" class="mb-5" :options="[{ value: 'info', label: 'Profile info', icon: 'lucide-user-pen' }, { value: 'password', label: 'Change password', icon: 'lucide-key-round' }]" />
 		<form v-if="tab === 'info'" id="fp-edit-profile" class="space-y-4" novalidate @submit.prevent="save">
-			<div class="grid gap-4 sm:grid-cols-2">
-				<FormControl v-model="form.phone" type="tel" label="Phone" autocomplete="tel" />
-				<FormControl v-model="form.experience_years" type="number" label="Years of experience" :min="0" :max="80" />
-				<FormControl v-model="form.qualification" label="Highest qualification" />
-				<FormControl v-model="form.specialization" label="Specialization" />
-			</div>
-			<FormControl v-model="form.institution" label="Institution" />
-			<FormControl v-model="form.highlights" type="textarea" label="Highlights / bio" :rows="4" />
-			<p class="text-xs text-ink-gray-5">Name, email, department, designation and joining date can only be changed by an administrator.</p>
+			<!-- The academic fields (qualification, experience, …) are no longer shown on the profile, so they
+			     aren't edited here; their saved values are sent back unchanged. -->
+			<FormControl v-model="form.phone" type="tel" label="Phone" autocomplete="tel" />
+			<p class="text-xs text-ink-gray-5">Name, email, department and designation can only be changed by an administrator.</p>
 			<ErrorMessage :message="error" />
 		</form>
 		<PasswordForm v-else @done="$emit('update:open', false)" />

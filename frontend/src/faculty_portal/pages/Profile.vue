@@ -18,18 +18,15 @@
 						<StatusBadge :status="f.status" :tone="f.status === 'Active' ? 'success' : 'neutral'" />
 					</div>
 					<p class="mt-1 text-sm text-ink-gray-6">
-						<span class="font-mono">{{ f.faculty_id }}</span><template v-if="f.designation"> · {{ f.designation }}</template><template v-if="f.department"> · {{ f.department }}</template>
+						<span>{{ f.faculty_id }}</span><template v-if="f.designation"> · {{ f.designation }}</template><template v-if="f.department"> · {{ f.department }}</template>
 					</p>
-				</div>
-				<div v-if="session.settings.logo" class="hidden items-center gap-3 sm:flex">
-					<img :src="session.settings.logo" alt="" class="h-12 w-auto object-contain" />
 				</div>
 			</section>
 
 			<div class="grid items-start fp-gap lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
 				<div class="fp-stack">
 					<SectionCard v-for="card in cards" :key="card.title" :title="card.title" :icon="card.icon">
-						<template #actions><Button size="sm" icon-left="lucide-pencil" label="Edit" :disabled="session.isPreview" @click="edit()" /></template>
+						<template v-if="card.editable" #actions><Button size="sm" icon-left="lucide-pencil" label="Edit" :disabled="session.isPreview" @click="edit()" /></template>
 						<dl class="grid gap-4 sm:grid-cols-2">
 							<div v-for="r in card.rows" :key="r.label" class="flex min-w-0 items-start gap-3">
 								<span class="flex size-8 shrink-0 items-center justify-center rounded-4 bg-fp-accent-soft text-fp-accent"><span :class="[r.icon, 'size-4']" aria-hidden="true" /></span>
@@ -39,10 +36,6 @@
 								</div>
 							</div>
 						</dl>
-						<div v-if="card.highlights" class="mt-4 rounded-4 bg-fp-info-soft p-3">
-							<div class="mb-1 text-2xs font-semibold uppercase tracking-wide text-fp-info">Highlights</div>
-							<p class="whitespace-pre-line text-p-sm text-ink-gray-8">{{ card.highlights }}</p>
-						</div>
 					</SectionCard>
 				</div>
 
@@ -91,7 +84,6 @@ const edit = () => (editing.value = true);
 
 const cards = computed(() => {
 	const x = f.value || {};
-	const years = x.experience_years || x.experience_years === 0 ? `${x.experience_years} year${x.experience_years === 1 ? "" : "s"}` : "";
 	return [
 		{
 			title: "Personal information",
@@ -100,28 +92,18 @@ const cards = computed(() => {
 				{ label: "Faculty ID", icon: "lucide-id-card", value: x.faculty_id },
 				{ label: "Designation", icon: "lucide-briefcase", value: x.designation },
 				{ label: "Department", icon: "lucide-building-2", value: x.department },
-				{ label: "Joining date", icon: "lucide-calendar", value: x.joining_date },
 			],
 		},
 		{
 			title: "Contact information",
 			icon: "lucide-contact",
+			// Phone is the one field a faculty member edits themselves
+			editable: true,
 			rows: [
 				{ label: "Email", icon: "lucide-mail", value: x.email },
 				...(x.personal_email ? [{ label: "Personal email", icon: "lucide-mail", value: x.personal_email }] : []),
 				{ label: "Phone", icon: "lucide-phone", value: x.phone },
 			],
-		},
-		{
-			title: "Academic information",
-			icon: "lucide-graduation-cap",
-			rows: [
-				{ label: "Qualification", icon: "lucide-graduation-cap", value: x.qualification },
-				{ label: "Specialization", icon: "lucide-flask-conical", value: x.specialization },
-				{ label: "Experience", icon: "lucide-history", value: years },
-				{ label: "Institution", icon: "lucide-landmark", value: x.institution },
-			],
-			highlights: x.highlights,
 		},
 	];
 });
