@@ -87,6 +87,8 @@ export default {
 					"danger-soft": "var(--sp-danger-soft)",
 					info: "var(--sp-info)",
 					"info-soft": "var(--sp-info-soft)",
+					green: "var(--sp-green)",
+					"green-soft": "var(--sp-green-soft)",
 				},
 				// CLAT admission portal (src/clat_portal): the University's maroon, set in its index.css
 				clat: {

@@ -1,12 +1,17 @@
 <template>
-	<!-- One card per published assessment; picking one filters the course grades below -->
-	<div class="flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2" role="group" aria-label="Filter by assessment">
+	<!-- One card per published assessment; picking one filters the course grades below.
+	     Phones: a swipe row. Wider: a grid in the same columns as the summary tiles above. -->
+	<div
+		class="flex snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] sm:overflow-visible sm:pb-0"
+		role="group"
+		aria-label="Filter by assessment"
+	>
 		<button
 			v-for="r in results"
 			:key="r.exam_plan"
 			type="button"
-			class="sp-card flex w-[260px] shrink-0 snap-start flex-col text-left transition-shadow sm:w-[290px]"
-			:class="modelValue === r.exam_plan ? 'ring-2 ring-[var(--sp-accent)]' : ''"
+			class="sp-card flex w-[260px] shrink-0 snap-start flex-col text-left transition-[outline-color] hover:outline hover:outline-1 hover:-outline-offset-1 hover:outline-[var(--sp-accent-mid)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sp-accent)] sm:w-auto"
+			:class="modelValue === r.exam_plan ? '!outline !outline-2 !-outline-offset-2 !outline-[var(--sp-accent)]' : ''"
 			:aria-pressed="modelValue === r.exam_plan"
 			@click="$emit('update:modelValue', modelValue === r.exam_plan ? '' : r.exam_plan)"
 		>
@@ -14,7 +19,7 @@
 				<!-- The term and year only, as in the page header; the exam plan's name is left out -->
 				<div class="line-clamp-2 text-base-semibold text-ink-gray-9">{{ r.term || r.exam_name }}</div>
 				<div class="mt-2 flex flex-wrap items-center gap-1.5">
-					<StatusBadge status="Published" tone="success" />
+					<StatusBadge status="Published" tone="green" />
 					<StatusBadge :status="r.has_any_fail ? 'Fail' : r.pending_count ? 'Pending' : 'Pass'" :label="r.has_any_fail ? 'Has fail' : r.pending_count ? 'Pending' : 'All clear'" />
 				</div>
 			</div>
