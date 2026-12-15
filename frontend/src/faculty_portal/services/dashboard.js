@@ -1,4 +1,4 @@
-// Dashboard endpoints (slcm.api.faculty_portal: get_dashboard, drill-downs, calendar, ticker) and
+// Dashboard endpoints (slcm.api.faculty_portal: get_dashboard, drill-downs, calendar) and
 // the Google Calendar sync (slcm.slcm.doctype.time_table.google_calendar_sync). Each one checks the
 // faculty member and limits data to their own classes on the server.
 import { useCall } from "frappe-ui";
@@ -17,7 +17,6 @@ const DRILLS = {
 export const dashboardApi = {
 	// reads (call during setup)
 	dashboard: () => useCall({ url: method(M + "get_dashboard") }),
-	ticker: (enabled) => useCall({ url: method(M + "get_announcement_ticker"), immediate: enabled }),
 
 	// imperative (event handlers, composables outside setup timing)
 	drilldown: (kind) => getMethod(M + DRILLS[kind]),

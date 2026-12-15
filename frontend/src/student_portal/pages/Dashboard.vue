@@ -6,20 +6,18 @@
 		<PageSkeleton v-else-if="!data" :blocks="['hero', 'kpi-4', 'grid2', 'grid2']" what="your dashboard" />
 
 		<template v-else>
-			<AnnouncementTicker v-if="panels.show_announcements_ticker" :items="data.ticker || []" :to="menu.announcements ? { name: 'announcements' } : null" />
-
 			<!-- Key figures -->
 			<div class="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2" :class="kpis.length > 2 ? 'lg:grid-cols-4' : ''">
 				<KpiTile v-for="k in kpis" :key="k.label" v-bind="k" />
 			</div>
 
-			<!-- Shortcuts + today's classes beside the calendar. On wide screens the row is as tall as
+			<!-- Today's classes, then shortcuts, beside the calendar. On wide screens the row is as tall as
 			     the left column (at least 38rem); the calendar fills that height and Today's Classes
 			     stretches to it, so neither side leaves a gap. -->
 			<div class="grid gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
 				<div v-if="hasLeft" class="flex min-w-0 flex-col gap-4 xl:min-h-[38rem]">
-					<QuickActions v-if="settings.show_quick_actions" :menu="menu" />
 					<ClassesPanel v-if="panels.show_today_classes" class="flex-1" :today="data.todays_classes || []" :timetable-on="!!menu.timetable" />
+					<QuickActions v-if="settings.show_quick_actions" :menu="menu" />
 				</div>
 				<!-- My Calendar: shared with the Timetable page -->
 				<div class="min-w-0" :class="hasLeft ? 'xl:relative' : 'xl:col-span-2'">
@@ -57,7 +55,6 @@ import LoadError from "../components/common/LoadError.vue";
 import PageSkeleton from "../components/common/PageSkeleton.vue";
 import KpiTile from "../components/common/KpiTile.vue";
 import StudentHero from "../components/dashboard/StudentHero.vue";
-import AnnouncementTicker from "../components/dashboard/AnnouncementTicker.vue";
 import QuickActions from "../components/dashboard/QuickActions.vue";
 import ClassesPanel from "../components/dashboard/ClassesPanel.vue";
 import CourseInsights from "../components/dashboard/CourseInsights.vue";

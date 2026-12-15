@@ -3,7 +3,6 @@
 	     member's own "hide" preferences, merged into the same flags on the server). -->
 	<div class="fp-stack">
 		<FacultyCard />
-		<AnnouncementTicker v-if="settings.show_announcements_ticker && ticker.data?.length" :items="ticker.data" />
 
 		<div v-if="dash.loading && !dash.data" class="fp-stack" aria-busy="true">
 			<div class="grid fp-gap lg:grid-cols-2"><Skeleton class="h-56 rounded-6" /><Skeleton class="h-56 rounded-6" /></div>
@@ -30,7 +29,6 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import { Skeleton } from "frappe-ui";
 import FacultyCard from "../components/dashboard/FacultyCard.vue";
-import AnnouncementTicker from "../components/dashboard/AnnouncementTicker.vue";
 import SessionLists from "../components/dashboard/SessionLists.vue";
 import StatTiles from "../components/dashboard/StatTiles.vue";
 import PendingTasks from "../components/dashboard/PendingTasks.vue";
@@ -45,7 +43,6 @@ import { session } from "../stores/session";
 
 const settings = computed(() => session.settings);
 const dash = dashboardApi.dashboard();
-const ticker = dashboardApi.ticker(!!session.settings.show_announcements_ticker);
 const d = computed(() => dash.data);
 const drill = useDrilldown();
 const syncOpen = ref(false);

@@ -169,7 +169,7 @@ def _shape_sessions(raw, co_map, today, now):
 			"session_date": date_str,
 			"session_date_fmt": formatdate(day, "dd MMM yyyy") if day else "",
 			"session_type": session_type,
-			"session_type_label": "OH" if session_type == "Office Hour" else session_type,
+			"session_type_label": "Office Hours" if session_type == "Office Hour" else session_type,
 			"category": "oh" if session_type == "Office Hour" else "class",
 			"has_cp": bool(day and session_type != "Office Hour"
 						   and any(a <= day <= b for a, b in cp_ranges.get(s.class_schedule, ()))),

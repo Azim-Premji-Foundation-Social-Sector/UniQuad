@@ -40,8 +40,8 @@ defineProps({
 const TASKS = [
 	{ key: "course_att", tab: "att", icon: "lucide-calendar-check-2", title: "Course Attendance", sub: "Mark attendance for completed sessions" },
 	{ key: "cp_att", tab: "cp", icon: "lucide-users", title: "Class Participation Attendance", sub: "Record who participated in class" },
-	{ key: "oh_att", tab: "oh", icon: "lucide-user-check", title: "OH Attendance", sub: "Mark attendance for OH sessions" },
+	{ key: "oh_att", tab: "oh", icon: "lucide-user-check", title: "Office Hours Attendance", sub: "Mark attendance for Office Hours sessions" },
 	{ key: "cp_grade", tab: "cp", icon: "lucide-star", title: "Class Participation Grade", sub: "Enter or update participation grades" },
-	{ key: "oh_grade", tab: "oh", icon: "lucide-file-pen-line", title: "OH Grading", sub: "Enter or update grades for OH" },
+	{ key: "oh_grade", tab: "oh", icon: "lucide-file-pen-line", title: "Office Hours Grading", sub: "Enter or update grades for Office Hours" },
 ];
 </script>

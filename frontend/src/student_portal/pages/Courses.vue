@@ -16,7 +16,11 @@
 			<section v-for="s in data.sections" :key="s.key" class="space-y-3" :aria-labelledby="`term-${s.key}`">
 				<!-- Only the course cards are shown; the term heading stays for screen readers -->
 				<h2 :id="`term-${s.key}`" class="sr-only">{{ s.term_label }} · {{ s.academic_year }}</h2>
-				<CourseCard v-for="c in s.courses" :key="c.class_name || c.course || c.course_name" :course="c" />
+				<ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" role="list">
+					<li v-for="c in s.courses" :key="c.class_name || c.course || c.course_name" class="min-w-0">
+						<CourseCard :course="c" />
+					</li>
+				</ul>
 			</section>
 
 			<div v-if="data.sections.length" class="sp-card flex flex-wrap items-center justify-between gap-4 p-5">

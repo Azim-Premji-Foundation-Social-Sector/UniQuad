@@ -76,8 +76,16 @@ import LoadError from "../components/common/LoadError.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import StatusBadge from "../components/common/StatusBadge.vue";
 import { useAnnouncements } from "../composables/usePortalData";
+import { useNotificationFeed } from "../../shared/notifications/feed";
 
 const res = useAnnouncements();
+const feed = useNotificationFeed("faculty");
+// Seeing the list reads its announcements: the menu badge clears (and the bell's matching rows)
+watch(
+	() => !!res.data,
+	(loaded) => loaded && feed.markAnnouncementsRead().catch(() => {}),
+	{ immediate: true },
+);
 const all = computed(() => res.data?.announcements || []);
 
 const search = ref("");

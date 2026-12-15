@@ -9,7 +9,7 @@
 			:aria-label="`${item.title}, ${timeLabel(item)}${item.venue ? ', ' + item.venue : ''}`"
 			@click.stop="$emit('select', item)"
 		>
-			<span v-if="block" class="shrink-0 font-semibold tabular-nums" :style="{ color: itemColor(item) }">{{ timeLabel(item) }}</span>
+			<span v-if="block" class="shrink-0 text-[10px] font-medium tabular-nums" :style="{ color: itemColor(item) }">{{ timeLabel(item) }}</span>
 			<span v-else-if="!item.all_day && item.start_time" class="shrink-0 tabular-nums text-ink-gray-6 max-xl:hidden">{{ fmt(item.start_time) }}</span>
 			<span class="min-w-0" :class="block && wide ? 'flex flex-col' : 'contents'">
 				<!-- shrink-0: in a short block the lines must not be squeezed into each other; the

@@ -1,5 +1,5 @@
 <template>
-	<!-- Sidebar: the student (Show Student ID in Sidebar) and the menu, grouped as the old portal:
+	<!-- Sidebar: the menu, grouped as the old portal:
 	     Academics / Examinations / Services are collapsible groups, one open at a time; the group of the
 	     current page opens by itself, and the open group is remembered (key "sp-navgroup").
 	     Fixed on desktop, where it can collapse to icons (remembered, key "sp-sidebar-mini");
@@ -12,27 +12,6 @@
 		aria-label="Student Portal menu"
 	>
 		<div class="sp-zoom flex flex-1 flex-col px-2 py-4">
-			<!-- Who is signed in -->
-			<div
-				class="mb-3 flex items-center gap-3 rounded-5 px-2 py-2"
-				:class="mini ? 'md:justify-center md:px-0' : ''"
-				:title="mini ? session.user.full_name : undefined"
-			>
-				<span class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sp-accent text-base-bold text-sp-on-accent">
-					<img v-if="session.user.photo && !photoFailed" :src="session.user.photo" alt="" class="size-full object-cover" @error="photoFailed = true" />
-					<span v-else aria-hidden="true">{{ session.user.initial }}</span>
-				</span>
-				<span class="min-w-0 flex-1" :class="mini ? 'md:hidden' : ''">
-					<span class="block truncate text-sm-semibold" :style="{ color: 'var(--sp-menu-hover-text)' }">{{ session.user.full_name }}</span>
-					<span v-if="settings.show_student_id_sidebar && session.student?.student_id" class="block truncate text-xs" :style="{ color: 'var(--sp-menu-text)' }">
-						{{ session.student.student_id }}
-					</span>
-					<span v-if="session.student?.programme" class="block truncate text-xs" :style="{ color: 'var(--sp-menu-text)' }">
-						{{ session.student.programme }}
-					</span>
-				</span>
-			</div>
-
 			<nav aria-label="Main menu" class="flex-1">
 				<template v-for="group in groups" :key="group.key">
 					<!-- Ungrouped items (Dashboard, Announcements, Fees) -->
@@ -40,6 +19,13 @@
 						<RouterLink v-for="item in group.items" :key="item.key" v-bind="linkAttrs(item)" @click="$emit('close')">
 							<span :class="[item.icon, 'sp-nav-icon size-5 shrink-0']" aria-hidden="true" />
 							<span class="flex-1 truncate" :class="mini ? 'md:sr-only' : ''">{{ item.label }}</span>
+							<span
+								v-if="item.key === 'announcements' && announcements"
+								class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+								:class="[isCurrent(item) ? 'bg-white text-sp-accent' : 'bg-sp-accent text-sp-on-accent', mini ? 'md:absolute md:right-1 md:top-1 md:px-1.5' : '']"
+								:aria-label="`${announcements} unread`"
+								>{{ announcements > 99 ? "99+" : announcements }}</span
+							>
 						</RouterLink>
 					</template>
 
@@ -66,13 +52,10 @@
 								aria-hidden="true"
 							/>
 						</button>
-						<div
-							:id="`sp-group-${group.key}`"
-							class="grid transition-[grid-template-rows] duration-200 ease-out"
-							:style="{ gridTemplateRows: isShown(group) ? '1fr' : '0fr' }"
-							:inert="!isShown(group)"
-						>
-							<div class="min-h-0 overflow-hidden">
+						<!-- v-show, not an animated grid-rows collapse: that left the closed group's height behind in
+						     some browsers (an empty gap under the header) -->
+						<div v-show="isShown(group)" :id="`sp-group-${group.key}`">
+							<div>
 								<div :class="flat ? '' : 'mb-1 ml-[21px] border-l border-[var(--sp-sidebar-border,var(--sp-border))] pl-1.5'">
 									<RouterLink v-for="item in group.items" :key="item.key" v-bind="linkAttrs(item)" @click="$emit('close')">
 										<span :class="[item.icon, 'sp-nav-icon size-5 shrink-0']" aria-hidden="true" />
@@ -149,7 +132,6 @@ defineEmits(["close", "toggle-mini"]);
 
 const route = useRoute();
 const settings = computed(() => session.settings);
-const photoFailed = ref(false);
 const right = computed(() => settings.value.sidebar_position === "Right");
 // Off-screen on phones, on the side the sidebar sits
 const drawerHidden = computed(() => (right.value ? "translate-x-full md:translate-x-0" : "-translate-x-full"));
@@ -162,7 +144,9 @@ const collapseIcon = computed(() => {
 const groups = computed(() =>
 	NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && session.menu[i.key]) })).filter((g) => g.items.length),
 );
-const unread = computed(() => useNotificationFeed("student").state.unread);
+const feed = useNotificationFeed("student");
+const unread = computed(() => feed.state.unread);
+const announcements = computed(() => feed.state.announcements);
 const isCurrent = (item) => route.name === item.route || route.meta.section === item.key;
 
 // One menu link's attributes (same look in and out of groups)

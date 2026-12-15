@@ -234,6 +234,33 @@ def mark_all_read(portal: str) -> int:
 	return _set_read(portal, None, 1)
 
 
+# The Announcements menu shows how many announcement notifications are still unread; opening the
+# page marks them read. Uses the same Notification Log rows as the bell.
+ANNOUNCEMENT_DOCTYPES = {"student": "Student Announcement", "faculty": "Faculty Announcement"}
+
+
+def _unread_announcements(portal: str) -> list[str]:
+	doctype = ANNOUNCEMENT_DOCTYPES.get(portal)
+	if not doctype:
+		return []
+	return frappe.get_all(
+		"Notification Log", filters={**_own_logs(portal), "read": 0, "document_type": doctype}, pluck="name"
+	)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_unread_announcement_count(portal: str) -> int:
+	portal = _portal(portal)
+	return len(_unread_announcements(portal))
+
+
+@frappe.whitelist(methods=["POST"])
+def mark_announcements_read(portal: str) -> int:
+	portal = _portal(portal)
+	names = _unread_announcements(portal)
+	return _set_read(portal, names, 1) if names else 0
+
+
 @frappe.whitelist(methods=["POST"])
 def dismiss(portal: str, name: str, undo: int = 0) -> bool:
 	"""Hide a notification from the user's history (undo brings it back)."""

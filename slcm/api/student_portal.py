@@ -371,7 +371,7 @@ def register_office_hours_attendance(session_name):
     """
     if frappe.session.user == "Guest":
         frappe.throw("Please log in.", frappe.PermissionError)
-    frappe.throw(_("OH attendance is recorded by your faculty."), frappe.PermissionError)
+    frappe.throw(_("Office Hours attendance is recorded by your faculty."), frappe.PermissionError)
 
     student = _get_student()
     if not student:
@@ -1521,9 +1521,9 @@ def get_portal_notifications():
 						"id": f"office_hours:{sess.name}",
 						"date": _iso(sess.session_date),
 						"type": "office_hours",
-						"category": "OH",
+						"category": "Office Hours",
 						"priority": "Normal",
-						"title": "OH Available",
+						"title": "Office Hours Available",
 						"subtitle": _join(_class_title(sess.class_name), date_str),
 						"icon": "school",
 						"link": "/student-portal/attendance",
@@ -2723,13 +2723,13 @@ def _student_calendar_timetable(student_name, start, end):
         items.append({
             "id": f"tt::{r.name}",
             "layer": "oh" if is_oh else "class",
-            "title": co_names.get(r.class_name) or comb_title or r.title or r.course or ("OH" if is_oh else "Class"),
+            "title": co_names.get(r.class_name) or comb_title or r.title or r.course or ("Office Hours" if is_oh else "Class"),
             "start_date": str(date),
             "end_date": str(date),
             "start_time": _hhmm(r.from_time),
             "end_time": _hhmm(r.to_time),
             "all_day": not r.from_time,
-            "subtitle": "OH" if is_oh else ("Combined Class" if is_comb else "Class Session"),
+            "subtitle": "Office Hours" if is_oh else ("Combined Class" if is_comb else "Class Session"),
             "venue": r.venue or "",
             "faculty": faculty_names.get(str(r.instructor)) or "",
             "class_name": r.class_name or matching_comb or "",

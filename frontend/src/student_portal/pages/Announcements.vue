@@ -55,7 +55,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { Button, TextInput } from "frappe-ui";
 import PageHeader from "../components/common/PageHeader.vue";
 import LoadError from "../components/common/LoadError.vue";
@@ -65,8 +65,16 @@ import StatusBadge from "../components/common/StatusBadge.vue";
 import AnnouncementCard from "../components/announcements/AnnouncementCard.vue";
 import PastAnnouncements from "../components/announcements/PastAnnouncements.vue";
 import { useAnnouncements } from "../composables/useHome";
+import { useNotificationFeed } from "../../shared/notifications/feed";
 
 const res = useAnnouncements();
+const feed = useNotificationFeed("student");
+// Seeing the list reads its announcements: the menu badge clears (and the bell's matching rows)
+watch(
+	() => !!res.data,
+	(loaded) => loaded && feed.markAnnouncementsRead().catch(() => {}),
+	{ immediate: true },
+);
 const data = computed(() => res.data);
 const active = computed(() => data.value?.announcements || []);
 const past = computed(() => data.value?.past_announcements || []);

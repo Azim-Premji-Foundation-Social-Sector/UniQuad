@@ -1,5 +1,5 @@
 <template>
-	<!-- Sidebar: the faculty member (Show Faculty ID / Department in Sidebar) and the menu.
+	<!-- Sidebar: the menu.
 	     Fixed on desktop, where it can collapse to icons (remembered, key "fp-sidebar-mini");
 	     a slide-in drawer below 768px. Sidebar Theme / Position / Width come from the settings. -->
 	<div v-if="open" class="fixed inset-0 z-[35] bg-black/45 md:hidden" aria-hidden="true" @click="$emit('close')" />
@@ -10,27 +10,6 @@
 		aria-label="Faculty Portal menu"
 	>
 		<div class="fp-zoom flex flex-1 flex-col px-2 py-4">
-			<!-- Who is signed in -->
-			<div
-				class="mb-3 flex items-center gap-3 rounded-5 px-2 py-2"
-				:class="mini ? 'md:justify-center md:px-0' : ''"
-				:title="mini ? session.user.full_name : undefined"
-			>
-				<span class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-fp-accent text-base-bold text-fp-on-accent">
-					<img v-if="session.user.photo && !photoFailed" :src="session.user.photo" alt="" class="size-full object-cover" @error="photoFailed = true" />
-					<span v-else aria-hidden="true">{{ session.user.initial }}</span>
-				</span>
-				<span class="min-w-0 flex-1" :class="mini ? 'md:hidden' : ''">
-					<span class="block truncate text-sm-semibold" :style="{ color: 'var(--fp-menu-hover-text)' }">{{ session.user.full_name }}</span>
-					<span v-if="settings.show_faculty_id_sidebar && session.faculty?.faculty_id" class="block truncate text-xs" :style="{ color: 'var(--fp-menu-text)' }">
-						{{ session.faculty.faculty_id }}
-					</span>
-					<span v-if="settings.show_department_sidebar && session.faculty?.department" class="block truncate text-xs" :style="{ color: 'var(--fp-menu-text)' }">
-						{{ session.faculty.department }}
-					</span>
-				</span>
-			</div>
-
 			<nav aria-label="Main menu" class="flex-1">
 				<template v-for="item in items" :key="item.key">
 					<a
@@ -64,6 +43,13 @@
 							:class="[isCurrent(item) ? 'bg-white text-fp-accent' : 'bg-fp-danger text-fp-on-accent', mini ? 'md:absolute md:right-1 md:top-1 md:px-1.5' : '']"
 							:aria-label="`${pending} sessions to mark`"
 							>{{ pending }}</span
+						>
+						<span
+							v-else-if="item.key === 'communication' && announcements"
+							class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+							:class="[isCurrent(item) ? 'bg-white text-fp-accent' : 'bg-fp-accent text-fp-on-accent', mini ? 'md:absolute md:right-1 md:top-1 md:px-1.5' : '']"
+							:aria-label="`${announcements} unread`"
+							>{{ announcements > 99 ? "99+" : announcements }}</span
 						>
 					</RouterLink>
 				</template>
@@ -116,7 +102,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { NAV_ITEMS } from "../../config/nav";
 import { session } from "../../stores/session";
@@ -133,7 +119,6 @@ defineEmits(["close", "toggle-mini"]);
 
 const route = useRoute();
 const settings = computed(() => session.settings);
-const photoFailed = ref(false);
 const right = computed(() => settings.value.sidebar_position === "Right");
 // Off-screen on phones, on the side the sidebar sits
 const drawerHidden = computed(() => (right.value ? "translate-x-full md:translate-x-0" : "-translate-x-full"));
@@ -153,6 +138,8 @@ const items = computed(() => {
 	return list;
 });
 const pending = computed(() => session.notifications.pendingSessions);
-const unread = computed(() => useNotificationFeed("faculty").state.unread);
+const feed = useNotificationFeed("faculty");
+const unread = computed(() => feed.state.unread);
+const announcements = computed(() => feed.state.announcements);
 const isCurrent = (item) => route.name === item.route || route.meta.section === item.key;
 </script>

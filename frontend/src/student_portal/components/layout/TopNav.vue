@@ -102,7 +102,7 @@ const accountOptions = computed(() => [
 		options: [
 			{
 				label: session.user.full_name || session.user.email,
-				description: [session.student?.student_id, session.user.email].filter(Boolean).join(" · "),
+				description: session.user.full_name ? session.user.email || undefined : undefined,
 				icon: "lucide-user-round",
 				disabled: true,
 			},
@@ -120,7 +120,7 @@ const accountOptions = computed(() => [
 		group: "actions",
 		hideLabel: true,
 		options: [
-			...(installAvailable() ? [{ label: "Install app", icon: "lucide-download", onClick: openInstallGuide }] : []),
+			...(settings.value.show_install_app && installAvailable() ? [{ label: "Install app", icon: "lucide-download", onClick: openInstallGuide }] : []),
 			{ label: "Sign out", icon: "lucide-log-out", theme: "red", onClick: confirmSignOut },
 		],
 	},

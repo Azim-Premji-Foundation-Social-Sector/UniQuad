@@ -143,12 +143,14 @@
 			font-size: 14pt;
 		}
 
+		/* The note, bank details and closing text read as part of the letter: same size
+		   as the body on every certificate type. */
 		.fc-page .bank-details,
 		.fc-page .closing-text {
-			font-size: 14pt;
+			font-size: 16pt;
 		}
 
-		/* The multi-year table and bank details are long: a little smaller so the
+		/* The multi-year table is long: a little smaller so the
 		   page still fits one A4 sheet with nine or more fee components. */
 		.fc-page.fc-multi table.fee-table th,
 		.fc-page.fc-multi table.fee-table td {
@@ -156,13 +158,23 @@
 			padding: 4px 5px !important;
 		}
 
-		.fc-page.fc-multi .bank-details,
-		.fc-page.fc-multi .closing-text {
-			font-size: 13pt;
+		/* The larger note and bank details above take room from the fee rows: the
+		   multi-year page wins it back from the spacing and the signature height. */
+		.fc-page.fc-multi .date-line {
+			margin: 3mm 0 2mm;
 		}
 
 		.fc-page.fc-multi table.bank-table td {
-			font-size: 12pt !important;
+			line-height: 1.3 !important;
+		}
+
+		.fc-page.fc-multi .signature-block {
+			margin-top: 3mm;
+		}
+
+		.fc-page.fc-multi .signature-block .signature,
+		.fc-page.fc-multi .signature-block .seal {
+			height: 30mm !important;
 		}
 
 		.body-text p, .bank-details p, .closing-text p {
@@ -213,7 +225,7 @@
 			border: none !important;
 			line-height: 1.45 !important;
 			vertical-align: top !important;
-			font-size: 13pt !important;
+			font-size: inherit !important;
 			/* One line per value (e.g. the branch name); the surrounding block is justified. */
 			white-space: nowrap !important;
 			text-align: left !important;

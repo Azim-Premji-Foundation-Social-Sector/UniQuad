@@ -1278,7 +1278,7 @@ def _cal_timetable(faculty_name, start, end, today):
             "start_time": _hhmm(r.from_time),
             "end_time": _hhmm(r.to_time),
             "all_day": not r.from_time,
-            "subtitle": " · ".join(filter(None, ["OH" if is_oh else ("Combined Class" if is_comb else "Class"), r.section])),
+            "subtitle": " · ".join(filter(None, ["Office Hours" if is_oh else ("Combined Class" if is_comb else "Class"), r.section])),
             "venue": r.venue or "",
             "status": status,
             # Opens this session in the attendance page's Student Attendance Tool

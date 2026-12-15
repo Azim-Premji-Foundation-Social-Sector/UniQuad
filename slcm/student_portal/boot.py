@@ -20,7 +20,7 @@ THEME_KEYS = (
 	"grade_average_color", "grade_average_label", "grade_fail_color", "grade_fail_label",
 	"att_good_threshold", "att_warn_threshold", "att_label_good", "att_label_warn", "att_label_danger",
 	"sidebar_position", "sidebar_width", "nav_height", "nav_height_css", "corner_style", "layout_density",
-	"show_student_id_sidebar",
+	"show_student_id_sidebar", "show_install_app",
 	# Dashboard panels
 	"show_announcements_ticker", "show_cgpa", "show_today_classes", "show_fee_summary",
 	"show_quick_actions", "show_course_insights", "show_enrollment_info",
@@ -38,7 +38,7 @@ GOOGLE_FONTS = {
 }
 
 BOOL_KEYS = (
-	"show_logo", "show_student_id_sidebar", "show_announcements_ticker", "show_cgpa", "show_today_classes",
+	"show_logo", "show_student_id_sidebar", "show_install_app", "show_announcements_ticker", "show_cgpa", "show_today_classes",
 	"show_fee_summary", "show_quick_actions", "show_course_insights", "show_enrollment_info",
 	"enable_counter_payment_fees", "enable_counter_payment_re_exam", "enable_counter_payment_improvement",
 	"enable_improvement_exam_menu", "show_uploaded_documents",
