@@ -87,7 +87,7 @@ frappe.provide("slcm.timetable");
 					<td class="tsl-c-time tsl-nowrap">${time(s.from_time)} – ${time(s.to_time)}</td>
 					<td class="tsl-c-venue" data-label="${__("Venue")}">${esc(s.venue || "–")}</td>
 					<td class="tsl-c-status">${status_tag(s.status)}</td>
-					<td class="tsl-c-reason tsl-reason">${esc(s.reason || "–")}</td>
+					<td class="tsl-c-reason tsl-reason">${esc(s.reason || "–")}${conflict_link(s.conflict)}</td>
 				</tr>`).join("")}</tbody>
 			</table>`;
 		}
@@ -107,6 +107,14 @@ frappe.provide("slcm.timetable");
 			<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">${ICONS[status] || ""}</svg>
 			${label}
 		</span>`;
+	}
+
+	/** Opens the record a skipped session clashes with, in a new tab. */
+	function conflict_link(conflict) {
+		if (!conflict || !conflict.name) return "";
+		const name = frappe.utils.escape_html(conflict.name);
+		return `<a class="tsl-conflict" href="${frappe.utils.get_form_link(conflict.doctype, conflict.name)}" target="_blank" rel="noopener"
+			aria-label="${__("Open {0} {1} in a new tab", [__(conflict.doctype), name])}">${__("Open {0}", [name])} ↗</a>`;
 	}
 
 	function time(t) {
@@ -157,6 +165,8 @@ frappe.provide("slcm.timetable");
 			.tsl-tag.warning { background: var(--yellow-highlight-color, #fffbeb); color: var(--yellow-800, #92400e); }
 			.tsl-tag.skipped { background: var(--gray-100, #f1f5f9); color: var(--gray-700, #475569); }
 			[data-theme="dark"] .tsl-tag.skipped { background: var(--gray-800, #27272a); color: var(--gray-300, #d4d4d8); }
+			.tsl-conflict { display: block; width: fit-content; margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--text-color); text-decoration: underline; text-underline-offset: 2px; }
+			.tsl-conflict:hover { color: var(--primary); }
 			.tsl-empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--text-muted); }
 			/* Phones: one compact card per session instead of a wide table */
 			@media (max-width: 640px) {

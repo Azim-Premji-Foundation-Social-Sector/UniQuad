@@ -688,7 +688,7 @@ class BulkTimeTableDialog {
 							</td>
 							<td>${esc(s.venue || "–")}</td>
 							<td>${labels[s.status]}</td>
-							<td class="btt-note-cell">${esc(s.reason || "–")}</td>
+							<td class="btt-note-cell">${esc(s.reason || "–")}${btt_conflict_link(s.conflict)}</td>
 						</tr>
 					`
 				)
@@ -832,6 +832,14 @@ function btt_select_control($parent, fieldname, options, value, on_change) {
 	});
 	if (value) control.set_value(value);
 	return control;
+}
+
+/** Opens the record a skipped session clashes with, in a new tab. */
+function btt_conflict_link(conflict) {
+	if (!conflict || !conflict.name) return "";
+	const name = frappe.utils.escape_html(conflict.name);
+	return `<a class="btt-conflict-link" href="${frappe.utils.get_form_link(conflict.doctype, conflict.name)}" target="_blank" rel="noopener"
+		aria-label="${__("Open {0} {1} in a new tab", [__(conflict.doctype), name])}">${__("Open {0}", [name])} ↗</a>`;
 }
 
 function btt_time(t) {
@@ -1936,6 +1944,17 @@ function add_bulk_tt_style() {
 			background: rgba(16, 185, 129, 0.2);
 			color: #34d399;
 		}
+		.btt-conflict-link {
+			display: block;
+			width: fit-content;
+			margin-top: 4px;
+			font-size: 12px;
+			font-weight: 500;
+			color: var(--text-color, #0f172a);
+			text-decoration: underline;
+			text-underline-offset: 2px;
+		}
+		.btt-conflict-link:hover { color: var(--btt-brand, #7a1030); }
 		.btt-note-cell {
 			font-size: 12px;
 			color: var(--text-muted, #64748b);
