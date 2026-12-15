@@ -541,6 +541,34 @@ TEMPLATES = {
 		+ HELP
 		+ SIGN,
 	),
+	# a candidate's request to change a locked portal field (field_changes.py)
+	"tpl_change_request_office": (
+		"CLAT - Change Request Received (office)",
+		"CLAT: {{ doc.candidate_name | e }} ({{ doc.admit_card_number }}) asks to change {{ change_request.field_label | e }}",
+		"""
+<p>{{ doc.candidate_name | e }} (CLAT Admit Card {{ doc.admit_card_number }}, {{ round.name | e }}) has asked to change a field given by the Consortium.</p>
+<p><b>Field:</b> {{ change_request.field_label | e }}<br><b>Value now:</b> {{ change_request.current_value | e }}</p>
+<p><b>Reason given:</b><br>{{ change_request.reason | e }}</p>
+<p>Approve or reject it in the CLAT office app: <a href="{{ office_link }}">{{ office_link }}</a></p>
+""",
+	),
+	"tpl_change_request_decided": (
+		"CLAT - Change Request Decided",
+		"CLAT {{ round.clat_year }}: your request to change {{ change_request.field_label | e }} was {{ change_request.status | lower }}",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+{% if change_request.status == "Approved" %}
+<p>Your request to change <b>{{ change_request.field_label | e }}</b> has been approved. Please log in to the admission portal, change it on your Application Form and save the form{% if round.form_deadline %} by <b>{{ fmt_datetime(round.form_deadline) }}</b>{% endif %}.</p>
+{% if change_request.decision_note %}<p><b>Note from the Admissions Office:</b> {{ change_request.decision_note | e }}</p>{% endif %}
+{% else %}
+<p>Your request to change <b>{{ change_request.field_label | e }}</b> could not be approved, so it stays as given in your CLAT record.</p>
+<p><b>Reason:</b> {{ change_request.decision_note | e }}</p>
+{% endif %}
+"""
+		+ button("Open the admission portal")
+		+ HELP
+		+ SIGN,
+	),
 	"tpl_cancellation": (
 		"CLAT - Admission Cancelled",
 		"CLAT {{ round.clat_year }}: Your provisional admission to {{ settings.university_short_name }}",

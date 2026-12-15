@@ -237,6 +237,11 @@ def review_offline_sheet(file_url: str, apply: int = 0, send_mail: int = 1) -> d
 	return {**result, "rows": plan, "summary": _summary(plan)}
 
 
+def _row_label(failed: dict) -> str:
+	# sheet rows have a number; rows ticked on the Bulk Approval page are named by their payment
+	return _("Row {0}").format(failed["row"]) if isinstance(failed["row"], int) else failed["payment"]
+
+
 def _apply(todo: list[dict], send_mail: int = 1, notify_user: str | None = None) -> dict:
 	"""Accept / Reject each payment through the document's own methods (which check write permission
 	on the payment and the candidate). Sheet order is kept, so a candidate's parts add up in order."""
@@ -255,14 +260,21 @@ def _apply(todo: list[dict], send_mail: int = 1, notify_user: str | None = None)
 		except Exception as e:
 			frappe.db.rollback(save_point="clat_offline_bulk")
 			frappe.clear_last_message()
-			result["failed"].append({"row": item["row"], "error": frappe.utils.strip_html(str(e))[:300]})
+			result["failed"].append(
+				{
+					"row": item["row"],
+					"payment": item["payment"],
+					"error": frappe.utils.strip_html(str(e))[:300],
+				}
+			)
 		if notify_user and not frappe.flags.in_test:
 			frappe.db.commit()  # nosemgrep: frappe-manual-commit -- background job keeps finished rows
 	if notify_user:
 		from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 
 		errs = "".join(
-			f"<li>Row {f['row']}: {frappe.utils.escape_html(f['error'])}</li>" for f in result["failed"][:100]
+			f"<li>{frappe.utils.escape_html(_row_label(f))}: {frappe.utils.escape_html(f['error'])}</li>"
+			for f in result["failed"][:100]
 		)
 		enqueue_create_notification(
 			[notify_user],
@@ -276,3 +288,106 @@ def _apply(todo: list[dict], send_mail: int = 1, notify_user: str | None = None)
 			},
 		)
 	return result
+
+
+# Bulk Approval page (office app): the transfers awaiting approval on screen; tick several and approve
+# or reject them together. Each one runs through _apply, i.e. the document's own Accept / Reject.
+CANDIDATE = "CLAT Admission Candidate"
+
+
+@frappe.whitelist(methods=["GET"])
+def list_awaiting() -> dict:
+	"""Bank transfers awaiting approval that the user may read, oldest first, with what approving each
+	one does to its candidate's fee."""
+	_check_access()
+	filters = {"status": OPEN}
+	rows = frappe.get_list(
+		OFFLINE,
+		filters=filters,
+		fields=[
+			"name",
+			"candidate",
+			"candidate_name",
+			"admit_card_number",
+			"admission_round",
+			"submitted_on",
+			"payment_date",
+			"utr",
+			"amount",
+			"account_holder_name",
+			"bank_name",
+			"ifsc",
+			"proof",
+		],
+		order_by="submitted_on asc",
+		limit=MAX_ROWS,
+	)
+	names = list({r.candidate for r in rows})
+	# permission-aware: a candidate the user may not read shows no fee position
+	fees = (
+		{
+			c.name: c
+			for c in frappe.get_list(
+				CANDIDATE,
+				filters={"name": ["in", names]},
+				fields=["name", "net_fee_payable", "offline_received", "university_fee_status"],
+				limit=0,
+			)
+		}
+		if names
+		else {}
+	)
+	for r in rows:
+		c = fees.get(r.candidate)
+		if not c:
+			r.fee = None
+			continue
+		net, received = flt(c.net_fee_payable), flt(c.offline_received)
+		r.fee = {
+			"net_fee_payable": net,
+			"received": received,
+			"balance_after": max(net - received - flt(r.amount), 0),
+			"completes": received + flt(r.amount) >= net - TOLERANCE,
+			"already_paid": c.university_fee_status == "Paid",
+		}
+	return {"rows": rows, "more": len(rows) >= MAX_ROWS}
+
+
+@frappe.whitelist(methods=["POST"])
+def decide_selected(payments: list | str, action: str, reason: str | None = None, send_mail: int = 1) -> dict:
+	"""Approve (action="Accept") or reject the ticked transfers. Up to SYNC_ROWS run now, more in the
+	background (the user gets a notification when done)."""
+	_check_access()
+	if isinstance(payments, str):
+		payments = frappe.parse_json(payments)
+	if not isinstance(payments, list) or not payments or not all(isinstance(p, str) and p for p in payments):
+		frappe.throw(_("Tick the payments first."))
+	payments = list(dict.fromkeys(payments))
+	if len(payments) > MAX_ROWS:
+		frappe.throw(_("At most {0} payments at a time.").format(MAX_ROWS))
+	if action not in ("Accept", "Reject"):
+		frappe.throw(_("Action must be Accept or Reject."))
+	reason = (reason or "").strip()[:1000]
+	if action == "Reject" and not reason:
+		frappe.throw(_("Give the Reason: the candidates see it."))
+	# permission-aware; oldest first, so a candidate's part payments add up in order
+	open_rows = frappe.get_list(
+		OFFLINE,
+		filters={"name": ["in", payments], "status": OPEN},
+		fields=["name"],
+		order_by="submitted_on asc",
+		limit=0,
+	)
+	todo = [{"row": r.name, "payment": r.name, "action": action, "reason": reason} for r in open_rows]
+	skipped = len(payments) - len(todo)  # already decided by someone else, or not readable
+	if len(todo) > SYNC_ROWS:
+		frappe.enqueue(
+			_apply,
+			queue="long",
+			timeout=3600,
+			todo=todo,
+			send_mail=cint(send_mail),
+			notify_user=frappe.session.user,
+		)
+		return {"queued": True, "count": len(todo), "skipped": skipped}
+	return {**_apply(todo, cint(send_mail)), "skipped": skipped}

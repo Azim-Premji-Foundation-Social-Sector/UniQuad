@@ -1,0 +1,233 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "CLAT-FCR-.#####",
+ "creation": "2026-12-15 10:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Admission",
+ "name": "CLAT Field Change Request",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "modified": "2026-12-15 10:30:00.000000",
+ "modified_by": "Administrator",
+ "description": "A candidate asks to change a portal form field they cannot edit (given by the Consortium). The approvers in CLAT Admission Settings approve (the field opens for the candidate) or reject.",
+ "track_changes": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "candidate_name",
+ "show_title_field_in_link": 0,
+ "search_fields": "candidate_name,field_label,status",
+ "field_order": [
+  "candidate",
+  "candidate_name",
+  "admit_card_number",
+  "admission_round",
+  "cb_1",
+  "status",
+  "requested_on",
+  "request_section",
+  "field_name",
+  "field_label",
+  "current_value",
+  "cb_2",
+  "reason",
+  "decision_section",
+  "decided_by",
+  "decided_on",
+  "cb_3",
+  "decision_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "candidate",
+   "fieldtype": "Link",
+   "label": "Candidate",
+   "options": "CLAT Admission Candidate",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "candidate_name",
+   "fieldtype": "Data",
+   "label": "Candidate Name",
+   "fetch_from": "candidate.candidate_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "admit_card_number",
+   "fieldtype": "Data",
+   "label": "CLAT Admit Card",
+   "fetch_from": "candidate.admit_card_number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "admission_round",
+   "fieldtype": "Link",
+   "label": "Round",
+   "options": "CLAT Admission Round",
+   "fetch_from": "candidate.admission_round",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cb_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Pending\nApproved\nRejected",
+   "default": "Pending",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "requested_on",
+   "fieldtype": "Datetime",
+   "label": "Requested On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "request_section",
+   "fieldtype": "Section Break",
+   "label": "Request"
+  },
+  {
+   "fieldname": "field_name",
+   "fieldtype": "Data",
+   "label": "Field",
+   "read_only": 1,
+   "reqd": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "field_label",
+   "fieldtype": "Data",
+   "label": "Field",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "current_value",
+   "fieldtype": "Data",
+   "label": "Value now",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Why the candidate needs the change",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_section",
+   "fieldtype": "Section Break",
+   "label": "Decision"
+  },
+  {
+   "fieldname": "decided_by",
+   "fieldtype": "Link",
+   "label": "Decided By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decided_on",
+   "fieldtype": "Datetime",
+   "label": "Decided On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "decision_note",
+   "fieldtype": "Small Text",
+   "label": "Note to the candidate",
+   "read_only": 1,
+   "description": "Shown on the portal. Required when rejecting."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 0
+  },
+  {
+   "role": "Admission Admin",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 0
+  },
+  {
+   "role": "Admission Manager",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 0
+  },
+  {
+   "role": "AAD",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 0
+  },
+  {
+   "role": "Admission Officer",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 0
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "is_submittable": 0,
+ "issingle": 0,
+ "istable": 0,
+ "quick_entry": 0,
+ "read_only": 0,
+ "in_create": 1
+}

@@ -50,6 +50,8 @@
   "allowed_file_types",
   "cb_upload",
   "allow_edit_after_submit",
+  "field_change_section",
+  "field_change_approvers",
   "verification_rules_section",
   "ews_certificate_max_age_days",
   "obc_certificate_max_age_days",
@@ -94,7 +96,19 @@
   "tpl_stage3",
   "tpl_reporting",
   "cb_tpl3",
-  "tpl_xii_reminder"
+  "tpl_xii_reminder",
+  "tpl_change_requests",
+  "tpl_change_request_office",
+  "cb_tpl_change",
+  "tpl_change_request_decided",
+  "appearance_tab",
+  "appearance_section",
+  "appearance_editor",
+  "app_name",
+  "app_logo",
+  "brand_color",
+  "body_font",
+  "heading_font"
  ],
  "fields": [
   {
@@ -611,12 +625,103 @@
    "fieldtype": "Small Text",
    "label": "Fee Structure Bank Transfer Note",
    "description": "The sentence above the University's bank account on the Fee Structure. Empty = \"The amount sanctioned towards fees may be remitted to the University bank account provided below:\". Same placeholders as Fee Structure Intro."
+  },
+  {
+   "fieldname": "appearance_tab",
+   "fieldtype": "Tab Break",
+   "label": "Appearance"
+  },
+  {
+   "fieldname": "appearance_section",
+   "fieldtype": "Section Break",
+   "label": "Office app appearance",
+   "description": "The name, logo, colour and fonts of the CLAT office app (/clat-office)."
+  },
+  {
+   "fieldname": "appearance_editor",
+   "fieldtype": "HTML",
+   "label": "Appearance editor",
+   "options": "<p class='text-muted small'>Change the name, logo, colour and fonts in the CLAT office app: Settings → Appearance.</p>"
+  },
+  {
+   "fieldname": "app_name",
+   "fieldtype": "Data",
+   "label": "App name",
+   "default": "CLAT Admissions",
+   "hidden": 1,
+   "length": 60
+  },
+  {
+   "fieldname": "app_logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo",
+   "hidden": 1
+  },
+  {
+   "fieldname": "brand_color",
+   "fieldtype": "Data",
+   "label": "Brand colour",
+   "default": "#920C24",
+   "hidden": 1,
+   "length": 7
+  },
+  {
+   "fieldname": "body_font",
+   "fieldtype": "Select",
+   "label": "Body font",
+   "options": "Merriweather\nInter\nRoboto\nOpen Sans\nLato\nPoppins\nNoto Sans\nLora\nSource Serif 4\nPlayfair Display\nSystem Default",
+   "default": "Merriweather",
+   "hidden": 1
+  },
+  {
+   "fieldname": "heading_font",
+   "fieldtype": "Select",
+   "label": "Heading font",
+   "options": "Merriweather\nInter\nRoboto\nOpen Sans\nLato\nPoppins\nNoto Sans\nLora\nSource Serif 4\nPlayfair Display\nSystem Default",
+   "default": "Merriweather",
+   "hidden": 1
+  },
+  {
+   "fieldname": "field_change_section",
+   "fieldtype": "Section Break",
+   "label": "Requests to change locked fields",
+   "description": "Candidates can ask to change a field they cannot edit on the portal (given by the Consortium: gender, mobile numbers). Approving opens the field for them."
+  },
+  {
+   "fieldname": "field_change_approvers",
+   "fieldtype": "Table MultiSelect",
+   "label": "Who approves",
+   "options": "CLAT Verifier",
+   "description": "These users approve or reject the requests. Administrator and System Managers can always decide. Empty = only them."
+  },
+  {
+   "fieldname": "tpl_change_requests",
+   "fieldtype": "Section Break",
+   "label": "Requests to change locked fields"
+  },
+  {
+   "fieldname": "tpl_change_request_office",
+   "fieldtype": "Link",
+   "label": "Request Received Mail (to the approvers)",
+   "options": "Email Template",
+   "description": "Sent to the users in Rules → Who approves (or the office notification emails when no one is named) when a candidate asks."
+  },
+  {
+   "fieldname": "cb_tpl_change",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_change_request_decided",
+   "fieldtype": "Link",
+   "label": "Request Decided Mail (to the candidate)",
+   "options": "Email Template",
+   "description": "Sent to the candidate when the request is approved or rejected."
   }
  ],
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-15 03:00:00.000000",
+ "modified": "2026-12-15 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

@@ -286,6 +286,18 @@ def _cleanup_candidates(cands: list[str]):
 		"SLCM Payment Request", {"reference_doctype": CANDIDATE, "reference_name": ["in", cands]}
 	)
 	frappe.db.delete("CLAT Offline Payment", {"candidate": ["in", cands]})
+	requests = frappe.get_all("CLAT Field Change Request", {"candidate": ["in", cands]}, pluck="name")
+	for n in (
+		frappe.get_all(
+			"Email Queue",
+			{"reference_doctype": "CLAT Field Change Request", "reference_name": ["in", requests]},
+			pluck="name",
+		)
+		if requests
+		else []
+	):
+		frappe.delete_doc("Email Queue", n, force=1, ignore_permissions=True, delete_permanently=True)
+	frappe.db.delete("CLAT Field Change Request", {"candidate": ["in", cands]})
 	for table, field in (
 		("Email Queue", "reference_name"),
 		("Communication", "reference_name"),
@@ -299,6 +311,12 @@ def _cleanup_candidates(cands: list[str]):
 		"File", {"attached_to_doctype": CANDIDATE, "attached_to_name": ["in", cands]}, pluck="name"
 	):
 		frappe.delete_doc("File", n, force=1, ignore_permissions=True, delete_permanently=True)
+
+
+def _set_field_change_approvers(users):
+	s = frappe.get_single("CLAT Admission Settings")
+	s.set("field_change_approvers", [{"user": u} for u in users])
+	s.save()
 
 
 REVIEWER = "clat-reviewer@example.com"
@@ -3556,3 +3574,149 @@ class TestCLATAdmission(IntegrationTestCase):
 		res = office.bulk_delete("candidates", [b.name])
 		self.assertEqual(res["done"], [b.name])
 		self.assertFalse(frappe.db.exists(CANDIDATE, b.name))
+
+	def test_office_appearance_checked_and_in_boot(self):
+		"""Settings → Appearance: a bad colour or a private logo is refused; the boot carries the look."""
+		from slcm.admission.clat import office
+
+		s = frappe.get_single("CLAT Admission Settings")
+		s.brand_color = "maroon"
+		with self.assertRaises(frappe.ValidationError):
+			s.save()
+		s.reload()
+		s.app_logo = "/private/files/logo.png"
+		with self.assertRaises(frappe.ValidationError):
+			s.save()
+		s.reload()
+		s.update(
+			{
+				"app_name": "  NLSIU Admissions ",
+				"brand_color": "#1e3a8a",
+				"app_logo": "",
+				"body_font": "Inter",
+			}
+		)
+		s.save()
+		self.assertEqual((s.app_name, s.brand_color), ("NLSIU Admissions", "#1E3A8A"))
+		look = office.get_boot()["appearance"]
+		self.assertEqual(look["app_name"], "NLSIU Admissions")
+		self.assertEqual(look["brand_color"], "#1E3A8A")
+		self.assertEqual(look["body_font"], "Inter")
+		s.update({"app_name": "", "brand_color": ""})
+		s.save()  # blanks fall back to the defaults
+		self.assertEqual((s.app_name, s.brand_color), ("CLAT Admissions", "#920C24"))
+
+	def test_field_change_request_approve_and_reject(self):
+		"""A locked (Consortium) field: the candidate asks with a reason; an approver in Settings (or an
+		admin) approves, which opens the field, or rejects with a reason, which keeps it locked."""
+		from slcm.admission.clat import field_changes
+
+		_import_rows(
+			self.round.name,
+			[
+				(
+					2,
+					{
+						"admit_card_number": "900000131",
+						"candidate_name": "Change Request Candidate",
+						"email": "clat900000131@example.com",
+						"gender": "Female",
+						"mobile": "9000000131",
+					},
+				)
+			],
+		)
+		cand = frappe.get_doc(
+			CANDIDATE, {"admission_round": self.round.name, "admit_card_number": "900000131"}
+		)
+		cand.send_form()
+		approver = _user("fcr.approver@example.com", "Admission Manager")
+		outsider = _user("fcr.outsider@example.com", "Admission Manager")
+		settings = frappe.get_single("CLAT Admission Settings")
+		before = [r.user for r in settings.field_change_approvers]
+		settings.set("field_change_approvers", [{"user": approver}])
+		settings.save()
+		self.addCleanup(_set_field_change_approvers, before)  # portal logins commit: put it back by hand
+
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		fc = portal.get_portal_data(tok)["field_changes"]
+		self.assertTrue(fc["can_request"])
+		self.assertEqual([f["field"] for f in fc["fields"]], ["gender", "mobile"])
+		with self.assertRaises(frappe.ValidationError):  # not a locked field
+			portal.request_field_change(tok, "city", "My city is spelt wrongly here.")
+		with self.assertRaises(frappe.ValidationError):  # no real reason
+			portal.request_field_change(tok, "mobile", "pls")
+		data = portal.request_field_change(tok, "mobile", "My mobile number has changed to 9811111111.")
+		self.assertEqual(data["field_changes"]["requests"][0]["status"], "Pending")
+		self.assertTrue(next(f for f in data["field_changes"]["fields"] if f["field"] == "mobile")["pending"])
+		with self.assertRaises(frappe.ValidationError):  # one waiting request per field
+			portal.request_field_change(tok, "mobile", "Asking again for the same mobile change.")
+		portal.request_field_change(tok, "gender", "The gender in my CLAT record is wrong.")
+		mobile_req, gender_req = (
+			frappe.db.get_value(field_changes.REQUEST, {"candidate": cand.name, "field_name": f}, "name")
+			for f in ("mobile", "gender")
+		)
+		# the approvers hear of each request
+		frappe.set_user("Administrator")
+		office_mail = frappe.get_all(
+			"Email Queue",
+			filters={"reference_doctype": field_changes.REQUEST, "reference_name": mobile_req},
+			pluck="name",
+		)
+		self.assertEqual(len(office_mail), 1)
+		q = frappe.get_doc("Email Queue", office_mail[0])
+		self.assertEqual([r.recipient for r in q.recipients], [approver])
+		self.assertIn("My mobile number has changed", q.message)
+		mails_before = _link_mails(cand.name)
+
+		# someone not named in Settings may not decide (nor list)
+		frappe.set_user(outsider)
+		try:
+			self.assertFalse(field_changes.may_decide())
+			with self.assertRaises(frappe.PermissionError):
+				field_changes.decide_request(mobile_req, "Approved")
+			with self.assertRaises(frappe.PermissionError):
+				field_changes.list_requests()
+		finally:
+			frappe.set_user("Administrator")
+
+		# the approver approves the mobile: it opens for the candidate
+		frappe.set_user(approver)
+		try:
+			mine = [r for r in field_changes.list_requests()["rows"] if r["candidate"] == cand.name]
+			self.assertEqual(len(mine), 2)
+			field_changes.decide_request(mobile_req, "Approved", "Please update it.")
+			with self.assertRaises(frappe.ValidationError):  # decided once only
+				field_changes.decide_request(mobile_req, "Rejected", "Changed my mind.")
+		finally:
+			frappe.set_user("Administrator")
+		# the admin (not in Settings) rejects the gender: a reason is required, and it stays locked
+		self.assertTrue(field_changes.may_decide())
+		with self.assertRaises(frappe.ValidationError):
+			field_changes.decide_request(gender_req, "Rejected")
+		field_changes.decide_request(gender_req, "Rejected", "The CLAT record matches your admit card.")
+
+		# the candidate hears of each decision
+		decided = frappe.get_all(
+			"Email Queue",
+			filters={"reference_doctype": CANDIDATE, "reference_name": cand.name},
+			fields=["message"],
+			order_by="creation desc",
+			limit=_link_mails(cand.name) - mails_before,
+		)
+		self.assertEqual(len(decided), 2)
+		text = " ".join(m.message for m in decided)
+		self.assertIn("has been approved", text)
+		self.assertIn("could not be approved", text)
+		self.assertIn("The CLAT record matches your admit card.", text)
+
+		frappe.set_user("Guest")
+		data = portal.get_portal_data(tok)
+		self.assertEqual(data["locked_fields"], ["gender"])
+		statuses = {r["field"]: (r["status"], r["decision_note"]) for r in data["field_changes"]["requests"]}
+		self.assertEqual(statuses["mobile"], ("Approved", "Please update it."))
+		self.assertEqual(statuses["gender"], ("Rejected", "The CLAT record matches your admit card."))
+		c = portal.save_form(tok, {"mobile": "9811111111", "gender": "Male"}, 0)["candidate"]
+		self.assertEqual((c["mobile"], c["gender"]), ("9811111111", "Female"))
+		frappe.set_user("Administrator")

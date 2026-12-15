@@ -943,3 +943,94 @@ permission, review sheet download); updated `test_financial_aid_waiver_reduces_n
 `clat_aid_by_component`), `bench build --app slcm`, restart. Then: fill the HDFC account in Settings;
 paste Finance's Fee Structure sentences when they arrive; check the migrate log for aid capped at
 tuition.
+
+## Office app appearance (2026-12-15)
+
+Settings → **Appearance** sets how the CLAT office app (`/clat-office`) looks, the way Pathways
+Settings does:
+
+- **App name**: the title in the top bar and the browser tab. Default "CLAT Admissions".
+- **Logo**: an image in the top bar. It is uploaded as a public file, because every staff user
+  sees it, verifiers included. The server refuses a private logo. "Use the default mark" brings
+  back the scales icon.
+- **Brand colour**: six presets or any `#RRGGBB`. The top bar, primary buttons, headings and
+  highlights follow it. A warning shows when white text on the colour is hard to read.
+- **Body font / Heading font**: Merriweather (the default), Inter, Roboto, Open Sans, Lato,
+  Poppins, Noto Sans, Lora, Source Serif 4, Playfair Display or System Default. Fonts load from
+  Google Fonts.
+
+How it works:
+
+- The fields are on CLAT Admission Settings (`app_name`, `app_logo`, `brand_color`,
+  `body_font`, `heading_font`). They are hidden on the Desk form; the office app's Appearance tab
+  edits them, with a preview, and the page's Save stores them.
+- `office.get_boot` returns them as `appearance` to every staff user. It is branding only.
+- `clat_office/utils/theme.js` sets the CSS variables `--clat-accent*` and
+  `--clat-font-body` / `--clat-font-heading` that the app already uses.
+- Blank values fall back to the defaults when saved. Patch
+  `clat_office_appearance_defaults` fills them on existing sites.
+- The candidate portal keeps the University's maroon and Merriweather.
+
+"Open the desk" in the account menu now opens the desk in a new tab, so the office app stays open.
+
+## Requests to change a locked field (2026-12-15)
+
+Fields the Consortium list gave (gender, mobile, alternate mobile: `CONSORTIUM_FORM_FIELDS`) are
+greyed out on the candidate's form. A candidate who needs one changed asks for it on the portal:
+
+1. **Portal → Change requests** (shown while the candidate has a locked field or a request): pick
+   the field, see its value now, and say why (at least 10 characters). Each locked field on the
+   form also has a **Request a change** link, which opens this tab with the field chosen. One
+   waiting request per field. Requests are refused once the form is closed (deadline passed,
+   submitted, or only sent-back documents may change); the candidate is told to write to the
+   Admissions Office.
+2. **Office → Change Requests** (approvers only): Waiting / Approved / Rejected / All. **Approve**
+   (optional note) removes the field from the candidate's `consortium_fields`, so it opens on their
+   form. **Reject** needs a reason, and the field stays locked. Each decision is noted on the
+   candidate's timeline.
+3. The candidate sees the decision on the Change requests tab: "Approved. Change it on your
+   Application Form", or "Not approved: <reason>".
+
+**Who decides:** CLAT Settings → Rules → **Requests to change locked fields → Who approves**.
+Administrator and System Managers can always decide. When the list is empty, only they can.
+
+**Mails** (CLAT Settings → Mail Templates → "Requests to change locked fields"; editable in Mail
+Templates; patch `clat_change_request_mails` creates them):
+- **CLAT - Change Request Received (office)**: goes to the approvers when a candidate asks. It has the
+  field, the value now, the reason and a link to the Change Requests page. When "Who approves" is
+  empty, it goes to the office notification emails, or else the Admissions Email.
+- **CLAT - Change Request Decided**: goes to the candidate on Approve (the field is open, change it
+  by the form deadline, plus the office's note) or Reject (the reason).
+- Template fields: `change_request.field_label / current_value / reason / status / decision_note`,
+  and `office_link`.
+- A failed mail is logged and never stops the request or the decision.
+
+Records: **CLAT Field Change Request** (candidate, field, value then, reason, status, decided
+by / on, note). Code: `slcm/admission/clat/field_changes.py`. The portal call
+`request_field_change` (token) is re-exported from `portal.py`; the office calls
+`list_requests` / `decide_request` check the approver list on the server.
+
+## Fee reports and Bulk Approval page (2026-12-15)
+
+**Office → Reports** is one sidebar entry. It opens a Reports home page (`/clat-office/reports`, `pages/ReportsPage.vue`) with **Fee reports** (Outstanding Fee, Component-wise Fee, Offline Payments Report) and **Other reports** (Fee Collection, Interview Schedule). It shows only the reports the user may run.
+
+| Report | What it shows |
+|---|---|
+| Outstanding Fee | Candidates who still owe the University Fee, one column per component, with part payments received and the balance |
+| **Component-wise Fee** (new, `CLAT Fee Components`) | One row per component (Admission, Tuition and Facilities, Housing, Refundable Deposit): candidates, fee, less paid to CLAT, less Financial Aid waiver, net due, collected, outstanding, and a total. Summary: candidates, fee paid, fee not paid |
+| Offline Payments Report | Every bank transfer a candidate sent and the office's decision |
+
+Component-wise rules (same as Finance's receipt):
+- Fees paid to CLAT and the tuition waiver come off the Tuition and Facilities Fee; the housing waiver comes off the Housing Fee.
+- A candidate whose fee is **Paid** counts as collected on every component.
+- Part payments by bank transfer are not split by component, so they are shown on a line of their own.
+- Withdrawn, Cancelled and Rejected candidates are left out.
+
+**Office → Payment Approval** (`/clat-office/offline-approval`, shown to users with write access to CLAT Offline Payment; also opened from the "Approve in bulk" button on Offline Payments)
+- Lists the transfers awaiting approval, oldest first (up to 500). You can filter by round and search by name, admit card, UTR or bank.
+- Each row shows what approving it does: "Fee paid in full", "Part payment" with the balance left, or "Fee already paid" (reject these instead).
+- Tick rows, then **Approve** or **Reject** (a reason is required; the candidates see it), and choose whether to send the usual mails.
+- Each payment runs its own Accept / Reject (`offline_bulk.decide_selected` → `_apply`), so the permissions, receipts and mails are the same as the single buttons. Payments already decided are skipped. More than 25 run in the background, and you get a notification when they finish.
+- "Approve from Excel" (the sheet flow) is still on the page.
+
+Deployment: `bench migrate` (new Script Report), `bench build --app slcm`, restart.

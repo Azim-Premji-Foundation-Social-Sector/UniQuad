@@ -35,6 +35,9 @@ def execute(filters=None):
 	)
 	data = _online(filters) + _offline(filters)
 	data.sort(key=lambda r: str(r.payment_date or r.get("created") or ""), reverse=True)
+	for i, r in enumerate(data, 1):
+		r["sl_no"] = i
+	columns.insert(0, {"label": _("Sl. No."), "fieldname": "sl_no", "fieldtype": "Int", "width": 70})
 	return columns, data, None, None, get_summary(data)
 
 

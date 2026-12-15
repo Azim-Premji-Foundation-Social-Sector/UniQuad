@@ -826,6 +826,8 @@
     footer_color=portal_config.footer_color,
     button_border_radius=portal_config.button_border_radius
 ) }}
+{# NLSAT ad tracking: NLSAT Domestic / International pages only, never PACE (/pace…, /paceadmissions…) #}
+{% if _cp.startswith("nlsat") or _cp.startswith("application_form") %}{% include "slcm/templates/includes/nlsat_tracking.html" %}{% endif %}
 </head>
 
 <body>

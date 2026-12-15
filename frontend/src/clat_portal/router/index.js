@@ -14,6 +14,7 @@ const pages = {
 	reporting: () => import("../pages/ReportingPage.vue"),
 	xii: () => import("../pages/ClassXiiPage.vue"),
 	undertakings: () => import("../pages/UndertakingsPage.vue"),
+	requests: () => import("../pages/ChangeRequestsPage.vue"),
 	helpdesk: () => import("../pages/HelpdeskPage.vue"),
 };
 
