@@ -194,9 +194,10 @@ const hasPasswordSignIn = computed(() => {
 	return Boolean(tabs.parent.password);
 });
 
+// Faculty & Student first: most people signing in are faculty or students
 const tabOptions = [
-	{ value: "staff", label: "Staff", iconLeft: "lucide-briefcase" },
 	{ value: "faculty-student", label: "Faculty & Student", iconLeft: "lucide-graduation-cap" },
+	{ value: "staff", label: "Staff", iconLeft: "lucide-briefcase" },
 	{ value: "parent", label: "Parent & Guardian", iconLeft: "lucide-users" },
 ];
 
