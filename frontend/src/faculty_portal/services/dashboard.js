@@ -19,7 +19,7 @@ export const dashboardApi = {
 	dashboard: () => useCall({ url: method(M + "get_dashboard") }),
 
 	// imperative (event handlers, composables outside setup timing)
-	drilldown: (kind) => getMethod(M + DRILLS[kind]),
+	drilldown: (kind, params) => getMethod(M + DRILLS[kind], params),
 	calendar: (start, end) => getMethod(M + "get_faculty_calendar", { start, end }),
 	syncClasses: () => getMethod(GCAL + "get_faculty_sync_classes"),
 	syncBatch: (email, names) => postMethod(GCAL + "sync_faculty_calendar", { email, schedule_names: JSON.stringify(names) }),
