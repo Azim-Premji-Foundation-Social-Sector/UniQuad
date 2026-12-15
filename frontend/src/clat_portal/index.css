@@ -30,6 +30,12 @@
 .slcm-fui.clat-app a.bg-surface-gray-10:hover {
 	background-color: var(--clat-accent-strong);
 }
+/* Merriweather throughout, the University style (loaded by www/clat-admission/index.html). The
+   office app sets its own font after this (office.css: Settings → Appearance). */
+.slcm-fui.clat-app,
+.slcm-fui.clat-app * {
+	font-family: Merriweather, Georgia, "Times New Roman", serif;
+}
 /* Headings in the University's serif, as the printed notices */
 .slcm-fui.clat-app .clat-serif {
 	font-family: Merriweather, Georgia, "Times New Roman", serif;
@@ -48,4 +54,19 @@
 .slcm-fui.clat-app input[type="checkbox"]:indeterminate {
 	background-color: var(--clat-accent) !important;
 	border-color: var(--clat-accent) !important;
+}
+
+/* Login page: the welcome band in the University's colour, with a faint pattern, and the login
+   card raised on it (components/auth/LoginPage.vue) */
+.slcm-fui .clat-hero {
+	background: linear-gradient(135deg, var(--clat-accent-strong) 0%, var(--clat-accent) 55%, var(--clat-accent) 100%);
+}
+.slcm-fui .clat-hero-pattern {
+	background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.09) 1px, transparent 0);
+	background-size: 22px 22px;
+	mask-image: linear-gradient(to right, transparent 0%, #000 45%, #000 100%);
+}
+.slcm-fui .clat-login-card > div > section {
+	border-color: transparent;
+	box-shadow: 0 24px 48px -12px rgb(40 4 12 / 0.35), 0 4px 12px rgb(0 0 0 / 0.08);
 }

@@ -3,7 +3,8 @@
 	<FrappeUIProvider>
 		<div class="flex min-h-screen flex-col text-ink-gray-8">
 			<TopBar />
-			<main class="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-5 sm:py-8">
+			<!-- the login page runs edge to edge (its welcome band); the portal keeps the page width -->
+			<main class="w-full flex-1" :class="portal.token ? 'mx-auto max-w-6xl px-3 py-5 sm:px-5 sm:py-8' : ''">
 				<LoginPage v-if="!portal.token" />
 				<div v-else-if="!portal.state && portal.loadError" class="mx-auto max-w-md">
 					<SectionCard title="We could not open your admission record">
