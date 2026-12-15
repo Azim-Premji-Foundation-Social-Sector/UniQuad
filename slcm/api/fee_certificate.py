@@ -58,6 +58,24 @@ def generate_certificate(purpose, academic_year):
 	return doc.name
 
 
+@frappe.whitelist(methods=["GET"])
+def open_certificate(purpose: str, academic_year: str) -> None:
+	"""generate_certificate and download_certificate in one GET. The portal's Download
+	button is a link to this (target=_blank): a link always opens a new tab, but
+	window.open after the generate call can be blocked as a pop-up."""
+	try:
+		download_certificate(generate_certificate(purpose, academic_year))
+	except (frappe.ValidationError, frappe.PermissionError) as e:
+		frappe.db.rollback()
+		frappe.clear_messages()
+		frappe.respond_as_web_page(
+			_("Fee Certificate"),
+			str(e) or _("You can't download this certificate."),
+			http_status_code=getattr(e, "http_status_code", 417),
+			indicator_color="red",
+		)
+
+
 @frappe.whitelist()
 def download_certificate(name):
 	"""Stream the certificate PDF — only for the logged-in student's own request."""

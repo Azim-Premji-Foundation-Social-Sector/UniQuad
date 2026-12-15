@@ -35,9 +35,8 @@
 							size="lg"
 							icon-left="lucide-download"
 							label="Download PDF"
-							:disabled="p.locked || (!!busy && busy !== p.purpose)"
-							:loading="busy === p.purpose"
-							@click="download(p.purpose)"
+							:href="academicYearValue ? certificateApi.openUrl(p.purpose, academicYearValue) : undefined"
+							:disabled="p.locked || !academicYearValue"
 						/>
 					</article>
 				</div>
@@ -55,7 +54,6 @@ import LoadError from "../components/common/LoadError.vue";
 import SectionCard from "../components/common/SectionCard.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import { certificateApi, feesApi } from "../services/fees";
-import { notify } from "../utils/notify";
 
 const ICONS = {
 	"Single Year Fee Receipt": "lucide-receipt",
@@ -68,26 +66,4 @@ const academicYearValue = ref("");
 watch(data, (d) => {
 	if (d && !academicYearValue.value) academicYearValue.value = d.default_academic_year || d.academic_years[0]?.value || "";
 }, { immediate: true });
-
-const busy = ref("");
-async function download(purpose) {
-	if (!academicYearValue.value) {
-		notify.error("Please select an Academic Year.");
-		return;
-	}
-	// Open the tab now, inside the click: browsers block window.open after an await.
-	const tab = window.open("", "_blank");
-	busy.value = purpose;
-	try {
-		const name = await certificateApi.generate(purpose, academicYearValue.value);
-		const url = certificateApi.downloadUrl(name);
-		if (tab) tab.location.href = url;
-		else window.location.href = url; // pop-ups blocked: open in this tab instead
-	} catch (err) {
-		tab?.close();
-		notify.error(err);
-	} finally {
-		busy.value = "";
-	}
-}
 </script>
