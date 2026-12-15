@@ -15,9 +15,12 @@ const CTT_SCOPE_FUTURE = "future";
 const CTT_STEPS = [
 	// s1_slots / sb_skip exist only when creating (edit keeps one time + venue)
 	{ label: __("Schedule"), sections: ["s1", "s1_repeat", "s1_slots", "sb_skip", "s1_term"] },
+	{ label: __("Preview"), sections: ["s_preview"] },
 	{ label: __("Class Participation"), sections: ["s2", "s2_weeks", "s2_upload", "s2_preview"] },
 	{ label: __("Summary"), sections: ["s3"] },
 ];
+// Position of each step in CTT_STEPS
+const CTT_STEP = { SCHEDULE: 0, PREVIEW: 1, CP: 2, SUMMARY: 3 };
 
 // Calendar colours by attendance state of a session
 const CTT_STATES = {
@@ -305,7 +308,11 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 				{ fieldtype: "Section Break", fieldname: "s1_term" },
 				{ fieldtype: "HTML", fieldname: "term_html" },
 
-				// 2. Class Participation
+				// 2. Preview: every session of the schedule, and why any is skipped
+				{ fieldtype: "Section Break", fieldname: "s_preview" },
+				{ fieldtype: "HTML", fieldname: "preview_html" },
+
+				// 3. Class Participation
 				{ fieldtype: "Section Break", fieldname: "s2" },
 				{ fieldtype: "Select", fieldname: "create_cp", label: __("Create Class Participation?"),
 					options: "Yes\nNo", default: "No", onchange: () => me.on_cp_toggle() },
@@ -334,7 +341,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 				{ fieldtype: "Section Break", fieldname: "s2_preview" },
 				{ fieldtype: "HTML", fieldname: "cp_preview_html" },
 
-				// 3. Summary
+				// 4. Summary
 				{ fieldtype: "Section Break", fieldname: "s3" },
 				{ fieldtype: "HTML", fieldname: "summary_html" },
 			],
@@ -360,7 +367,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 
 		// Esc goes back a step; on the first step it closes (unless busy, above)
 		slcm.dialog.back_on_escape(this.d, () => {
-			if (this.step === 0 || this.is_busy) return false;
+			if (this.step === CTT_STEP.SCHEDULE || this.is_busy) return false;
 			this.back();
 			return true;
 		});
@@ -372,7 +379,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		const me = this;
 		return [
 			{ fieldtype: "Section Break", fieldname: "s1" },
-			{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1 },
+			{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1, length: 500 },
 			{ fieldtype: "Table MultiSelect", fieldname: "faculty", label: __("Faculty"), options: "Class Faculty", reqd: 1,
 				description: __("Filled with the class's faculty. Remove anyone who does not take these sessions; the first is the lead faculty.") },
 			{ fieldtype: "Column Break" },
@@ -409,7 +416,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		return [
 			{ fieldtype: "Section Break", fieldname: "s1" },
 			{ fieldtype: "HTML", fieldname: "apply_to_html" },
-			{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1 },
+			{ fieldtype: "Data", fieldname: "title", label: __("Title"), reqd: 1, length: 500 },
 			{ fieldtype: "Table MultiSelect", fieldname: "faculty", label: __("Faculty"), options: "Class Faculty", reqd: 1,
 				description: __("Filled with the class's faculty. Remove anyone who does not take these sessions; the first is the lead faculty.") },
 			{ fieldtype: "Link", fieldname: "venue", label: __("Venue"), options: "Venue Master",
@@ -632,7 +639,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 				if ($w) $($w).toggle(i === step);
 			});
 		});
-		if (step === 1) this.on_cp_toggle();
+		if (step === CTT_STEP.CP) this.on_cp_toggle();
 		this.render_steps();
 		this.render_context();
 		this.d.get_secondary_btn().toggle(step > 0);
@@ -643,9 +650,21 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 			this.d.set_primary_action(__("Save"), () => this.save_edit());
 			return;
 		}
-		this.d.set_primary_action(step === CTT_STEPS.length - 1 ? __("Create Time Table") : __("Next"), () => this.next());
-		if (step === 2) this.render_summary();
+		this.set_step_action(step);
+		if (step === CTT_STEP.PREVIEW) this.render_preview();
+		if (step === CTT_STEP.SUMMARY) this.render_summary();
 		this.d.$wrapper.find(".modal-body").scrollTop(0);
+	}
+
+	/** Next, or Create Time Table on the last step. The Preview step cannot go
+	 * on while nothing (or too much) would be created. */
+	set_step_action(step) {
+		const blocked = step === CTT_STEP.PREVIEW && !this.can_create();
+		const label = step === CTT_STEP.SUMMARY ? __("Create Time Table")
+			: blocked && !this.plan.summary.create ? __("Nothing to Create")
+			: __("Next");
+		this.d.set_primary_action(label, () => this.next());
+		this.d.get_primary_btn().prop("disabled", blocked).attr("aria-disabled", String(blocked));
 	}
 
 	render_steps() {
@@ -673,9 +692,11 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 	}
 
 	async next() {
-		if (this.step === 0) {
+		if (this.step === CTT_STEP.SCHEDULE) {
 			if (!(await this.validate_schedule())) return;
-		} else if (this.step === 1) {
+		} else if (this.step === CTT_STEP.PREVIEW) {
+			if (!this.can_create()) return;
+		} else if (this.step === CTT_STEP.CP) {
 			if (!this.validate_cp()) return;
 		} else {
 			return this.create();
@@ -747,24 +768,9 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 			frappe.call({ method: CTT_METHOD + "preview_class_time_table", args: { data: s } })
 		);
 		if (!res) return false;
-		const { summary } = res;
-		if (!summary.create) {
-			frappe.msgprint({
-				title: __("Time Slot Unavailable"),
-				message: __("None of the sessions in this schedule can be arranged: each date is a non-teaching day or excluded, or the class or venue is already booked at that time. Kindly choose other days, time slots, venues or dates."),
-				indicator: "orange",
-			});
-			return false;
-		}
-		if (summary.create > summary.max_sessions) {
-			frappe.msgprint({
-				title: __("Too Many Sessions"),
-				message: __("This would create {0} sessions; the limit is {1}. Please shorten the date range or use fewer slots.", [summary.create, summary.max_sessions]),
-				indicator: "orange",
-			});
-			return false;
-		}
+		// The Preview step shows the outcome; with nothing to create it lists why
 		this.plan = res;
+		if (!this.can_create()) return true;
 
 		// A changed schedule resets the participation weeks to its range
 		const key = JSON.stringify([s.schedule_date, last, this.scheduled_dates()]);
@@ -1038,7 +1044,51 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		return sessions.filter((x) => x.status !== "skipped").map((x) => x.date);
 	}
 
-	/* ---------------- step 2: class participation ---------------- */
+	/* ---------------- step 2: preview ---------------- */
+
+	/** Something to create, within the server's limit. */
+	can_create() {
+		const summary = this.plan && this.plan.summary;
+		return Boolean(summary && summary.create && summary.create <= summary.max_sessions);
+	}
+
+	/** Counts, the week calendar and every session with its status and reason,
+	 * as in Time Table Creation. Nothing is saved yet. */
+	render_preview() {
+		const { summary, sessions } = this.plan;
+		const $w = this.d.fields_dict.preview_html.$wrapper;
+		$w.html(`
+			${this.overview_html()}
+			${this.preview_banner(summary)}
+			<div class="ctt-week-card">
+				<div class="ctt-week-head">
+					<div class="ctt-ov-title">${__("Week Preview")}</div>
+					<div class="ctt-muted">${__("How the classes fall in a week. Nothing is saved until you create.")}</div>
+				</div>
+				<div class="ctt-week-preview"></div>
+			</div>
+			<div class="ctt-session-list"></div>`);
+		new slcm.timetable.WeekPreview({
+			$wrapper: $w.find(".ctt-week-preview"),
+			sessions,
+			start_date: summary.start_date,
+			end_date: summary.end_date,
+		});
+		new slcm.timetable.SessionList({ $wrapper: $w.find(".ctt-session-list"), sessions });
+	}
+
+	preview_banner(summary) {
+		if (!summary.create) {
+			return `<div class="ctt-banner bad" role="alert">${__("None of the sessions in this schedule can be arranged: each date is a non-teaching day or excluded, or the class or venue is already booked at that time. The reason for each date is listed below. Go Back to choose other days, time slots, venues or dates.")}</div>`;
+		}
+		if (summary.create > summary.max_sessions) {
+			return `<div class="ctt-banner bad" role="alert">${__("This would create {0} sessions; the limit is {1}. Go Back to shorten the date range or use fewer slots.", [summary.create, summary.max_sessions])}</div>`;
+		}
+		if (summary.warnings) return this.warnings_banner(summary);
+		return `<div class="ctt-banner ok" role="status">${__("{0} session(s) can be arranged. Continue to set up Class Participation.", [`<b>${summary.create}</b>`])}</div>`;
+	}
+
+	/* ---------------- step 3: class participation ---------------- */
 
 	cp_on() {
 		return this.d.get_value("create_cp") === "Yes";
@@ -1056,10 +1106,10 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		const on = this.cp_on();
 		["s2_weeks", "s2_preview"].forEach((fn) => {
 			const sec = this.d.fields_dict[fn];
-			$(sec.wrapper || sec.$wrapper).toggle(this.step === 1 && on);
+			$(sec.wrapper || sec.$wrapper).toggle(this.step === CTT_STEP.CP && on);
 		});
 		const up = this.d.fields_dict.s2_upload;
-		$(up.wrapper || up.$wrapper).toggle(this.step === 1 && on && this.is_upload());
+		$(up.wrapper || up.$wrapper).toggle(this.step === CTT_STEP.CP && on && this.is_upload());
 		const one_day = this.schedule_values().repeat_frequency === "Never";
 		["cp_start_date", "cp_end_date", "cp_weeks"].forEach((f) => this.d.set_df_property(f, "read_only", one_day ? 1 : 0));
 		if (on) this.render_weeks();
@@ -1305,69 +1355,49 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		return true;
 	}
 
-	/* ---------------- step 3: summary + create ---------------- */
+	/* ---------------- step 4: summary + create ---------------- */
 
 	render_summary() {
-		const s = this.schedule_values();
-		const { summary, sessions } = this.plan;
+		const { summary } = this.plan;
 		const groups = this.cp_on() ? this.weeks.filter((w) => w.students.length).length : 0;
+		const cp_html = this.cp_on()
+			? `<div class="ctt-sub-title">${__("Class Participation")}</div>${ctt_weeks_table(this.weeks)}`
+			: `<div class="ctt-muted ctt-sum-gap">${__("No Class Participation groups will be created.")}</div>`;
+
+		this.d.fields_dict.summary_html.$wrapper.html(`
+			${this.overview_html([[groups, __("CP groups")]])}
+			<div class="ctt-banner ok" role="status">${__("{0} class(es) will be created, each with its Attendance Session.", [`<b>${summary.create}</b>`])}</div>
+			${summary.warnings ? this.warnings_banner(summary) : ""}
+			${cp_html}`);
+	}
+
+	/** The schedule's title, repeat, dates and faculty, with its session counts
+	 * (and any `extra` [number, label] counts) on the right. */
+	overview_html(extra = []) {
+		const s = this.schedule_values();
+		const { summary } = this.plan;
 		const stat = (num, label, tone) => `<div class="ctt-ov-stat ${tone || ""}">
 			<div class="ctt-ov-num">${num}</div><div class="ctt-ov-label">${label}</div></div>`;
 		const range = summary.start_date === summary.end_date
 			? ctt_date(summary.start_date)
 			: `${ctt_date(summary.start_date)} – ${ctt_date(summary.end_date)}`;
 		const faculty = s.faculty.map((f) => this.faculty_label(f)).join(", ");
-		const cp_html = this.cp_on()
-			? `<div class="ctt-sub-title">${__("Class Participation")}</div>${ctt_weeks_table(this.weeks)}`
-			: `<div class="ctt-muted ctt-sum-gap">${__("No Class Participation groups will be created.")}</div>`;
-
-		this.d.fields_dict.summary_html.$wrapper.html(`
-			<div class="ctt-overview">
-				<div class="ctt-ov-info">
-					<div class="ctt-ov-title">${ctt_esc(s.title)}</div>
-					<div class="ctt-muted">${s.repeat === "Never" ? __("One-time") : __(s.repeat)} · ${range} · ${ctt_esc(faculty || "–")}</div>
-				</div>
-				<div class="ctt-ov-stats">
-					${stat(summary.create, __("To create"), "primary")}
-					${stat(summary.warnings, __("Warnings"), summary.warnings ? "warning" : "")}
-					${stat(summary.skipped, __("Skipped"))}
-					${stat(groups, __("CP groups"))}
-				</div>
+		return `<div class="ctt-overview">
+			<div class="ctt-ov-info">
+				<div class="ctt-ov-title">${ctt_esc(s.title)}</div>
+				<div class="ctt-muted">${s.repeat === "Never" ? __("One-time") : __(s.repeat)} · ${range} · ${ctt_esc(faculty || "–")}</div>
 			</div>
-			<div class="ctt-banner ok" role="status">${__("{0} class(es) will be created, each with its Attendance Session.", [`<b>${summary.create}</b>`])}</div>
-			${summary.warnings ? `<div class="ctt-banner warn" role="status">${__("On {0} session(s) a faculty of this class has another session at the same time. They will still be created; kindly confirm their availability.", [summary.warnings])}</div>` : ""}
-			<div class="ctt-week-card">
-				<div class="ctt-week-head">
-					<div class="ctt-ov-title">${__("Week Preview")}</div>
-					<div class="ctt-muted">${__("How the classes fall in a week. Nothing is saved until you create.")}</div>
-				</div>
-				<div class="ctt-week-preview"></div>
+			<div class="ctt-ov-stats">
+				${stat(summary.create, __("To create"), "primary")}
+				${stat(summary.warnings, __("Warnings"), summary.warnings ? "warning" : "")}
+				${stat(summary.skipped, __("Skipped"))}
+				${extra.map(([num, label]) => stat(num, label)).join("")}
 			</div>
-			${this.issues_html(sessions)}
-			${cp_html}`);
-		new slcm.timetable.WeekPreview({
-			$wrapper: this.d.fields_dict.summary_html.$wrapper.find(".ctt-week-preview"),
-			sessions,
-			start_date: summary.start_date,
-			end_date: summary.end_date,
-		});
+		</div>`;
 	}
 
-	/** Sessions skipped or created with a warning, and why. */
-	issues_html(sessions) {
-		const issues = sessions.filter((x) => x.status !== "ok");
-		if (!issues.length) return "";
-		const rows = issues.map((x) => `<tr>
-			<td class="ctt-nowrap">${ctt_date(x.date)}</td>
-			<td class="ctt-nowrap">${ctt_time(x.from_time)} – ${ctt_time(x.to_time)}</td>
-			<td><span class="ctt-tag ${x.status}">${x.status === "skipped" ? __("Skipped") : __("Warning")}</span></td>
-			<td>${ctt_esc(x.reason)}</td>
-		</tr>`).join("");
-		return `<div class="ctt-sub-title">${__("Skipped / Warnings ({0})", [issues.length])}</div>
-			<div class="ctt-table-wrap" style="max-height:220px"><table class="ctt-table">
-				<thead><tr><th>${__("Date")}</th><th>${__("Time")}</th><th>${__("Status")}</th><th>${__("Reason")}</th></tr></thead>
-				<tbody>${rows}</tbody>
-			</table></div>`;
+	warnings_banner(summary) {
+		return `<div class="ctt-banner warn" role="status">${__("On {0} session(s) a faculty of this class has another session at the same time. They will still be created; kindly confirm their availability.", [summary.warnings])}</div>`;
 	}
 
 	faculty_label(instructor) {
@@ -1955,9 +1985,6 @@ function ctt_inject_css() {
 		.ctt-dialog .ctt-week-card { border: 1px solid var(--border-color); border-radius: 10px; margin: 12px 0 4px; overflow: hidden; }
 		.ctt-dialog .ctt-week-head { padding: 12px 16px 0; }
 		.ctt-dialog .ctt-sum-gap { margin-top: 14px; }
-		.ctt-dialog .ctt-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
-		.ctt-dialog .ctt-tag.skipped { background: var(--gray-100, #f3f4f6); color: var(--gray-700, #374151); }
-		.ctt-dialog .ctt-tag.warning { background: var(--yellow-highlight-color, #fef3c7); color: var(--yellow-800, #92400e); }
 		@media (max-width: 640px) { .ctt-dialog .ctt-ov-stat { text-align: left; } }
 		.ctt-dialog .ctt-sum-table { max-width: 560px; margin-bottom: 12px; border: 1px solid var(--border-color); }
 		.ctt-dialog .ctt-sub-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin: 14px 0 6px; }

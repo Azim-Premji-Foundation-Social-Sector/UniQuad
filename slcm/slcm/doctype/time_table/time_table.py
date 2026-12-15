@@ -30,7 +30,7 @@ from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
 
 
-from frappe.utils import getdate, to_timedelta
+from frappe.utils import cint, getdate, to_timedelta
 from contextlib import contextmanager
 
 from slcm.slcm.doctype.time_table.session_faculty import faculty_bookings, faculty_ids, sync_session_faculty
@@ -48,6 +48,13 @@ def quiet_bulk_operation():
     frappe.flags.tt_bulk_stats = stats
     try:
         yield stats
+    except frappe.ValidationError as e:
+        # Muted, frappe.throw sends its error without the message, so the
+        # user would see nothing. Send the text now, then fail as before.
+        frappe.flags.mute_messages = prev_mute
+        if str(e):
+            frappe.msgprint(str(e), title=_("Time Table Not Saved"), indicator="red")
+        raise
     finally:
         frappe.flags.mute_messages = prev_mute
         frappe.flags.tt_bulk_stats = prev_stats
@@ -174,7 +181,12 @@ class TimeTable(Document):
         self.academic_year = cls.academic_year
         self.academic_term = cls.academic_term
         if not self.title:
-            self.title = " - ".join(filter(None, [cls.course_name, cls.section or cls.group_name]))
+            self.title = self._fit_title(" - ".join(p for p in (cls.course_name, cls.section or cls.group_name) if p))
+
+    def _fit_title(self, title):
+        """A built title (course and group names) cut to the Title field's length."""
+        limit = cint(self.meta.get_field("title").length) or 140
+        return title if len(title) <= limit else title[: limit - 1].rstrip() + "…"
 
     def _set_combined_class_details(self):
         """Populate metadata and validate selected classes for a Combined Class entry."""
@@ -218,7 +230,7 @@ class TimeTable(Document):
         self.academic_year = _common("academic_year")
         self.academic_term = _common("academic_term")
         if not self.title:
-            self.title = combined_session_label(ordered)
+            self.title = self._fit_title(combined_session_label(ordered))
 
     def validate_class_term_dates(self):
         """A class runs in its Academic Term: its sessions (and a repeating
@@ -800,7 +812,10 @@ class TimeTable(Document):
             if r.class_name
         ])
 
-        # Save the session
+        # Save the session. Rescheduling is a Time Table change, not an
+        # attendance edit: the attendance lock does not apply (sessions with
+        # marked attendance were left alone above).
+        session.flags.ignore_attendance_lock = True
         session.save(ignore_permissions=True)
         bump_bulk_stat("sessions_updated")
 
@@ -1676,7 +1691,8 @@ def update_attendance_session_realtime(time_table_name, from_time, to_time, sche
 		session.duration_hours = duration_hours
 		session.session_date = schedule_date
 
-		# Save the session
+		# Save the session; a Time Table change, so the attendance lock does not apply
+		session.flags.ignore_attendance_lock = True
 		session.save(ignore_permissions=True)
 		frappe.db.commit()
 

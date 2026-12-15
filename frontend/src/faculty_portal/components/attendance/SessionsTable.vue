@@ -110,7 +110,7 @@ const headers = [
 ];
 const sortIcon = (h) => (props.sort.key !== h.sort ? "lucide-chevrons-up-down opacity-50" : props.sort.dir > 0 ? "lucide-arrow-up" : "lucide-arrow-down");
 const ariaSort = (h) => (h.sort && props.sort.key === h.sort ? (props.sort.dir > 0 ? "ascending" : "descending") : undefined);
-const seqLabel = (s) => (s.seq ? `${s.category === "oh" ? "OH" : "Session"} ${s.seq} of ${s.seq_total}` : s.status);
+const seqLabel = (s) => (s.seq ? `${s.category === "oh" ? "Office Hours" : "Session"} ${s.seq} of ${s.seq_total}` : s.status);
 
 function action(s) {
 	if (s.locked) return { label: "View", icon: "lucide-eye" };

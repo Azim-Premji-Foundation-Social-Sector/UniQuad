@@ -180,7 +180,7 @@ class SlotSchedule:
 	# ---------------- planning ----------------
 
 	def _session(self, slot, day):
-		status, reason = self._skip_reason(slot, day)
+		status, reason, conflict = self._skip_reason(slot, day)
 		holiday = self.non_teaching.get(day)
 		if status == OK:
 			notes = self._faculty_notes(slot, day)
@@ -205,29 +205,32 @@ class SlotSchedule:
 			"holiday": 1 if holiday else 0,
 			"status": status,
 			"reason": reason,
+			# The record a skip clashes with ({doctype, name}), so it can be opened
+			"conflict": conflict,
 		}
 
 	def _skip_reason(self, slot, day):
+		"""(status, reason, conflict): conflict is the {doctype, name} a clash is with."""
 		ft, tt = slot.from_time, slot.to_time
 		start, end = self.term
 		if start and end and not (start <= day <= end):
-			return SKIPPED, _("Outside the term ({0} – {1})").format(formatdate(start), formatdate(end))  # noqa: RUF001
+			return SKIPPED, _("Outside the term ({0} – {1})").format(formatdate(start), formatdate(end)), None  # noqa: RUF001
 		holiday = self.non_teaching.get(day)
 		if holiday and self.sched.skip_holidays:
-			return SKIPPED, holiday
+			return SKIPPED, holiday, None
 		if day in self.calendar_skip:
-			return SKIPPED, self.calendar_skip[day]
+			return SKIPPED, self.calendar_skip[day], None
 		clash = _first_clash(self.by_class.get(day), ft, tt)
 		if clash:
 			return SKIPPED, _("Class already scheduled {0} – {1} ({2})").format(  # noqa: RUF001
-				format_time_12h(clash.from_time), format_time_12h(clash.to_time), clash.course
-			)
+				format_time_12h(clash.from_time), format_time_12h(clash.to_time), _booked_by(clash)
+			), _conflict(clash)
 		clash = slot.venue and _first_clash(self.by_venue.get((slot.venue, day)), ft, tt)
 		if clash:
 			return SKIPPED, _("{0} booked for {1} ({2} – {3})").format(  # noqa: RUF001
-				slot.venue, clash.course, format_time_12h(clash.from_time), format_time_12h(clash.to_time)
-			)
-		return OK, ""
+				slot.venue, _booked_by(clash), format_time_12h(clash.from_time), format_time_12h(clash.to_time)
+			), _conflict(clash)
+		return OK, "", None
 
 	def _faculty_notes(self, slot, day):
 		notes = []
@@ -318,6 +321,8 @@ class SlotSchedule:
 			"from_time",
 			"to_time",
 			"course",
+			"academic_term",
+			"based_on",
 		]
 		combined = combined_time_table_names(self.class_names)
 		or_filters = {
@@ -352,6 +357,7 @@ class SlotSchedule:
 		for exam in exams:
 			self.by_venue.setdefault((exam.venue, getdate(exam.exam_date)), []).append(
 				frappe._dict(
+					doctype="Exam Plan",
 					name=exam.exam_plan,
 					from_time=exam.start_time,
 					to_time=exam.end_time,
@@ -480,6 +486,22 @@ def _course_names(courses):
 		return {}
 	rows = frappe.get_all("Course", filters={"name": ["in", courses]}, fields=["name", "course_name"])
 	return {r.name: r.course_name for r in rows if r.course_name}
+
+
+def _booked_by(row):
+	"""A clash as users can find it: the course, then the class (or Combined
+	Class) and its Academic Term. The class calendar and the Time Table page
+	show only one class or one term, so a booking of another class or term,
+	or one with no class or term, is otherwise hard to find."""
+	if row.get("doctype") == "Exam Plan":
+		return row.course
+	who = row.class_name or (_("Combined Class") if row.based_on == "Combined Class" else _("no class"))
+	term = row.academic_term or _("no Academic Term")
+	return f"{row.course} · {who}, {term}"
+
+
+def _conflict(row):
+	return {"doctype": row.get("doctype") or "Time Table", "name": row.name}
 
 
 def _first_clash(rows, from_time, to_time):

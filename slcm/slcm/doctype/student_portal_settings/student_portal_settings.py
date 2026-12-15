@@ -79,6 +79,7 @@ _DEFAULTS = {
     "menu_transcript_request":1,
     "menu_placement":         1,
     "menu_helpdesk":          1,
+    "show_install_app":       1,
     # Portal navigation
     "enable_re_exam_menu":    1,
     "enable_counter_payment_re_exam": 1,
@@ -215,7 +216,7 @@ _CHECK_FIELDS = frozenset({
     "menu_exam_schedule", "menu_fees", "menu_results", "menu_announcements",
     "menu_enrollment", "menu_venue_booking",
     "menu_profile", "menu_documents", "menu_grade_appeal",
-    "menu_transcript_request", "menu_placement", "menu_helpdesk",
+    "menu_transcript_request", "menu_placement", "menu_helpdesk", "show_install_app",
     # Fee reminder toggles
     "enable_fee_reminders", "enable_7day_reminder",
     "enable_1day_reminder", "enable_overdue_notice",

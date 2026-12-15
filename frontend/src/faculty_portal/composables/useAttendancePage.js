@@ -10,8 +10,8 @@ export const PENDING_LABELS = {
 	course_att: "Course Attendance",
 	cp_att: "Class Participation Attendance",
 	cp_grade: "Class Participation Grade",
-	oh_att: "OH Attendance",
-	oh_grade: "OH Grading",
+	oh_att: "Office Hours Attendance",
+	oh_grade: "Office Hours Grading",
 };
 export const STATUS_OPTIONS = ["Active", "Marked", "Pending", "Upcoming", "Cancelled", "Postponed"];
 const PAGE_SIZE = 10;

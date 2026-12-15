@@ -112,6 +112,7 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 					fieldtype: "Data",
 					label: __("Title"),
 					reqd: 1,
+					length: 500,
 					onchange: () => {
 						if (!me._setting_title) {
 							const val = (me.dialog.get_value("title") || "").trim();

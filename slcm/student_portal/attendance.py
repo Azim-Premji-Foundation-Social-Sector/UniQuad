@@ -77,7 +77,7 @@ def month(student: str, month: str | None = None, oh_groups: list | None = None)
 			)
 			day["sessions"].append(
 				{
-					"course_name": grp["course_name"] or grp["title"] or "OH",
+					"course_name": grp["course_name"] or grp["title"] or "Office Hours",
 					"session_type": "Office Hour",
 					"from_time": oh["from_fmt"],
 					"to_time": oh["to_fmt"],

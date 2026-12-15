@@ -177,6 +177,7 @@
    "fieldname": "group_name",
    "fieldtype": "Data",
    "label": "Group Name",
+   "length": 500,
    "mandatory_depends_on": "eval:doc.class_type=='Group'"
   },
   {

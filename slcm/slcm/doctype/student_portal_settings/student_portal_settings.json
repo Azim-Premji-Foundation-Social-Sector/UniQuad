@@ -96,13 +96,14 @@
   "menu_profile",
   "menu_documents",
   "menu_grade_appeal",
+  "enable_re_exam_menu",
   "menu_transcript_request",
   "menu_placement",
   "menu_helpdesk",
+  "show_install_app",
   "tab_payments",
   "payments_exams_banner",
   "re_exam_section",
-  "enable_re_exam_menu",
   "enable_counter_payment_re_exam",
   "col_break_re_exam",
   "re_exam_receipt_print_format",
@@ -571,10 +572,11 @@
   },
   {
    "default": "1",
-   "description": "Show the scrolling announcement ticker below the navbar",
+   "description": "No longer used: the dashboard shows no announcement strip; the Announcements menu shows the unread count instead.",
    "fieldname": "show_announcements_ticker",
    "fieldtype": "Check",
-   "label": "Announcements Ticker"
+   "label": "Announcements Ticker",
+   "hidden": 1
   },
   {
    "default": "1",
@@ -742,6 +744,13 @@
   },
   {
    "default": "1",
+   "description": "Show the Re Exam menu item in the student portal sidebar. Disable to hide it from all students.",
+   "fieldname": "enable_re_exam_menu",
+   "fieldtype": "Check",
+   "label": "Re-Exam Application"
+  },
+  {
+   "default": "1",
    "description": "Show the Transcript Request menu item under My Info",
    "fieldname": "menu_transcript_request",
    "fieldtype": "Check",
@@ -762,6 +771,13 @@
    "label": "Helpdesk"
   },
   {
+   "default": "1",
+   "description": "Show “Install app” in the account menu, so users can add the portal to their phone or desktop",
+   "fieldname": "show_install_app",
+   "fieldtype": "Check",
+   "label": "Show Install App"
+  },
+  {
    "fieldname": "tab_payments",
    "fieldtype": "Tab Break",
    "label": "Payments & Exams"
@@ -777,13 +793,6 @@
    "fieldname": "re_exam_section",
    "fieldtype": "Section Break",
    "label": "Re Exam"
-  },
-  {
-   "default": "1",
-   "description": "Show the Re Exam menu item in the student portal sidebar. Disable to hide it from all students.",
-   "fieldname": "enable_re_exam_menu",
-   "fieldtype": "Check",
-   "label": "Enable Re Exam Menu"
   },
   {
    "default": "1",
@@ -1037,7 +1046,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-10 13:20:00.000000",
+ "modified": "2026-12-15 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Student Portal Settings",

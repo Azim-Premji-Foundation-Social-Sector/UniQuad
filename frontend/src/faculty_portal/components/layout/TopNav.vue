@@ -65,6 +65,7 @@ import { session } from "../../stores/session";
 import { firstSection } from "../../router";
 import { confirmSignOut } from "../../composables/useSignOut";
 import { installAvailable, openInstallGuide } from "../../../shared/pwa";
+import { hasPreferences } from "../../utils/prefs";
 
 defineProps({ menuOpen: { type: Boolean, default: false } });
 defineEmits(["toggle-menu"]);
@@ -99,7 +100,7 @@ const accountOptions = computed(() => [
 		options: [
 			{
 				label: session.user.full_name || session.user.email,
-				description: [session.faculty?.faculty_id, session.user.email].filter(Boolean).join(" · "),
+				description: session.user.full_name ? session.user.email || undefined : undefined,
 				icon: "lucide-user-round",
 				disabled: true,
 			},
@@ -110,7 +111,7 @@ const accountOptions = computed(() => [
 		hideLabel: true,
 		options: [
 			{ label: "My Profile", icon: "lucide-user-cog", onClick: () => router.push({ name: "profile" }) },
-			{ label: "Settings", icon: "lucide-sliders-horizontal", onClick: () => router.push({ name: "settings" }) },
+			...(hasPreferences() ? [{ label: "Settings", icon: "lucide-sliders-horizontal", onClick: () => router.push({ name: "settings" }) }] : []),
 			...(session.menu.support ? [{ label: "Helpdesk", icon: "lucide-headset", onClick: () => router.push({ name: "support" }) }] : []),
 		],
 	},
@@ -118,7 +119,7 @@ const accountOptions = computed(() => [
 		group: "actions",
 		hideLabel: true,
 		options: [
-			...(installAvailable() && !session.isPreview ? [{ label: "Install app", icon: "lucide-download", onClick: openInstallGuide }] : []),
+			...(session.settings.show_install_app && installAvailable() && !session.isPreview ? [{ label: "Install app", icon: "lucide-download", onClick: openInstallGuide }] : []),
 			{ label: "Sign out", icon: "lucide-log-out", theme: "red", onClick: confirmSignOut },
 		],
 	},

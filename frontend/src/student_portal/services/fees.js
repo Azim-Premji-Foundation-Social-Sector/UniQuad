@@ -86,8 +86,8 @@ export const demandsPaymentApi = {
 
 // ── Fee Certificate ────────────────────────────────────────────────────────────
 export const certificateApi = {
-	generate: (purpose, academicYear) => postMethod(CERT + "generate_certificate", { purpose, academic_year: academicYear }),
-	downloadUrl: (name) => fileUrl(CERT + "download_certificate", { name }),
+	// Makes the certificate and shows the PDF, for a link that opens in a new tab
+	openUrl: (purpose, academicYear) => fileUrl(CERT + "open_certificate", { purpose, academic_year: academicYear }),
 };
 
 // ── Transcript Requests ────────────────────────────────────────────────────────

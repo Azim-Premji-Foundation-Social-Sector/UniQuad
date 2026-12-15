@@ -16,6 +16,7 @@
 			blurb="your courses, attendance, exams and fees in one tap."
 			:brand="session.settings.primary_color || '#920c24'"
 			:bottom-offset="isPhone ? '4.25rem' : '0.75rem'"
+			:enabled="!!session.settings.show_install_app"
 		/>
 	</div>
 </template>

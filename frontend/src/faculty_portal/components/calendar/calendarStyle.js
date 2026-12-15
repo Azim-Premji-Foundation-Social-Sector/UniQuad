@@ -34,7 +34,7 @@ export function fmt(hhmm) {
 }
 export function hint(item) {
 	if (!opensSession(item)) return "Click to view";
-	const oh = item.kind === "oh" ? " (OH)" : "";
+	const oh = item.kind === "oh" ? " (Office Hours)" : "";
 	if (item.status === "Marked") return `Click to view / edit attendance${oh}`;
 	if (item.status === "Pending" || item.status === "Active") return `Click to mark attendance${oh}`;
 	return `Click to view${oh}`;

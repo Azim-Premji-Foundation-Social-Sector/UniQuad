@@ -46,9 +46,10 @@ slcm.dialog.run_busy = async (dialog, message, request, { phases = [], note = tr
 };
 
 /** Failures Frappe shows nothing for: no answer at all (offline, server down:
- * jQuery status 0), or a 5xx whose body is an HTML page, not Frappe's JSON
- * (a proxy's error page; Frappe's 500 handler fails parsing it). 502 and 504
- * have their own Frappe messages. */
+ * jQuery status 0), a 5xx whose body is an HTML page, not Frappe's JSON
+ * (a proxy's error page; Frappe's 500 handler fails parsing it), or a
+ * validation error (417) that came without its message. 502 and 504 have
+ * their own Frappe messages. */
 function slcm_report_unshown_error(xhr) {
 	if (!xhr || typeof xhr.status !== "number" || xhr.statusText === "abort") return;
 	if (xhr.status === 0) {
@@ -60,6 +61,16 @@ function slcm_report_unshown_error(xhr) {
 		return;
 	}
 	const json = String(xhr.getResponseHeader?.("content-type") || "").includes("application/json");
+	const body = json ? xhr.responseJSON : null;
+	if (xhr.status === 417 && body && !body._server_messages && body.exception) {
+		frappe.msgprint({
+			title: __("Could Not Complete"),
+			// "frappe.exceptions.ValidationError: <message>" → "<message>"
+			message: frappe.utils.escape_html(String(body.exception).replace(/^[\w.]+: /, "")),
+			indicator: "red",
+		});
+		return;
+	}
 	if (xhr.status >= 500 && ![502, 504].includes(xhr.status) && !json) {
 		frappe.msgprint({
 			title: __("Server Error"),
