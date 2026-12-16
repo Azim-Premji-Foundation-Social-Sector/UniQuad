@@ -9,7 +9,7 @@
 			autocomplete="username"
 			:disabled="busy"
 			:error="errors.usr"
-			@update:model-value="errors.usr = ''"
+			@update:model-value="onUsrInput"
 		/>
 		<Password
 			v-model="pwd"
@@ -19,7 +19,7 @@
 			autocomplete="current-password"
 			:disabled="busy"
 			:error="errors.pwd"
-			@update:model-value="errors.pwd = ''"
+			@update:model-value="onPwdInput"
 		/>
 		<div class="flex items-center justify-end text-sm">
 			<button
@@ -141,7 +141,6 @@ import { finishSignIn, requestPasswordReset, signIn, verifyCode } from "../api";
 const props = defineProps({
 	tab: { type: String, required: true },
 	redirectTo: { type: String, default: "" },
-	externalError: { type: String, default: "" },
 });
 const emit = defineEmits(["wrong-tab", "clear-external-error", "message-change"]);
 
@@ -160,13 +159,7 @@ const emailInput = ref(null);
 const errors = reactive({ usr: "", pwd: "", otp: "", email: "" });
 const message = ref(null); // { theme, title, text }
 
-const activeAlert = computed(() => {
-	if (message.value) return message.value;
-	if (props.externalError) {
-		return { theme: "red", title: "Couldn't sign you in", text: props.externalError };
-	}
-	return null;
-});
+const activeAlert = computed(() => message.value);
 
 watch(activeAlert, (val) => emit("message-change", Boolean(val)), { immediate: true });
 
@@ -195,6 +188,16 @@ const BackLink = (p, { emit }) =>
 	);
 BackLink.props = ["label", "disabled"];
 BackLink.emits = ["click"];
+
+function onUsrInput() {
+	errors.usr = "";
+	emit("clear-external-error");
+}
+
+function onPwdInput() {
+	errors.pwd = "";
+	emit("clear-external-error");
+}
 
 function onOtpInput(value) {
 	otp.value = String(value).replace(/\D/g, "");
@@ -225,7 +228,7 @@ async function run(task) {
 		// Wrong tab for this account: the page switches tabs and shows the message there.
 		if (e.tab && e.tab !== props.tab) {
 			busy.value = false;
-			emit("wrong-tab", { tab: e.tab, message: e.message });
+			emit("wrong-tab", { tab: e.tab, message: e.message, code: e.code || "" });
 			return;
 		}
 		const title = step.value === "credentials" || step.value === "otp" ? "Couldn't sign you in" : "Couldn't send the email";

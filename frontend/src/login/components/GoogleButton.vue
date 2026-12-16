@@ -1,10 +1,12 @@
 <template>
 	<div>
 		<Button
-			class="w-full"
+			class="login-outline-button w-full"
 			size="md"
 			variant="outline"
 			:loading="loading"
+			:disabled="loading"
+			:aria-busy="loading"
 			loading-text="Opening Google…"
 			@click="start"
 		>

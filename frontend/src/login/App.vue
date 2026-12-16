@@ -19,16 +19,27 @@
 			<!-- Full width, lined up with the fields below; stacked on phones -->
 			<TabButtons v-model="tab" :options="tabOptions" :vertical="narrow" fluid class="login-tabs mb-5 w-full" />
 
+			<!-- Top banner for Google SSO / cross-tab notices so it is always visible above any form -->
+			<div aria-live="polite" class="mb-4" v-if="pageError">
+				<Alert
+					:theme="pageAlert.theme"
+					:title="pageAlert.title"
+					:description="pageError"
+					:role="pageAlert.theme === 'red' ? 'alert' : 'status'"
+					dismissible
+					@dismiss="clearPageError"
+				/>
+			</div>
+
 			<!-- Staff: password and/or Google -->
-			<section v-if="tab === 'staff'" aria-label="Staff sign-in">
+			<section v-if="tab === 'staff'" class="space-y-4" aria-label="Staff sign-in">
 				<PasswordSignIn
 					v-if="tabs.staff.password"
 					key="staff"
 					ref="passwordForm"
 					tab="staff"
 					:redirect-to="redirectTo"
-					:external-error="pageError"
-					@clear-external-error="pageError = ''"
+					@clear-external-error="clearPageError"
 					@message-change="formHasMessage = $event"
 					@wrong-tab="moveToTab"
 				/>
@@ -57,8 +68,7 @@
 						ref="passwordForm"
 						tab="faculty-student"
 						:redirect-to="redirectTo"
-						:external-error="pageError"
-						@clear-external-error="pageError = ''"
+						@clear-external-error="clearPageError"
 						@message-change="formHasMessage = $event"
 						@wrong-tab="moveToTab"
 					/>
@@ -90,20 +100,19 @@
 					v-else-if="!pageError"
 					theme="amber"
 					title="Sign-in disabled"
-					description="Faculty and student sign-in is currently disabled. Please contact the administration office if you need access."
+					description="Faculty and student sign-in is currently turned off. Please contact the administration office if you need access."
 				/>
 			</section>
 
 			<!-- Parent & Guardian: password and/or Google -->
-			<section v-else aria-label="Parent and Guardian sign-in">
+			<section v-else class="space-y-4" aria-label="Parent and Guardian sign-in">
 				<PasswordSignIn
 					v-if="tabs.parent.password"
 					key="parent"
 					ref="passwordForm"
 					tab="parent"
 					:redirect-to="redirectTo"
-					:external-error="pageError"
-					@clear-external-error="pageError = ''"
+					@clear-external-error="clearPageError"
 					@message-change="formHasMessage = $event"
 					@wrong-tab="moveToTab"
 				/>
@@ -122,18 +131,6 @@
 					description="Parent sign-in is not available right now. Please contact the administration office."
 				/>
 			</section>
-
-			<!-- Fallback slot when the active tab has no password form -->
-			<Alert
-				v-if="!hasPasswordSignIn && pageError"
-				class="mt-4"
-				theme="red"
-				title="Couldn't sign you in"
-				:description="pageError"
-				role="alert"
-				dismissible
-				@dismiss="pageError = ''"
-			/>
 
 			<p class="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-[var(--login-brand)]">
 				<span class="lucide-info size-3.5 shrink-0" aria-hidden="true" />
@@ -192,13 +189,21 @@ const titleLines = (() => {
 
 const tab = ref(props.config.tab);
 const pageError = ref(props.config.error || "");
+const pageErrorCode = ref(props.config.error_code || "");
 const formHasMessage = ref(false);
 const passwordForm = ref(null);
 const fs = computed(() => tabs["faculty-student"]);
-const hasPasswordSignIn = computed(() => {
-	if (tab.value === "staff") return Boolean(tabs.staff.password);
-	if (tab.value === "faculty-student") return Boolean(fs.value.password);
-	return Boolean(tabs.parent.password);
+const isTabGuidance = computed(
+	() => pageErrorCode.value.startsWith("wrong_tab_") || pageErrorCode.value === "extra_roles",
+);
+const pageAlert = computed(() => {
+	if (!isTabGuidance.value) return { theme: "red", title: "Couldn't sign you in" };
+	const tabTitles = {
+		staff: "Please sign in on the Staff tab",
+		"faculty-student": "Please sign in on the Faculty & Student tab",
+		parent: "Please sign in on the Parent & Guardian tab",
+	};
+	return { theme: "amber", title: tabTitles[tab.value] || "Please sign in here" };
 });
 
 // Faculty & Student first: most people signing in are faculty or students
@@ -223,7 +228,7 @@ function methodText(pw, google) {
 }
 
 const subtitle = computed(() => {
-	if (tab.value === "staff") return "Sign in to the staff workspace.";
+	if (tab.value === "staff") return "Sign in with your staff account or institutional Google account.";
 	if (tab.value === "parent") return "Sign in to follow your ward's attendance, results and fees.";
 	const {
 		google,
@@ -290,26 +295,33 @@ if (startUrl.searchParams.get("tab") !== tab.value) {
 	window.history.replaceState(null, "", startUrl.pathname + "?" + startUrl.searchParams);
 }
 
-function onGoogleStart() {
+function clearPageError() {
 	pageError.value = "";
+	pageErrorCode.value = "";
+}
+
+function onGoogleStart() {
+	clearPageError();
 	passwordForm.value?.clearMessage?.();
 }
 
 function onGoogleError(message) {
 	passwordForm.value?.clearMessage?.();
+	pageErrorCode.value = "";
 	pageError.value = message;
 }
 
 // The server refused a sign-in made on the wrong tab: open the account's own
 // tab and show why there (after the tab watcher below has cleared old errors).
-async function moveToTab({ tab: target, message }) {
+async function moveToTab({ tab: target, message, code = "" }) {
 	tab.value = target;
 	await nextTick();
+	pageErrorCode.value = code || "wrong_tab_" + target;
 	pageError.value = message;
 }
 
 watch(tab, (value) => {
-	pageError.value = "";
+	clearPageError();
 	formHasMessage.value = false;
 	const url = new URL(window.location.href);
 	url.searchParams.set("tab", value);

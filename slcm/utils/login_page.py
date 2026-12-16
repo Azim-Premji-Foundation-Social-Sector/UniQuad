@@ -83,9 +83,12 @@ LANDING_ORDER = {
 	TAB_PARENT: ("parent", "staff", "faculty", "student"),
 }
 
-# Roles with desk access that do not make someone office staff.
-# ("Student" is a legacy role that has desk access switched on.)
-NON_STAFF_DESK_ROLES = {"Student", "Desk User", "All", "Guest"}
+# Only these roles identify pure portal accounts; any other assigned role requires Staff login.
+PORTAL_ROLE_MAP = {
+	"faculty": "slcm_Faculty",
+	"student": "slcm_Student",
+	"parent": "slcm_parent",
+}
 
 SETTINGS = {
 	"faculty": "Faculty Portal Settings",
@@ -110,35 +113,44 @@ def get_error_message(code: str) -> str:
 	if not code:
 		return ""
 	if code == "wrong_tab_" + TAB_STAFF:
-		return _("This is a staff account, so sign in on the Staff tab. We've switched it for you.")
+		return _("This account belongs to the Staff portal, not Faculty & Student. We've switched you to the Staff tab—please sign in here.")
 	if code == "wrong_tab_" + TAB_FACULTY_STUDENT:
 		return _(
-			"This is a faculty or student account, so sign in on the Faculty & Student tab. We've switched it for you."
+			"This is a faculty or student account, so it cannot sign in under Staff. We've switched you to the Faculty & Student tab—please sign in here."
 		)
 	if code == "wrong_tab_" + TAB_PARENT:
-		return _("This is a parent account, so sign in on the Parent & Guardian tab. We've switched it for you.")
+		return _("This is a parent account, so please sign in on the Parent & Guardian tab. We've switched it for you.")
+	if code == "extra_roles":
+		return _(
+			"Only accounts with a single Faculty or Student role can sign in on the Faculty & Student tab. "
+			"We've switched you to the Staff tab—please sign in here with your staff account, or contact the administration office for help."
+		)
+	if code == "extra_roles_on_staff":
+		return _(
+			"Only staff accounts can sign in on the Staff tab. Please contact the administration office to check your account access."
+		)
 	group, _sep, reason = code.partition("_")
 	label = {"faculty": _("Faculty"), "student": _("Student"), "parent": _("Parent")}.get(group)
 
 	if reason == "disabled" and label:
-		return _("{0} sign-in is currently disabled. Please contact the administration office if you need access.").format(label)
+		return _("{0} sign-in is currently turned off. Please contact the administration office if you need access.").format(label)
 	if reason == "domain" and label:
-		return _("Please sign in with your institutional Google account. Other Google accounts can't be used here.")
+		return _("Please sign in with your institutional Google account. Personal or other Google accounts cannot be used here.")
 	if code == "no_account":
 		return _(
-			"This account doesn't have access to SLCM. If you applied for admission, sign in on the "
-			"admission portal instead. Otherwise, contact the administration office."
+			"We couldn't find a staff or portal account for these details. If you applied for admission, "
+			"please sign in on the admission portal instead, or contact the administration office."
 		)
 	if code == "use_google":
-		return _("Faculty and students sign in with their institutional Google account, here on the Faculty & Student tab.")
+		return _("Faculty and students must sign in with their institutional Google account on the Faculty & Student tab.")
 	if code == "faculty_use_google":
-		return _("Faculty must sign in with their institutional Google account. Password sign-in is disabled for faculty.")
+		return _("Faculty accounts must sign in with their institutional Google account on the Faculty & Student tab.")
 	if code == "student_use_google":
-		return _("Students must sign in with their institutional Google account. Password sign-in is disabled for students.")
+		return _("Student accounts must sign in with their institutional Google account on the Faculty & Student tab.")
 	if code == "faculty_use_password":
-		return _("Single sign-on (Google) is disabled for faculty. Please sign in using your email or username and password.")
+		return _("Google sign-in is turned off for faculty. Please sign in using your email or username and password.")
 	if code == "student_use_password":
-		return _("Single sign-on (Google) is disabled for students. Please sign in using your email or username and password.")
+		return _("Google sign-in is turned off for students. Please sign in using your email or username and password.")
 	return _("Sign-in didn't complete. Please try again.")
 
 
@@ -147,28 +159,61 @@ def get_error_message(code: str) -> str:
 # --------------------------------------------------------------------------- #
 
 
+def _explicit_roles(user: str) -> set[str]:
+	"""Roles explicitly assigned to `user` (excluding Frappe's implicit All / Guest)."""
+	return set(frappe.get_roles(user)) - {"All", "Guest"}
+
+
 def get_account_kinds(user: str) -> dict:
-	"""{"staff", "faculty", "student", "parent"} -> bool"""
+	"""Strict classification of a user for /login tab validation and portal routing.
+
+	- System Users (and Administrator) -> staff only (Staff tab).
+	- Non-System Users with ONLY slcm_Faculty (or Faculty record) -> faculty only.
+	- Non-System Users with ONLY slcm_Student (or Student record) -> student only.
+	- Non-System Users with ONLY slcm_parent (or Parent wards) -> parent only.
+	- Non-System Users mixing portal roles or holding extra roles -> extra_roles (must use Staff).
+	"""
 	from slcm.slcm.utils.parent_portal import get_parent_wards
 
+	if is_staff(user):
+		return {"staff": True, "faculty": False, "student": False, "parent": False, "extra_roles": False}
+
+	roles = _explicit_roles(user)
+	has_faculty = ("slcm_Faculty" in roles) or bool(get_faculty_for(user))
+	has_student = ("slcm_Student" in roles) or bool(get_student_for(user))
+	has_parent = ("slcm_parent" in roles) or bool(get_parent_wards(user))
+
+	matched = [
+		group
+		for group, present in (("faculty", has_faculty), ("student", has_student), ("parent", has_parent))
+		if present
+	]
+	if len(matched) == 1:
+		group = matched[0]
+		allowed_role = PORTAL_ROLE_MAP[group]
+		if roles <= {allowed_role}:
+			return {
+				"staff": False,
+				"faculty": group == "faculty",
+				"student": group == "student",
+				"parent": group == "parent",
+				"extra_roles": False,
+			}
+
 	return {
-		"staff": is_staff(user),
-		"faculty": bool(get_faculty_for(user)),
-		"student": bool(get_student_for(user)),
-		"parent": bool(get_parent_wards(user)),
+		"staff": False,
+		"faculty": False,
+		"student": False,
+		"parent": False,
+		"extra_roles": bool(matched),
 	}
 
 
 def is_staff(user: str) -> bool:
-	"""Office staff: a System User with at least one real desk role."""
+	"""Office staff: strictly System Users (plus Administrator)."""
 	if user == "Administrator":
 		return True
-	if frappe.db.get_value("User", user, "user_type") != "System User":
-		return False
-	roles = set(frappe.get_roles(user)) - NON_STAFF_DESK_ROLES
-	if not roles:
-		return False
-	return bool(frappe.get_all("Role", filters={"name": ["in", list(roles)], "desk_access": 1}, limit=1))
+	return frappe.db.get_value("User", user, "user_type") == "System User"
 
 
 def get_faculty_for(user: str):
@@ -225,9 +270,14 @@ def home_tab_for(kinds: dict) -> str | None:
 
 def check_tab(kinds: dict, tab: str) -> tuple[str, str] | None:
 	"""(error code, tab to show) when this account may not sign in on `tab`, else None."""
-	if not any(kinds.values()):
+	if kinds.get("extra_roles"):
+		code = "extra_roles_on_staff" if tab == TAB_STAFF else "extra_roles"
+		return code, TAB_STAFF
+	if kinds.get("staff"):
+		return None if tab == TAB_STAFF else ("wrong_tab_" + TAB_STAFF, TAB_STAFF)
+	if not any(kinds.get(k) for k in ("staff", "faculty", "student", "parent")):
 		return "no_account", tab
-	if any(kinds[k] for k in TAB_KINDS.get(tab, ())):
+	if any(kinds.get(k) for k in TAB_KINDS.get(tab, ())):
 		return None
 	right = home_tab_for(kinds) or tab
 	return "wrong_tab_" + right, right
@@ -236,7 +286,12 @@ def check_tab(kinds: dict, tab: str) -> tuple[str, str] | None:
 def get_landing_page(user: str, tab: str, redirect_to: str = "") -> str | None:
 	"""The page to open for a signed-in user, or None when the account has no access."""
 	kinds = get_account_kinds(user)
-	kind = next((k for k in LANDING_ORDER.get(tab, LANDING_ORDER[TAB_STAFF]) if kinds[k]), None)
+	if kinds.get("extra_roles"):
+		return None
+	if kinds.get("staff"):
+		kind = "staff"
+	else:
+		kind = next((k for k in LANDING_ORDER.get(tab, LANDING_ORDER[TAB_STAFF]) if kinds.get(k)), None)
 	if not kind:
 		return None
 
@@ -319,6 +374,7 @@ def get_page_config(tab: str, redirect_to: str, error_code: str) -> dict:
 		},
 		"tab": tab,
 		"redirect_to": redirect_to,
+		"error_code": error_code,
 		"error": get_error_message(error_code),
 	}
 
@@ -405,17 +461,24 @@ def enforce_password_login_policy(login_manager=None):
 	pages: applicants who became students still sign in there with a password.
 	"""
 	user = getattr(login_manager, "user", None)
-	if not user or user in ("Guest", "Administrator") or _is_google_request() or _is_impersonation():
+	if not user or user == "Guest" or _is_google_request() or _is_impersonation():
 		return
 
 	tab = frappe.form_dict.get(TAB_FIELD)
 	if tab not in TABS:
 		tab = None
+	if user == "Administrator":
+		if tab and tab != TAB_STAFF:
+			_refuse("wrong_tab_" + TAB_STAFF, TAB_STAFF)
+		return
 	if not tab and _from_admission_login():
 		return
 
 	kinds = get_account_kinds(user)
-	if tab and not any(kinds.values()):
+	if tab and kinds.get("extra_roles"):
+		code = "extra_roles_on_staff" if tab == TAB_STAFF else "extra_roles"
+		_refuse(code, TAB_STAFF)
+	if tab and not any(kinds.get(k) for k in ("staff", "faculty", "student", "parent")):
 		_refuse("no_account", tab)
 
 	if not kinds["staff"]:
@@ -439,7 +502,7 @@ def enforce_password_login_policy(login_manager=None):
 				record = getter(user)
 				if record:
 					_link_account(user, group, record)
-					break
+				break
 
 
 def check_google_sign_in_tab(user: str, tab: str) -> tuple[str, str] | None:
@@ -457,17 +520,17 @@ def check_google_sign_in_tab(user: str, tab: str) -> tuple[str, str] | None:
 
 
 def enforce_google_login(login_manager=None):
-	"""on_session_creation: check Google sign-ins against the portal settings.
+	"""on_session_creation: check Google sign-ins against strict portal & role rules.
 
-	All three portals share Frappe's Google callback, so the account decides
-	which settings apply: Faculty, then Student, then Parent, then staff.
-	A switched-off portal or wrong domain is refused (staff who also hold that
-	record still get in, to the desk). Unknown Google accounts are refused.
+	System Users pass here so `check_google_sign_in_tab` can confirm they came
+	from the Staff tab (and kick them back to Staff if they came from
+	Faculty & Student or Parent). Non-System Users must belong exclusively to
+	one portal group (Faculty, Student, or Parent) and pass its portal settings.
 	"""
 	from slcm.slcm.utils.parent_portal import get_parent_wards
 
 	user = getattr(login_manager, "user", None) or frappe.session.user
-	if not user or user in ("Guest", "Administrator") or not _is_google_request():
+	if not user or user == "Guest" or not _is_google_request():
 		return
 
 	# The tab isn't known here (Frappe has already used up the OAuth state);
@@ -476,15 +539,28 @@ def enforce_google_login(login_manager=None):
 	if sid:
 		frappe.cache.set_value(GOOGLE_TAB_CHECK_KEY + sid, 1, expires_in_sec=600)
 
-	staff = is_staff(user)
+	if is_staff(user):
+		return
+
+	roles = _explicit_roles(user)
+	faculty_record = get_faculty_for(user)
+	student_record = get_student_for(user)
+	parent_wards = bool(get_parent_wards(user))
+
 	checks = (
-		("faculty", get_faculty_for(user)),
-		("student", get_student_for(user)),
-		("parent", bool(get_parent_wards(user))),
+		("faculty", faculty_record or ("slcm_Faculty" in roles), faculty_record),
+		("student", student_record or ("slcm_Student" in roles), student_record),
+		("parent", parent_wards or ("slcm_parent" in roles), None),
 	)
-	for group, record in checks:
-		if not record:
-			continue
+	matched = [(group, record) for group, present, record in checks if present]
+	if len(matched) > 1:
+		_reject(login_manager, "extra_roles", TAB_STAFF)
+
+	if matched:
+		group, record = matched[0]
+		if roles - {PORTAL_ROLE_MAP[group]}:
+			_reject(login_manager, "extra_roles", TAB_STAFF)
+
 		problem = None
 		if not google_enabled(group):
 			if (
@@ -500,26 +576,24 @@ def enforce_google_login(login_manager=None):
 			if domain and user.split("@")[-1].lower() != domain:
 				problem = f"{group}_domain"
 		if problem:
-			if staff:
-				return
 			_reject(login_manager, problem, TAB_PARENT if group == "parent" else TAB_FACULTY_STUDENT)
 		_link_account(user, group, record)
 		return
 
-	if not staff:
-		_reject(login_manager, "no_account", TAB_STAFF)
+	_reject(login_manager, "no_account", TAB_STAFF)
 
 
 def _link_account(user, group, record):
-	"""Point the record at this Google user and give it the portal role."""
-	if group == "faculty" and frappe.db.get_value("Faculty", record, "user_id") != user:
-		frappe.db.set_value("Faculty", record, "user_id", user)
-	if group == "student" and frappe.db.get_value("Student Master", record, "user") != user:
-		# NLSIU issues the institutional email after admission; Student Master.user
-		# still holds the application email until the first Google sign-in.
-		frappe.db.set_value("Student Master", record, "user", user)
+	"""Point the record at this user and ensure it holds only its portal role."""
+	if isinstance(record, str):
+		if group == "faculty" and frappe.db.get_value("Faculty", record, "user_id") != user:
+			frappe.db.set_value("Faculty", record, "user_id", user)
+		if group == "student" and frappe.db.get_value("Student Master", record, "user") != user:
+			# NLSIU issues the institutional email after admission; Student Master.user
+			# still holds the application email until the first Google sign-in.
+			frappe.db.set_value("Student Master", record, "user", user)
 
-	role = {"faculty": "slcm_Faculty", "student": "slcm_Student", "parent": "slcm_parent"}[group]
+	role = PORTAL_ROLE_MAP[group]
 	if not frappe.db.exists("Has Role", {"parent": user, "parenttype": "User", "role": role}):
 		user_doc = frappe.get_doc("User", user)
 		user_doc.append("roles", {"role": role})
