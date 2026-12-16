@@ -21,9 +21,12 @@
   .nls-copy.is-page { min-height: 355mm; }
   .nls-copy + .nls-copy { margin-top: 10mm; }
 
-  .nls-head { display: flex; align-items: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 14px; }
+  .nls-head { display: -webkit-box; -webkit-box-align: center; display: flex; align-items: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 14px; }
+  .nls-head.nls-head-box { display: block; }
+  .nls-head-tbl { width: 100%; border-collapse: collapse; }
   .nls-head img { height: 72px; width: 72px; object-fit: contain; margin-right: 16px; flex-shrink: 0; }
-  .nls-inst { font-size: 16pt; font-weight: bold; color: #920C24; letter-spacing: 0.3px; text-transform: uppercase; }
+  .nls-head-tbl td.nls-head-logo img { display: block; height: 72px; width: 72px; object-fit: contain; margin-right: 0; }
+  .nls-inst { font-size: 14pt; font-weight: bold; color: #920C24; letter-spacing: 0.3px; text-transform: uppercase; line-height: 1.25; }
 
   .nls-title { text-align: center; font-size: 12.5pt; font-weight: bold; margin-bottom: 14px; }
 
@@ -57,6 +60,8 @@
 <style>
   /* Beat Frappe's generic print table rules */
   .print-format .nls-doc th, .print-format .nls-doc td { color: #000 !important; background: transparent !important; vertical-align: top !important; }
+  .print-format .nls-doc .nls-head-tbl td, .nls-head-tbl td { border: none !important; padding: 0 !important; vertical-align: middle !important; background: transparent !important; }
+  .print-format .nls-doc .nls-head-tbl td.nls-head-logo, .nls-head-tbl td.nls-head-logo { width: 88px; padding-right: 16px !important; }
   .print-format .nls-doc .nls-meta td { padding: 4px 6px !important; }
   .print-format .nls-doc .nls-table th, .print-format .nls-doc .nls-table td { padding: 6px 10px !important; }
   .print-format .nls-doc .nls-copy { padding: 22px 30px 26px !important; }
