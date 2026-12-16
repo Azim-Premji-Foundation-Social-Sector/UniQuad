@@ -62,8 +62,8 @@
 			<StatCard
 				title="Settled"
 				:value="hasPayments ? formatINR(totals.settled_amount) : null"
-				:caption="`${formatNumber(totals.settled_count)} payments settled`"
-				:progress="percent(totals.settled_amount, totals.collected)"
+				:caption="`${formatNumber(totals.settled_count)} ${totals.settled_count === 1 ? 'applicant' : 'applicants'} settled`"
+				:progress="Math.min(100, percent(totals.settled_amount, totals.collected))"
 				tone="success"
 				:loading="feesLoading"
 				hint="Open the NLSAT Fee Collection Report"
