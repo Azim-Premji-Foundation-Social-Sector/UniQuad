@@ -42,7 +42,7 @@ THEME_KEYS = (
 	"att_good_threshold", "att_warn_threshold", "att_label_good", "att_label_warn", "att_label_danger",
 	"sidebar_width", "sidebar_width_css", "nav_height", "nav_height_css", "corner_style",
 	"corner_radius_css", "layout_density",
-	"show_fee_summary", "show_attendance_overview", "show_latest_result",
+	"show_fee_summary", "show_attendance_overview", "show_latest_result", "show_install_app",
 	"custom_css",
 )
 
@@ -172,6 +172,7 @@ def _attendance_alerts(student_name, threshold):
 
 def _theme(settings):
 	theme = {k: settings.get(k) for k in THEME_KEYS}
+	theme["show_install_app"] = bool(int(theme.get("show_install_app") or 0))
 	logo = settings.get("portal_logo") or ""
 	if not logo:
 		try:

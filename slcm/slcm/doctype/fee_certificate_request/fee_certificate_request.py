@@ -841,7 +841,7 @@ def get_fee_certificate_context(request_name):
 
 
 def _bank_table(settings):
-	"""University bank account as a two-column label / value list (blank rows skipped)."""
+	"""University bank account as a three-column label : value list (blank rows skipped)."""
 	from frappe.utils import escape_html
 
 	rows = [
@@ -853,8 +853,9 @@ def _bank_table(settings):
 		("Account Type", settings.get("bank_account_type")),
 	]
 	body = "".join(
-		f'<tr><td style="padding:0 24px 0 0;border:none;white-space:nowrap;">{label}</td>'
-		f'<td style="padding:0;border:none;">{escape_html(value)}</td></tr>'
+		f'<tr><td class="bank-label" style="padding:0 8px 0 0;border:none;white-space:nowrap;">{label}</td>'
+		f'<td class="bank-sep" style="padding:0 8px 0 0;border:none;white-space:nowrap;">:</td>'
+		f'<td class="bank-value" style="padding:0;border:none;">{escape_html(value)}</td></tr>'
 		for label, value in rows
 		if value
 	)

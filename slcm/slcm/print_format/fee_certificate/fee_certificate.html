@@ -206,6 +206,10 @@
 			color: #000;
 		}
 
+		table.fee-table td {
+			font-weight: normal;
+		}
+
 		table.fee-table td.amount {
 			text-align: right;
 			white-space: nowrap;
@@ -215,11 +219,7 @@
 			text-align: center;
 		}
 
-		table.fee-table tr.total-row td, table.fee-table tr.net-row td {
-			font-weight: bold;
-		}
-
-		/* Bank account label / value list. Frappe's print CSS pads and borders every
+		/* Bank account label : value list. Frappe's print CSS pads and borders every
 		   td, so this is overridden with the same specificity plus !important. */
 		.fc-page table.bank-table {
 			margin: 0 0 4px 0 !important;
@@ -227,7 +227,7 @@
 		}
 
 		.fc-page table.bank-table td {
-			padding: 0 28px 0 0 !important;
+			padding: 0 8px 0 0 !important;
 			border: none !important;
 			line-height: 1.45 !important;
 			vertical-align: top !important;
@@ -235,6 +235,15 @@
 			/* One line per value (e.g. the branch name); the surrounding block is justified. */
 			white-space: nowrap !important;
 			text-align: left !important;
+		}
+
+		.fc-page table.bank-table td.bank-sep {
+			padding: 0 8px 0 0 !important;
+			text-align: center !important;
+		}
+
+		.fc-page table.bank-table td.bank-value {
+			padding: 0 !important;
 		}
 
 		.bank-details, .closing-text {

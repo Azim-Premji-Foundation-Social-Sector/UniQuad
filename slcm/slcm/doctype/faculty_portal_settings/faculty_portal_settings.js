@@ -86,7 +86,7 @@ const FP_DEFAULTS = {
     att_label_good: "Good", att_label_warn: "Low", att_label_danger: "Critical",
     sidebar_position: "Left", sidebar_width: "Normal", nav_height: "Normal",
     corner_style: "Normal", layout_density: "Normal",
-    show_faculty_id_sidebar: 1, show_department_sidebar: 1,
+    show_faculty_id_sidebar: 1, show_department_sidebar: 1, show_install_app: 1,
     show_announcements_ticker: 1, show_today_schedule: 1, show_pending_evaluations: 1,
     show_class_statistics: 1, show_quick_actions: 1, show_workload_summary: 1,
     show_leave_status: 1, show_student_performance_overview: 1, show_upcoming_exams: 1,

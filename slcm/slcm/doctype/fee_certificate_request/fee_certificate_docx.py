@@ -171,18 +171,18 @@ def build_certificate_docx(ctx):
 	for i, row in enumerate(table["rows"], 1):
 		add_row(str(i), row["particulars"], row["amounts"])
 	if table.get("show_scholarship_row"):
-		add_row("", "Total Fee payable", table["total_row"], bold=True)
+		add_row("", "Total Fee payable", table["total_row"])
 		add_row(
 			"",
 			"Less: University Scholarship",
 			[a if a == "-" else f"({a})" for a in table["scholarship_row"]],
 		)
-		add_row("", "Net Fee payable", table["net_row"], bold=True)
+		add_row("", "Net Fee payable", table["net_row"])
 	else:
-		add_row("", ctx["total_label"], table["total_row"], bold=True)
+		add_row("", ctx["total_label"], table["total_row"])
 	if table.get("show_paid_rows"):
-		add_row("", table["paid_row_label"], table["paid_row"], bold=True)
-		add_row("", table["outstanding_row_label"], table["outstanding_row"], bold=True)
+		add_row("", table["paid_row_label"], table["paid_row"])
+		add_row("", table["outstanding_row_label"], table["outstanding_row"])
 
 	widths = [Mm(16), Mm(180 - 16 - 22 * n_years if n_years > 1 else 120)] + [
 		Mm(22 if n_years > 1 else 44)
@@ -214,13 +214,14 @@ def build_certificate_docx(ctx):
 		]
 		# Only when the purpose's bank text uses the list (as the PDF does).
 		if "bank_table" in (ctx.get("bank_details_source") or "") and bank_rows:
-			bank = doc.add_table(rows=0, cols=2)
+			bank = doc.add_table(rows=0, cols=3)
 			_no_borders(bank)
 			for label, value in bank_rows:
 				cells = bank.add_row().cells
 				_cell_text(cells[0], label)
-				_cell_text(cells[1], value)
-				cells[0].width, cells[1].width = Mm(50), Mm(130)
+				_cell_text(cells[1], ":", align=WD_ALIGN_PARAGRAPH.CENTER)
+				_cell_text(cells[2], value)
+				cells[0].width, cells[1].width, cells[2].width = Mm(48), Mm(6), Mm(126)
 
 	for runs in _paragraphs(ctx.get("closing_html")):
 		p = doc.add_paragraph()

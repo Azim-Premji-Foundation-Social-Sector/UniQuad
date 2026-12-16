@@ -587,7 +587,7 @@
   },
   {
    "default": "1",
-   "description": "Show \u201cInstall app\u201d in the account menu, so users can add the portal to their phone or desktop",
+   "description": "Show the \u201cInstall app\u201d popup (on sign-in and inside the portal) and account-menu item, so users can add the portal to their phone or desktop. Uncheck to hide them.",
    "fieldname": "show_install_app",
    "fieldtype": "Check",
    "label": "Show Install App"
@@ -1075,7 +1075,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-15 15:00:00.000000",
+ "modified": "2026-12-16 05:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Faculty Portal Settings",
