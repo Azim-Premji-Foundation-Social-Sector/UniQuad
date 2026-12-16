@@ -11,6 +11,7 @@ import datetime
 import frappe
 from frappe.utils import cint, getdate, now_datetime
 
+from slcm.security.access import safe_external_url
 from slcm.slcm.doctype.classes.class_faculty import with_class_faculty
 from slcm.slcm.doctype.student_enrollment.student_enrollment import get_current_logs
 
@@ -83,6 +84,7 @@ def build(student: str) -> dict:
 					"credits": meta.credit_value or e.credits_fallback or 0,
 					"course_type": e.course_type,
 					"status": e.status,
+					"lms_url": safe_external_url(meta.lms_url),
 					"next_class": _next_class(upcoming, faculty, fac),
 					"upcoming_classes": [
 						{"date": _fmt_date(s.schedule_date, "%a, %d %b"), "time": _time_range(s)}
@@ -253,7 +255,7 @@ def _course_meta(courses):
 		for c in frappe.get_all(
 			"Course",
 			filters={"name": ["in", list(courses)]},
-			fields=["name", "course_code", "credit_value"],
+			fields=["name", "course_code", "credit_value", "lms_url"],
 			ignore_permissions=True,
 		)
 	}

@@ -90,12 +90,40 @@ class TestPasswordSignInOnLoginPage(LoginRulesTestCase):
 	def test_parent_on_parent_tab_allowed(self):
 		self.assertIsNone(self.password_sign_in(kinds("parent"), lp.TAB_PARENT))
 
-	def test_staff_who_is_also_parent_on_either_tab_allowed(self):
+	def test_staff_who_is_also_parent_is_allowed_only_on_staff_tab(self):
 		self.assertIsNone(self.password_sign_in(kinds("staff", "parent"), lp.TAB_STAFF))
-		self.assertIsNone(self.password_sign_in(kinds("staff", "parent"), lp.TAB_PARENT))
+		self.assertEqual(
+			self.password_sign_in(kinds("staff", "parent"), lp.TAB_PARENT),
+			("wrong_tab_staff", lp.TAB_STAFF),
+		)
 
-	def test_staff_who_is_also_faculty_may_use_password_on_staff_tab(self):
+	def test_staff_who_is_also_faculty_is_allowed_only_on_staff_tab(self):
 		self.assertIsNone(self.password_sign_in(kinds("staff", "faculty"), lp.TAB_STAFF))
+		self.assertEqual(
+			self.password_sign_in(kinds("staff", "faculty"), lp.TAB_FACULTY_STUDENT),
+			("wrong_tab_staff", lp.TAB_STAFF),
+		)
+
+	def test_extra_roles_non_system_user_refused_on_both_tabs(self):
+		extra = {**NOBODY, "extra_roles": True}
+		self.assertEqual(
+			self.password_sign_in(extra, lp.TAB_FACULTY_STUDENT),
+			("extra_roles", lp.TAB_STAFF),
+		)
+		self.assertEqual(
+			self.password_sign_in(extra, lp.TAB_STAFF),
+			("extra_roles_on_staff", lp.TAB_STAFF),
+		)
+
+	def test_administrator_refused_on_faculty_student_tab(self):
+		frappe.local.form_dict = frappe._dict({lp.TAB_FIELD: lp.TAB_FACULTY_STUDENT})
+		frappe.local.response = frappe._dict()
+		with self.assertRaises(lp.LoginNotAllowed):
+			lp.enforce_password_login_policy(SimpleNamespace(user="Administrator"))
+		self.assertEqual(
+			(frappe.local.response.get("login_code"), frappe.local.response.get("login_tab")),
+			("wrong_tab_staff", lp.TAB_STAFF),
+		)
 
 	# --- R1: faculty / students must use Google --------------------------------
 
@@ -246,8 +274,10 @@ class TestTabMatching(unittest.TestCase):
 		(kinds("parent"), lp.TAB_STAFF, ("wrong_tab_parent", lp.TAB_PARENT)),
 		(kinds("parent"), lp.TAB_FACULTY_STUDENT, ("wrong_tab_parent", lp.TAB_PARENT)),
 		(kinds("staff", "faculty"), lp.TAB_STAFF, None),
-		(kinds("staff", "faculty"), lp.TAB_FACULTY_STUDENT, None),
-		(kinds("staff", "faculty"), lp.TAB_PARENT, ("wrong_tab_faculty-student", lp.TAB_FACULTY_STUDENT)),
+		(kinds("staff", "faculty"), lp.TAB_FACULTY_STUDENT, ("wrong_tab_staff", lp.TAB_STAFF)),
+		(kinds("staff", "faculty"), lp.TAB_PARENT, ("wrong_tab_staff", lp.TAB_STAFF)),
+		({**NOBODY, "extra_roles": True}, lp.TAB_FACULTY_STUDENT, ("extra_roles", lp.TAB_STAFF)),
+		({**NOBODY, "extra_roles": True}, lp.TAB_STAFF, ("extra_roles_on_staff", lp.TAB_STAFF)),
 		(kinds("faculty", "parent"), lp.TAB_PARENT, None),
 		(NOBODY, lp.TAB_STAFF, ("no_account", lp.TAB_STAFF)),
 		(NOBODY, lp.TAB_FACULTY_STUDENT, ("no_account", lp.TAB_FACULTY_STUDENT)),
@@ -264,6 +294,8 @@ class TestTabMatching(unittest.TestCase):
 			"wrong_tab_staff",
 			"wrong_tab_faculty-student",
 			"wrong_tab_parent",
+			"extra_roles",
+			"extra_roles_on_staff",
 			"no_account",
 			"use_google",
 			"faculty_use_google",
@@ -307,6 +339,13 @@ class TestGoogleSignInTab(unittest.TestCase):
 	def test_staff_via_google_on_faculty_tab_is_sent_to_staff(self):
 		frappe.cache.set_value(self.key, 1)
 		self.assertEqual(self.check(kinds("staff"), lp.TAB_FACULTY_STUDENT), ("wrong_tab_staff", lp.TAB_STAFF))
+
+	def test_staff_faculty_via_google_on_faculty_tab_is_sent_to_staff(self):
+		frappe.cache.set_value(self.key, 1)
+		self.assertEqual(
+			self.check(kinds("staff", "faculty"), lp.TAB_FACULTY_STUDENT),
+			("wrong_tab_staff", lp.TAB_STAFF),
+		)
 
 	def test_checked_only_once(self):
 		frappe.cache.set_value(self.key, 1)
@@ -378,11 +417,12 @@ class TestLandingPage(unittest.TestCase):
 		self.assertEqual(self.land(kinds("parent"), lp.TAB_PARENT), "/parent-portal")
 		self.assertIsNone(self.land(NOBODY, lp.TAB_STAFF))
 
-	def test_tab_decides_for_multi_role_accounts(self):
+	def test_staff_always_lands_on_desk(self):
 		both = kinds("staff", "faculty")
 		self.assertEqual(self.land(both, lp.TAB_STAFF), "/desk")
-		self.assertEqual(self.land(both, lp.TAB_FACULTY_STUDENT), "/faculty-portal")
-		self.assertEqual(self.land(kinds("staff", "parent"), lp.TAB_PARENT), "/parent-portal")
+		self.assertEqual(self.land(both, lp.TAB_FACULTY_STUDENT), "/desk")
+		self.assertEqual(self.land(kinds("staff", "parent"), lp.TAB_PARENT), "/desk")
+		self.assertIsNone(self.land({**NOBODY, "extra_roles": True}, lp.TAB_FACULTY_STUDENT))
 
 	def test_redirect_to_inside_own_portal_is_followed(self):
 		self.assertEqual(
@@ -400,3 +440,42 @@ class TestLandingPage(unittest.TestCase):
 	def test_redirect_to_login_or_offsite_is_ignored(self):
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "/login?tab=parent"), "/desk")
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "https://evil.example/x"), "/desk")
+
+
+class TestAccountKindsClassification(unittest.TestCase):
+	"""Strict role + user_type rules in get_account_kinds."""
+
+	def _classify(self, *, user_type="Website User", roles=(), faculty=None, student=None, wards=()):
+		with (
+			patch.object(lp.frappe.db, "get_value", return_value=user_type),
+			patch.object(lp.frappe, "get_roles", return_value=["All", "Guest", *roles]),
+			patch.object(lp, "get_faculty_for", return_value=faculty),
+			patch.object(lp, "get_student_for", return_value=student),
+			patch("slcm.slcm.utils.parent_portal.get_parent_wards", return_value=list(wards)),
+		):
+			return lp.get_account_kinds("u@example.com")
+
+	def test_system_user_even_with_faculty_role_is_strictly_staff(self):
+		out = self._classify(user_type="System User", roles=("slcm_Faculty",), faculty="FAC-1")
+		self.assertEqual(out, {"staff": True, "faculty": False, "student": False, "parent": False, "extra_roles": False})
+
+	def test_website_user_with_only_slcm_faculty_role_is_faculty(self):
+		out = self._classify(user_type="Website User", roles=("slcm_Faculty",))
+		self.assertEqual(out, {"staff": False, "faculty": True, "student": False, "parent": False, "extra_roles": False})
+
+	def test_website_user_with_only_slcm_student_role_is_student(self):
+		out = self._classify(user_type="Website User", roles=("slcm_Student",))
+		self.assertEqual(out, {"staff": False, "faculty": False, "student": True, "parent": False, "extra_roles": False})
+
+	def test_website_user_with_extra_or_mixed_roles_is_extra_roles(self):
+		mixed = self._classify(user_type="Website User", roles=("slcm_Faculty", "slcm_Student"))
+		self.assertTrue(mixed["extra_roles"])
+		self.assertFalse(mixed["faculty"] or mixed["student"] or mixed["staff"])
+
+		extra = self._classify(user_type="Website User", roles=("slcm_Faculty", "Instructor"))
+		self.assertTrue(extra["extra_roles"])
+		self.assertFalse(extra["faculty"])
+
+	def test_website_user_with_only_applicant_role_is_nobody(self):
+		out = self._classify(user_type="Website User", roles=("Applicant",))
+		self.assertEqual(out, {"staff": False, "faculty": False, "student": False, "parent": False, "extra_roles": False})

@@ -50,10 +50,23 @@
 			<p v-else class="min-h-11 text-[13px] text-ink-gray-5">Nothing else scheduled yet</p>
 		</div>
 
-		<footer v-if="timetableOn" class="-mx-1 mt-auto flex justify-end border-t border-sp-border pt-3">
+		<footer v-if="timetableOn || lmsUrl" class="-mx-1 mt-auto flex items-center justify-between gap-2 border-t border-sp-border pt-3">
+			<a
+				v-if="lmsUrl"
+				:href="lmsUrl"
+				target="_blank"
+				rel="noopener noreferrer"
+				class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-sp-accent hover:bg-sp-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-sp-accent"
+				title="Open in LMS"
+				:aria-label="`Open ${course.course_name} in LMS`"
+			>
+				<span class="lucide-external-link size-4 shrink-0" aria-hidden="true" />
+				LMS
+			</a>
 			<RouterLink
+				v-if="timetableOn"
 				:to="{ name: 'timetable', query: { course: course.class_name || undefined } }"
-				class="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold text-sp-accent hover:bg-sp-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-sp-accent"
+				class="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold text-sp-accent hover:bg-sp-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-sp-accent"
 				:aria-label="`View timetable for ${course.course_name}`"
 			>
 				View Timetable <span class="lucide-chevron-right size-4" aria-hidden="true" />
@@ -81,4 +94,5 @@ const faculty = computed(() => {
 });
 const hasType = computed(() => props.course.course_type && props.course.course_type !== "—");
 const timetableOn = computed(() => session.menu?.timetable !== false);
+const lmsUrl = computed(() => props.course.lms_url || "");
 </script>

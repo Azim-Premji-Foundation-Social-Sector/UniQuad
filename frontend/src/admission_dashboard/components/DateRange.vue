@@ -4,6 +4,7 @@
 		:model-value="modelValue"
 		class="w-64"
 		dual-pane
+		format="DD-MM-YYYY"
 		:max="today"
 		:typeable="false"
 		placeholder="Entire cycle"

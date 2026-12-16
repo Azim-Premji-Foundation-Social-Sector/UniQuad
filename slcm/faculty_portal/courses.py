@@ -6,6 +6,7 @@ student list in the page."""
 import frappe
 from frappe.utils import formatdate, get_datetime, getdate, now_datetime
 
+from slcm.security.access import safe_external_url
 from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, is_class_faculty
 from slcm.utils.faculty_portal import fmt_time
 
@@ -57,6 +58,11 @@ def my_courses(faculty_name):
 		frappe.get_all("Programme", filters={"name": ["in", list({c.programme for c in classes if c.programme})]},
 					   fields=["name", "program_name"], as_list=True, ignore_permissions=True)
 	) if classes else {}
+	course_ids = list({c.course for c in classes if c.course})
+	course_lms = dict(
+		frappe.get_all("Course", filters={"name": ["in", course_ids]},
+					   fields=["name", "lms_url"], as_list=True, ignore_permissions=True)
+	) if course_ids else {}
 
 	rows = []
 	for c in classes:
@@ -70,6 +76,7 @@ def my_courses(faculty_name):
 			"academic_year": c.academic_year or "",
 			"credits": c.credit or 0,
 			"programme": programmes.get(c.programme) or c.programme or "",
+			"lms_url": safe_external_url(course_lms.get(c.course)),
 			"student_count": students.get(c.name, 0),
 			"total_sessions": sessions,
 			"avg_attendance": round(float(avg), 1) if avg is not None else None,

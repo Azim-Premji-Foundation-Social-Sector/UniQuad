@@ -46,6 +46,15 @@
 		</template>
 		<template #actions>
 			<div class="flex flex-wrap justify-end gap-2">
+				<a
+					v-if="course?.lms_url"
+					:href="course.lms_url"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="inline-flex h-7 items-center gap-1.5 rounded-4 border border-outline-gray-2 bg-surface-white px-2.5 text-base font-medium text-ink-gray-8 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-fp-accent"
+				>
+					<span class="lucide-external-link size-3.5" aria-hidden="true" />Open in LMS
+				</a>
 				<Button v-if="session.menu.marks" icon-left="lucide-graduation-cap" label="Enter grades" :route="{ name: 'marks', query: { course: course?.course, academic_term: course?.academic_term } }" />
 				<Button variant="solid" class="fp-btn-brand" icon-left="lucide-user-check" label="Take attendance" :route="{ name: 'attendance', query: { class_name: course?.name } }" />
 			</div>

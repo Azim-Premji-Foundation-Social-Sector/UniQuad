@@ -262,7 +262,7 @@ CYCLE_PARTS = ("applications", "fees", "registrations")
 # person switching tabs back and forth) don't each re-run the queries. The page's Refresh button
 # passes `refresh=1` to skip the cache.
 CACHE_TTL = 5 * 60
-CACHE_PREFIX = "slcm:admission_dashboard:"
+CACHE_PREFIX = "slcm:admission_dashboard:v4:"
 
 
 def _cached(method, params, refresh, compute):
@@ -366,7 +366,7 @@ def _cycle_applications(cycle, applicant_type, window):
 		s["total"] += n
 		if stage == DRAFT and not exited:
 			s["draft"] += n
-		if stage >= SUBMITTED:
+		if (row.status or "").strip() == "Submitted":
 			s["submitted"] += n
 		if stage == ENROLLED and not exited:
 			s["enrolled"] += n
@@ -462,9 +462,36 @@ def _source_answers(counter):
 
 
 def _cycle_fees(cycle, applicant_type, window):
-	"""Application fee per programme: paid by payment date, settled by settlement date."""
+	"""Application fee per programme: paid count includes Submitted and Paid, any
+	subsequent pipeline stage, or Paid/Waived fee status; collected/settled/awaiting
+	come from SLCM Payment Requests with an Applicant Fee Assignment fallback when
+	no Payment Request exists."""
 	stats = {}
 	fee_daily = OrderedDict()
+
+	A = DocType("Applicant")
+	app_query = (
+		frappe.qb.from_(A)
+		.select(A.name, A.program, A.status, A.application_fee_status)
+		.where(A.admission_cycle == cycle.name)
+		.where(_type_condition(A, applicant_type))
+		.where(Coalesce(A.program, "") != "")
+	)
+	if window.start:
+		app_query = app_query.where(A.creation >= window.start)
+	if window.end:
+		app_query = app_query.where(A.creation < window.end)
+
+	paid_applicants = {}
+	for row in app_query.run(as_dict=True):
+		stage, _exited = status_stage(row.status)
+		fee_status = (row.application_fee_status or "").strip()
+		if stage >= FEE_PAID or fee_status in ("Paid", "Waived"):
+			paid_applicants.setdefault(row.program, set()).add(row.name)
+
+	pr_applicants = set()
+	settled_applicants = {}
+	awaiting_applicants = {}
 	for pay in _fee_payments(cycle.name, applicant_type):
 		s = stats.setdefault(pay.program, _empty_fee_stats()) if pay.program else None
 		amount = flt(pay.amount)
@@ -474,18 +501,59 @@ def _cycle_fees(cycle, applicant_type, window):
 			day["collected"] += amount
 			day["collected_count"] += 1
 			if s:
-				s["paid_count"] += 1
+				pr_applicants.add(pay.reference_name)
 				s["collected"] += amount
 				if not settled:
-					s["awaiting_count"] += 1
+					awaiting_applicants.setdefault(pay.program, set()).add(pay.reference_name)
 					s["awaiting_amount"] += amount
 		if settled and pay.settlement_date and window.contains(pay.settlement_date):
 			day = _day(pay.settlement_date, fee_daily)
 			day["settled"] += amount
 			day["settled_count"] += 1
 			if s:
-				s["settled_count"] += 1
+				settled_applicants.setdefault(pay.program, set()).add(pay.reference_name)
 				s["settled_amount"] += amount
+
+	# Fallback to Applicant Fee Assignment for paid applicants without a Payment Request.
+	AFA = DocType("Applicant Fee Assignment")
+	afa_query = (
+		frappe.qb.from_(AFA)
+		.join(A)
+		.on(A.name == AFA.applicant)
+		.select(
+			AFA.applicant,
+			A.program,
+			AFA.paid_amount,
+			AFA.final_payable_amount,
+			AFA.total_amount,
+			Coalesce(AFA.payment_date, AFA.assignment_date, AFA.creation).as_("paid_on"),
+		)
+		.where(AFA.docstatus == 1)
+		.where(AFA.fee_type == "Application Fee")
+		.where(AFA.status == "Paid")
+		.where(A.admission_cycle == cycle.name)
+		.where(_type_condition(A, applicant_type))
+		.where(Coalesce(A.program, "") != "")
+	)
+	seen_afa = set()
+	for afa in afa_query.run(as_dict=True):
+		if afa.applicant in pr_applicants or afa.applicant in seen_afa:
+			continue
+		amount = flt(afa.paid_amount) or flt(afa.final_payable_amount) or flt(afa.total_amount)
+		if amount > 0 and window.contains(afa.paid_on):
+			seen_afa.add(afa.applicant)
+			day = _day(afa.paid_on, fee_daily)
+			day["collected"] += amount
+			day["collected_count"] += 1
+			s = stats.setdefault(afa.program, _empty_fee_stats())
+			s["collected"] += amount
+
+	for prog, applicants in paid_applicants.items():
+		stats.setdefault(prog, _empty_fee_stats())["paid_count"] = len(applicants)
+	for prog, applicants in settled_applicants.items():
+		stats.setdefault(prog, _empty_fee_stats())["settled_count"] = len(applicants)
+	for prog, applicants in awaiting_applicants.items():
+		stats.setdefault(prog, _empty_fee_stats())["awaiting_count"] = len(applicants)
 
 	return {
 		"fee_stats": stats,
@@ -558,6 +626,7 @@ def _fee_payments(cycle, applicant_type, programs=None):
 		.join(A)
 		.on(A.name == PR.reference_name)
 		.select(
+			PR.reference_name,
 			A.program,
 			PR.amount,
 			Coalesce(PR.paid_on, PR.creation).as_("paid_on"),
