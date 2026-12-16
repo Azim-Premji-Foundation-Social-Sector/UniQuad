@@ -14,6 +14,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 
 from slcm.faculty_portal.access import require_faculty
+from slcm.security.access import safe_external_url
 from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, is_class_faculty
 from slcm.slcm.utils.attendance_lock import (
     assert_session_editable,
@@ -839,6 +840,18 @@ def drilldown_subjects() -> dict:
                 "academic_term", "academic_year", "credit"],
     )
     stats = _class_stats([c.name for c in classes])
+    course_ids = list({c.course for c in classes if c.get("course")})
+    lms_urls = {}
+    if course_ids:
+        for row in frappe.get_all(
+            "Course",
+            filters={"name": ["in", course_ids]},
+            fields=["name", "lms_url"],
+            ignore_permissions=True,
+        ):
+            safe_url = safe_external_url(row.lms_url)
+            if safe_url:
+                lms_urls[row.name] = safe_url
 
     rows = []
     for cls in classes:
@@ -854,6 +867,7 @@ def drilldown_subjects() -> dict:
             "students": st.get("students", 0),
             "sessions": st.get("sessions", 0),
             "avg_attendance": st.get("avg_attendance", 0.0) if st.get("sessions") else None,
+            "lms_url": lms_urls.get(cls.course, ""),
             "action_btn": _("Attendance"),
             "action_link": f"/faculty-portal/attendance?class_name={q}",
         })
@@ -869,6 +883,7 @@ def drilldown_subjects() -> dict:
             {"key": "students",       "label": _("Students"),         "type": "number"},
             {"key": "sessions",       "label": _("Sessions Held"),    "type": "number"},
             {"key": "avg_attendance", "label": _("Avg Attendance"),   "type": "percent"},
+            {"key": "lms_url",        "label": _("LMS"),              "type": "external_link", "title_key": "course_name"},
             {"key": "action_btn",     "label": _("Action"),           "type": "button", "link_key": "action_link"},
         ],
         "rows": rows,

@@ -40,7 +40,9 @@ export function useDrilldown() {
 		let out = d.rows.filter((r) => {
 			for (const [k, v] of Object.entries(filters)) if (v && String(r[k]) !== v) return false;
 			if (!q) return true;
-			return d.columns.some((c) => String(r[c.key] ?? "").toLowerCase().includes(q));
+			return d.columns.some(
+				(c) => c.type !== "button" && c.type !== "external_link" && String(r[c.key] ?? "").toLowerCase().includes(q),
+			);
 		});
 		if (sort.key) {
 			const col = d.columns.find((c) => c.key === sort.key);

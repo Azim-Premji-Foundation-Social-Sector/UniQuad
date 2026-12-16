@@ -40,7 +40,7 @@
 				<!-- Below 1024px: one card per record -->
 				<ul class="space-y-2 lg:hidden">
 					<li v-for="(r, i) in rows" :key="i" class="rounded-5 border border-fp-border p-3">
-						<dl class="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1.5 text-sm">
+						<dl class="grid grid-cols-[auto,1fr] items-center gap-x-3 gap-y-1.5 text-sm">
 							<template v-for="c in data.columns" :key="c.key">
 								<dt class="text-xs text-ink-gray-5">{{ c.label }}</dt>
 								<dd class="min-w-0 break-words text-ink-gray-8"><DrillCell :col="c" :row="r" /></dd>
@@ -52,8 +52,20 @@
 					<table class="w-full text-left text-sm">
 						<thead class="sticky top-0 z-[1] bg-surface-gray-1 text-xs uppercase tracking-wide text-ink-gray-6">
 							<tr>
-								<th v-for="c in data.columns" :key="c.key" scope="col" class="whitespace-nowrap px-3 py-2.5 font-semibold" :aria-sort="ariaSort(c)">
-									<button v-if="c.type !== 'button'" type="button" class="inline-flex items-center gap-1 hover:text-ink-gray-9" @click="d.toggleSort(c.key)">
+								<th
+									v-for="c in data.columns"
+									:key="c.key"
+									scope="col"
+									class="whitespace-nowrap px-3 py-2.5 font-semibold"
+									:class="{ 'text-center': c.type === 'external_link' }"
+									:aria-sort="ariaSort(c)"
+								>
+									<button
+										v-if="c.type !== 'button' && c.type !== 'external_link'"
+										type="button"
+										class="inline-flex items-center gap-1 hover:text-ink-gray-9"
+										@click="d.toggleSort(c.key)"
+									>
 										{{ c.label }}<span :class="[sortIcon(c), 'size-3.5']" aria-hidden="true" />
 									</button>
 									<span v-else>{{ c.label }}</span>
@@ -62,7 +74,17 @@
 						</thead>
 						<tbody>
 							<tr v-for="(r, i) in rows" :key="i" class="border-t border-fp-border hover:bg-surface-gray-1">
-								<td v-for="c in data.columns" :key="c.key" class="px-3 py-2.5 align-middle text-ink-gray-8"><DrillCell :col="c" :row="r" /></td>
+								<td
+									v-for="c in data.columns"
+									:key="c.key"
+									class="px-3 py-2.5 align-middle text-ink-gray-8"
+									:class="{
+										'whitespace-nowrap text-center': c.type === 'external_link',
+										'whitespace-nowrap': c.type === 'button',
+									}"
+								>
+									<DrillCell :col="c" :row="r" />
+								</td>
 							</tr>
 						</tbody>
 					</table>

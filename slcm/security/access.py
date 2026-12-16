@@ -79,3 +79,13 @@ def safe_redirect_path(target, default):
 	if not target.startswith("/") or target.startswith(("//", "/\\")) or any(c in target for c in "\r\n\t<>\"'`"):
 		return default
 	return target
+
+
+def safe_external_url(url):
+	"""Allow http(s) URLs or same-site paths; reject javascript:, data:, or malformed strings."""
+	url = (url or "").strip()
+	if not url or any(c in url for c in "\r\n\t<>\"'`"):
+		return ""
+	if url.lower().startswith(("http://", "https://")):
+		return url
+	return safe_redirect_path(url, "")
