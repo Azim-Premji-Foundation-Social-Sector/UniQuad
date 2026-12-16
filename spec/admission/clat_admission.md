@@ -453,6 +453,8 @@ link-only portal before). The mails link to this login page; the link alone open
   this (a filled field counts as the Consortium's unless the Version log shows the candidate,
   as Guest, filled it from empty). Date of birth is not locked since 2026-12-14: the import still
   fills it, and the candidate confirms or corrects it on the form.
+  The note under **Personal details** tells the candidate to raise a helpdesk ticket if a greyed-out
+  detail is wrong (since 2026-12-16; it used to say "write to the admissions office").
 - Uploads are limited by type and size and checked by content (PDF / JPEG / PNG signatures,
   plus Frappe's own PDF check), and stored as private files.
 - The page sets `<meta name="referrer" content="no-referrer">` (a reset link carries a one-time
