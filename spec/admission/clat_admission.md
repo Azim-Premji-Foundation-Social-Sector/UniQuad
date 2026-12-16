@@ -578,6 +578,8 @@ Public files on the candidate portal: FAQs, brochure, fee structure, Admission N
   centred. A load error shows in full with **Try again**. Download per row and All / UG / PG buttons when both
   levels have documents. Since 2026-12-14 the UG / PG buttons and row labels are the names of that level's enabled
   CLAT Programmes (e.g. *B.A., LL.B. (Hons.)*), sent by the server as `level_label`. No documents → no card.
+  The **Need help?** card only says to raise a ticket from the Helpdesk tab after logging in
+  (since 2026-12-16: no "write to the Admissions Office" line or admissions email link there).
 - **After login:** Helpdesk → the same list for the candidate's programme (their level + All), above
   Useful links (the FAQ link and the other Settings links stay as they are).
 - **Security:** guest GET endpoints, rate-limited per IP: `portal.list_public_documents(level)`

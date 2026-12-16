@@ -69,17 +69,7 @@
 						<span class="lucide-life-buoy size-5" aria-hidden="true" />
 					</span>
 					<h2 class="clat-serif text-lg-semibold text-ink-gray-9">Need help?</h2>
-					<p class="mt-1 text-p-sm text-ink-gray-6">
-						Write to the Admissions Office from the email you registered with CLAT, and quote your CLAT Admit Card Number.
-					</p>
-					<a
-						v-if="boot.admissions_email"
-						:href="`mailto:${boot.admissions_email}`"
-						class="mt-3 inline-flex items-center gap-1.5 text-base-medium text-clat-accent hover:underline"
-					>
-						<span class="lucide-mail size-4" aria-hidden="true" />{{ boot.admissions_email }}
-					</a>
-					<p class="mt-3 border-t border-outline-gray-1 pt-3 text-p-sm text-ink-gray-5">After you log in, you can also raise a ticket from the Helpdesk tab.</p>
+					<p class="mt-1 text-p-sm text-ink-gray-6">Raise a ticket from the Helpdesk tab after logging in.</p>
 				</aside>
 			</div>
 		</div>
