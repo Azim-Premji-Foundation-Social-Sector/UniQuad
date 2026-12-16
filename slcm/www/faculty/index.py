@@ -9,7 +9,7 @@ The installed app's scope is "/faculty", which covers both this page and /facult
 import frappe
 
 from slcm.faculty_portal.pwa import head_tags
-from slcm.utils.login_page import TAB_FACULTY_STUDENT
+from slcm.utils.login_page import TAB_FACULTY_STUDENT, install_prompt_enabled
 from slcm.www import login as login_page
 
 no_cache = 1
@@ -27,5 +27,6 @@ def get_context(context):
 		"app_name": context.pwa["app_name"],
 		"icon": f"{context.pwa['icon_dir']}/icon-192.png",
 		"blurb": "your classes, attendance and grades in one tap.",
+		"enabled": install_prompt_enabled("faculty"),
 	}
 	return context

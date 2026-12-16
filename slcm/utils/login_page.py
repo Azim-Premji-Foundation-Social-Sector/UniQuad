@@ -199,6 +199,17 @@ def _allowed_domain(group: str) -> str:
 	return (frappe.db.get_single_value(SETTINGS[group], "google_login_allowed_domain") or "").strip().lstrip("@").lower()
 
 
+def install_prompt_enabled(group: str) -> bool:
+	"""Whether the Portal Settings DocType for `group` allows the Install App popup."""
+	doctype = SETTINGS.get(group)
+	if not doctype:
+		return True
+	saved = frappe.db.get_singles_dict(doctype)
+	if "show_install_app" in saved:
+		return bool(int(saved["show_install_app"] or 0))
+	return True
+
+
 # --------------------------------------------------------------------------- #
 # Where to go after signing in
 # --------------------------------------------------------------------------- #

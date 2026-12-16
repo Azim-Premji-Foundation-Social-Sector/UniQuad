@@ -59,6 +59,7 @@ _DEFAULTS = {
     "show_menu_attendance":      1,
     "show_menu_results":         1,
     "show_menu_fees":            1,
+    "show_install_app":          1,
     # Advanced
     "custom_css":            "",
 }
@@ -177,15 +178,17 @@ def get_parent_portal_settings():
     _check_fields = (
         "show_logo", "show_fee_summary", "show_attendance_overview", "show_latest_result",
         "show_menu_dashboard", "show_menu_attendance", "show_menu_results", "show_menu_fees",
+        "show_install_app",
     )
 
     try:
         doc = frappe.get_single("Parent Portal Settings")
+        saved = frappe.db.get_singles_dict("Parent Portal Settings")
         raw = {}
         for k, default_val in _DEFAULTS.items():
             v = getattr(doc, k, None)
             if k in _check_fields:
-                raw[k] = int(v) if v is not None else default_val
+                raw[k] = int(saved[k]) if k in saved else default_val
             else:
                 raw[k] = v if v not in (None, "") else default_val
     except Exception:

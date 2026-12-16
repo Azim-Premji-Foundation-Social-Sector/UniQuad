@@ -74,6 +74,7 @@
   "col_break_menu_vis",
   "show_menu_results",
   "show_menu_fees",
+  "show_install_app",
   "notifications_section",
   "email_portal_notifications",
   "tab_advanced",
@@ -538,6 +539,13 @@
    "label": "Show Fees & Payments Menu"
   },
   {
+   "default": "1",
+   "description": "Show the \u201cInstall app\u201d popup (on sign-in and inside the portal) and account-menu item, so users can add the portal to their phone or desktop. Uncheck to hide them.",
+   "fieldname": "show_install_app",
+   "fieldtype": "Check",
+   "label": "Show Install App"
+  },
+  {
    "fieldname": "notifications_section",
    "fieldtype": "Section Break",
    "label": "Notifications"
@@ -596,7 +604,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-16 05:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Parent Portal Settings",

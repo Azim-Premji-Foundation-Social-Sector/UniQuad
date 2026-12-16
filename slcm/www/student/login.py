@@ -9,7 +9,7 @@ user is sent straight on to their portal (login.py's landing rules). The install
 import frappe
 
 from slcm.portal_pwa.student import head_tags
-from slcm.utils.login_page import TAB_FACULTY_STUDENT
+from slcm.utils.login_page import TAB_FACULTY_STUDENT, install_prompt_enabled
 from slcm.www import login as login_page
 
 no_cache = 1
@@ -27,5 +27,6 @@ def get_context(context):
 		"app_name": context.pwa["app_name"],
 		"icon": f"{context.pwa['icon_dir']}/icon-192.png",
 		"blurb": "your courses, attendance, exams and fees in one tap.",
+		"enabled": install_prompt_enabled("student"),
 	}
 	return context
