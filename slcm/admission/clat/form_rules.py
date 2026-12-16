@@ -139,8 +139,10 @@ def clean_and_validate(values: dict, candidate) -> dict:
 	for f in YEAR_FIELDS:
 		v = text(f)
 		if v not in (None, ""):
-			if not re.match(r"^\d{4}$", str(v)) or not 1950 <= int(v) <= this_year:
-				bad(f, _("enter a 4-digit year, not later than {0}").format(this_year))
+			# Class XII may be next year's: candidates still in Class XII apply ("Appearing")
+			last = this_year + 1 if f == "class_xii_year" else this_year
+			if not re.match(r"^\d{4}$", str(v)) or not 1950 <= int(v) <= last:
+				bad(f, _("enter a 4-digit year, not later than {0}").format(last))
 			else:
 				years[f] = int(v)
 	# the year being sent, else the one already saved

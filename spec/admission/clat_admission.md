@@ -392,6 +392,8 @@ they will be lost (amber). Clicking Log out again while the popup is open opens 
 Test: `slcm/tests/clat/ui/clat_portal_logout.spec.js` (logout endpoint stubbed).
 Form rules (`utils/formRules.js`) are the same as `form_rules.py` / `_validate_submission`; the
 server checks them again. Deployment needs `bench build --app slcm` (the build output is not in git).
+Years of passing are 4 digits from 1950 to this year; **Class XII year may be next year**
+(2026-12-16), for candidates still in Class XII ("Appearing"). Class X and LL.B. stay capped at this year.
 
 
 **Office app (Vue, 2026-12-13).** Admission staff do all CLAT work at `/clat-office`

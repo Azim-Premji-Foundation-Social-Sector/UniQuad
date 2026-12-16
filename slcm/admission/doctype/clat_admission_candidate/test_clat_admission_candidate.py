@@ -907,6 +907,14 @@ class TestCLATAdmission(IntegrationTestCase):
 			portal.save_form(tok, {"class_x_year": "2025", "class_xii_year": "2024"}, 0)  # XII before X
 		with self.assertRaises(frappe.ValidationError):
 			portal.save_form(tok, {"alternate_mobile": "9845012345"}, 0)  # same as the mobile
+		# Class XII may be next year's (still in Class XII); Class X may not
+		this_year = getdate(today()).year
+		data = portal.save_form(tok, {"class_x_year": "2023", "class_xii_year": str(this_year + 1)}, 0)
+		self.assertEqual(int(data["candidate"]["class_xii_year"]), this_year + 1)
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(tok, {"class_xii_year": str(this_year + 2)}, 0)
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(tok, {"class_x_year": str(this_year + 1)}, 0)
 
 	def test_portal_consortium_fields_locked(self):
 		"""What the Consortium list gives (gender, mobiles) is greyed out and cannot be changed. The date
