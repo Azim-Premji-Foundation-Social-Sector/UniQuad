@@ -9,13 +9,13 @@
 	-webkit-font-smoothing: antialiased;
 }
 
-/* The card: frosted white panel, softly rounded, with a light shadow. */
+/* The card: frosted white panel, softly rounded, with crisp readability over campus imagery. */
 .slcm-fui .login-card {
-	background-color: rgba(255, 255, 255, 0.95);
-	border: 1px solid rgba(255, 255, 255, 0.78);
+	background-color: rgba(255, 255, 255, 0.97);
+	border: 1px solid rgba(255, 255, 255, 0.85);
 	border-radius: 14px;
-	box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.28);
-	backdrop-filter: blur(6px);
+	box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.3);
+	backdrop-filter: blur(10px);
 }
 
 /* Tighter tab padding so all three full-width tabs show their whole label. */
@@ -47,8 +47,14 @@
 	filter: brightness(0.92);
 }
 
+.slcm-fui .login-outline-button {
+	transition: background-color 150ms ease, border-color 150ms ease;
+}
+
 .slcm-fui .login-link:focus-visible,
-.slcm-fui .login-brand-button:focus-visible {
+.slcm-fui .login-brand-button:focus-visible,
+.slcm-fui .login-outline-button:focus-visible,
+.slcm-fui .login-tabs [data-slot="tab-button"]:focus-visible {
 	outline: 2px solid var(--login-brand);
 	outline-offset: 2px;
 	border-radius: 4px;

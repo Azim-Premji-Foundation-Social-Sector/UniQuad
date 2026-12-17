@@ -73,7 +73,8 @@ const MENU_FIELDS = [
     "menu_exam_schedule", "menu_fees", "menu_results", "menu_announcements",
     "menu_enrollment", "menu_venue_booking",
     "menu_profile", "menu_documents", "menu_grade_appeal",
-    "menu_transcript_request", "menu_placement", "menu_helpdesk"
+    "menu_transcript_request", "menu_placement", "menu_helpdesk",
+    "enable_re_exam_menu"
 ];
 
 const SP_DEFAULTS = {
@@ -104,6 +105,7 @@ const SP_DEFAULTS = {
     menu_enrollment: 1, menu_venue_booking: 1,
     menu_profile: 1, menu_documents: 1, menu_grade_appeal: 1,
     menu_transcript_request: 1, menu_placement: 1, menu_helpdesk: 1,
+    enable_re_exam_menu: 1, show_install_app: 1,
     // Fee reminders
     enable_fee_reminders: 1,
     reminder_sender_name: "Finance & Accounts Office",

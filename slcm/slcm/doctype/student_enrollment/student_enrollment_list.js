@@ -198,7 +198,7 @@ function open_create_class_dialog(listview) {
 				depends_on: "eval:doc.class_type!='Group'", mandatory_depends_on: "eval:doc.class_type!='Group'",
 				onchange: () => load_section_students(),
 			},
-			{ fieldname: "group_name", fieldtype: "Data", label: __("Group Name"),
+			{ fieldname: "group_name", fieldtype: "Data", label: __("Group Name"), length: 500,
 				depends_on: "eval:doc.class_type=='Group'", mandatory_depends_on: "eval:doc.class_type=='Group'",
 			},
 

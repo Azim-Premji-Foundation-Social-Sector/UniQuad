@@ -16,6 +16,20 @@
 	<StatusBadge v-else-if="col.type === 'overdue'" :status="overdueLabel" :tone="Number(value) > 0 ? 'danger' : 'warning'" :icon="false" />
 	<StatusBadge v-else-if="col.type === 'badge'" :status="String(value || '')" :icon="false" />
 	<RouterLink v-else-if="col.type === 'link' && row[col.link_key]" :to="row[col.link_key]" class="font-medium text-fp-accent hover:underline">{{ value }}</RouterLink>
+	<template v-else-if="col.type === 'external_link'">
+		<a
+			v-if="externalUrl"
+			:href="externalUrl"
+			target="_blank"
+			rel="noopener noreferrer"
+			class="inline-flex size-8 items-center justify-center rounded-4 text-fp-accent transition-colors hover:bg-fp-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-fp-accent"
+			title="Open in LMS"
+			:aria-label="externalAriaLabel"
+		>
+			<span class="lucide-external-link size-4" aria-hidden="true" />
+		</a>
+		<span v-else class="text-ink-gray-4" aria-label="Not available">—</span>
+	</template>
 	<RouterLink
 		v-else-if="col.type === 'button' && row[col.link_key]"
 		:to="row[col.link_key]"
@@ -42,6 +56,15 @@ const value = computed(() => props.row[props.col.key]);
 const photo = computed(() => {
 	const p = props.row[props.col.image_key] || "";
 	return /^(\/|https?:)/.test(p) ? p : "";
+});
+const externalUrl = computed(() => {
+	const u = String(value.value || "").trim();
+	return /^(\/(?!\/)|https?:\/\/)/.test(u) ? u : "";
+});
+const externalAriaLabel = computed(() => {
+	const subject = props.col.title_key ? props.row[props.col.title_key] : "";
+	const action = `Open in ${props.col.label || "LMS"}`;
+	return subject ? `${subject} — ${action}` : action;
 });
 const overdueLabel = computed(() => {
 	const n = Number(value.value) || 0;

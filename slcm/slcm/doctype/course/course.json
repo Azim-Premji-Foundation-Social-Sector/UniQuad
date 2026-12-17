@@ -11,6 +11,7 @@
   "course_type",
   "credit_value",
   "status",
+  "lms_url",
   "section_break_efuf",
   "topics"
  ],
@@ -72,12 +73,18 @@
    "label": "Status",
    "options": "\nActive\nInactive",
    "reqd": 1
+  },
+  {
+   "fieldname": "lms_url",
+   "fieldtype": "Data",
+   "label": "LMS URL",
+   "options": "URL"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-02 14:26:53.094048",
+ "modified": "2026-12-16 07:55:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Course",

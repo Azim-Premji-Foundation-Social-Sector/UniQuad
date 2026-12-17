@@ -53,6 +53,8 @@ export function notificationsApi(portal) {
 	const post = (path, params) => request("POST", path, { portal, ...params });
 	return {
 		unreadCount: () => get("get_unread_count"),
+		unreadAnnouncements: () => get("get_unread_announcement_count"),
+		markAnnouncementsRead: () => post("mark_announcements_read"),
 		categories: () => get("get_categories"),
 		feed: (params) => get("get_feed", params),
 		markRead: (names, read = 1) => post("mark_read", { names, read }),

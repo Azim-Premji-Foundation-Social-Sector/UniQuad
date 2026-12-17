@@ -332,17 +332,6 @@ def _programme_duration(student):
 	return 0
 
 
-def _programme_title(programme, duration):
-	"""The programme as printed with its length: "5-Year LL.B. (Hons.)", "4-Year BA (Hons)"
-	(any "N-Year" already in the name is replaced by the duration)."""
-	import re
-
-	name = re.sub(r"^\s*\d+\s*-?\s*years?\s*", "", programme or "", flags=re.I).strip()
-	if not duration or not name or re.search(r"\byears?\b", name, re.I) or name.lower().startswith("master"):
-		return programme or ""
-	return f"{duration}-Year {name}"
-
-
 def _year_offset(student, academic_year_doc):
 	"""Years from the student's first programme year to academic_year_doc (0 = first year)."""
 	joined = _first_year_start(student) if student else None
@@ -765,7 +754,8 @@ def get_fee_certificate_context(request_name):
 		"registration_id": student.registration_id or student.name,
 		"student_id": student.registration_id or student.name,
 		"programme": programme,
-		"programme_title": _programme_title(programme, _programme_duration(student)),
+		# Older saved texts use {{ programme_title }}: same value, no "N-Year" added
+		"programme_title": programme,
 		"programme_duration": _duration_words(_programme_duration(student)),
 		"academic_year": _short_ay_label(first_ay),
 		# Year of study in the requested Academic Year, and now (the current Academic Year),
@@ -851,7 +841,7 @@ def get_fee_certificate_context(request_name):
 
 
 def _bank_table(settings):
-	"""University bank account as a two-column label / value list (blank rows skipped)."""
+	"""University bank account as a three-column label : value list (blank rows skipped)."""
 	from frappe.utils import escape_html
 
 	rows = [
@@ -863,8 +853,9 @@ def _bank_table(settings):
 		("Account Type", settings.get("bank_account_type")),
 	]
 	body = "".join(
-		f'<tr><td style="padding:0 24px 0 0;border:none;white-space:nowrap;">{label}</td>'
-		f'<td style="padding:0;border:none;">{escape_html(value)}</td></tr>'
+		f'<tr><td class="bank-label" style="padding:0 8px 0 0;border:none;white-space:nowrap;">{label}</td>'
+		f'<td class="bank-sep" style="padding:0 8px 0 0;border:none;white-space:nowrap;">:</td>'
+		f'<td class="bank-value" style="padding:0;border:none;">{escape_html(value)}</td></tr>'
 		for label, value in rows
 		if value
 	)

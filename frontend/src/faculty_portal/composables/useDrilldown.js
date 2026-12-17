@@ -13,7 +13,8 @@ export function useDrilldown() {
 	const filters = reactive({});
 	const sort = reactive({ key: "", dir: 1 });
 
-	async function show(which) {
+	// params: extra arguments for the drill-down (e.g. { all_years: 1 } on My Courses)
+	async function show(which, params) {
 		kind.value = which;
 		open.value = true;
 		data.value = null;
@@ -23,7 +24,7 @@ export function useDrilldown() {
 		sort.key = "";
 		loading.value = true;
 		try {
-			const d = await dashboardApi.drilldown(which);
+			const d = await dashboardApi.drilldown(which, params);
 			if (kind.value === which) data.value = d;
 		} catch (err) {
 			if (kind.value === which) error.value = err;
@@ -39,7 +40,9 @@ export function useDrilldown() {
 		let out = d.rows.filter((r) => {
 			for (const [k, v] of Object.entries(filters)) if (v && String(r[k]) !== v) return false;
 			if (!q) return true;
-			return d.columns.some((c) => String(r[c.key] ?? "").toLowerCase().includes(q));
+			return d.columns.some(
+				(c) => c.type !== "button" && c.type !== "external_link" && String(r[c.key] ?? "").toLowerCase().includes(q),
+			);
 		});
 		if (sort.key) {
 			const col = d.columns.find((c) => c.key === sort.key);

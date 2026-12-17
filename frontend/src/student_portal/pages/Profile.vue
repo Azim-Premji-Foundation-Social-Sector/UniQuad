@@ -52,17 +52,6 @@
 						<EmptyState v-else compact icon="lucide-house" title="Day scholar" description="No hostel accommodation is allotted to you." />
 					</SectionCard>
 
-					<SectionCard title="Prior Qualifications" icon="lucide-school">
-						<ul v-if="data.ug_degrees.length" class="divide-y divide-[var(--sp-border)]">
-							<li v-for="(ug, i) in data.ug_degrees" :key="i" class="py-2.5 first:pt-0 last:pb-0">
-								<p class="break-words text-sm-semibold text-ink-gray-9">{{ ug.degree || "—" }}</p>
-								<p class="break-words text-sm text-ink-gray-7">{{ ug.institution || "—" }}</p>
-								<p class="text-xs text-ink-gray-5">{{ ug.year_of_passing || "—" }} <span aria-hidden="true">|</span> {{ ug.percentage || "—" }}</p>
-							</li>
-						</ul>
-						<EmptyState v-else compact icon="lucide-school" title="No prior qualifications listed." />
-					</SectionCard>
-
 					<SectionCard v-if="actions.length" title="Quick Actions" icon="lucide-zap">
 						<div class="space-y-2">
 							<RouterLink

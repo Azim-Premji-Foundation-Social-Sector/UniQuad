@@ -132,7 +132,7 @@ const lock = computed(() => props.m.state.lock || {});
 
 const showTabs = computed(() => !!row.value && (row.value.category !== "oh" ? row.value.has_cp || props.m.state.cp.loaded : props.m.cpAvailable.value));
 const tabOptions = computed(() => {
-	const cpLabel = props.m.state.cp.ctx?.tab_label || (row.value?.category === "oh" ? "OH Participants" : "Class Participants");
+	const cpLabel = props.m.state.cp.ctx?.tab_label || (row.value?.category === "oh" ? "Office Hours Participants" : "Class Participants");
 	return row.value?.category === "oh"
 		? [{ value: "cp", label: cpLabel, icon: "lucide-users" }, { value: "att", label: "Attendance", icon: "lucide-user-check" }]
 		: [{ value: "att", label: "Attendance", icon: "lucide-user-check" }, { value: "cp", label: cpLabel, icon: "lucide-users" }];

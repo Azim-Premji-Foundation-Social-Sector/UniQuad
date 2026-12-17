@@ -12,7 +12,7 @@ frappe.listview_settings["Classes"] = {
 				__("Action")
 			);
 			listview.page.add_inner_button(
-				__("Bulk Time Table"),
+				__("Time Table Creation"),
 				() => new slcm.classes.BulkTimeTableDialog(listview.get_checked_items(true)).show(),
 				__("Action")
 			);

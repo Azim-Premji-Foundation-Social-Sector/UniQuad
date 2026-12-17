@@ -8,7 +8,7 @@
 		<template v-else-if="res.data">
 			<div v-if="all.length" class="grid grid-cols-2 fp-gap lg:grid-cols-3">
 				<KpiTile label="Courses" icon="lucide-library" :value="summary.courses" sub="All classes you teach" />
-				<KpiTile label="Students" icon="lucide-users" :value="summary.students" sub="Distinct students enrolled" />
+				<KpiTile label="Students" icon="lucide-users" :value="summary.students" sub="Distinct students enrolled" :details="!!summary.students" @details="drill.show('students', { all_years: 1 })" />
 				<KpiTile class="col-span-2 lg:col-span-1" label="Sessions held" icon="lucide-calendar-check" :value="summary.sessions" sub="With attendance marked" />
 			</div>
 
@@ -54,6 +54,8 @@
 		</template>
 
 		<CourseDetailsDialog :course="details" @close="details = null" />
+		<!-- Students figure: the same list as the dashboard's, for every year's classes -->
+		<DrillDialog :d="drill" />
 	</div>
 </template>
 
@@ -69,6 +71,8 @@ import CourseFilters from "../components/courses/CourseFilters.vue";
 import CourseCard from "../components/courses/CourseCard.vue";
 import CourseTable from "../components/courses/CourseTable.vue";
 import CourseDetailsDialog from "../components/courses/CourseDetailsDialog.vue";
+import DrillDialog from "../components/dashboard/DrillDialog.vue";
+import { useDrilldown } from "../composables/useDrilldown";
 import { useMyCourses } from "../composables/usePortalData";
 import { session } from "../stores/session";
 
@@ -81,6 +85,7 @@ const years = ref([]);
 const terms = ref([]);
 const statuses = ref([]);
 const details = ref(null);
+const drill = useDrilldown();
 
 // Grid or list: this device's last choice (key "fp-course-view")
 const view = ref(readView());

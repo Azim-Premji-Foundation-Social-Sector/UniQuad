@@ -3,16 +3,17 @@
 // LoginError whose `message` is ready to show.
 
 export class LoginError extends Error {
-	/** `tab`: the tab the server says this account signs in on (wrong-tab refusals). */
-	constructor(message, tab = "") {
+	/** `tab`: the tab the server says this account signs in on; `code`: optional machine error code. */
+	constructor(message, tab = "", code = "") {
 		super(message);
 		this.tab = tab;
+		this.code = code;
 	}
 }
 
-/** A refused sign-in, carrying the tab to switch to when the server named one. */
+/** A refused sign-in, carrying the tab to switch to and error code when the server named one. */
 function refusal(result) {
-	return new LoginError(explain(result), result.body.login_tab || "");
+	return new LoginError(explain(result), result.body.login_tab || "", result.body.login_code || "");
 }
 
 const NETWORK = "We couldn't reach the server. Check your internet connection and try again.";

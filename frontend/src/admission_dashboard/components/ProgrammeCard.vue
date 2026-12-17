@@ -90,7 +90,7 @@ const groups = computed(() => [
 			{
 				label: "Submitted",
 				value: count(s.value.submitted),
-				title: "Applications that reached Submitted, including ones later rejected, offered or withdrawn",
+				title: "Applications currently in Submitted status",
 			},
 			{ label: "Enrolled", value: count(s.value.enrolled) },
 		],

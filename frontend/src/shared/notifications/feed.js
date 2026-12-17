@@ -17,6 +17,8 @@ export function useNotificationFeed(portal) {
 	const state = reactive({
 		portal,
 		unread: 0,
+		// unread announcement notifications (the Announcements menu badge); parents have no such page
+		announcements: 0,
 		latest: [],
 		loaded: false,
 		error: false,
@@ -27,9 +29,11 @@ export function useNotificationFeed(portal) {
 	let pending = null;
 	async function refresh() {
 		if (pending) return pending;
-		pending = Promise.all([api.unreadCount(), api.feed({ page_length: 6 })])
-			.then(([count, page]) => {
+		const announcements = portal === "parent" ? Promise.resolve(0) : api.unreadAnnouncements();
+		pending = Promise.all([api.unreadCount(), api.feed({ page_length: 6 }), announcements])
+			.then(([count, page, unreadAnnouncements]) => {
 				state.unread = Number(count) || 0;
+				state.announcements = Number(unreadAnnouncements) || 0;
 				state.latest = page.items || [];
 				state.loaded = true;
 				state.error = false;
@@ -49,6 +53,14 @@ export function useNotificationFeed(portal) {
 		const list = (Array.isArray(names) ? names : [names]).filter(Boolean);
 		if (!list.length) return;
 		await api.markRead(list, read);
+		await refresh();
+	}
+	// Opening the Announcements page reads them all; nothing to send when none is unread
+	async function markAnnouncementsRead() {
+		// Opened straight from a link, the page can mount before the first count arrives
+		if (!state.loaded) await refresh();
+		if (!state.announcements) return;
+		await api.markAnnouncementsRead();
 		await refresh();
 	}
 	async function markAllRead() {
@@ -80,7 +92,7 @@ export function useNotificationFeed(portal) {
 		setTimeout(() => pushSync(portal, user), 1500);
 	}
 
-	const store = { state, api, refresh, markRead, markAllRead, dismiss, start };
+	const store = { state, api, refresh, markRead, markAllRead, markAnnouncementsRead, dismiss, start };
 	stores[portal] = store;
 	return store;
 }

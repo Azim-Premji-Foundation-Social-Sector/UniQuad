@@ -1,10 +1,14 @@
 <template>
-	<!-- One key figure. A link when `to` is set (the section is switched on). -->
+	<!-- One key figure. A link when `to` is set (the section is switched on); a button that emits
+	     "details" when `details` is set (opens a pop-up list). -->
 	<component
-		:is="to ? RouterLink : 'div'"
+		:is="to ? RouterLink : details ? 'button' : 'div'"
 		:to="to || undefined"
-		class="fp-stat-card fp-card flex min-w-0 flex-col gap-1 p-4 transition-shadow"
-		:class="to ? 'hover:border-fp-accent-mid hover:shadow-md' : ''"
+		:type="details ? 'button' : undefined"
+		:aria-label="details ? `${label}: ${value}. Show details` : undefined"
+		class="fp-stat-card fp-card group flex min-w-0 flex-col gap-1 p-4 text-left transition-shadow"
+		:class="to || details ? 'hover:border-fp-accent-mid hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-fp-accent' : ''"
+		@click="details && $emit('details')"
 	>
 		<div class="mb-1.5 flex items-center justify-between gap-2">
 			<span class="text-xs font-bold uppercase tracking-[0.06em] text-ink-gray-6">{{ label }}</span>
@@ -15,7 +19,12 @@
 		<slot>
 			<div class="truncate text-3xl-bold leading-tight" :class="[empty ? 'text-ink-gray-4' : toneClass]">{{ value }}</div>
 		</slot>
-		<div class="line-clamp-2 text-sm text-ink-gray-6" :title="sub">{{ sub }}</div>
+		<div class="flex items-end justify-between gap-2">
+			<span class="line-clamp-2 text-sm text-ink-gray-6" :title="sub">{{ sub }}</span>
+			<span v-if="details" class="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-fp-accent opacity-80 group-hover:opacity-100" aria-hidden="true">
+				View <span class="lucide-chevron-right size-3.5" />
+			</span>
+		</div>
 	</component>
 </template>
 
@@ -32,7 +41,10 @@ const props = defineProps({
 	empty: { type: Boolean, default: false },
 	// "danger" for an amount owed
 	tone: { type: String, default: "" },
+	// A button that emits "details" (when there is no `to`)
+	details: { type: Boolean, default: false },
 });
+defineEmits(["details"]);
 
 const toneClass = computed(() => (props.tone === "danger" ? "text-fp-danger" : "text-ink-gray-9"));
 </script>

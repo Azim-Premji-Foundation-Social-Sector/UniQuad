@@ -22,7 +22,7 @@ THEME_KEYS = (
 	"grade_average_color", "grade_average_label", "grade_color", "grade_fail_color", "grade_fail_label",
 	"att_good_threshold", "att_warn_threshold", "att_label_good", "att_label_warn", "att_label_danger",
 	"sidebar_position", "sidebar_width", "nav_height", "nav_height_css", "corner_style", "layout_density",
-	"show_faculty_id_sidebar", "show_department_sidebar",
+	"show_faculty_id_sidebar", "show_department_sidebar", "show_install_app",
 	# Dashboard panels (after the faculty member's own "hide" preferences)
 	"show_announcements_ticker", "show_today_schedule", "show_pending_evaluations", "show_class_statistics",
 	"show_quick_actions", "show_upcoming_exams",
@@ -55,7 +55,7 @@ def get_settings():
 
 def theme(settings):
 	out = {k: settings.get(k) for k in THEME_KEYS}
-	for k in ("show_logo", "show_faculty_id_sidebar", "show_department_sidebar", "enable_lms_navigation",
+	for k in ("show_logo", "show_faculty_id_sidebar", "show_department_sidebar", "show_install_app", "enable_lms_navigation",
 			  "show_announcements_ticker", "show_today_schedule", "show_pending_evaluations",
 			  "show_class_statistics", "show_quick_actions", "show_upcoming_exams",
 			  "enable_attendance_marking", "enable_bulk_attendance", "show_student_photos_attendance",

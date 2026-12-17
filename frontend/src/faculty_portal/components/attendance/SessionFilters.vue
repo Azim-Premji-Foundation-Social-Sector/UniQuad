@@ -8,7 +8,7 @@
 				v-model="filters.types"
 				class="w-full"
 				:options="typeOptions.map((t) => ({ label: t, value: t }))"
-				:placeholder="tab === 'oh' ? 'OH' : 'All Types'"
+				:placeholder="tab === 'oh' ? 'Office Hours' : 'All Types'"
 				:disabled="tab === 'oh' || !typeOptions.length"
 				hide-search
 				aria-label="Session type"

@@ -166,6 +166,7 @@ slcm.patches.v2_0.clat_helpdesk_team
 slcm.patches.v2_0.clat_fee_structure_to_settings
 slcm.patches.v2_0.clat_programmes
 slcm.patches.v2_0.clat_login_without_dob
+slcm.patches.v2_0.fee_certificate_programme_as_student_master
 slcm.patches.v2_0.clat_aid_by_component
 slcm.patches.v2_0.clat_office_appearance_defaults
 slcm.patches.v2_0.clat_change_request_mails

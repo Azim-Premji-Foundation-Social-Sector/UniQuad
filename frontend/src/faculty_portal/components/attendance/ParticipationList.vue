@@ -7,7 +7,7 @@
 				{{ ctx.week_name || ctx.group }}<template v-if="!isOh && ctx.start_date_fmt"> · {{ ctx.start_date_fmt }} – {{ ctx.end_date_fmt }}</template>
 			</span>
 			<span>
-				{{ isOh ? "OH session" : "Session" }} {{ ctx.slot }}<template v-if="ctx.classes_in_week"> of {{ ctx.classes_in_week }}{{ isOh ? "" : " this week" }}</template>
+				{{ isOh ? "Office Hours session" : "Session" }} {{ ctx.slot }}<template v-if="ctx.classes_in_week"> of {{ ctx.classes_in_week }}{{ isOh ? "" : " this week" }}</template>
 				· recorded as <strong class="font-semibold">{{ ctx.slot_label }}</strong>
 			</span>
 			<span class="sm:ml-auto">{{ summary }}</span>

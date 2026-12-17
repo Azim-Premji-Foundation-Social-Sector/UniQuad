@@ -20,7 +20,7 @@
 			:app-name="installName"
 			:brand="session.settings.primary_color || '#920c24'"
 			:bottom-offset="hasTabBar && isPhone ? '4.25rem' : '0.75rem'"
-			:enabled="!session.isPreview"
+			:enabled="!session.isPreview && !!session.settings.show_install_app"
 		/>
 	</div>
 </template>

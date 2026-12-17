@@ -266,7 +266,8 @@
   {
    "fieldname": "title",
    "fieldtype": "Data",
-   "label": "Title"
+   "label": "Title",
+   "length": 500
   },
   {
    "fieldname": "color",

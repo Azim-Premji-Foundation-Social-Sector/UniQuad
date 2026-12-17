@@ -41,5 +41,4 @@ export const facultyPortalApi = {
 		postMethod(`${M}.change_password`, { old_password: oldPassword, new_password: newPassword }),
 	savePreferences: (prefs) => postMethod(`${M}.save_preferences`, prefs),
 	// Frappe's standard reset: emails a link to the account's address
-	requestPasswordReset: (email) => postMethod("frappe.core.doctype.user.user.reset_password", { user: email }),
 };

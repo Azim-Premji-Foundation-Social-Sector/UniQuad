@@ -13,7 +13,7 @@
 			<div class="flex flex-wrap gap-1.5">
 				<StatusBadge v-if="item.is_holiday" status="Holiday" tone="info" :icon="false" />
 				<StatusBadge v-if="item.status" :status="item.status" :tone="TONES[item.status] || 'neutral'" :icon="false" />
-				<span v-if="item.kind === 'oh'" class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs-semibold text-ink-gray-7">OH session</span>
+				<span v-if="item.kind === 'oh'" class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs-semibold text-ink-gray-7">Office Hours session</span>
 			</div>
 			<p v-if="item.subtitle" class="text-ink-gray-6">{{ item.subtitle }}</p>
 			<p class="flex items-center gap-2"><span class="lucide-calendar size-4 text-ink-gray-5" aria-hidden="true" />{{ dateLabel }}</p>

@@ -9,7 +9,7 @@ The installed app's scope is "/parent", which covers both this page and /parent-
 import frappe
 
 from slcm.parent_portal.pwa import head_tags
-from slcm.utils.login_page import TAB_PARENT
+from slcm.utils.login_page import TAB_PARENT, install_prompt_enabled
 from slcm.www import login as login_page
 
 no_cache = 1
@@ -22,5 +22,10 @@ def get_context(context):
 	login_page.get_context(context)  # raises Redirect for a signed-in user
 	context.pwa = head_tags()
 	# Tells the login app to offer the install popup (frontend/src/login/App.vue)
-	context.config["pwa"] = {"key": "parent", "app_name": context.pwa["app_name"], "icon": f"{context.pwa['icon_dir']}/icon-192.png"}
+	context.config["pwa"] = {
+		"key": "parent",
+		"app_name": context.pwa["app_name"],
+		"icon": f"{context.pwa['icon_dir']}/icon-192.png",
+		"enabled": install_prompt_enabled("parent"),
+	}
 	return context

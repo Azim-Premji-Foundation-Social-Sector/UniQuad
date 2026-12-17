@@ -47,6 +47,9 @@
 	--sp-warning-soft: color-mix(in srgb, var(--sp-warning) 14%, transparent);
 	--sp-danger-soft: color-mix(in srgb, var(--sp-danger) 10%, transparent);
 	--sp-info-soft: color-mix(in srgb, var(--sp-info) 12%, transparent);
+	/* Fixed green, not the Success Colour setting (StatusBadge tone="green") */
+	--sp-green: #15803d;
+	--sp-green-soft: color-mix(in srgb, #16a34a 14%, transparent);
 
 	background: var(--sp-bg);
 	color: var(--ink-gray-8);
@@ -75,6 +78,8 @@
 	--sp-warning: color-mix(in srgb, var(--sp-warning-base) 60%, white);
 	--sp-danger: color-mix(in srgb, var(--sp-danger-base) 50%, white);
 	--sp-info: color-mix(in srgb, var(--sp-info-base) 55%, white);
+	--sp-green: #4ade80;
+	--sp-green-soft: color-mix(in srgb, #4ade80 16%, transparent);
 	--sp-grade-excellent: color-mix(in srgb, var(--sp-grade-excellent-base) 55%, white);
 	--sp-grade-good: color-mix(in srgb, var(--sp-grade-good-base) 55%, white);
 	--sp-grade-average: color-mix(in srgb, var(--sp-grade-average-base) 60%, white);

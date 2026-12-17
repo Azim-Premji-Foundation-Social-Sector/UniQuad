@@ -19,7 +19,7 @@
 					</div>
 					<ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-gray-6" aria-label="Legend">
 						<li v-for="s in STATUS" :key="s.key" class="flex items-center gap-1"><span class="size-2 rounded-full" :style="{ background: s.color }" />{{ s.label }}</li>
-						<li class="flex items-center gap-1"><span class="rounded-1 bg-surface-gray-2 px-1 text-[9px] font-bold">OH</span>OH Session</li>
+						<li class="flex items-center gap-1"><span class="rounded-1 bg-surface-gray-2 px-1 text-[9px] font-bold">Office Hours</span>Office Hours session</li>
 						<li class="flex items-center gap-1"><span class="size-2.5 rounded-sm bg-[color-mix(in_srgb,#ec4899_25%,transparent)]" />Holiday</li>
 					</ul>
 				</div>

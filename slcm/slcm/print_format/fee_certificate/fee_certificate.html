@@ -137,32 +137,50 @@
 			font-size: 16pt;
 		}
 
-		.fc-page .date-line,
-		.fc-page table.fee-table th,
-		.fc-page table.fee-table td {
+		.fc-page .date-line {
 			font-size: 14pt;
 		}
 
+		/* The fee table, note, bank details and closing text read as part of the
+		   letter: same size as the body on every certificate type. */
+		.fc-page table.fee-table th,
+		.fc-page table.fee-table td,
 		.fc-page .bank-details,
 		.fc-page .closing-text {
-			font-size: 14pt;
+			font-size: 16pt;
 		}
 
-		/* The multi-year table and bank details are long: a little smaller so the
-		   page still fits one A4 sheet with nine or more fee components. */
+		/* Four year columns at 16pt: tighter cells keep the amounts on one line, and
+		   tighter leading in the letter keeps the page to one A4 sheet. */
 		.fc-page.fc-multi table.fee-table th,
 		.fc-page.fc-multi table.fee-table td {
-			font-size: 13pt;
-			padding: 4px 5px !important;
+			padding: 2px 5px !important;
+			line-height: 1.25;
 		}
 
+		.fc-page.fc-multi .body-text,
 		.fc-page.fc-multi .bank-details,
 		.fc-page.fc-multi .closing-text {
-			font-size: 13pt;
+			line-height: 1.6;
+		}
+
+		/* The larger note and bank details above take room from the fee rows: the
+		   multi-year page wins it back from the spacing and the signature height. */
+		.fc-page.fc-multi .date-line {
+			margin: 3mm 0 2mm;
 		}
 
 		.fc-page.fc-multi table.bank-table td {
-			font-size: 12pt !important;
+			line-height: 1.3 !important;
+		}
+
+		.fc-page.fc-multi .signature-block {
+			margin-top: 3mm;
+		}
+
+		.fc-page.fc-multi .signature-block .signature,
+		.fc-page.fc-multi .signature-block .seal {
+			height: 30mm !important;
 		}
 
 		.body-text p, .bank-details p, .closing-text p {
@@ -188,6 +206,10 @@
 			color: #000;
 		}
 
+		table.fee-table td {
+			font-weight: normal;
+		}
+
 		table.fee-table td.amount {
 			text-align: right;
 			white-space: nowrap;
@@ -197,11 +219,7 @@
 			text-align: center;
 		}
 
-		table.fee-table tr.total-row td, table.fee-table tr.net-row td {
-			font-weight: bold;
-		}
-
-		/* Bank account label / value list. Frappe's print CSS pads and borders every
+		/* Bank account label : value list. Frappe's print CSS pads and borders every
 		   td, so this is overridden with the same specificity plus !important. */
 		.fc-page table.bank-table {
 			margin: 0 0 4px 0 !important;
@@ -209,14 +227,23 @@
 		}
 
 		.fc-page table.bank-table td {
-			padding: 0 28px 0 0 !important;
+			padding: 0 8px 0 0 !important;
 			border: none !important;
 			line-height: 1.45 !important;
 			vertical-align: top !important;
-			font-size: 13pt !important;
+			font-size: inherit !important;
 			/* One line per value (e.g. the branch name); the surrounding block is justified. */
 			white-space: nowrap !important;
 			text-align: left !important;
+		}
+
+		.fc-page table.bank-table td.bank-sep {
+			padding: 0 8px 0 0 !important;
+			text-align: center !important;
+		}
+
+		.fc-page table.bank-table td.bank-value {
+			padding: 0 !important;
 		}
 
 		.bank-details, .closing-text {
@@ -312,6 +339,7 @@
 				</tr>
 			</thead>
 			<tbody>
+				{% set sl = namespace(n=table.rows|length) %}
 				{% for row in table.rows %}
 				<tr>
 					<td class="sl">{{ loop.index }}</td>
@@ -322,7 +350,7 @@
 				</tr>
 				{% endfor %}
 				<tr class="total-row">
-					<td></td>
+					{% set sl.n = sl.n + 1 %}<td class="sl">{{ sl.n }}</td>
 					<td>{{ "Total Fee payable" if table.show_scholarship_row else ctx.total_label }}</td>
 					{% for amount in table.total_row %}
 					<td class="amount">{{ amount }}</td>
@@ -330,14 +358,14 @@
 				</tr>
 				{% if table.show_scholarship_row %}
 				<tr>
-					<td></td>
+					{% set sl.n = sl.n + 1 %}<td class="sl">{{ sl.n }}</td>
 					<td>Less: University Scholarship</td>
 					{% for amount in table.scholarship_row %}
 					<td class="amount">{{ amount if amount == "-" else "(" ~ amount ~ ")" }}</td>
 					{% endfor %}
 				</tr>
 				<tr class="net-row">
-					<td></td>
+					{% set sl.n = sl.n + 1 %}<td class="sl">{{ sl.n }}</td>
 					<td>Net Fee payable</td>
 					{% for amount in table.net_row %}
 					<td class="amount">{{ amount }}</td>
@@ -345,15 +373,15 @@
 				</tr>
 				{% endif %}
 				{% if table.show_paid_rows %}
-				<tr class="total-row">
-					<td></td>
+				<tr>
+					{% set sl.n = sl.n + 1 %}<td class="sl">{{ sl.n }}</td>
 					<td>{{ table.paid_row_label }}</td>
 					{% for amount in table.paid_row %}
 					<td class="amount">{{ amount }}</td>
 					{% endfor %}
 				</tr>
 				<tr class="total-row">
-					<td></td>
+					{% set sl.n = sl.n + 1 %}<td class="sl">{{ sl.n }}</td>
 					<td>{{ table.outstanding_row_label }}</td>
 					{% for amount in table.outstanding_row %}
 					<td class="amount">{{ amount }}</td>
