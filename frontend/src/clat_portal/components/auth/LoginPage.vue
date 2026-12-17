@@ -1,6 +1,6 @@
 <template>
 	<!-- The page a candidate sees before logging in: a welcome band with the login card, the
-	     admission steps as a timeline, then the public documents and where to get help.
+	     admission steps as a timeline, then the public documents.
 	     Full width (App.vue drops the page padding while no one is logged in). -->
 	<div>
 		<!-- welcome band -->
@@ -60,34 +60,13 @@
 				</ol>
 			</section>
 
-			<!-- documents and help -->
-			<div class="grid items-start gap-5" :class="hasDocs ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : 'mx-auto max-w-xl'">
-				<!-- stays mounted while hidden: it loads the list and reports whether there is one -->
-				<PublicDocuments v-model:visible="hasDocs" card class="min-w-0" />
-				<aside class="rounded-6 border border-outline-gray-1 bg-surface-base p-5 shadow-sm">
-					<span class="mb-3 flex size-10 items-center justify-center rounded-full bg-clat-accent-soft text-clat-accent">
-						<span class="lucide-life-buoy size-5" aria-hidden="true" />
-					</span>
-					<h2 class="clat-serif text-lg-semibold text-ink-gray-9">Need help?</h2>
-					<p class="mt-1 text-p-sm text-ink-gray-6">
-						Write to the Admissions Office from the email you registered with CLAT, and quote your CLAT Admit Card Number.
-					</p>
-					<a
-						v-if="boot.admissions_email"
-						:href="`mailto:${boot.admissions_email}`"
-						class="mt-3 inline-flex items-center gap-1.5 text-base-medium text-clat-accent hover:underline"
-					>
-						<span class="lucide-mail size-4" aria-hidden="true" />{{ boot.admissions_email }}
-					</a>
-					<p class="mt-3 border-t border-outline-gray-1 pt-3 text-p-sm text-ink-gray-5">After you log in, you can also raise a ticket from the Helpdesk tab.</p>
-				</aside>
-			</div>
+			<!-- public documents (renders nothing while there are none) -->
+			<PublicDocuments card class="min-w-0" />
 		</div>
 	</div>
 </template>
 
 <script setup>
-import { ref } from "vue";
 import { boot } from "../../stores/portal";
 import PublicDocuments from "../common/PublicDocuments.vue";
 import AuthCard from "./AuthCard.vue";
@@ -106,6 +85,4 @@ const STEPS = [
 	{ label: "University Fee", note: "Pay online on this portal", icon: "lucide-indian-rupee" },
 	{ label: "Reporting", note: "On campus, on the reporting date", icon: "lucide-school" },
 ];
-
-const hasDocs = ref(false);
 </script>

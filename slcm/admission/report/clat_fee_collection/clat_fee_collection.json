@@ -11,7 +11,7 @@
  "idx": 0,
  "is_standard": "Yes",
  "letter_head": null,
- "modified": "2026-12-13 22:30:00",
+ "modified": "2026-12-17 12:00:00",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Fee Collection",
@@ -38,6 +38,9 @@
   },
   {
    "role": "slcm_FINO Officer"
+  },
+  {
+   "role": "CLAT Admin"
   }
  ]
 }

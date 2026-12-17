@@ -9,7 +9,7 @@
  "name": "CLAT Field Change Request",
  "naming_rule": "Expression (old style)",
  "owner": "Administrator",
- "modified": "2026-12-15 10:30:00.000000",
+ "modified": "2026-12-17 12:00:00.000000",
  "modified_by": "Administrator",
  "description": "A candidate asks to change a portal form field they cannot edit (given by the Consortium). The approvers in CLAT Admission Settings approve (the field opens for the candidate) or reject.",
  "track_changes": 1,
@@ -221,6 +221,18 @@
    "print": 1,
    "email": 1,
    "share": 0
+  },
+  {
+   "create": 0,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "CLAT Admin",
+   "share": 0,
+   "write": 1
   }
  ],
  "index_web_pages_for_search": 0,

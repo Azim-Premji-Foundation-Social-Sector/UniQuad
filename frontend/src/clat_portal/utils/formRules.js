@@ -16,10 +16,13 @@ const mobile = {
 };
 const name = { maxlength: 100, check: (v) => (/^[A-Za-z][A-Za-z .'-]{0,99}$/.test(v) ? "" : "Use letters only (spaces, . ' and - are allowed)") };
 const email = { inputmode: "email", maxlength: 140, check: (v) => (/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(v) ? "" : "Enter a valid email address") };
-const year = {
+const yearUpTo = (last) => ({
 	inputmode: "numeric", maxlength: 4, keep: /\D/g,
-	check: (v) => (/^\d{4}$/.test(v) && +v >= 1950 && +v <= THIS_YEAR ? "" : `Enter a 4-digit year, not later than ${THIS_YEAR}`),
-};
+	check: (v) => (/^\d{4}$/.test(v) && +v >= 1950 && +v <= last ? "" : `Enter a 4-digit year, not later than ${last}`),
+});
+const year = yearUpTo(THIS_YEAR);
+// Class XII may be next year's: candidates still in Class XII apply ("Appearing")
+const xiiYear = yearUpTo(THIS_YEAR + 1);
 const percent = { inputmode: "decimal", check: (v) => (!isNaN(v) && +v >= 0 && +v <= 100 ? "" : "Enter a number from 0 to 100") };
 
 export const ID_RULES = {
@@ -57,7 +60,7 @@ export const FIELD_RULES = {
 		},
 	},
 	class_x_year: year, llb_year: year,
-	class_xii_year: { ...year, check: (v, d) => year.check(v) || (+v <= +(d.class_x_year || 0) ? "Must be after the Class X year" : "") },
+	class_xii_year: { ...xiiYear, check: (v, d) => xiiYear.check(v) || (+v <= +(d.class_x_year || 0) ? "Must be after the Class X year" : "") },
 	class_x_percentage: percent, class_xii_percentage: percent,
 	llb_percentage: { ...percent, check: (v) => (percent.check(v) ? "Enter the % (0-100) or CGPA (0-10)" : "") },
 	address: { maxlength: 300 },

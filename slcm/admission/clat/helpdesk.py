@@ -116,6 +116,107 @@ def setup() -> None:
 		).insert(ignore_permissions=True)
 
 
+# ---------------------------------------------------------------------- CLAT Admin as agent
+
+
+def _team_rule() -> str | None:
+	return (
+		frappe.db.get_value("HD Team", TEAM, "assignment_rule") if frappe.db.exists("HD Team", TEAM) else None
+	)
+
+
+def _in_rotation(user: str) -> bool:
+	"""In the CLAT team's assignment rule (users and weighted_users are both Assignment Rule User rows)."""
+	rule = _team_rule()
+	return bool(rule) and bool(frappe.db.exists("Assignment Rule User", {"parent": rule, "user": user}))
+
+
+def _is_clat_agent(user: str) -> bool:
+	"""Set up as a CLAT Admin should be: agent, team member, out of the auto-assignment rotation."""
+	return bool(
+		frappe.db.exists("HD Agent", user)
+		and frappe.db.exists("HD Team Member", {"parent": TEAM, "user": user})
+		and not _in_rotation(user)
+	)
+
+
+def _clat_admins() -> set[str]:
+	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE
+
+	return set(
+		frappe.get_all("Has Role", filters={"role": CLAT_ADMIN_ROLE, "parenttype": "User"}, pluck="parent")
+	)
+
+
+def keep_clat_admins_out_of_rotation(doc, method=None):
+	"""Assignment Rule validate: CLAT Admins are on the CLAT Admission Team to see and assign every CLAT
+	ticket, not to be given tickets. Helpdesk copies every team member into the team's rule; take the
+	CLAT Admins out again, and switch the rule off when nobody is left (Helpdesk does the same for an
+	empty team: a rule without users breaks ticket saves)."""
+	if doc.is_new() or doc.name != _team_rule():
+		return
+	admins = _clat_admins()
+	if not admins:
+		return
+	for table in ("users", "weighted_users"):
+		if doc.meta.has_field(table):
+			doc.set(table, [r for r in doc.get(table) or [] if r.user not in admins])
+	left = [r.user for t in ("users", "weighted_users") if doc.meta.has_field(t) for r in doc.get(t) or []]
+	if not left:
+		doc.disabled = 1
+
+
+def queue_clat_admin_agent(doc, method=None):
+	"""User on_update: a user with CLAT Admin becomes a Helpdesk agent in the CLAT Admission Team, so
+	they see and can assign every CLAT ticket (Helpdesk shows tickets to agents only, by team). Runs after the commit
+	as a job: making an agent saves the User again (Agent role), which must not happen inside this save."""
+	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE
+
+	# a test run commits users mid-run: no Helpdesk agents from a background job (tests call ensure_* directly)
+	if frappe.in_test or not doc.enabled or not frappe.db.exists("DocType", "HD Agent"):
+		return
+	if CLAT_ADMIN_ROLE not in {r.role for r in doc.get("roles") or []} or _is_clat_agent(doc.name):
+		return
+	frappe.enqueue(
+		"slcm.admission.clat.helpdesk.ensure_clat_admin_agent",
+		user=doc.name,
+		enqueue_after_commit=True,
+		job_id=f"clat_admin_agent::{doc.name}",
+		deduplicate=True,
+	)
+
+
+def ensure_clat_admin_agent(user: str) -> None:
+	"""Make a CLAT Admin an HD Agent and a member of the CLAT Admission Team, kept out of its
+	auto-assignment rotation (they see and assign tickets; agents on the team form get them). Only adds:
+	an existing agent and other team memberships are left as they are, and removing the role removes
+	nothing."""
+	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE
+
+	if not frappe.db.exists("DocType", "HD Agent") or not frappe.db.exists("User", user):
+		return
+	if CLAT_ADMIN_ROLE not in frappe.get_roles(user):
+		return
+	if not frappe.db.exists("HD Team", TEAM):
+		setup()
+	if not frappe.db.exists("HD Agent", user):
+		frappe.get_doc(
+			{
+				"doctype": "HD Agent",
+				"user": user,
+				"agent_name": frappe.db.get_value("User", user, "full_name") or user,
+				"is_active": 1,
+			}
+		).insert(ignore_permissions=True)  # system action: the role grants Helpdesk access
+	team = frappe.get_doc("HD Team", TEAM)
+	if user not in {m.user for m in team.users}:
+		team.append("users", {"user": user})
+		team.save(ignore_permissions=True)  # system action: the role grants the CLAT team
+	elif _in_rotation(user):
+		# already a member before the role: re-save the rule so keep_clat_admins_out_of_rotation runs
+		frappe.get_doc("Assignment Rule", _team_rule()).save(ignore_permissions=True)  # system action
+
+
 # ---------------------------------------------------------------------- helpers
 
 

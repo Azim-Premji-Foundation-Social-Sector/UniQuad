@@ -357,6 +357,30 @@ def approve_corrections(cand, **kw):
 	cand.reload()
 
 
+def _drop_agents(*users: str) -> None:
+	"""Undo test agents completely: CLAT team membership (through the team, so its assignment rule
+	follows), the rule's last user, HD Agent, assignments and the user (Helpdesk commits during the tests)."""
+	from slcm.admission.clat.helpdesk import TEAM
+
+	frappe.set_user("Administrator")
+	if not frappe.db.exists("DocType", "HD Team"):
+		return
+	if frappe.db.exists("HD Team", TEAM):
+		team = frappe.get_doc("HD Team", TEAM)
+		if any(m.user in users for m in team.users):
+			team.users = [m for m in team.users if m.user not in users]
+			team.save(ignore_permissions=True)
+		rule = frappe.db.get_value("HD Team", TEAM, "assignment_rule")
+		if rule and frappe.db.get_value("Assignment Rule", rule, "last_user") in users:
+			frappe.db.set_value("Assignment Rule", rule, "last_user", None, update_modified=False)
+	for user in users:
+		if frappe.db.exists("HD Agent", user):
+			frappe.delete_doc("HD Agent", user, force=1, ignore_permissions=True)
+		frappe.db.delete("ToDo", {"allocated_to": user})
+		if frappe.db.exists("User", user):
+			frappe.delete_doc("User", user, force=1, ignore_permissions=True)
+
+
 class TestCLATAdmission(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -382,6 +406,8 @@ class TestCLATAdmission(IntegrationTestCase):
 		for f, v in cls._saved_settings.items():
 			frappe.db.set_single_value("CLAT Admission Settings", f, v)
 		cleanup_test_data()
+		# CLAT Admin test users become Helpdesk agents (User hook, background job): remove them
+		_drop_agents(*frappe.get_all("User", {"name": ["like", "clat-admin-%@example.com"]}, pluck="name"))
 		super().tearDownClass()
 
 	def setUp(self):
@@ -907,6 +933,14 @@ class TestCLATAdmission(IntegrationTestCase):
 			portal.save_form(tok, {"class_x_year": "2025", "class_xii_year": "2024"}, 0)  # XII before X
 		with self.assertRaises(frappe.ValidationError):
 			portal.save_form(tok, {"alternate_mobile": "9845012345"}, 0)  # same as the mobile
+		# Class XII may be next year's (still in Class XII); Class X may not
+		this_year = getdate(today()).year
+		data = portal.save_form(tok, {"class_x_year": "2023", "class_xii_year": str(this_year + 1)}, 0)
+		self.assertEqual(int(data["candidate"]["class_xii_year"]), this_year + 1)
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(tok, {"class_xii_year": str(this_year + 2)}, 0)
+		with self.assertRaises(frappe.ValidationError):
+			portal.save_form(tok, {"class_x_year": str(this_year + 1)}, 0)
 
 	def test_portal_consortium_fields_locked(self):
 		"""What the Consortium list gives (gender, mobiles) is greyed out and cannot be changed. The date
@@ -3720,3 +3754,110 @@ class TestCLATAdmission(IntegrationTestCase):
 		c = portal.save_form(tok, {"mobile": "9811111111", "gender": "Male"}, 0)["candidate"]
 		self.assertEqual((c["mobile"], c["gender"]), ("9811111111", "Female"))
 		frappe.set_user("Administrator")
+
+	# ------------------------------------------------------------------ CLAT Admin, document access
+	def test_clat_admin_full_access(self):
+		"""CLAT Admin alone: the same rights as System Manager on every CLAT DocType (permlevel 1 too),
+		the reports, Mail Templates, every candidate (never verifier-scoped), and the review / approval steps."""
+		from slcm.admission.clat import field_changes
+		from slcm.admission.clat.permissions import can_review_corrections, is_verifier_scoped
+
+		cand = make_candidate(self.round.name, "900000611")
+		admin = _user("clat-admin-only@example.com", "CLAT Admin")
+		frappe.set_user(admin)
+		doctypes = frappe.get_all("DocType", filters={"name": ["like", "CLAT %"], "istable": 0}, pluck="name")
+		self.assertIn(CANDIDATE, doctypes)
+		for dt in doctypes:
+			self.assertTrue(frappe.has_permission(dt, "read"), dt)
+			sm = frappe.get_all(
+				"DocPerm", filters={"parent": dt, "role": "System Manager", "permlevel": 0}, fields=["*"]
+			)[0]
+			for ptype in ("write", "create", "delete", "report", "export", "print", "email", "share"):
+				# a Single cannot be deleted whatever the rule says
+				expected = bool(sm[ptype]) and not (ptype == "delete" and frappe.get_meta(dt).issingle)
+				self.assertEqual(bool(frappe.has_permission(dt, ptype)), expected, f"{dt}: {ptype}")
+		for level in (0, 1):
+			self.assertIn(level, frappe.get_meta(CANDIDATE).get_permlevel_access("write", user=admin))
+		self.assertTrue(frappe.has_permission("Email Template", "write"))
+		self.assertTrue(frappe.has_permission("SLCM Payment Request", "read"))
+		for report in frappe.get_all("Report", filters={"name": ["like", "CLAT %"]}, pluck="name"):
+			self.assertTrue(frappe.get_doc("Report", report).is_permitted(), report)
+		self.assertFalse(is_verifier_scoped(admin))
+		self.assertTrue(frappe.get_doc(CANDIDATE, cand.name).has_permission("write"))
+		self.assertIn(cand.name, frappe.get_list(CANDIDATE, pluck="name"))
+		self.assertTrue(can_review_corrections())
+		self.assertTrue(field_changes.may_decide())
+
+	def test_staff_upload_in_document_row_opens_for_other_staff(self):
+		"""A file uploaded from the staff app (unattached, private) into a document row is attached to the
+		candidate on save, so other office users can open it (it used to give them 403)."""
+		from frappe.core.doctype.file.utils import find_file_by_url
+
+		cand = make_candidate(self.round.name, "900000612")
+		cand.send_form()
+		uploader = _user("clat-officer-upload@example.com", "Admission Officer")
+		viewer = _user("clat-admin-viewer@example.com", "CLAT Admin")
+		frappe.set_user(uploader)
+		f = frappe.get_doc(
+			{"doctype": "File", "file_name": "staff_upload.pdf", "is_private": 1, "content": _pdf_bytes()}
+		).insert()
+		self.assertFalse(f.attached_to_doctype)
+		doc = frappe.get_doc(CANDIDATE, cand.name)
+		doc.documents[0].file = f.file_url
+		doc.save()
+		self.assertEqual(
+			frappe.db.get_value("File", f.name, ["attached_to_doctype", "attached_to_name"]),
+			(CANDIDATE, cand.name),
+		)
+		frappe.set_user(viewer)
+		self.assertTrue(find_file_by_url(f.file_url))
+
+		# a URL pasted from someone else's file is not attached: no access through a pasted link
+		frappe.set_user("Administrator")
+		other = frappe.get_doc(
+			{"doctype": "File", "file_name": "not_mine.pdf", "is_private": 1, "content": _pdf_bytes(300)}
+		).insert()
+		frappe.set_user(uploader)
+		doc = frappe.get_doc(CANDIDATE, cand.name)
+		doc.documents[1].file = other.file_url
+		doc.save()
+		self.assertFalse(frappe.db.get_value("File", other.name, "attached_to_doctype"))
+
+	def test_view_document_after_session_ended_goes_to_login(self):
+		"""A portal View link opened after the session ended sends the candidate to the login page
+		(it showed a bare 403 'not enough permissions' page)."""
+		frappe.set_user("Guest")
+		portal.view_document("x" * 43, "Class X Marksheet")
+		self.assertEqual(frappe.local.response.get("type"), "redirect")
+		self.assertEqual(frappe.local.response.get("location"), "/clat-admission")
+		frappe.local.response.pop("type", None)
+		frappe.local.response.pop("location", None)
+
+	def test_clat_admin_opens_payment_proof_and_fee_pdfs(self):
+		"""CLAT Admin alone opens a candidate's bank transfer proof (a private file) and prints the fee
+		PDFs, and may correct the transfer details (permlevel 1)."""
+		from frappe.core.doctype.file.utils import find_file_by_url
+
+		from slcm.admission.clat.receipt import receipt_pdf
+
+		cand = self._accepted("900000613")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "HDFC0000ADM%"]})
+		form = {
+			"payment_date": today(),
+			"utr": "HDFC0000ADM111",
+			"amount": cand.net_fee_payable - 1,
+			"account_holder_name": "Ravi Kumar",
+			"bank_name": "HDFC",
+			"ifsc": "HDFC0000361",
+		}
+		frappe.set_user("Guest")
+		portal.submit_offline_payment(_tok(cand), form, "proof.pdf", PDF)
+		frappe.set_user("Administrator")
+		ofp = frappe.get_doc("CLAT Offline Payment", {"candidate": cand.name})
+
+		frappe.set_user(_user("clat-admin-fees@example.com", "CLAT Admin"))
+		self.assertTrue(find_file_by_url(ofp.proof))
+		self.assertTrue(frappe.has_permission(CANDIDATE, "print", cand.name))
+		self.assertTrue(receipt_pdf(frappe.get_doc(CANDIDATE, cand.name), "certificate").startswith(b"%PDF"))
+		self.assertIn(1, frappe.get_meta("CLAT Offline Payment").get_permlevel_access("write"))
