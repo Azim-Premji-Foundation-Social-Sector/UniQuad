@@ -9,7 +9,7 @@
 					<h3 class="text-lg-semibold text-ink-gray-9">{{ section.title }}</h3>
 					<p v-if="section.note" class="mt-1 text-p-sm text-ink-gray-5">{{ section.note }}</p>
 					<p v-if="section.title === 'Personal details' && locked.size" class="mt-1 text-p-sm text-ink-gray-5">
-						Greyed-out details come from your CLAT record and cannot be changed here. If any of them is wrong, write to the admissions office.
+						Greyed-out details come from your CLAT record and cannot be changed here. If any of them is wrong, raise a helpdesk ticket.
 					</p>
 					<div class="mt-3 grid gap-4 sm:grid-cols-2">
 						<FormField

@@ -365,6 +365,7 @@ the document verifier.
 | Role | Rounds | Candidates | Settings |
 |---|---|---|---|
 | System Manager, Admission Admin, Admission Manager | full | full | edit |
+| **CLAT Admin** (2026-12-17) | full | full (all candidates) | edit |
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
 | AAD Staff (verifiers) | read | edit | — |
@@ -374,6 +375,28 @@ the document verifier.
 Every form action and bulk action checks **write** permission on the candidate on the server.
 Create Student also needs Student Master create permission. The dashboard and the round summary
 use `frappe.get_list`, so they respect User Permissions.
+
+**CLAT Admin (2026-12-17).** One role for everything CLAT: the same rights as System Manager on
+every CLAT DocType (Candidate and Offline Payment permlevel 1 too; Round, Settings, Programme,
+Undertaking, Field Change Request, Reminder Log), the five CLAT reports, read on SLCM Payment Request
+(the office app's Payments page), and read / write / create on Email Template (Mail Templates). It is
+in `permissions.OFFICE_ROLES`, so it is never verifier-scoped; it counts as a Correction Reviewer
+(a round's Correction Reviewers list still applies, and the second check is still another person) and
+may decide portal change requests like System Manager. Not included: Student Master (Create Student)
+and Helpdesk tickets (Helpdesk agents are set on the HD Team). Shipped in the DocType / Report JSON and
+`fixtures/role.json`; patches `clat_admin_role` (pre-sync) and `clat_admin_access` (copies the rules
+onto sites with Custom DocPerms on a CLAT DocType, adds Email Template). Test:
+`test_clat_admin_full_access`.
+
+**Viewing uploaded files (2026-12-17).** Files are private: Frappe opens one only for users who can
+read the record it is attached to. A file uploaded from the staff app's form (or any API upload) into a
+child-table row was never attached, so only the uploader could open it and everyone else got
+*403 Not Permitted*. `documents.attach_child_files` (Candidate and Settings `on_update`) now attaches
+such a file, but only an unattached file uploaded by the person saving (as Frappe does for parent
+fields): a pasted URL of someone else's file gives no access. Patch `clat_admin_access` attaches the
+files already stuck. On the portal, a View link opened after the session ended (4 hours idle, or a
+password reset) now goes to the login page instead of the bare 403 page. Tests:
+`test_staff_upload_in_document_row_opens_for_other_staff`, `test_view_document_after_session_ended_goes_to_login`.
 
 **Candidate portal app (Vue, 2026-12-13).** `/clat-admission` is a Vue 3 + frappe-ui app
 (`frontend/src/clat_portal`, entry `clat_portal` in `frontend/vite.config.js`), like the Student and
@@ -392,6 +415,8 @@ they will be lost (amber). Clicking Log out again while the popup is open opens 
 Test: `slcm/tests/clat/ui/clat_portal_logout.spec.js` (logout endpoint stubbed).
 Form rules (`utils/formRules.js`) are the same as `form_rules.py` / `_validate_submission`; the
 server checks them again. Deployment needs `bench build --app slcm` (the build output is not in git).
+Years of passing are 4 digits from 1950 to this year; **Class XII year may be next year**
+(2026-12-16), for candidates still in Class XII ("Appearing"). Class X and LL.B. stay capped at this year.
 
 
 **Office app (Vue, 2026-12-13).** Admission staff do all CLAT work at `/clat-office`
@@ -453,6 +478,8 @@ link-only portal before). The mails link to this login page; the link alone open
   this (a filled field counts as the Consortium's unless the Version log shows the candidate,
   as Guest, filled it from empty). Date of birth is not locked since 2026-12-14: the import still
   fills it, and the candidate confirms or corrects it on the form.
+  The note under **Personal details** tells the candidate to raise a helpdesk ticket if a greyed-out
+  detail is wrong (since 2026-12-16; it used to say "write to the admissions office").
 - Uploads are limited by type and size and checked by content (PDF / JPEG / PNG signatures,
   plus Frappe's own PDF check), and stored as private files.
 - The page sets `<meta name="referrer" content="no-referrer">` (a reset link carries a one-time
@@ -578,6 +605,8 @@ Public files on the candidate portal: FAQs, brochure, fee structure, Admission N
   centred. A load error shows in full with **Try again**. Download per row and All / UG / PG buttons when both
   levels have documents. Since 2026-12-14 the UG / PG buttons and row labels are the names of that level's enabled
   CLAT Programmes (e.g. *B.A., LL.B. (Hons.)*), sent by the server as `level_label`. No documents → no card.
+  The **Need help?** card only says to raise a ticket from the Helpdesk tab after logging in
+  (since 2026-12-16: no "write to the Admissions Office" line or admissions email link there).
 - **After login:** Helpdesk → the same list for the candidate's programme (their level + All), above
   Useful links (the FAQ link and the other Settings links stay as they are).
 - **Security:** guest GET endpoints, rate-limited per IP: `portal.list_public_documents(level)`

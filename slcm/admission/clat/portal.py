@@ -927,7 +927,14 @@ VIEW_TYPES = {"pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg
 def view_document(token: str, document_type: str, download: int = 0):
 	"""Open one of the candidate's own uploads in the browser (files are private, so the portal
 	serves them after checking the token). Only files attached to this candidate, only PDF/JPG/PNG."""
-	c = _candidate(token)
+	try:
+		c = _candidate(token)
+	except frappe.PermissionError:
+		# opened as a link (new tab): an ended session goes to the login page, not a bare 403 page
+		frappe.clear_messages()
+		frappe.local.response["type"] = "redirect"
+		frappe.local.response["location"] = "/clat-admission"
+		return
 	if document_type == XII_FINAL:
 		url = c.class_xii_final_marksheet
 	else:

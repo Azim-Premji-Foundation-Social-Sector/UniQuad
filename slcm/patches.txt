@@ -13,6 +13,7 @@ slcm.patches.v2_0.rename_erpnext_clashing_doctypes
 slcm.patches.v2_0.merge_programmes_and_sections
 slcm.patches.v2_0.rename_settings_icon_to_nlsat
 slcm.patches.v2_0.rename_settings_sidebar_to_nlsat
+slcm.patches.v2_0.clat_admin_role
 
 [post_model_sync]
 
@@ -169,3 +170,4 @@ slcm.patches.v2_0.fee_certificate_programme_as_student_master
 slcm.patches.v2_0.clat_aid_by_component
 slcm.patches.v2_0.clat_office_appearance_defaults
 slcm.patches.v2_0.clat_change_request_mails
+slcm.patches.v2_0.clat_admin_access

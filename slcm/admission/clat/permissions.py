@@ -12,6 +12,9 @@ import frappe
 
 CANDIDATE = "CLAT Admission Candidate"
 VERIFIER_ROLE = "AAD Staff"
+# Full access to everything CLAT. Named here because it must never be verifier-scoped and it acts as a
+# Correction Reviewer and change-request approver (approval chains defined around roles).
+CLAT_ADMIN_ROLE = "CLAT Admin"
 # roles with the round / candidate DocPerms for the whole process (not scoped)
 OFFICE_ROLES = {
 	"System Manager",
@@ -21,6 +24,7 @@ OFFICE_ROLES = {
 	"AAD",
 	"Admission Officer",
 	"slcm_FINO Officer",
+	CLAT_ADMIN_ROLE,
 }
 
 
@@ -62,14 +66,15 @@ CORRECTION_REVIEWER_ROLE = "CLAT Correction Reviewer"
 
 def can_review_corrections(user: str | None = None, round_name: str | None = None) -> bool:
 	"""Reviewer of a correction request. With a round: when the round lists Correction Reviewers,
-	only those people (and System Manager); an empty list = anyone with the role."""
+	only those people (and System Manager); an empty list = anyone with the role. CLAT Admin counts as
+	having the role (the round's list still applies)."""
 	user = user or frappe.session.user
 	if user == "Administrator":
 		return True
 	roles = set(frappe.get_roles(user))
 	if "System Manager" in roles:
 		return True
-	if CORRECTION_REVIEWER_ROLE not in roles:
+	if not roles & {CORRECTION_REVIEWER_ROLE, CLAT_ADMIN_ROLE}:
 		return False
 	if round_name is None:
 		return True

@@ -19,6 +19,12 @@ class CLATAdmissionSettings(Document):
 		self._validate_receipt_remarks()
 		self._validate_appearance()
 
+	def on_update(self):
+		from slcm.admission.clat.documents import attach_child_files
+
+		# portal documents uploaded into a row by staff: attach them here, else only the uploader can open them
+		attach_child_files(self)
+
 	def _validate_appearance(self):
 		"""The office app's name, logo and colour are shown to every staff user: keep them usable."""
 		self.app_name = (self.app_name or "").strip() or DEFAULT_APP_NAME

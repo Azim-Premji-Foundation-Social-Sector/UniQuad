@@ -36,10 +36,12 @@ def approvers() -> list[str]:
 
 def may_decide(user: str | None = None) -> bool:
 	"""May approve / reject change requests: the approvers in Settings, plus Administrator and
-	System Managers (the role is named because the request asks that an admin can always decide,
-	like may_review_own_request)."""
+	System Managers and CLAT Admins (the roles are named because the request asks that an admin can
+	always decide, like may_review_own_request)."""
+	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE
+
 	user = user or frappe.session.user
-	if user == "Administrator" or "System Manager" in frappe.get_roles(user):
+	if user == "Administrator" or {"System Manager", CLAT_ADMIN_ROLE} & set(frappe.get_roles(user)):
 		return True
 	return user in approvers()
 
