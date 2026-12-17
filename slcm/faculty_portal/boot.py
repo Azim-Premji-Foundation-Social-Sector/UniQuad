@@ -6,6 +6,7 @@ saves their preferences.
 import frappe
 
 from slcm.faculty_portal.access import viewable_file_url
+from slcm.faculty_portal.view_as import portal_user, viewed_faculty
 from slcm.slcm.doctype.faculty_portal_settings.faculty_portal_settings import get_faculty_portal_settings
 from slcm.utils.faculty_portal import get_faculty_name, is_admin_preview
 from slcm.utils.portal_access import has_portal_access
@@ -103,7 +104,8 @@ def helpdesk_path():
 
 
 def preferences(settings):
-	user = frappe.session.user
+	# View as Faculty shows the faculty member's own preferences (read-only there)
+	user = portal_user()
 	prefs = {}
 	if user not in ("Guest", "Administrator") and frappe.db.exists("Faculty Portal User Preferences", user):
 		prefs = frappe.db.get_value("Faculty Portal User Preferences", user, list(PREF_FIELDS), as_dict=True) or {}
@@ -116,7 +118,7 @@ def preferences(settings):
 
 def build_boot():
 	settings = get_settings()
-	user = frappe.session.user
+	user = portal_user()
 	user_doc = frappe.db.get_value("User", user, ["full_name", "user_image"], as_dict=True) or {}
 	faculty_name = get_faculty_name()
 	preview = is_admin_preview()
@@ -165,4 +167,20 @@ def build_boot():
 			"photo": viewable_file_url(f.photo) or viewable_file_url(boot["user"]["photo"]),
 		}
 	)
+	if viewed_faculty():
+		_apply_view_as(boot, full_name)
 	return boot
+
+
+def _apply_view_as(boot: dict, full_name: str):
+	"""View as Faculty: the portal shows the faculty member, and says who is viewing it."""
+	viewer = frappe.session.user
+	boot["view_as"] = {
+		"faculty_name": full_name,
+		"faculty_id": boot["faculty"]["faculty_id"],
+		"viewer": frappe.utils.get_fullname(viewer) or viewer,
+	}
+	boot["can_open"] = True
+	# Helpdesk opens as the signed-in desk user, so it would show their tickets, not the faculty member's
+	boot["helpdesk_path"] = ""
+	boot["menu"]["support"] = False

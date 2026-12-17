@@ -10,6 +10,7 @@ import { ATTENTION_KEY } from "../shared/notifications/attention";
 import { configurePWA } from "../shared/pwa";
 import "./index.css";
 import "../shared/notifications/notifications.css";
+import "../shared/view_as.css";
 
 configurePWA("faculty");
 applyTheme(session.settings);

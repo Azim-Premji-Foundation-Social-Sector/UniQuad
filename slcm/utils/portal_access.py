@@ -89,4 +89,10 @@ def guard():
 		# View as Parent: a desk user who may edit the Student Master the parent was chosen from
 		if viewed_parent():
 			return
+	if portal["key"] == "faculty":
+		from slcm.faculty_portal.view_as import viewed_faculty
+
+		# View as Faculty: a desk user who may edit the chosen Faculty
+		if viewed_faculty():
+			return
 	require_portal_access(portal["key"])

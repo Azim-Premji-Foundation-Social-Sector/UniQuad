@@ -79,11 +79,11 @@
 				type="button"
 				class="fp-nav-item flex w-full items-center gap-2.5 rounded-5 px-3 py-2.5 text-left text-sm-medium"
 				:class="mini ? 'md:justify-center md:px-0' : ''"
-				:title="mini ? 'Sign out' : undefined"
+				:title="mini ? signOutLabel : undefined"
 				@click="confirmSignOut"
 			>
 				<span class="lucide-log-out fp-nav-icon size-5 shrink-0" aria-hidden="true" />
-				<span :class="mini ? 'md:sr-only' : ''">Sign out</span>
+				<span :class="mini ? 'md:sr-only' : ''">{{ signOutLabel }}</span>
 			</button>
 			<button
 				v-if="canExpand"
@@ -119,6 +119,7 @@ defineEmits(["close", "toggle-mini"]);
 
 const route = useRoute();
 const settings = computed(() => session.settings);
+const signOutLabel = session.viewAs ? "Exit faculty view" : "Sign out";
 const right = computed(() => settings.value.sidebar_position === "Right");
 // Off-screen on phones, on the side the sidebar sits
 const drawerHidden = computed(() => (right.value ? "translate-x-full md:translate-x-0" : "-translate-x-full"));

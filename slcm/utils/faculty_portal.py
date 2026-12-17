@@ -40,7 +40,16 @@ def _lookup_faculty_name():
 
     On first successful match via strategies 2-6, back-fills user_id so
     future lookups hit strategy 1.
+
+    View as Faculty (slcm.faculty_portal.view_as) comes first: a desk user viewing a
+    faculty member's portal gets that Faculty.
     """
+    from slcm.faculty_portal.view_as import viewed_faculty
+
+    viewed = viewed_faculty()
+    if viewed:
+        return viewed
+
     user = frappe.session.user
     if not user or user == "Guest":
         return None
@@ -110,6 +119,11 @@ def is_admin_preview(user=None):
     email, email); before, an admin linked only by official email was taken for a preview.
     """
     if user is None:
+        from slcm.faculty_portal.view_as import viewed_faculty
+
+        # View as Faculty has full access, unlike the read-only preview
+        if viewed_faculty():
+            return False
         user = frappe.session.user
     if not user or user == "Guest":
         return False

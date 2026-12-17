@@ -24,6 +24,8 @@ export const session = reactive({
 	isPreview: !!boot.is_preview,
 	// Administrator and no Faculty records at all: the setup screen
 	noFacultyRecords: !!boot.no_faculty_records,
+	// View as Faculty: { faculty_name, faculty_id, viewer } when a desk user is viewing this portal
+	viewAs: boot.view_as || null,
 	prefs: boot.prefs || {},
 	// /helpdesk/tickets for Helpdesk agents, /helpdesk/my-tickets for everyone else
 	helpdeskPath: boot.helpdesk_path || "",

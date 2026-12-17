@@ -82,28 +82,35 @@ def _portal(portal: str) -> str:
 
 
 def _viewing(portal: str) -> bool:
-	"""View as Student / Parent: a desk user is looking at someone's portal
-	(slcm.student_portal.view_as, slcm.parent_portal.view_as). They see that person's
-	notifications but never change them (read, dismissed)."""
+	"""View as Student / Parent / Faculty: a desk user is looking at someone's portal
+	(slcm.student_portal.view_as, slcm.parent_portal.view_as, slcm.faculty_portal.view_as). They
+	see that person's notifications but never change them (read, dismissed) or add push devices."""
+	from slcm.faculty_portal.view_as import viewed_faculty
 	from slcm.parent_portal.view_as import viewed_parent
 	from slcm.student_portal.view_as import viewed_student
 
-	return bool(viewed_student()) if portal == "student" else portal == "parent" and bool(viewed_parent())
+	viewed = {"student": viewed_student, "parent": viewed_parent, "faculty": viewed_faculty}.get(portal)
+	return bool(viewed and viewed())
 
 
 def _viewed_user(portal: str) -> str:
 	"""Whose notifications a view shows ("Guest", none, when the person has no login)."""
+	from slcm.faculty_portal.view_as import portal_user
 	from slcm.parent_portal.view_as import viewed_parent
 	from slcm.student_portal.view_as import student_user, viewed_student
 
 	if portal == "student":
 		return student_user(viewed_student()) or "Guest"
+	if portal == "faculty":
+		return portal_user()
 	return viewed_parent()
 
 
 def _require_member(portal: str):
 	"""Push devices belong to real portal members, not to an administrator previewing a portal."""
 	user = frappe.session.user
+	if _viewing(portal):
+		frappe.throw(_("Notifications can't be turned on in someone else's portal view."), frappe.PermissionError)
 	if portal == "faculty":
 		from slcm.faculty_portal.access import require_faculty
 
