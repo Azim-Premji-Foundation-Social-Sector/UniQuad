@@ -184,6 +184,12 @@ def _require_student():
     if frappe.session.user == "Guest":
         frappe.throw(_("Please log in to continue."), frappe.AuthenticationError)
 
+    from slcm.student_portal.view_as import viewed_student
+
+    # View as Student: the student a desk user chose (slcm.student_portal.view_as)
+    if viewed_student():
+        return viewed_student()
+
     # The Student Portal role (Roles & Permissions > Portals) closes the APIs too, not only the pages
     from slcm.utils.portal_access import require_portal_access
 

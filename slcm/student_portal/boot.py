@@ -5,7 +5,8 @@ needs no API call, and returned again by slcm.api.student_portal_app.get_boot.
 import frappe
 
 from slcm.slcm.doctype.student_portal_settings.student_portal_settings import get_student_portal_settings
-from slcm.student_portal.access import get_student_name, viewable_file_url
+from slcm.student_portal.access import get_student_name, portal_user, viewable_file_url
+from slcm.student_portal.view_as import viewed_student
 from slcm.utils.portal_access import has_portal_access
 
 # Settings the app needs to draw itself. Google sign-in options, fee reminder e-mails and print
@@ -185,6 +186,7 @@ def build_boot() -> dict:
 		"not_a_student": not student_name,
 		"can_open": has_portal_access("student"),
 		"helpdesk_path": helpdesk_path(),
+		"view_as": None,
 	}
 	if not student_name:
 		return boot
@@ -198,4 +200,22 @@ def build_boot() -> dict:
 			"photo": student["photo"] or boot["user"]["photo"],
 		}
 	)
+	if viewed_student():
+		_apply_view_as(boot, student)
 	return boot
+
+
+def _apply_view_as(boot: dict, student: dict):
+	"""View as Student: the portal shows the student, and says who is viewing it."""
+	viewer = frappe.session.user
+	boot["view_as"] = {
+		"student": student["name"],
+		"student_name": student["full_name"],
+		"student_id": student["student_id"],
+		"viewer": frappe.utils.get_fullname(viewer) or viewer,
+	}
+	boot["user"]["email"] = portal_user()
+	boot["can_open"] = True
+	# Helpdesk opens as the signed-in desk user, so it would show their tickets, not the student's
+	boot["helpdesk_path"] = ""
+	boot["menu"]["support"] = False

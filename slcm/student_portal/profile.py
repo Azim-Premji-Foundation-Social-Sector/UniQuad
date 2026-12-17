@@ -19,7 +19,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, format_datetime, formatdate, now_datetime, validate_email_address
 
-from slcm.student_portal.access import viewable_file_url
+from slcm.student_portal.access import portal_user, viewable_file_url
 
 MAX_GUARDIANS = 6
 PHONE_RE = re.compile(r"^\+?[0-9][0-9 \-]{5,18}[0-9]$")
@@ -91,7 +91,7 @@ def build(student: str) -> dict:
 		"nationality": s.nationality or "",
 		"quota": s.quota or "",
 		# Contact
-		"login_email": frappe.session.user,
+		"login_email": portal_user(),
 		"official_email": s.official_email_id or "",
 		"personal_email": s.personal_email or "",
 		"phone": s.phone or "",

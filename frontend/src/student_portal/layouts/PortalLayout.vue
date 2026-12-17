@@ -1,5 +1,6 @@
 <template>
 	<div class="min-h-dvh bg-sp-bg">
+		<ViewAsBanner v-if="session.viewAs" />
 		<TopNav :menu-open="menuOpen" @toggle-menu="menuOpen = !menuOpen" />
 		<div class="sp-body">
 			<SideNav :open="menuOpen" :mini="compact" :can-expand="!isTablet" @close="menuOpen = false" @toggle-mini="toggleMini" />
@@ -26,12 +27,16 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import TopNav from "../components/layout/TopNav.vue";
 import SideNav from "../components/layout/SideNav.vue";
 import MobileTabs from "../components/layout/MobileTabs.vue";
+import ViewAsBanner from "../components/layout/ViewAsBanner.vue";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
 import { session } from "../stores/session";
 import { useRouter } from "vue-router";
 import { startNotifications } from "../../shared/notifications";
 
 const menuOpen = ref(false);
+
+// View as Student: the banner sits above the navbar (index.css .sp-viewing)
+if (session.viewAs) document.body.classList.add("sp-viewing");
 
 // Bell, live updates, ?n= read marking and push sync
 const router = useRouter();

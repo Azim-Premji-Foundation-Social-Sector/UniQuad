@@ -76,8 +76,17 @@ def _portal(portal: str) -> str:
 		frappe.throw(_("Please sign in again."), frappe.AuthenticationError)
 	if portal not in PORTAL_KEYS:
 		frappe.throw(_("Unknown portal."), frappe.ValidationError)
-	require_portal_access(portal)
+	if not _viewing(portal):
+		require_portal_access(portal)
 	return portal
+
+
+def _viewing(portal: str) -> bool:
+	"""View as Student: a desk user is looking at a student's portal (slcm.student_portal.view_as).
+	They see the student's notifications but never change them (read, dismissed)."""
+	from slcm.student_portal.view_as import viewed_student
+
+	return portal == "student" and bool(viewed_student())
 
 
 def _require_member(portal: str):
@@ -103,7 +112,13 @@ def _require_member(portal: str):
 
 
 def _own_logs(portal: str) -> dict:
-	return {"for_user": frappe.session.user, "slcm_portal": PORTAL_LABELS[portal], "slcm_dismissed": 0}
+	if _viewing(portal):
+		from slcm.student_portal.access import portal_user
+
+		user = portal_user()
+	else:
+		user = frappe.session.user
+	return {"for_user": user, "slcm_portal": PORTAL_LABELS[portal], "slcm_dismissed": 0}
 
 
 def _names(names) -> list[str]:
@@ -181,7 +196,9 @@ def get_feed(
 		like = "%" + re.sub(r"([%_\\])", r"\\\1", search) + "%"
 		or_filters = {"title": ["like", like], "description": ["like", like]}
 
-	rows = frappe.get_list(
+	# View as Student: Notification Log's own rule shows only the desk user's rows; the filters
+	# above already pin the student's
+	rows = (frappe.get_all if _viewing(portal) else frappe.get_list)(
 		"Notification Log",
 		filters=filters,
 		or_filters=or_filters,
@@ -211,6 +228,8 @@ def get_feed(
 def _set_read(portal: str, names: list[str] | None, read: int):
 	from slcm.notifications.service import publish_change
 
+	if _viewing(portal):
+		return 0
 	filters = {**_own_logs(portal), "read": 1 - read}
 	if names is not None:
 		filters["name"] = ["in", names]
@@ -267,6 +286,8 @@ def dismiss(portal: str, name: str, undo: int = 0) -> bool:
 	from slcm.notifications.service import publish_change
 
 	portal = _portal(portal)
+	if _viewing(portal):
+		return False
 	name = _names([name])[0]
 	owner = frappe.db.get_value("Notification Log", name, ["for_user", "slcm_portal"], as_dict=True)
 	if not owner or owner.for_user != frappe.session.user or owner.slcm_portal != PORTAL_LABELS[portal]:

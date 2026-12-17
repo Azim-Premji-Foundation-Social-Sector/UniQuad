@@ -141,6 +141,11 @@ def default_academic_year(years):
 
 
 def get_student_name():
+	from slcm.student_portal.view_as import viewed_student
+
+	# View as Student: the student a desk user chose (slcm.student_portal.view_as)
+	if viewed_student():
+		return viewed_student()
 	user = frappe.session.user
 	for field in ("user", "email", "official_email_id"):
 		name = frappe.db.get_value("Student Master", {field: user}, "name")

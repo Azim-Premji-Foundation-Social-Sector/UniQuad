@@ -8,4 +8,6 @@ export const studentPortalApi = {
 	boot: () => getMethod(`${M}.get_boot`),
 	attention: () => getMethod(`${M}.get_attention`),
 	logout: () => postMethod("logout"),
+	// View as Student: back to the desk (returns the Student Master URL)
+	exitView: () => postMethod("slcm.student_portal.view_as.stop"),
 };

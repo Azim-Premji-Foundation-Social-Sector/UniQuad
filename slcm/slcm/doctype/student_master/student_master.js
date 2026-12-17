@@ -17,6 +17,62 @@ function sm_make_degree_fields_optional(frm) {
 	});
 }
 
+// View as Student: confirm whose portal will open, then open the Student Portal on this
+// student's data in a new tab. The desk user stays signed in as themselves; the student is not
+// signed in or notified (slcm.student_portal.view_as).
+async function sm_view_as_student(frm) {
+	const doc = frm.doc;
+	const programme = doc.programme_of_study
+		? (await frappe.db.get_value("Programme", doc.programme_of_study, "program_name")).message?.program_name ||
+		  doc.programme_of_study
+		: "";
+	const esc = (v) => frappe.utils.escape_html(v || "\u2014");
+	const row = (label, value) =>
+		`<div style="display:flex;gap:12px;padding:6px 0;">
+			<div style="width:110px;flex-shrink:0;color:var(--text-muted);">${label}</div>
+			<div style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${esc(value)}</div>
+		</div>`;
+
+	const dialog = new frappe.ui.Dialog({
+		title: __("View as Student"),
+		fields: [
+			{
+				fieldtype: "HTML",
+				fieldname: "summary",
+				options: `
+					<p style="margin-bottom:8px;">${__("You are going to open the Student Portal as this student:")}</p>
+					<div style="border:1px solid var(--border-color);border-radius:var(--border-radius-md);padding:6px 14px;">
+						${row(__("Student Name"), doc.first_name || doc.name)}
+						${row(__("Student ID"), doc.registration_id || doc.name)}
+						${row(__("Programme"), programme)}
+					</div>
+					<p style="margin-top:12px;color:var(--text-muted);font-size:var(--text-sm);">
+						${__("It opens in a new tab. You stay signed in as yourself and the student is not notified. Anything you do there is done on this student's record.")}
+					</p>`,
+			},
+		],
+		primary_action_label: __("Open student view"),
+		// Opened inside this click, so the browser's pop-up blocker allows the new tab
+		primary_action() {
+			const tab = window.open("", "_blank");
+			if (!tab) {
+				frappe.msgprint(__("Your browser blocked the new tab. Allow pop-ups for this site and try again."));
+				return;
+			}
+			dialog.hide();
+			frappe
+				.xcall("slcm.student_portal.view_as.start", { student: doc.name })
+				.then((url) => (tab.location.href = url))
+				.catch(() => tab.close());
+		},
+		secondary_action_label: __("Close"),
+		secondary_action() {
+			dialog.hide();
+		},
+	});
+	dialog.show();
+}
+
 frappe.ui.form.on("Student Master", {
 	onload(frm) {
 		sm_make_degree_fields_optional(frm);
@@ -68,6 +124,10 @@ frappe.ui.form.on("Student Master", {
 		// Toolbar: actions grouped by purpose into three dropdowns —
 		// Registration, Fees, Parents — plus Enroll as the one standalone
 		// primary button (added below once eligibility is confirmed).
+		if (!frm.is_new() && frm.has_perm("write")) {
+			frm.add_custom_button(__("View as Student"), () => sm_view_as_student(frm));
+		}
+
 		if (!frm.is_new()) {
 			const REGISTRATION = __("Registration");
 			const FEES = __("Fees");

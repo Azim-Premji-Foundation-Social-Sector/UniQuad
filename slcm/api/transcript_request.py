@@ -66,6 +66,11 @@ _RZ_TO_PAYMENT = {
 def _require_student():
     if frappe.session.user == "Guest":
         frappe.throw(_("Please log in to continue."), frappe.AuthenticationError)
+    from slcm.student_portal.view_as import viewed_student
+
+    # View as Student: the student a desk user chose (slcm.student_portal.view_as)
+    if viewed_student():
+        return viewed_student()
     user = frappe.session.user
     for field in ("user", "email", "official_email_id"):
         name = frappe.db.get_value("Student Master", {field: user}, "name")
