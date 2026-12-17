@@ -206,6 +206,8 @@ fixtures = [
                 "AAD", "AAD Staff",
                 # CLAT: second check of a verifier's correction request
                 "CLAT Correction Reviewer",
+                # CLAT: full access to everything CLAT (office app, settings, reports, all candidates)
+                "CLAT Admin",
                 # Additional roles
                 "PACE Admission Manager", "PACE Applicant"
             ]]

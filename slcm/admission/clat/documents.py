@@ -42,6 +42,46 @@ def candidate_file_urls(candidate_name: str) -> set[str]:
 	return urls
 
 
+def child_file_urls(doc) -> set[str]:
+	"""Private file URLs in the Attach fields of the record's child tables."""
+	urls = set()
+	for table in doc.meta.get_table_fields():
+		child_meta = frappe.get_meta(table.options)
+		attach = [df.fieldname for df in child_meta.fields if df.fieldtype in ("Attach", "Attach Image")]
+		for row in doc.get(table.fieldname) or []:
+			urls.update(row.get(f) for f in attach if (row.get(f) or "").startswith("/private/files/"))
+	return urls
+
+
+def attach_child_files(doc, owner_only: bool = True) -> int:
+	"""Attach to the record the files uploaded into its child-table rows.
+
+	Frappe attaches an uploaded file only for Attach fields on the record itself. A file put in a child
+	row (a document row in the staff app's form) stays unattached, and a private unattached file opens
+	only for the person who uploaded it: everyone else gets 403. Like Frappe, only an unattached file
+	of the person saving is attached (owner_only); the data patch passes False. A file already attached
+	elsewhere is never moved, and no copy is made: a pasted URL gives no access to another's file."""
+	attached = 0
+	for url in child_file_urls(doc):
+		if frappe.db.exists(
+			"File", {"file_url": url, "attached_to_doctype": doc.doctype, "attached_to_name": doc.name}
+		):
+			continue
+		filters = {"file_url": url, "attached_to_doctype": ("is", "not set"), "is_folder": 0}
+		if owner_only:
+			filters["owner"] = frappe.session.user
+		name = frappe.db.get_value("File", filters, "name")
+		if name:
+			frappe.db.set_value(
+				"File",
+				name,
+				{"attached_to_doctype": doc.doctype, "attached_to_name": doc.name, "is_private": 1},
+				update_modified=False,
+			)
+			attached += 1
+	return attached
+
+
 def protect_candidate_files(doc, method=None):
 	"""File.on_trash: refuse to delete a document file of an existing CLAT candidate."""
 	if doc.attached_to_doctype != CANDIDATE or not doc.attached_to_name or not doc.file_url:

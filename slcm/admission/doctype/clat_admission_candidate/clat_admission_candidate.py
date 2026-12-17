@@ -351,6 +351,10 @@ class CLATAdmissionCandidate(Document):
 			self.append("document_history", h.as_dict(no_default_fields=True))
 
 	def on_update(self):
+		from slcm.admission.clat.documents import attach_child_files
+
+		# a document uploaded into a row by staff: attach it here, else only the uploader can open it
+		attach_child_files(self)
 		# Document Verifier set on the form (the assign actions sync it themselves): keep the ToDos in line
 		if self.flags.verifier_todos_synced or not self.has_value_changed("document_verifier"):
 			return

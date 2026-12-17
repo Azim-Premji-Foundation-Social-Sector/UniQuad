@@ -365,6 +365,7 @@ the document verifier.
 | Role | Rounds | Candidates | Settings |
 |---|---|---|---|
 | System Manager, Admission Admin, Admission Manager | full | full | edit |
+| **CLAT Admin** (2026-12-17) | full | full (all candidates) | edit |
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
 | AAD Staff (verifiers) | read | edit | — |
@@ -374,6 +375,28 @@ the document verifier.
 Every form action and bulk action checks **write** permission on the candidate on the server.
 Create Student also needs Student Master create permission. The dashboard and the round summary
 use `frappe.get_list`, so they respect User Permissions.
+
+**CLAT Admin (2026-12-17).** One role for everything CLAT: the same rights as System Manager on
+every CLAT DocType (Candidate and Offline Payment permlevel 1 too; Round, Settings, Programme,
+Undertaking, Field Change Request, Reminder Log), the five CLAT reports, read on SLCM Payment Request
+(the office app's Payments page), and read / write / create on Email Template (Mail Templates). It is
+in `permissions.OFFICE_ROLES`, so it is never verifier-scoped; it counts as a Correction Reviewer
+(a round's Correction Reviewers list still applies, and the second check is still another person) and
+may decide portal change requests like System Manager. Not included: Student Master (Create Student)
+and Helpdesk tickets (Helpdesk agents are set on the HD Team). Shipped in the DocType / Report JSON and
+`fixtures/role.json`; patches `clat_admin_role` (pre-sync) and `clat_admin_access` (copies the rules
+onto sites with Custom DocPerms on a CLAT DocType, adds Email Template). Test:
+`test_clat_admin_full_access`.
+
+**Viewing uploaded files (2026-12-17).** Files are private: Frappe opens one only for users who can
+read the record it is attached to. A file uploaded from the staff app's form (or any API upload) into a
+child-table row was never attached, so only the uploader could open it and everyone else got
+*403 Not Permitted*. `documents.attach_child_files` (Candidate and Settings `on_update`) now attaches
+such a file, but only an unattached file uploaded by the person saving (as Frappe does for parent
+fields): a pasted URL of someone else's file gives no access. Patch `clat_admin_access` attaches the
+files already stuck. On the portal, a View link opened after the session ended (4 hours idle, or a
+password reset) now goes to the login page instead of the bare 403 page. Tests:
+`test_staff_upload_in_document_row_opens_for_other_staff`, `test_view_document_after_session_ended_goes_to_login`.
 
 **Candidate portal app (Vue, 2026-12-13).** `/clat-admission` is a Vue 3 + frappe-ui app
 (`frontend/src/clat_portal`, entry `clat_portal` in `frontend/vite.config.js`), like the Student and
