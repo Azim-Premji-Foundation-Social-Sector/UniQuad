@@ -357,6 +357,30 @@ def approve_corrections(cand, **kw):
 	cand.reload()
 
 
+def _drop_agents(*users: str) -> None:
+	"""Undo test agents completely: CLAT team membership (through the team, so its assignment rule
+	follows), the rule's last user, HD Agent, assignments and the user (Helpdesk commits during the tests)."""
+	from slcm.admission.clat.helpdesk import TEAM
+
+	frappe.set_user("Administrator")
+	if not frappe.db.exists("DocType", "HD Team"):
+		return
+	if frappe.db.exists("HD Team", TEAM):
+		team = frappe.get_doc("HD Team", TEAM)
+		if any(m.user in users for m in team.users):
+			team.users = [m for m in team.users if m.user not in users]
+			team.save(ignore_permissions=True)
+		rule = frappe.db.get_value("HD Team", TEAM, "assignment_rule")
+		if rule and frappe.db.get_value("Assignment Rule", rule, "last_user") in users:
+			frappe.db.set_value("Assignment Rule", rule, "last_user", None, update_modified=False)
+	for user in users:
+		if frappe.db.exists("HD Agent", user):
+			frappe.delete_doc("HD Agent", user, force=1, ignore_permissions=True)
+		frappe.db.delete("ToDo", {"allocated_to": user})
+		if frappe.db.exists("User", user):
+			frappe.delete_doc("User", user, force=1, ignore_permissions=True)
+
+
 class TestCLATAdmission(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -382,6 +406,8 @@ class TestCLATAdmission(IntegrationTestCase):
 		for f, v in cls._saved_settings.items():
 			frappe.db.set_single_value("CLAT Admission Settings", f, v)
 		cleanup_test_data()
+		# CLAT Admin test users become Helpdesk agents (User hook, background job): remove them
+		_drop_agents(*frappe.get_all("User", {"name": ["like", "clat-admin-%@example.com"]}, pluck="name"))
 		super().tearDownClass()
 
 	def setUp(self):
@@ -3806,3 +3832,32 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertEqual(frappe.local.response.get("location"), "/clat-admission")
 		frappe.local.response.pop("type", None)
 		frappe.local.response.pop("location", None)
+
+	def test_clat_admin_opens_payment_proof_and_fee_pdfs(self):
+		"""CLAT Admin alone opens a candidate's bank transfer proof (a private file) and prints the fee
+		PDFs, and may correct the transfer details (permlevel 1)."""
+		from frappe.core.doctype.file.utils import find_file_by_url
+
+		from slcm.admission.clat.receipt import receipt_pdf
+
+		cand = self._accepted("900000613")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "HDFC0000ADM%"]})
+		form = {
+			"payment_date": today(),
+			"utr": "HDFC0000ADM111",
+			"amount": cand.net_fee_payable - 1,
+			"account_holder_name": "Ravi Kumar",
+			"bank_name": "HDFC",
+			"ifsc": "HDFC0000361",
+		}
+		frappe.set_user("Guest")
+		portal.submit_offline_payment(_tok(cand), form, "proof.pdf", PDF)
+		frappe.set_user("Administrator")
+		ofp = frappe.get_doc("CLAT Offline Payment", {"candidate": cand.name})
+
+		frappe.set_user(_user("clat-admin-fees@example.com", "CLAT Admin"))
+		self.assertTrue(find_file_by_url(ofp.proof))
+		self.assertTrue(frappe.has_permission(CANDIDATE, "print", cand.name))
+		self.assertTrue(receipt_pdf(frappe.get_doc(CANDIDATE, cand.name), "certificate").startswith(b"%PDF"))
+		self.assertIn(1, frappe.get_meta("CLAT Offline Payment").get_permlevel_access("write"))
