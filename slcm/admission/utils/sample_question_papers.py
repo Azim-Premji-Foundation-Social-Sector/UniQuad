@@ -5,14 +5,18 @@ Each Programme publishes its own paper per portal (Admissions tab):
 publish_domestic_question_paper / domestic_question_paper for the Domestic portal,
 publish_international_question_paper / international_question_paper for the International one.
 
-An applicant who has applied sees the papers of the programmes they applied for. Someone
-who has not applied yet sees the papers of the active Admission Cycle's programmes that are
-open for their portal (Admission Open For blank or naming it, as on the portal landing page).
+Only applicants who have started an application (any Applicant record, Draft included) see the
+page, with the papers of the programmes they applied for. Admins see the papers of the active
+Admission Cycle's programmes that are open for their portal (Admission Open For blank or naming
+it, as on the portal landing page), to preview them. A registered user with no application
+does not see the page at all.
 """
 
 import frappe
 
 from slcm.admission.utils.nlsat_portal import INTERNATIONAL
+
+ADMIN_ROLES = {"System Manager", "Administrator"}
 
 
 class SampleQuestionPapers:
@@ -23,12 +27,20 @@ class SampleQuestionPapers:
 		self.publish_field = f"publish_{prefix}_question_paper"
 		self.content_field = f"{prefix}_question_paper"
 
+	def can_view(self):
+		"""The page (and its sidebar entry) is for applicants with an application, and admins."""
+		return self.is_admin() or bool(self.applied_programmes())
+
+	def is_admin(self):
+		return self.user == "Administrator" or bool(ADMIN_ROLES & set(frappe.get_roles(self.user)))
+
 	def get(self):
 		"""Papers to show, and whether they are the applicant's own programmes."""
+		# Admins preview every paper, even if they entered Applicant records themselves
+		if self.is_admin():
+			return frappe._dict(papers=self.published(self.cycle_programmes()), for_applied=False, applied=[])
 		applied = self.applied_programmes()
-		if applied:
-			return frappe._dict(papers=self.published(applied), for_applied=True, applied=applied)
-		return frappe._dict(papers=self.published(self.cycle_programmes()), for_applied=False, applied=[])
+		return frappe._dict(papers=self.published(applied), for_applied=bool(applied), applied=applied)
 
 	def cycle_programmes(self):
 		"""Programmes of the active Admission Cycle open for this portal."""

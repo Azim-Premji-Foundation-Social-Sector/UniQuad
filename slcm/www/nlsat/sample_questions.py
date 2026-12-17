@@ -12,12 +12,17 @@ no_cache = 1
 
 def get_context(context):
 	prepare_sidebar_page(context, "sample_questions", "/nlsat/sample-questions")
-	result = SampleQuestionPapers(frappe.session.user, get_config_portal_type()).get()
+	papers = SampleQuestionPapers(frappe.session.user, get_config_portal_type())
+	if not papers.can_view():
+		# No application yet: the sidebar hides the page; an old link goes to Applications
+		frappe.local.flags.redirect_location = "/nlsat/dashboard?panel=applications"
+		raise frappe.Redirect
+	result = papers.get()
 	context.title = "Sample Questions"
 	context.page_subtitle = (
 		"Sample question papers for the programmes you have applied for."
 		if result.for_applied
-		else "Prepare for the entrance test with sample question papers for each programme."
+		else "Sample question papers of every programme open in the current admission cycle."
 	)
 	context.papers = result.papers
 	context.for_applied = result.for_applied
