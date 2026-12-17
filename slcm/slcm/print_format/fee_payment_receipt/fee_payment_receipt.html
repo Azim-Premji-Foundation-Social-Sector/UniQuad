@@ -16,12 +16,7 @@
 <div class="nls-copy">
 
   <!-- Header -->
-  <div class="nls-head">
-    <img src="{{ logo }}" alt="NLS Logo">
-    <div class="nls-head-text">
-      <div class="nls-inst">{{ org_name }}</div>
-    </div>
-  </div>
+  {% include "slcm/templates/print/nls_receipt_head.html" %}
 
   <!-- Copy Title -->
   <div class="nls-title">{{ copy_label }}</div>
