@@ -119,8 +119,8 @@ const accountOptions = computed(() => [
 		group: "actions",
 		hideLabel: true,
 		options: [
-			...(session.settings.show_install_app && installAvailable() && !session.isPreview ? [{ label: "Install app", icon: "lucide-download", onClick: openInstallGuide }] : []),
-			{ label: "Sign out", icon: "lucide-log-out", theme: "red", onClick: confirmSignOut },
+			...(session.settings.show_install_app && installAvailable() && !session.isPreview && !session.viewAs ? [{ label: "Install app", icon: "lucide-download", onClick: openInstallGuide }] : []),
+			{ label: session.viewAs ? "Exit faculty view" : "Sign out", icon: "lucide-log-out", theme: "red", onClick: confirmSignOut },
 		],
 	},
 ]);

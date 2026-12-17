@@ -13,8 +13,12 @@ def _get_student():
 
     None also when the account lacks the Student Portal role (Roles & Permissions > Portals): before,
     removing the role closed the pages but every student API here kept answering (audit S1)."""
+    from slcm.student_portal.view_as import viewed_student
     from slcm.utils.portal_access import has_portal_access
 
+    # View as Student: the student a desk user chose (slcm.student_portal.view_as)
+    if viewed_student():
+        return viewed_student()
     user = frappe.session.user
     if not user or user == "Guest" or not has_portal_access("student"):
         return None
@@ -1178,8 +1182,9 @@ def _with_stored_notifications(live):
 	above. A live announcement that also has a stored notification is shown once."""
 	try:
 		from slcm.api.portal_notifications import student_feed_items
+		from slcm.student_portal.access import portal_user
 
-		stored = student_feed_items(frappe.session.user)
+		stored = student_feed_items(portal_user())
 	except Exception:
 		frappe.log_error(title="Student Portal: stored notifications")
 		return live

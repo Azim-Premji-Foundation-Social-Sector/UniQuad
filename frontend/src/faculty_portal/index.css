@@ -137,6 +137,16 @@
 .slcm-fui .fp-body {
 	padding-top: var(--fp-nav-h);
 }
+/* View as Faculty (shared/ViewAsBanner.vue, shared/view_as.css): the banner sits above the navbar */
+.slcm-fui.slcm-viewing .fp-nav {
+	top: var(--slcm-viewas-h);
+}
+.slcm-fui.slcm-viewing .fp-sidebar {
+	top: calc(var(--fp-nav-h) + var(--slcm-viewas-h));
+}
+.slcm-fui.slcm-viewing .fp-body {
+	padding-top: calc(var(--fp-nav-h) + var(--slcm-viewas-h));
+}
 @media (min-width: 768px) {
 	.slcm-fui .fp-main {
 		margin-left: var(--fp-sidebar-w);

@@ -18,7 +18,10 @@ STATUS_LABELS = {"Pending Allotment": "Pending", "Allotted": "Approved", "Reject
 
 
 def build(student: str) -> dict:
-	user = frappe.session.user
+	from slcm.student_portal.access import portal_user
+
+	# The student's login, also in View as Student (not the viewing desk user's own bookings)
+	user = portal_user()
 	rows = frappe.db.sql(
 		"""
 		SELECT DISTINCT

@@ -25,6 +25,9 @@ export const session = reactive({
 	notAStudent: !!boot.not_a_student,
 	// /helpdesk/tickets for Helpdesk agents, /helpdesk/my-tickets for everyone else
 	helpdeskPath: boot.helpdesk_path || "",
+	// View as Student (slcm.student_portal.view_as): { student, student_name, student_id, viewer }
+	// when a desk user is looking at this student's portal, else null
+	viewAs: boot.view_as || null,
 	// Bell "Needs attention" (slcm.api.student_portal_app.get_attention), loaded after first paint
 	attention: { items: [], count: 0, urgent: 0, loaded: false, error: false },
 });

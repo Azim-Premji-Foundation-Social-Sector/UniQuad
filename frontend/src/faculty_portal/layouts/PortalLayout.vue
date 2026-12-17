@@ -1,5 +1,13 @@
 <template>
 	<div class="min-h-screen bg-fp-bg">
+		<ViewAsBanner
+			v-if="session.viewAs"
+			label="Faculty view"
+			:name="session.viewAs.faculty_name"
+			:detail="session.viewAs.faculty_id"
+			:viewer="session.viewAs.viewer"
+			:on-exit="exitFacultyView"
+		/>
 		<TopNav :menu-open="menuOpen" @toggle-menu="menuOpen = !menuOpen" />
 		<div class="fp-body">
 			<SideNav :open="menuOpen" :mini="compact" :can-expand="!isTablet" @close="menuOpen = false" @toggle-mini="toggleMini" />
@@ -17,7 +25,7 @@
 			blurb="your classes, attendance and grades in one tap."
 			:brand="session.settings.primary_color || '#920c24'"
 			:bottom-offset="isPhone ? '4.25rem' : '0.75rem'"
-			:enabled="!session.isPreview && !!session.settings.show_install_app"
+			:enabled="!session.isPreview && !session.viewAs && !!session.settings.show_install_app"
 		/>
 	</div>
 </template>
@@ -29,11 +37,16 @@ import SideNav from "../components/layout/SideNav.vue";
 import MobileTabs from "../components/layout/MobileTabs.vue";
 import PreviewBar from "../components/layout/PreviewBar.vue";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
+import ViewAsBanner from "../../shared/ViewAsBanner.vue";
+import { exitFacultyView } from "../composables/useSignOut";
 import { session } from "../stores/session";
 import { useRouter } from "vue-router";
 import { startNotifications } from "../../shared/notifications";
 
 const menuOpen = ref(false);
+
+// View as Faculty: the banner sits above the navbar (index.css .slcm-viewing)
+if (session.viewAs) document.body.classList.add("slcm-viewing");
 
 // Bell, live updates, ?n= read marking and push sync (not for an admin's preview)
 const router = useRouter();

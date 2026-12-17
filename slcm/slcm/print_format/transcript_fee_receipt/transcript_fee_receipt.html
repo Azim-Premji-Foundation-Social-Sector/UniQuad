@@ -29,63 +29,63 @@
 
   <div class="nls-title">Transcript Fee Receipt</div>
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Registration ID:</td>
+      <td class="lbl">Registration ID</td><td class="sep">:</td>
       <td class="val">{{ student_id or "—" }}</td>
-      <td class="lbl">Student Name:</td>
+      <td class="lbl">Student Name</td><td class="sep">:</td>
       <td class="val">{{ student_full }}</td>
     </tr>
     <tr>
-      <td class="lbl">Receipt Number:</td>
+      <td class="lbl">Receipt Number</td><td class="sep">:</td>
       <td class="val"><span class="nls-boxed">{{ doc.name }}</span></td>
-      <td class="lbl">Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(doc.payment_date or doc.requested_on or frappe.utils.today(), "dd-MM-yyyy") }}</td>
+      <td class="lbl">Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.payment_date or doc.requested_on or frappe.utils.today(), "dd/MM/yyyy") }}</td>
     </tr>
   </table>
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Document:</td>
+      <td class="lbl">Document</td><td class="sep">:</td>
       <td class="val">{{ type_label }}</td>
-      <td class="lbl">Copies:</td>
+      <td class="lbl">Copies</td><td class="sep">:</td>
       <td class="val">{{ copies }}</td>
     </tr>
     <tr>
-      <td class="lbl">Delivery Mode:</td>
+      <td class="lbl">Delivery Mode</td><td class="sep">:</td>
       <td class="val">{{ doc.delivery_mode or "—" }}</td>
-      <td class="lbl">Status:</td>
+      <td class="lbl">Status</td><td class="sep">:</td>
       <td class="val">{{ doc.payment_status or "—" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Email:</td>
+      <td class="lbl">Email</td><td class="sep">:</td>
       <td class="val">{{ student_email or "—" }}</td>
-      <td class="lbl">Urgency:</td>
+      <td class="lbl">Urgency</td><td class="sep">:</td>
       <td class="val">{{ doc.urgency or "Normal" }}</td>
     </tr>
   </table>
 
-  <table class="nls-table">
+  <table class="nls-table nls-grid">
     <thead>
       <tr>
         <th style="width:10%">Sl No.</th>
         <th>Particulars</th>
-        <th style="width:26%">Amount</th>
+        <th style="width:26%">Amount (INR)</th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>1</td>
         <td>{{ type_label }} Fee{% if copies > 1 %} ({{ copies }} copies){% endif %}</td>
-        <td>INR {{ "{:,.2f}".format(fee) }}</td>
+        <td>{{ "{:,.2f}".format(fee) }}</td>
       </tr>
     </tbody>
     <tfoot>
       <tr>
         <td colspan="2">Total Paid</td>
-        <td>INR {{ "{:,.2f}".format(fee) }}</td>
+        <td>{{ "{:,.2f}".format(fee) }}</td>
       </tr>
     </tfoot>
   </table>
@@ -96,17 +96,17 @@
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Payment Mode:</td>
+      <td class="lbl">Payment Mode</td><td class="sep">:</td>
       <td class="val">{{ "Online" if ref.startswith("pay_") else "—" }}</td>
-      <td class="lbl">Transaction Id:</td>
+      <td class="lbl">Transaction Id</td><td class="sep">:</td>
       <td class="val">{{ ref or "N/A" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Transaction Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(doc.payment_date, "yyyy-MM-dd") if doc.payment_date else "—" }}</td>
-      <td class="lbl">Amount Paid:</td>
+      <td class="lbl">Transaction Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.payment_date, "dd/MM/yyyy") if doc.payment_date else "—" }}</td>
+      <td class="lbl">Amount Paid</td><td class="sep">:</td>
       <td class="val">INR {{ "{:,.0f}".format(fee) }}</td>
     </tr>
   </table>

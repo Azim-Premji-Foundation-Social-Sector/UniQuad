@@ -128,6 +128,16 @@
 .slcm-fui .sp-body {
 	padding-top: var(--sp-nav-h);
 }
+/* View as Student (shared/ViewAsBanner.vue, shared/view_as.css): the banner sits above the navbar */
+.slcm-fui.slcm-viewing .sp-nav {
+	top: var(--slcm-viewas-h);
+}
+.slcm-fui.slcm-viewing .sp-sidebar {
+	top: calc(var(--sp-nav-h) + var(--slcm-viewas-h));
+}
+.slcm-fui.slcm-viewing .sp-body {
+	padding-top: calc(var(--sp-nav-h) + var(--slcm-viewas-h));
+}
 @media (min-width: 768px) {
 	/* Icons-only sidebar is a desktop preference: the phone drawer always opens full width */
 	.slcm-fui .sp-sidebar.sp-mini {

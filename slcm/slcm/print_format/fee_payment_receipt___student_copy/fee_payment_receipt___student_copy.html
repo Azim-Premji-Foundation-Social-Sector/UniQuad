@@ -70,28 +70,28 @@
 
   <div class="nls-title">{{ copy_label }}</div>
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Registration ID:</td>
+      <td class="lbl">Registration ID</td><td class="sep">:</td>
       <td class="val">{{ registration_id }}</td>
-      <td class="lbl">Student Name:</td>
+      <td class="lbl">Student Name</td><td class="sep">:</td>
       <td class="val">{{ student_full }}</td>
     </tr>
     <tr>
-      <td class="lbl">Academic Year:</td>
+      <td class="lbl">Academic Year</td><td class="sep">:</td>
       <td class="val">{{ academic_yr }}</td>
-      <td class="lbl">Programme:</td>
+      <td class="lbl">Programme</td><td class="sep">:</td>
       <td class="val">{{ programme }}</td>
     </tr>
   </table>
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Receipt Number:</td>
+      <td class="lbl">Receipt Number</td><td class="sep">:</td>
       <td class="val" style="font-weight:600;">{{ receipt_name }}</td>
-      <td class="lbl">Payment Date:</td>
+      <td class="lbl">Payment Date</td><td class="sep">:</td>
       <td class="val">{{ frappe.utils.formatdate(doc.payment_date or receipt_date, "dd/MM/yyyy") }}</td>
     </tr>
   </table>
@@ -162,30 +162,30 @@
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Payment Mode:</td>
+      <td class="lbl">Payment Mode</td><td class="sep">:</td>
       <td class="val">{{ doc.payment_mode or "—" }}</td>
-      <td class="lbl">Transaction ID:</td>
+      <td class="lbl">Transaction ID</td><td class="sep">:</td>
       <td class="val">{{ doc.reference_number or (fr.reference_number if fr and fr.reference_number else "N/A") }}</td>
     </tr>
     <tr>
-      <td class="lbl">Transaction Date:</td>
+      <td class="lbl">Transaction Date</td><td class="sep">:</td>
       <td class="val">{{ frappe.utils.formatdate(doc.transaction_date or doc.payment_date, "dd/MM/yyyy") }}</td>
-      <td class="lbl">Amount Paid:</td>
+      <td class="lbl">Amount Paid</td><td class="sep">:</td>
       <td class="val">INR {{ "{:,.0f}".format(amount_paid) }}</td>
     </tr>
     {% if scholarship_amt > 0 %}
     <tr>
-      <td class="lbl">Scholarship Applied:</td>
+      <td class="lbl">Scholarship Applied</td><td class="sep">:</td>
       <td class="val" style="color:#000;">INR {{ "{:,.0f}".format(scholarship_amt) }}</td>
-      <td class="lbl">Gross Fee:</td>
+      <td class="lbl">Gross Fee</td><td class="sep">:</td>
       <td class="val" style="color:#000;">INR {{ "{:,.0f}".format(gross_fee if gross_fee > 0 else amount_paid + scholarship_amt) }}</td>
     </tr>
     {% endif %}
     <tr>
-      <td class="lbl">Description:</td>
-      <td class="val" colspan="3" style="width:78%;">{{ receipt_ctx.description or "-" }}</td>
+      <td class="lbl">Remarks</td><td class="sep">:</td>
+      <td class="val" colspan="4">{{ receipt_ctx.description or "-" }}</td>
     </tr>
 
   </table>

@@ -37,48 +37,48 @@
 
   <div class="nls-title">{{ copy_label }}</div>
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Registration ID:</td>
+      <td class="lbl">Registration ID</td><td class="sep">:</td>
       <td class="val">{{ registration_id }}</td>
-      <td class="lbl">Student Name:</td>
+      <td class="lbl">Student Name</td><td class="sep">:</td>
       <td class="val">{{ student_full }}</td>
     </tr>
     <tr>
-      <td class="lbl">Receipt Number:</td>
+      <td class="lbl">Receipt Number</td><td class="sep">:</td>
       <td style="padding:4px 6px; font-size:11.5pt;">
         <span class="nls-boxed">{{ receipt_name }}</span>
       </td>
-      <td class="lbl">Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(receipt_date, "dd-MM-yyyy") }}</td>
+      <td class="lbl">Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(receipt_date, "dd/MM/yyyy") }}</td>
     </tr>
   </table>
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Academic Year:</td>
+      <td class="lbl">Academic Year</td><td class="sep">:</td>
       <td class="val">{{ academic_yr }}</td>
-      <td class="lbl">Application Number:</td>
+      <td class="lbl">Application Number</td><td class="sep">:</td>
       <td class="val">{{ application_num }}</td>
     </tr>
     <tr>
-      <td class="lbl">Programme:</td>
+      <td class="lbl">Programme</td><td class="sep">:</td>
       <td class="val">{{ programme }}</td>
-      <td class="lbl">Year:</td>
+      <td class="lbl">Year</td><td class="sep">:</td>
       <td class="val">{{ year_of_study }}</td>
     </tr>
   </table>
 
   
 
-  <table class="nls-table">
+  <table class="nls-table nls-grid">
     <thead>
       <tr>
         <th style="width:10%">Sl No.</th>
         <th>Particulars</th>
-        <th style="width:26%">Amount</th>
+        <th style="width:26%">Amount (INR)</th>
       </tr>
     </thead>
     <tbody>
@@ -87,21 +87,21 @@
         <tr>
           <td>{{ loop.index }}</td>
           <td>{{ row.demand_description or row.fee_demand or "—" }}</td>
-          <td>INR {{ "{:,.1f}".format(row.amount_allocated or 0) }}</td>
+          <td>{{ "{:,.2f}".format(row.amount_allocated or 0) }}</td>
         </tr>
         {% endfor %}
       {% else %}
         <tr>
           <td>1</td>
           <td>Fee Payment</td>
-          <td>INR {{ "{:,.1f}".format(doc.amount or 0) }}</td>
+          <td>{{ "{:,.2f}".format(doc.amount or 0) }}</td>
         </tr>
       {% endif %}
     </tbody>
     <tfoot>
       <tr>
         <td colspan="2">Total Paid</td>
-        <td>INR {{ "{:,.1f}".format(doc.amount or 0) }}</td>
+        <td>{{ "{:,.2f}".format(doc.amount or 0) }}</td>
       </tr>
     </tfoot>
   </table>
@@ -112,17 +112,17 @@
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Payment Mode:</td>
+      <td class="lbl">Payment Mode</td><td class="sep">:</td>
       <td class="val">{{ doc.payment_mode or "—" }}</td>
-      <td class="lbl">Transaction Id:</td>
+      <td class="lbl">Transaction Id</td><td class="sep">:</td>
       <td class="val">{{ doc.reference_number or (fr.reference_number if fr and fr.reference_number else "N/A") }}</td>
     </tr>
     <tr>
-      <td class="lbl">Transaction Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(doc.transaction_date or doc.payment_date, "yyyy-MM-dd") }}</td>
-      <td class="lbl">Amount:</td>
+      <td class="lbl">Transaction Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.transaction_date or doc.payment_date, "dd/MM/yyyy") }}</td>
+      <td class="lbl">Amount</td><td class="sep">:</td>
       <td class="val">INR {{ "{:,.0f}".format(doc.amount or 0) }}</td>
     </tr>
   </table>

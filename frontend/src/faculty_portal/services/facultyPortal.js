@@ -10,6 +10,7 @@ export const facultyPortalApi = {
 	boot: () => getMethod(`${M}.get_boot`),
 	notifications: () => getMethod(`${M}.get_faculty_notifications`),
 	logout: () => postMethod("logout"),
+	exitView: () => postMethod("slcm.faculty_portal.view_as.stop"),
 
 	// useCall urls
 	urls: {

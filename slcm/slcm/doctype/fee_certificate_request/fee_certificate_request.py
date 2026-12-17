@@ -8,6 +8,7 @@ from frappe.utils import cint, flt, fmt_money, formatdate, getdate, today
 from markupsafe import Markup
 
 from slcm.slcm.doctype.academic_year.academic_year import get_current_academic_year
+from slcm.slcm.doctype.fee_demand.fee_demand import demand_type_for_component_type
 from slcm.slcm.doctype.fee_certificate_settings.fee_certificate_settings import (
 	DEFAULT_PAID_LINE,
 	MULTI_YEAR,
@@ -391,7 +392,8 @@ def _duration_words(years):
 def _component_totals(student, academic_year):
 	"""{Fee Component name: {original, waiver, paid, outstanding}} for one year —
 	from the student's Fee Demands, falling back to their assigned Fee Structure
-	(if it is for this year) when no demands have been raised yet, e.g. an applicant."""
+	(if it is for this year) when no demands have been raised yet, e.g. an applicant.
+	Only Academic fee components are kept (see _certificate_heads)."""
 	if student.get("is_applicant"):
 		return _applicant_component_totals(student, academic_year)
 	totals = {}
@@ -441,7 +443,7 @@ def _component_totals(student, academic_year):
 			row["original"] += flt(c.amount)
 			row["net"] += flt(c.amount)
 			row["outstanding"] += flt(c.amount)
-	return totals
+	return _certificate_heads(totals)
 
 
 def _applicant_component_totals(applicant, academic_year):
@@ -508,12 +510,40 @@ def _applicant_component_totals(applicant, academic_year):
 		row(c.fee_component)["original"] += flt(c.amount)
 	for c in paid:
 		row(c.fee_component)["paid"] += flt(c.amount)
+	# drop other charges before the lump-sum scholarship is put on the first row
+	totals = _certificate_heads(totals)
 	if totals and waiver:
 		next(iter(totals.values()))["waiver"] += waiver
 	for r in totals.values():
 		r["net"] = r["original"] - r["waiver"]
 		r["outstanding"] = max(r["original"] - r["waiver"] - r["paid"], 0)
 	return totals
+
+
+def _certificate_heads(totals):
+	"""The certificates show only fee components whose Demand Type is Academic: Non Academic
+	charges a student was billed (e.g. transcripts, fines, appliance usage) are left out of the
+	rows and every total."""
+	academic = _academic_components(list(totals))
+	return {c: v for c, v in totals.items() if c in academic}
+
+
+def _academic_components(fee_components):
+	"""The Fee Components whose Demand Type is Academic. Read from the Fee Component, not the
+	demand's copy, so moving a component to Non Academic hides it from certificates at once.
+	A component without a Demand Type falls back to its type, as Fee Demand does."""
+	if not fee_components:
+		return set()
+	rows = frappe.get_all(
+		"Fee Component",
+		filters={"name": ["in", list(set(fee_components))]},
+		fields=["name", "demand_type", "component_type"],
+	)
+	return {
+		r.name
+		for r in rows
+		if (r.demand_type or demand_type_for_component_type(r.component_type)) == "Academic"
+	}
 
 
 def _component_types(fee_components):
@@ -589,8 +619,10 @@ def _earlier_years(student, before_academic_year, has_scholarship):
 		demands = frappe.get_all(
 			"Fee Demand",
 			filters={"student": student.name, "academic_year": ay.name, "status": ["!=", "Cancelled"]},
-			fields=["original_amount", "waiver_amount", "paid_amount"],
+			fields=["fee_component", "original_amount", "waiver_amount", "paid_amount"],
 		)
+		academic = _academic_components([d.fee_component for d in demands])
+		demands = [d for d in demands if d.fee_component in academic]
 		if demands:
 			result.append(
 				(
@@ -665,6 +697,8 @@ def get_fee_certificate_context(request_name):
 				"component_waivers": component_waivers,
 				"outstanding": sum(a["outstanding"] for a in totals.values()),
 				"paid": sum(a["paid"] for a in totals.values()),
+				"component_outstanding": {c: flt(a["outstanding"]) for c, a in totals.items()},
+				"component_paid": {c: flt(a["paid"]) for c, a in totals.items()},
 				"has_demands": bool(totals),
 			}
 		)
@@ -701,6 +735,11 @@ def get_fee_certificate_context(request_name):
 			if y["programme_year"] > 1:
 				for t in [c for c in y["amounts"] if group(c) == ADMISSION]:
 					y["amounts"].pop(t)
+	# Amount paid and Balance payable count only the fees each column shows
+	for y in years:
+		if y["has_demands"]:
+			y["outstanding"] = sum(y["component_outstanding"].get(c, 0) for c in y["amounts"])
+			y["paid"] = sum(y["component_paid"].get(c, 0) for c in y["amounts"])
 	if certificate_type == MULTI_YEAR and request.has_scholarship:
 		# Each column's scholarship = the waivers on the fees it actually shows.
 		for y in years:

@@ -9,6 +9,7 @@ import { attention } from "./composables/useAttention";
 import { ATTENTION_KEY } from "../shared/notifications/attention";
 import "./index.css";
 import "../shared/notifications/notifications.css";
+import "../shared/view_as.css";
 
 applyTheme(session.settings);
 

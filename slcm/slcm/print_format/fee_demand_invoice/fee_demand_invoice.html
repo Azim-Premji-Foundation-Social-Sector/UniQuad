@@ -8,6 +8,7 @@
 {% set paid = frappe.utils.flt(doc.paid_amount or 0) + frappe.utils.flt(doc.credit_adjusted or 0) %}
 {% set outstanding = [frappe.utils.flt(doc.outstanding_amount), 0] | max %}
 {% macro inr(v) %}INR {{ "{:,.2f}".format(frappe.utils.flt(v)) }}{% endmacro %}
+{% macro num(v) %}{{ "{:,.2f}".format(frappe.utils.flt(v)) }}{% endmacro %}
 
 {% include "slcm/templates/print/nls_receipt_style.html" %}
 <style>
@@ -27,57 +28,57 @@
 
   <div class="nls-title">Fee Invoice</div>
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Registration ID:</td>
+      <td class="lbl">Registration ID</td><td class="sep">:</td>
       <td class="val">{{ sm.registration_id if sm and sm.registration_id else doc.student }}</td>
-      <td class="lbl">Student Name:</td>
+      <td class="lbl">Student Name</td><td class="sep">:</td>
       <td class="val">{{ student_full }}</td>
     </tr>
     <tr>
-      <td class="lbl">Invoice Number:</td>
+      <td class="lbl">Invoice Number</td><td class="sep">:</td>
       <td class="val"><span class="nls-boxed">{{ doc.name }}</span></td>
-      <td class="lbl">Invoice Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(doc.demand_date, "dd-MM-yyyy") if doc.demand_date else "—" }}</td>
+      <td class="lbl">Invoice Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.demand_date, "dd/MM/yyyy") if doc.demand_date else "—" }}</td>
     </tr>
   </table>
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Academic Year:</td>
+      <td class="lbl">Academic Year</td><td class="sep">:</td>
       <td class="val">{{ doc.academic_year or "—" }}</td>
-      <td class="lbl">Fee Type:</td>
+      <td class="lbl">Fee Type</td><td class="sep">:</td>
       <td class="val">{{ doc.demand_type or "—" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Programme:</td>
+      <td class="lbl">Programme</td><td class="sep">:</td>
       <td class="val">{{ (sm.programme_of_study if sm else "") or doc.program or "—" }}</td>
-      <td class="lbl">Due Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(doc.due_date, "dd-MM-yyyy") if doc.due_date else "—" }}</td>
+      <td class="lbl">Due Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.due_date, "dd/MM/yyyy") if doc.due_date else "—" }}</td>
     </tr>
   </table>
 
-  <table class="nls-table">
+  <table class="nls-table nls-grid">
     <thead>
       <tr>
         <th style="width:9%">Sl No.</th>
         <th>Particulars</th>
-        <th style="width:24%">Amount</th>
+        <th style="width:24%">Amount (INR)</th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>1</td>
         <td>{{ doc.fee_component or "Fee" }}{% if doc.description and doc.description != doc.fee_component %}<br><span style="font-size:11px;">{{ doc.description }}</span>{% endif %}</td>
-        <td>{{ inr(original) }}</td>
+        <td>{{ num(original) }}</td>
       </tr>
       {% if penalty > 0 %}
       <tr>
         <td>2</td>
         <td>Penalty</td>
-        <td>{{ inr(penalty) }}</td>
+        <td>{{ num(penalty) }}</td>
       </tr>
       {% endif %}
     </tbody>
@@ -85,12 +86,12 @@
       {% if waiver > 0 %}
       <tr class="muted-row">
         <td colspan="2">Scholarship / Waiver</td>
-        <td>− {{ inr(waiver) }}</td>
+        <td>− {{ num(waiver) }}</td>
       </tr>
       {% endif %}
       <tr>
         <td colspan="2">Net Payable</td>
-        <td>{{ inr(net_payable) }}</td>
+        <td>{{ num(net_payable) }}</td>
       </tr>
     </tfoot>
   </table>
@@ -101,17 +102,17 @@
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Amount Paid:</td>
+      <td class="lbl">Amount Paid</td><td class="sep">:</td>
       <td class="val">{{ inr(paid) }}</td>
-      <td class="lbl">Outstanding:</td>
+      <td class="lbl">Outstanding</td><td class="sep">:</td>
       <td class="val">{{ inr(outstanding) }}</td>
     </tr>
     <tr>
-      <td class="lbl">Status:</td>
+      <td class="lbl">Status</td><td class="sep">:</td>
       <td class="val">{{ doc.status or "—" }}</td>
-      <td class="lbl"></td>
+      <td class="lbl"></td><td class="sep"></td>
       <td class="val"></td>
     </tr>
   </table>

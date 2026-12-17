@@ -6,6 +6,8 @@ import frappe
 from frappe import _
 from frappe.utils import formatdate, get_datetime
 
+from slcm.faculty_portal.view_as import portal_user
+
 # Status → label shown to faculty (the filter and the badge use the same words)
 STATUS_LABELS = {
 	"Pending Allotment": "Pending",
@@ -16,7 +18,7 @@ STATUS_LABELS = {
 
 
 def _mine():
-	return {"owner": frappe.session.user, "requester_type": "Faculty"}
+	return {"owner": portal_user(), "requester_type": "Faculty"}
 
 
 def my_bookings():
@@ -33,7 +35,7 @@ def my_bookings():
 	for status, n in frappe.db.sql(
 		"""SELECT status, COUNT(*) FROM `tabVenue Booking`
 		   WHERE owner = %(owner)s AND requester_type = 'Faculty' GROUP BY status""",
-		{"owner": frappe.session.user},
+		{"owner": portal_user()},
 	):
 		counts[status or "Pending Allotment"] = counts.get(status or "Pending Allotment", 0) + n
 	venue_names = dict(
@@ -78,7 +80,7 @@ def my_bookings():
 
 def cancel_booking(name):
 	booking = frappe.db.get_value("Venue Booking", name, ["owner", "requester_type", "status"], as_dict=True)
-	if not booking or booking.owner != frappe.session.user or booking.requester_type != "Faculty":
+	if not booking or booking.owner != portal_user() or booking.requester_type != "Faculty":
 		frappe.throw(_("You can only cancel your own bookings."), frappe.PermissionError)
 	if (booking.status or "Pending Allotment") != "Pending Allotment":
 		frappe.throw(_("Only bookings that are still pending can be cancelled."))

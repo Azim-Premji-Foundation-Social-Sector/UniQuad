@@ -41,34 +41,34 @@
 
   <div class="nls-title">Fee Invoice</div>
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Registration ID:</td>
+      <td class="lbl">Registration ID</td><td class="sep">:</td>
       <td class="val">{{ sm.registration_id if sm and sm.registration_id else doc.student }}</td>
-      <td class="lbl">Student Name:</td>
+      <td class="lbl">Student Name</td><td class="sep">:</td>
       <td class="val">{{ student_full }}</td>
     </tr>
     <tr>
-      <td class="lbl">Invoice Number:</td>
+      <td class="lbl">Invoice Number</td><td class="sep">:</td>
       <td class="val" style="font-weight:600;">{{ doc.name }}</td>
-      <td class="lbl">Invoice Date:</td>
+      <td class="lbl">Invoice Date</td><td class="sep">:</td>
       <td class="val">{{ frappe.utils.formatdate(doc.invoice_date, "dd/MM/yyyy") if doc.invoice_date else "—" }}</td>
     </tr>
   </table>
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Academic Year:</td>
+      <td class="lbl">Academic Year</td><td class="sep">:</td>
       <td class="val">{{ doc.academic_year or "—" }}</td>
-      <td class="lbl">Academic Term:</td>
+      <td class="lbl">Academic Term</td><td class="sep">:</td>
       <td class="val">{{ doc.academic_term or "—" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Programme:</td>
+      <td class="lbl">Programme</td><td class="sep">:</td>
       <td class="val">{{ doc.program or "—" }}</td>
-      <td class="lbl">Due Date:</td>
+      <td class="lbl">Due Date</td><td class="sep">:</td>
       <td class="val">{{ frappe.utils.formatdate(doc.due_date, "dd/MM/yyyy") if doc.due_date else "—" }}</td>
     </tr>
   </table>
@@ -120,17 +120,17 @@
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Amount Paid:</td>
+      <td class="lbl">Amount Paid</td><td class="sep">:</td>
       <td class="val">INR {{ "{:,.2f}".format(frappe.utils.flt(doc.paid_amount or 0)) }}</td>
-      <td class="lbl">Outstanding:</td>
+      <td class="lbl">Outstanding</td><td class="sep">:</td>
       <td class="val">INR {{ "{:,.2f}".format(outstanding) }}</td>
     </tr>
     <tr>
-      <td class="lbl">Status:</td>
+      <td class="lbl">Status</td><td class="sep">:</td>
       <td class="val">{{ doc.status or "—" }}</td>
-      <td class="lbl"></td>
+      <td class="lbl"></td><td class="sep"></td>
       <td class="val"></td>
     </tr>
   </table>

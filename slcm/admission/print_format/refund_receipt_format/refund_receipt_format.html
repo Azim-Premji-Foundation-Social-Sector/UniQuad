@@ -1,10 +1,30 @@
-{% set logo = "/files/nlsiu-logo.jpg" %}
+{#- Refund Receipt (doctype Refund Request). Same layout and look as the Fee Receipt. -#}
+{% set org_name = "NATIONAL LAW SCHOOL OF INDIA UNIVERSITY" %}
+{% set logo = get_nls_logo() %}
 {% set applicant_name = frappe.db.get_value("Applicant", doc.applicant, "candidate_name") if doc.applicant else "" %}
 {% set program = frappe.db.get_value("Admission Cancellation", doc.admission_cancellation, "program") if doc.admission_cancellation else (frappe.db.get_value("Applicant", doc.applicant, "program") if doc.applicant else "") %}
 {% set amount_paid = frappe.utils.flt(doc.amount_paid or 0) %}
 {% set refund_amount = frappe.utils.flt(doc.refund_amount or 0) %}
 
 {% include "slcm/templates/print/nls_receipt_style.html" %}
+<style>
+  /* Footer note and one-A4-page box: same as the Fee Receipt format */
+  .print-format .nls-doc .nls-note, .nls-doc .nls-note {
+    margin-top: 40px !important; padding-top: 10px !important; border-top: 1px dashed #000;
+    text-align: center; font-style: italic; font-size: 10.5pt;
+  }
+  .print-format .nls-doc .nls-copy.is-page, .nls-copy.is-page {
+    min-height: 250mm !important;
+    position: relative; padding-bottom: 72px !important;
+  }
+  .print-format .nls-doc .nls-copy.is-page .nls-note, .nls-copy.is-page .nls-note {
+    position: absolute; left: 30px; right: 30px; bottom: 22px; margin-top: 0 !important;
+  }
+  .nls-copy { page-break-inside: avoid; break-inside: avoid; }
+  @page { size: A4; margin: 10mm; }
+  .print-format .nls-doc .nls-table th, .print-format .nls-doc .nls-table td { padding: 4px 10px !important; }
+  .print-format .nls-doc .nls-meta td { padding: 3px 6px !important; }
+</style>
 <div class="nls-doc">
 <div class="nls-copy is-page">
 
@@ -12,44 +32,44 @@
 
   <div class="nls-title">Refund Receipt</div>
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Application No:</td>
+      <td class="lbl">Application No</td><td class="sep">:</td>
       <td class="val">{{ doc.applicant or "—" }}</td>
-      <td class="lbl">Applicant Name:</td>
+      <td class="lbl">Applicant Name</td><td class="sep">:</td>
       <td class="val">{{ applicant_name or doc.applicant or "—" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Request ID:</td>
-      <td class="val"><span class="nls-boxed">{{ doc.name }}</span></td>
-      <td class="lbl">Status:</td>
+      <td class="lbl">Programme</td><td class="sep">:</td>
+      <td class="val">{{ program or "—" }}</td>
+      <td class="lbl">Status</td><td class="sep">:</td>
       <td class="val">{{ "Refunded" if doc.status == "Processed" else (doc.status or "—") }}</td>
     </tr>
   </table>
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Programme:</td>
-      <td class="val">{{ program or "—" }}</td>
-      <td class="lbl">Request Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(doc.request_date, "dd-MM-yyyy") if doc.request_date else "—" }}</td>
+      <td class="lbl">Request ID</td><td class="sep">:</td>
+      <td class="val" style="font-weight:600;">{{ doc.name }}</td>
+      <td class="lbl">Request Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.request_date, "dd/MM/yyyy") if doc.request_date else "—" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Withdrawal Reason:</td>
-      <td class="val">{{ doc.refund_reason or "—" }}</td>
-      <td class="lbl">Refund Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(doc.refund_date, "dd-MM-yyyy") if doc.refund_date else "Pending" }}</td>
+      <td class="lbl">Payment Receipt</td><td class="sep">:</td>
+      <td class="val">{{ doc.applicant_payment_receipt or "N/A" }}</td>
+      <td class="lbl">Refund Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.refund_date, "dd/MM/yyyy") if doc.refund_date else "Pending" }}</td>
     </tr>
   </table>
 
-  <table class="nls-table">
+  <table class="nls-table nls-grid">
     <thead>
       <tr>
         <th style="width:10%">Sl No.</th>
         <th>Particulars</th>
-        <th style="width:26%">Amount</th>
+        <th style="width:26%">Amount (INR)</th>
       </tr>
     </thead>
     <tbody>
@@ -57,18 +77,18 @@
       <tr>
         <td>1</td>
         <td>Application Fee Paid (Receipt {{ doc.applicant_payment_receipt or "—" }})</td>
-        <td>INR {{ "{:,.2f}".format(amount_paid) }}</td>
+        <td>{{ "{:,.2f}".format(amount_paid) }}</td>
       </tr>
       <tr>
         <td>2</td>
         <td>Excess Application Fee refunded after category change</td>
-        <td>INR {{ "{:,.2f}".format(refund_amount) }}</td>
+        <td>{{ "{:,.2f}".format(refund_amount) }}</td>
       </tr>
       {% else %}
       <tr>
         <td>1</td>
         <td>Total Admission Fee Paid (Original)</td>
-        <td>INR {{ "{:,.2f}".format(amount_paid) }}</td>
+        <td>{{ "{:,.2f}".format(amount_paid) }}</td>
       </tr>
       {% endif %}
       {% if doc.is_overpayment_refund %}
@@ -76,7 +96,7 @@
       <tr>
         <td>2</td>
         <td>Deduction{% if doc.refund_policy %} ({{ doc.refund_policy }}){% endif %}</td>
-        <td>− INR {{ "{:,.2f}".format(amount_paid - refund_amount) }}</td>
+        <td>− {{ "{:,.2f}".format(amount_paid - refund_amount) }}</td>
       </tr>
       {% elif doc.refund_policy %}
       <tr>
@@ -89,7 +109,7 @@
     <tfoot>
       <tr>
         <td colspan="2">Refund Amount</td>
-        <td>INR {{ "{:,.2f}".format(refund_amount) }}</td>
+        <td>{{ "{:,.2f}".format(refund_amount) }}</td>
       </tr>
     </tfoot>
   </table>
@@ -100,23 +120,27 @@
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Refund Reference:</td>
+      <td class="lbl">Refund Reference</td><td class="sep">:</td>
       <td class="val">{{ doc.razorpay_refund_id or doc.refund_reference or "N/A" }}</td>
-      <td class="lbl">Original Payment Id:</td>
+      <td class="lbl">Original Payment ID</td><td class="sep">:</td>
       <td class="val">{{ doc.razorpay_payment_id or "N/A" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Payment Receipt:</td>
-      <td class="val">{{ doc.applicant_payment_receipt or "N/A" }}</td>
-      <td class="lbl">Currency:</td>
+      <td class="lbl">Currency</td><td class="sep">:</td>
       <td class="val">{{ doc.currency or "INR" }}</td>
+      <td class="lbl">Amount Refunded</td><td class="sep">:</td>
+      <td class="val">{{ doc.currency or "INR" }} {{ "{:,.0f}".format(refund_amount) }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Withdrawal Reason</td><td class="sep">:</td>
+      <td class="val" colspan="4">{{ doc.refund_reason or "—" }}</td>
     </tr>
   </table>
 
   <div class="nls-note">
-    This is a computer generated receipt, hence it does not require signature/seal.
+    This is a computer-generated receipt and does not require a signature or seal.
   </div>
 
 </div>

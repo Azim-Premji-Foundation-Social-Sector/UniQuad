@@ -14,6 +14,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 
 from slcm.faculty_portal.access import require_faculty
+from slcm.faculty_portal.view_as import block_personal_settings, portal_user
 from slcm.security.access import safe_external_url
 from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, is_class_faculty
 from slcm.slcm.utils.attendance_lock import (
@@ -563,7 +564,16 @@ def create_venue_booking(event_name: str, venue_type: str, room: str, start_date
     doc.status = "Pending Allotment"
     # System action on the faculty member's behalf: the portal role has no desk create right
     doc.insert(ignore_permissions=True)
+    _own_by_viewed_faculty(doc)
     return {"success": True, "name": doc.name}
+
+
+def _own_by_viewed_faculty(doc):
+    """View as Faculty: the request belongs to the faculty member (their list, their cancel, the
+    decision email), as if they had made it. `created_by` keeps the desk user who made it."""
+    user = portal_user()
+    if user not in ("Guest", frappe.session.user):
+        doc.db_set("owner", user, update_modified=False)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -650,6 +660,7 @@ def change_password(old_password: str, new_password: str) -> dict:
     from frappe.utils.password import check_password, update_password
 
     require_faculty()
+    block_personal_settings()
     user = frappe.session.user
     if not old_password or not new_password:
         frappe.throw(_("Enter your current and new password."))
@@ -700,6 +711,7 @@ def save_preferences(**prefs) -> dict:
     from slcm.faculty_portal.boot import build_boot
 
     require_faculty(write=True)
+    block_personal_settings()
     user = frappe.session.user
     settings = frappe.db.get_singles_dict("Faculty Portal Settings")
 

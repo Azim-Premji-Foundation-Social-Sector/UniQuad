@@ -13,6 +13,7 @@
 import frappe
 from frappe import _
 
+from slcm.faculty_portal.view_as import viewed_faculty
 from slcm.utils.faculty_portal import get_faculty_name, is_admin_preview
 from slcm.utils.portal_access import require_portal_access
 
@@ -23,7 +24,9 @@ def require_faculty(write: bool = False) -> str:
 	"""The signed-in user's Faculty name (str), or raise."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Please sign in again."), frappe.AuthenticationError)
-	require_portal_access("faculty")
+	# View as Faculty: a desk user who may edit the Faculty, without the portal role
+	if not viewed_faculty():
+		require_portal_access("faculty")
 	faculty = get_faculty_name()
 	if not faculty:
 		frappe.throw(

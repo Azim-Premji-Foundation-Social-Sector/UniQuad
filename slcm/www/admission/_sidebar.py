@@ -53,6 +53,14 @@ def _show_offer_letter(user, roles):
 	return False
 
 
+def _can_view_sample_questions(user):
+	"""Sample Questions entry: only once the user has started an application (or is an admin)."""
+	from slcm.admission.utils.portal import get_config_portal_type
+	from slcm.admission.utils.sample_question_papers import SampleQuestionPapers
+
+	return SampleQuestionPapers(user, get_config_portal_type()).can_view()
+
+
 def get_nlsat_sidebar_context():
 	from slcm.admission.utils.nlsat_portal import NLSAT_PREFIX, get_candidate_prefix
 	from slcm.admission.utils.portal import get_portal_sidebar_pages
@@ -90,6 +98,7 @@ def get_nlsat_sidebar_context():
 	# portal (Domestic / International) in Applicant Portal Config.
 	nlsat_pages = show_admission_items and prefix == NLSAT_PREFIX
 	pages = get_portal_sidebar_pages() if nlsat_pages else frappe._dict()
+	show_sample_questions = bool(pages.get("sample_questions")) and _can_view_sample_questions(user)
 
 	return frappe._dict(
 		show_profile=not is_pace_staff,
@@ -97,7 +106,7 @@ def get_nlsat_sidebar_context():
 		show_pace_applications=not (has_applicant and not has_pace),
 		show_admission_items=show_admission_items,
 		show_documents=bool(pages.get("documents")),
-		show_sample_questions=bool(pages.get("sample_questions")),
+		show_sample_questions=show_sample_questions,
 		show_announcements=bool(pages.get("announcements")),
 		show_scholarships=show_admission_items and _show_scholarships(user),
 		show_offer_letter=show_admission_items and _show_offer_letter(user, roles),
