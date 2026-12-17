@@ -82,11 +82,23 @@ def _portal(portal: str) -> str:
 
 
 def _viewing(portal: str) -> bool:
-	"""View as Student: a desk user is looking at a student's portal (slcm.student_portal.view_as).
-	They see the student's notifications but never change them (read, dismissed)."""
+	"""View as Student / Parent: a desk user is looking at someone's portal
+	(slcm.student_portal.view_as, slcm.parent_portal.view_as). They see that person's
+	notifications but never change them (read, dismissed)."""
+	from slcm.parent_portal.view_as import viewed_parent
 	from slcm.student_portal.view_as import viewed_student
 
-	return portal == "student" and bool(viewed_student())
+	return bool(viewed_student()) if portal == "student" else portal == "parent" and bool(viewed_parent())
+
+
+def _viewed_user(portal: str) -> str:
+	"""Whose notifications a view shows ("Guest", none, when the person has no login)."""
+	from slcm.parent_portal.view_as import viewed_parent
+	from slcm.student_portal.view_as import student_user, viewed_student
+
+	if portal == "student":
+		return student_user(viewed_student()) or "Guest"
+	return viewed_parent()
 
 
 def _require_member(portal: str):
@@ -112,12 +124,7 @@ def _require_member(portal: str):
 
 
 def _own_logs(portal: str) -> dict:
-	if _viewing(portal):
-		from slcm.student_portal.access import portal_user
-
-		user = portal_user()
-	else:
-		user = frappe.session.user
+	user = _viewed_user(portal) if _viewing(portal) else frappe.session.user
 	return {"for_user": user, "slcm_portal": PORTAL_LABELS[portal], "slcm_dismissed": 0}
 
 

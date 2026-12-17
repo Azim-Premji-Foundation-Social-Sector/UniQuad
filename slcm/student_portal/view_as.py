@@ -23,7 +23,7 @@ TTL_SECONDS = 12 * 60 * 60
 @frappe.whitelist(methods=["POST"])
 def start(student: str) -> str:
 	"""Show `student` in this session's Student Portal. Returns the portal URL to open."""
-	if not _may_view(student):
+	if not can_view_as(student):
 		frappe.throw(_("You are not permitted to view this student's portal."), frappe.PermissionError)
 	frappe.cache.set_value(_key(), student, expires_in_sec=TTL_SECONDS)
 	return "/student-portal"
@@ -44,7 +44,7 @@ def viewed_student() -> str | None:
 	flags = frappe.local.flags
 	if "slcm_view_as" not in flags:
 		student = frappe.cache.get_value(_key()) if _has_session() else None
-		flags.slcm_view_as = student if student and _may_view(student) else None
+		flags.slcm_view_as = student if student and can_view_as(student) else None
 	return flags.slcm_view_as
 
 
@@ -59,7 +59,8 @@ def student_user(student: str) -> str | None:
 	return None
 
 
-def _may_view(student: str) -> bool:
+def can_view_as(student: str) -> bool:
+	"""May the session user view `student`'s portals: a System User who may edit the Student Master."""
 	user = frappe.session.user
 	if not student or user == "Guest" or not isinstance(student, str):
 		return False

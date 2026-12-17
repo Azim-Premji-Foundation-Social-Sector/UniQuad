@@ -28,6 +28,8 @@ export const parentPortalApi = {
 	boot: (ward) => getMethod(PP + "get_boot", { ward }),
 	attendanceMonth: (ward, month) => getMethod(PP + "get_attendance_month", { ward, month }),
 	logout: () => postMethod("logout"),
+	// View as Parent: back to the desk (returns the Student Master URL)
+	exitView: () => postMethod("slcm.parent_portal.view_as.stop"),
 };
 
 // ── Payments (same calls as the old fees page) ────────────────────────────────

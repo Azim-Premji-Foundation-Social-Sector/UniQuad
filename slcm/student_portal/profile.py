@@ -91,7 +91,7 @@ def build(student: str) -> dict:
 		"nationality": s.nationality or "",
 		"quota": s.quota or "",
 		# Contact
-		"login_email": portal_user(),
+		"login_email": "" if portal_user() == "Guest" else portal_user(),
 		"official_email": s.official_email_id or "",
 		"personal_email": s.personal_email or "",
 		"phone": s.phone or "",

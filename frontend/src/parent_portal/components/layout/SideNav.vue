@@ -94,7 +94,7 @@
 				@click="confirmSignOut"
 			>
 				<span class="lucide-log-out size-5" aria-hidden="true" />
-				Sign out
+				{{ session.viewAs ? "Exit parent view" : "Sign out" }}
 			</button>
 		</div>
 	</aside>

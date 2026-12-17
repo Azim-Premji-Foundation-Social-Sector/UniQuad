@@ -113,7 +113,10 @@ def get_parent_context(context, ward=None):
     """
     context.no_cache = 1
 
-    user = frappe.session.user
+    from slcm.parent_portal.view_as import viewed_parent
+
+    # View as Parent: the parent a desk user chose (slcm.parent_portal.view_as)
+    user = viewed_parent() or frappe.session.user
     if user == "Guest":
         context.is_guest = True
         context.not_a_parent = False
@@ -125,10 +128,11 @@ def get_parent_context(context, ward=None):
 
     context.is_guest = False
 
-    # Find all students where this user's email is in the parents child table
+    # Find all students where this user's email is in the parents child table. DISTINCT: one
+    # entry per student even when the email is on several rows (e.g. as Father and as Guardian)
     rows = frappe.db.sql(
         f"""
-        SELECT {_WARD_FIELDS}
+        SELECT DISTINCT {_WARD_FIELDS}
         FROM   `tabStudent Master` sm
         INNER JOIN `tabStudent Parent` sp
                ON sp.parent = sm.name AND sp.parenttype = 'Student Master'
@@ -166,7 +170,10 @@ def get_parent_context(context, ward=None):
             or user
         )
     else:
-        context.parent_display_name = user
+        # No login (e.g. View as Parent before the parent signs up): their name on Parent Details
+        context.parent_display_name = (
+            frappe.db.get_value("Student Parent", {"parenttype": "Student Master", "email": user}, "first_name") or user
+        )
     context.parent_initial = (context.parent_display_name or "P")[0].upper()
 
     context.wards = rows

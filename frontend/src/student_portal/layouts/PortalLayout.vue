@@ -1,6 +1,13 @@
 <template>
 	<div class="min-h-dvh bg-sp-bg">
-		<ViewAsBanner v-if="session.viewAs" />
+		<ViewAsBanner
+			v-if="session.viewAs"
+			label="Student view"
+			:name="session.viewAs.student_name"
+			:detail="session.viewAs.student_id"
+			:viewer="session.viewAs.viewer"
+			:on-exit="exitStudentView"
+		/>
 		<TopNav :menu-open="menuOpen" @toggle-menu="menuOpen = !menuOpen" />
 		<div class="sp-body">
 			<SideNav :open="menuOpen" :mini="compact" :can-expand="!isTablet" @close="menuOpen = false" @toggle-mini="toggleMini" />
@@ -17,7 +24,7 @@
 			blurb="your courses, attendance, exams and fees in one tap."
 			:brand="session.settings.primary_color || '#920c24'"
 			:bottom-offset="isPhone ? '4.25rem' : '0.75rem'"
-			:enabled="!!session.settings.show_install_app"
+			:enabled="!session.viewAs && !!session.settings.show_install_app"
 		/>
 	</div>
 </template>
@@ -27,7 +34,8 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import TopNav from "../components/layout/TopNav.vue";
 import SideNav from "../components/layout/SideNav.vue";
 import MobileTabs from "../components/layout/MobileTabs.vue";
-import ViewAsBanner from "../components/layout/ViewAsBanner.vue";
+import ViewAsBanner from "../../shared/ViewAsBanner.vue";
+import { exitStudentView } from "../composables/useSignOut";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
 import { session } from "../stores/session";
 import { useRouter } from "vue-router";
@@ -35,8 +43,8 @@ import { startNotifications } from "../../shared/notifications";
 
 const menuOpen = ref(false);
 
-// View as Student: the banner sits above the navbar (index.css .sp-viewing)
-if (session.viewAs) document.body.classList.add("sp-viewing");
+// View as Student: the banner sits above the navbar (index.css .slcm-viewing)
+if (session.viewAs) document.body.classList.add("slcm-viewing");
 
 // Bell, live updates, ?n= read marking and push sync
 const router = useRouter();

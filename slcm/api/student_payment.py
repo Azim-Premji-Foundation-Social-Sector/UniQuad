@@ -2950,7 +2950,10 @@ def _require_parent_for_student(student_name):
     if frappe.session.user == "Guest":
         frappe.throw(_("Please log in to continue."), frappe.AuthenticationError)
 
-    user = frappe.session.user
+    from slcm.parent_portal.view_as import viewed_parent
+
+    # View as Parent: the parent a desk user chose (slcm.parent_portal.view_as)
+    user = viewed_parent() or frappe.session.user
     linked = frappe.db.sql(
         """
         SELECT sm.name

@@ -56,9 +56,12 @@ def require_student(section: str | None = None) -> str:
 
 
 def portal_user() -> str:
-	"""Whose portal this is: the viewed student's login in View as Student, else the session user."""
+	"""Whose portal this is: the viewed student's login in View as Student ("Guest", matching
+	nothing, when they have no login), else the session user."""
 	student = viewed_student()
-	return (student_user(student) if student else None) or frappe.session.user
+	if student:
+		return student_user(student) or "Guest"
+	return frappe.session.user
 
 
 def viewable_file_url(url: str | None) -> str:

@@ -17,60 +17,119 @@ function sm_make_degree_fields_optional(frm) {
 	});
 }
 
-// View as Student: confirm whose portal will open, then open the Student Portal on this
-// student's data in a new tab. The desk user stays signed in as themselves; the student is not
-// signed in or notified (slcm.student_portal.view_as).
+// Portal > View as Student / View as Parent: confirm whose portal will open, then open it in a
+// new tab. The desk user stays signed in as themselves; the student or parent is not signed in or
+// notified (slcm.student_portal.view_as, slcm.parent_portal.view_as).
 async function sm_view_as_student(frm) {
+	const dialog = new frappe.ui.Dialog({
+		title: __("View as Student"),
+		fields: [{ fieldtype: "HTML", fieldname: "body" }],
+		primary_action_label: __("Open student view"),
+		primary_action() {
+			sm_open_view(dialog, "slcm.student_portal.view_as.start", { student: frm.doc.name });
+		},
+		secondary_action_label: __("Close"),
+		secondary_action: () => dialog.hide(),
+	});
+	dialog.fields_dict.body.$wrapper.html(`
+		<p style="margin-bottom:8px;">${__("You are going to open the Student Portal as this student:")}</p>
+		${await sm_view_student_card(frm)}
+		${sm_view_note()}`);
+	dialog.show();
+}
+
+async function sm_view_as_parent(frm) {
+	const [card, parents] = await Promise.all([
+		sm_view_student_card(frm),
+		frappe
+			.call({ method: "slcm.parent_portal.view_as.get_parents", type: "GET", args: { student: frm.doc.name } })
+			.then((r) => r.message || []),
+	]);
+	const viewable = parents.filter((p) => p.email);
+	const dialog = new frappe.ui.Dialog({
+		title: __("View as Parent"),
+		fields: [{ fieldtype: "HTML", fieldname: "body" }],
+		primary_action_label: __("Open parent view"),
+		primary_action() {
+			const email = dialog.$wrapper.find("input[name=sm-va-parent]:checked").val();
+			if (!email) return frappe.show_alert({ message: __("Choose a parent or guardian."), indicator: "orange" });
+			sm_open_view(dialog, "slcm.parent_portal.view_as.start", { student: frm.doc.name, email });
+		},
+		secondary_action_label: __("Close"),
+		secondary_action: () => dialog.hide(),
+	});
+	dialog.fields_dict.body.$wrapper.html(`
+		<p style="margin-bottom:8px;">${__("Student")}</p>
+		${card}
+		<p style="margin:16px 0 8px;" id="sm-va-parent-label">${__("Open the Parent Portal as:")}</p>
+		${parents.length ? sm_view_parent_list(parents) : sm_view_empty(__("No parents or guardians are recorded for this student. Add them on the Parent / Guardian tab."))}
+		${parents.length ? sm_view_note() : ""}`);
+	// Nothing to choose: only Close is offered
+	if (!viewable.length) dialog.get_primary_btn().addClass("hide");
+	dialog.show();
+}
+
+// Opened inside the button's click, so the browser's pop-up blocker allows the new tab
+function sm_open_view(dialog, method, args) {
+	const tab = window.open("", "_blank");
+	if (!tab) {
+		frappe.msgprint(__("Your browser blocked the new tab. Allow pop-ups for this site and try again."));
+		return;
+	}
+	dialog.hide();
+	frappe
+		.xcall(method, args)
+		.then((url) => (tab.location.href = url))
+		.catch(() => tab.close());
+}
+
+async function sm_view_student_card(frm) {
 	const doc = frm.doc;
 	const programme = doc.programme_of_study
 		? (await frappe.db.get_value("Programme", doc.programme_of_study, "program_name")).message?.program_name ||
 		  doc.programme_of_study
 		: "";
-	const esc = (v) => frappe.utils.escape_html(v || "\u2014");
 	const row = (label, value) =>
 		`<div style="display:flex;gap:12px;padding:6px 0;">
 			<div style="width:110px;flex-shrink:0;color:var(--text-muted);">${label}</div>
-			<div style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${esc(value)}</div>
+			<div style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${sm_esc(value)}</div>
 		</div>`;
+	return `<div style="border:1px solid var(--border-color);border-radius:var(--border-radius-md);padding:6px 14px;">
+		${row(__("Student Name"), doc.first_name || doc.name)}
+		${row(__("Student ID"), doc.registration_id || doc.name)}
+		${row(__("Programme"), programme)}
+	</div>`;
+}
 
-	const dialog = new frappe.ui.Dialog({
-		title: __("View as Student"),
-		fields: [
-			{
-				fieldtype: "HTML",
-				fieldname: "summary",
-				options: `
-					<p style="margin-bottom:8px;">${__("You are going to open the Student Portal as this student:")}</p>
-					<div style="border:1px solid var(--border-color);border-radius:var(--border-radius-md);padding:6px 14px;">
-						${row(__("Student Name"), doc.first_name || doc.name)}
-						${row(__("Student ID"), doc.registration_id || doc.name)}
-						${row(__("Programme"), programme)}
-					</div>
-					<p style="margin-top:12px;color:var(--text-muted);font-size:var(--text-sm);">
-						${__("It opens in a new tab. You stay signed in as yourself and the student is not notified. Anything you do there is done on this student's record.")}
-					</p>`,
-			},
-		],
-		primary_action_label: __("Open student view"),
-		// Opened inside this click, so the browser's pop-up blocker allows the new tab
-		primary_action() {
-			const tab = window.open("", "_blank");
-			if (!tab) {
-				frappe.msgprint(__("Your browser blocked the new tab. Allow pop-ups for this site and try again."));
-				return;
-			}
-			dialog.hide();
-			frappe
-				.xcall("slcm.student_portal.view_as.start", { student: doc.name })
-				.then((url) => (tab.location.href = url))
-				.catch(() => tab.close());
-		},
-		secondary_action_label: __("Close"),
-		secondary_action() {
-			dialog.hide();
-		},
+// One choice per parent/guardian; the portal knows parents by email, so rows without one are shown
+// but can't be picked
+function sm_view_parent_list(parents) {
+	const first = parents.findIndex((p) => p.email);
+	const rows = parents.map((p, i) => {
+		const sub = [p.relation, p.email || __("No email: can't be viewed")].filter(Boolean).join(" \u00b7 ");
+		return `<label style="display:flex;align-items:center;gap:12px;padding:10px 14px;margin:0;cursor:${p.email ? "pointer" : "not-allowed"};${p.email ? "" : "opacity:0.55;"}${i ? "border-top:1px solid var(--border-color);" : ""}">
+			<input type="radio" name="sm-va-parent" value="${sm_esc(p.email)}" ${p.email ? "" : "disabled"} ${i === first ? "checked" : ""} style="margin:0;flex-shrink:0;">
+			<span style="min-width:0;">
+				<span style="display:block;font-weight:600;overflow-wrap:anywhere;">${sm_esc(p.name)}</span>
+				<span style="display:block;color:var(--text-muted);font-size:var(--text-sm);overflow-wrap:anywhere;">${sm_esc(sub)}</span>
+			</span>
+		</label>`;
 	});
-	dialog.show();
+	return `<div role="radiogroup" aria-labelledby="sm-va-parent-label" style="border:1px solid var(--border-color);border-radius:var(--border-radius-md);">${rows.join("")}</div>`;
+}
+
+function sm_view_empty(message) {
+	return `<div style="border:1px dashed var(--border-color);border-radius:var(--border-radius-md);padding:16px;text-align:center;color:var(--text-muted);">${message}</div>`;
+}
+
+function sm_view_note() {
+	return `<p style="margin-top:12px;color:var(--text-muted);font-size:var(--text-sm);">
+		${__("It opens in a new tab. You stay signed in as yourself, and opening it notifies nobody. Anything you do there is done on their behalf.")}
+	</p>`;
+}
+
+function sm_esc(value) {
+	return frappe.utils.escape_html(value || "\u2014");
 }
 
 frappe.ui.form.on("Student Master", {
@@ -125,7 +184,9 @@ frappe.ui.form.on("Student Master", {
 		// Registration, Fees, Parents — plus Enroll as the one standalone
 		// primary button (added below once eligibility is confirmed).
 		if (!frm.is_new() && frm.has_perm("write")) {
-			frm.add_custom_button(__("View as Student"), () => sm_view_as_student(frm));
+			const PORTAL = __("Portal");
+			frm.add_custom_button(__("View as Student"), () => sm_view_as_student(frm), PORTAL);
+			frm.add_custom_button(__("View as Parent"), () => sm_view_as_parent(frm), PORTAL);
 		}
 
 		if (!frm.is_new()) {

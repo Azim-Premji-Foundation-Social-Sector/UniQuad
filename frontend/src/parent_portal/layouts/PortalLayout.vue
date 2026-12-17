@@ -1,5 +1,13 @@
 <template>
 	<div class="min-h-screen bg-pp-bg">
+		<ViewAsBanner
+			v-if="session.viewAs"
+			label="Parent view"
+			:name="session.viewAs.parent_name"
+			:detail="[session.viewAs.relation, session.viewAs.email].filter(Boolean).join(' \u00b7 ')"
+			:viewer="session.viewAs.viewer"
+			:on-exit="exitParentView"
+		/>
 		<TopNav :menu-open="menuOpen" @toggle-menu="menuOpen = !menuOpen" />
 		<div class="pp-body">
 			<SideNav :open="menuOpen" @close="menuOpen = false" @select-ward="selectWard" />
@@ -20,7 +28,7 @@
 			:app-name="installName"
 			:brand="session.settings.primary_color || '#920c24'"
 			:bottom-offset="hasTabBar && isPhone ? '4.25rem' : '0.75rem'"
-			:enabled="!session.isPreview && !!session.settings.show_install_app"
+			:enabled="!session.isPreview && !session.viewAs && !!session.settings.show_install_app"
 		/>
 	</div>
 </template>
@@ -32,6 +40,8 @@ import TopNav from "../components/layout/TopNav.vue";
 import SideNav from "../components/layout/SideNav.vue";
 import MobileTabs from "../components/layout/MobileTabs.vue";
 import PreviewBar from "../components/layout/PreviewBar.vue";
+import ViewAsBanner from "../../shared/ViewAsBanner.vue";
+import { exitParentView } from "../composables/useSignOut";
 import PageSkeleton from "../components/common/PageSkeleton.vue";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
 import { session, switchWard } from "../stores/session";
@@ -41,6 +51,9 @@ import { startNotifications } from "../../shared/notifications";
 const route = useRoute();
 const router = useRouter();
 const menuOpen = ref(false);
+
+// View as Parent: the banner sits above the navbar (index.css .slcm-viewing)
+if (session.viewAs) document.body.classList.add("slcm-viewing");
 
 // Bell, live updates, ?n= read marking and push sync (not for an admin's preview)
 if (!session.isPreview) startNotifications("parent", { user: session.user.email, router, portalPath: "/parent-portal" });

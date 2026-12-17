@@ -27,6 +27,9 @@ export const session = reactive({
 	activeWard: boot.active_ward || "",
 	ward: boot.ward || null,
 	alerts: boot.alerts || { attendance: [], threshold: 75 },
+	// View as Parent (slcm.parent_portal.view_as): { parent_name, relation, email, viewer } when a
+	// desk user is looking at this parent's portal, else null. Fixed for the page's life.
+	viewAs: boot.view_as || null,
 	// The ward being loaded while switching (pages hide the old ward's data meanwhile)
 	switchingTo: "",
 });
