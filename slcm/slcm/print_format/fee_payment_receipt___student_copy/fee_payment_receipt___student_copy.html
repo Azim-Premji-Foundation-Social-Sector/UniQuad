@@ -28,6 +28,7 @@
 {% set actual_discount = frappe.utils.flt(gross_fee - amount_paid, 2) if gross_fee > amount_paid else 0 %}
 {% set scholarship_amt = inv_scholarship if inv_scholarship > 0 else actual_discount %}
 {% set net_payable     = amount_paid %}
+{% set receipt_ctx     = get_fee_receipt_print_context(doc, fr) %}
 
 {% include "slcm/templates/print/nls_receipt_style.html" %}
 <style>
@@ -77,10 +78,10 @@
       <td class="val">{{ student_full }}</td>
     </tr>
     <tr>
-      <td class="lbl">Receipt Number:</td>
-      <td class="val" style="font-weight:600;">{{ receipt_name }}</td>
-      <td class="lbl">Payment Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(doc.payment_date or receipt_date, "dd/MM/yyyy") }}</td>
+      <td class="lbl">Academic Year:</td>
+      <td class="val">{{ academic_yr }}</td>
+      <td class="lbl">Programme:</td>
+      <td class="val">{{ programme }}</td>
     </tr>
   </table>
 
@@ -88,10 +89,10 @@
 
   <table class="nls-meta">
     <tr>
-      <td class="lbl">Academic Year:</td>
-      <td class="val">{{ academic_yr }}</td>
-      <td class="lbl">Programme:</td>
-      <td class="val">{{ programme }}</td>
+      <td class="lbl">Receipt Number:</td>
+      <td class="val" style="font-weight:600;">{{ receipt_name }}</td>
+      <td class="lbl">Payment Date:</td>
+      <td class="val">{{ frappe.utils.formatdate(doc.payment_date or receipt_date, "dd/MM/yyyy") }}</td>
     </tr>
   </table>
 
@@ -107,12 +108,12 @@
     </thead>
     <tbody>
       {# Fee line items #}
-      {% if doc.payment_demands %}
-        {% for row in doc.payment_demands %}
+      {% if receipt_ctx.rows %}
+        {% for row in receipt_ctx.rows %}
         <tr>
           <td>{{ loop.index }}</td>
-          <td>{{ row.demand_description or row.fee_demand or "Fee Demand" }}</td>
-          <td>{{ "{:,.2f}".format(frappe.utils.flt(row.amount_allocated or 0)) }}</td>
+          <td>{{ row.particulars }}</td>
+          <td>{{ "{:,.2f}".format(row.amount) }}</td>
         </tr>
         {% endfor %}
       {% elif gross_fee > 0 %}
@@ -124,7 +125,7 @@
       {% else %}
         <tr>
           <td>1</td>
-          <td>Fee Payment</td>
+          <td>{{ doc.fee_component or receipt_ctx.description or "-" }}</td>
           <td>{{ "{:,.2f}".format(amount_paid) }}</td>
         </tr>
       {% endif %}
@@ -182,6 +183,10 @@
       <td class="val" style="color:#000;">INR {{ "{:,.0f}".format(gross_fee if gross_fee > 0 else amount_paid + scholarship_amt) }}</td>
     </tr>
     {% endif %}
+    <tr>
+      <td class="lbl">Description:</td>
+      <td class="val" colspan="3" style="width:78%;">{{ receipt_ctx.description or "-" }}</td>
+    </tr>
 
   </table>
 

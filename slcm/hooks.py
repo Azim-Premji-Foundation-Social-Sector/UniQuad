@@ -148,6 +148,7 @@ jinja = {
 		"slcm.admission.clat.receipt.clat_e_receipt_remarks",  # old name, kept for cached / custom formats
 		"slcm.admission.utils.jinja.get_merriweather_font_css",
 		"slcm.utils.print_logo.get_nls_logo",
+		"slcm.slcm.doctype.fee_receipt.fee_receipt.get_fee_receipt_print_context",
 		"slcm.slcm.doctype.student_transcript.student_transcript.get_transcript_context",
 		"slcm.slcm.doctype.student_transcript.student_transcript.get_year_based_transcript_context",
 		"slcm.slcm.doctype.student_portal_settings.student_portal_settings.get_student_portal_settings",
