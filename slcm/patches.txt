@@ -171,3 +171,4 @@ slcm.patches.v2_0.clat_aid_by_component
 slcm.patches.v2_0.clat_office_appearance_defaults
 slcm.patches.v2_0.clat_change_request_mails
 slcm.patches.v2_0.clat_admin_access
+slcm.patches.v2_0.clat_admin_helpdesk_agents

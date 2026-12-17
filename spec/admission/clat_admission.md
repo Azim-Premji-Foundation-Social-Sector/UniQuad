@@ -382,11 +382,20 @@ Undertaking, Field Change Request, Reminder Log), the five CLAT reports, read on
 (the office app's Payments page), and read / write / create on Email Template (Mail Templates). It is
 in `permissions.OFFICE_ROLES`, so it is never verifier-scoped; it counts as a Correction Reviewer
 (a round's Correction Reviewers list still applies, and the second check is still another person) and
-may decide portal change requests like System Manager. Not included: Student Master (Create Student)
-and Helpdesk tickets (Helpdesk agents are set on the HD Team). Shipped in the DocType / Report JSON and
+may decide portal change requests like System Manager. Not included: Student Master (Create Student).
+**Helpdesk:** a CLAT Admin is made a Helpdesk agent in the *CLAT Admission Team* (User `on_update` →
+background job `helpdesk.ensure_clat_admin_agent`; patch `clat_admin_helpdesk_agents` for existing
+holders), so they see every CLAT ticket and its attachments and can assign tickets to agents. They are
+kept out of the team's auto-assignment (`keep_clat_admins_out_of_rotation`, Assignment Rule validate):
+new tickets go only to the agents added on the HD Team form; with none, the rule stays off. They don't
+see other teams' tickets while HD Settings → *Restrict tickets by agent group* is on. Only adds:
+removing the role leaves the agent and membership (remove them on the HD Team form). Shipped in the DocType / Report JSON and
 `fixtures/role.json`; patches `clat_admin_role` (pre-sync) and `clat_admin_access` (copies the rules
-onto sites with Custom DocPerms on a CLAT DocType, adds Email Template). Test:
-`test_clat_admin_full_access`.
+onto sites with Custom DocPerms on a CLAT DocType, adds Email Template). Opens every CLAT file:
+candidate documents and earlier uploads, bank transfer proofs, round notifications, Settings and portal
+documents, and the three fee PDFs (Electronic Fee Receipt, Fee Receipt, Fee Structure). Tests:
+`test_clat_admin_full_access`, `test_clat_admin_opens_payment_proof_and_fee_pdfs`,
+`test_clat_admin_sees_every_clat_ticket`.
 
 **Viewing uploaded files (2026-12-17).** Files are private: Frappe opens one only for users who can
 read the record it is attached to. A file uploaded from the staff app's form (or any API upload) into a

@@ -13,6 +13,7 @@ from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candida
 	CANDIDATE,
 	IGNORE_TEST_RECORD_DEPENDENCIES,  # read by the test runner
 	PDF,
+	_drop_agents,
 	_tok,
 	cleanup_test_data,
 	make_candidate,
@@ -20,6 +21,14 @@ from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candida
 )
 
 NO_ROLE_USER = "clat-bulkmail-norole@example.com"
+
+
+def _drop_other_team_tickets() -> None:
+	frappe.set_user("Administrator")
+	for t in frappe.get_all("HD Ticket", {"agent_group": "_Test Other Team"}, pluck="name"):
+		frappe.delete_doc("HD Ticket", t, force=1, ignore_permissions=True)
+	if frappe.db.exists("HD Team", "_Test Other Team"):
+		frappe.delete_doc("HD Team", "_Test Other Team", force=1, ignore_permissions=True)
 
 
 def _attachment(n: int = 0) -> str:
@@ -241,3 +250,112 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 					}
 				],
 			)
+
+	def test_clat_admin_sees_every_clat_ticket(self):
+		"""A CLAT Admin becomes a Helpdesk agent in the CLAT Admission Team: they see every CLAT ticket and
+		its attachments (not another team's tickets), and assign tickets to agents, but are kept out of the
+		team's auto-assignment: new tickets go to the agents on the team form."""
+		from frappe.core.doctype.file.utils import find_file_by_url
+		from frappe.desk.form.assign_to import add as assign
+
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import _user
+
+		admin, agent = "clat-admin-helpdesk@example.com", "clat-helpdesk-agent@example.com"
+		_drop_agents(admin, agent)  # Helpdesk commits mid-test: start without what an earlier run left
+		self.addCleanup(_drop_agents, admin, agent)
+		self.addCleanup(_drop_other_team_tickets)
+		saved = {
+			f: frappe.db.get_single_value("HD Settings", f)
+			for f in ("restrict_tickets_by_agent_group", "do_not_restrict_tickets_without_an_agent_group")
+		}
+		self.addCleanup(lambda: [frappe.db.set_single_value("HD Settings", f, v) for f, v in saved.items()])
+		frappe.db.set_single_value("HD Settings", "restrict_tickets_by_agent_group", 1)
+		frappe.db.set_single_value("HD Settings", "do_not_restrict_tickets_without_an_agent_group", 0)
+		_user(admin, "CLAT Admin")
+
+		# a regular agent on the team (added on the HD Team form) is the one who gets tickets
+		_user(agent, "Agent")
+		frappe.get_doc(
+			{"doctype": "HD Agent", "user": agent, "agent_name": "CLAT Agent", "is_active": 1}
+		).insert(ignore_permissions=True)
+		team = frappe.get_doc("HD Team", helpdesk.TEAM)
+		team.append("users", {"user": agent})
+		team.save(ignore_permissions=True)
+
+		frappe.set_user(admin)  # not an agent yet: no Helpdesk access at all
+		self.assertFalse(frappe.has_permission("HD Ticket", "read"))
+		frappe.set_user("Administrator")
+		helpdesk.ensure_clat_admin_agent(admin)
+		helpdesk.ensure_clat_admin_agent(admin)  # idempotent
+		self.assertTrue(frappe.db.exists("HD Agent", admin))
+		self.assertEqual(frappe.db.count("HD Team Member", {"parent": helpdesk.TEAM, "user": admin}), 1)
+		rule = frappe.get_doc(
+			"Assignment Rule", frappe.db.get_value("HD Team", helpdesk.TEAM, "assignment_rule")
+		)
+		rotation = [r.user for r in rule.users] + [r.user for r in rule.weighted_users]
+		self.assertNotIn(admin, rotation)
+		self.assertIn(agent, rotation)
+		self.assertFalse(rule.disabled)
+
+		a = make_candidate(self.round.name, admit="900000761")
+		tok = _tok(a)
+		frappe.set_user("Guest")
+		ticket = helpdesk.create_ticket(
+			tok,
+			issue="Fee and Payment",
+			subject="Receipt",
+			description="Where is it?",
+			files=[{"filename": "proof.pdf", "filedata": PDF}],
+		)["ticket"]
+		frappe.set_user("Administrator")
+		self.assertNotIn(
+			admin, frappe.parse_json(frappe.db.get_value("HD Ticket", ticket, "_assign") or "[]")
+		)
+		if not frappe.db.exists("HD Team", "_Test Other Team"):
+			frappe.get_doc({"doctype": "HD Team", "team_name": "_Test Other Team"}).insert()
+		other = frappe.get_doc(
+			{
+				"doctype": "HD Ticket",
+				"subject": "Hostel question",
+				"description": "Not CLAT",
+				"raised_by": "someone-else@example.com",
+				"agent_group": "_Test Other Team",
+			}
+		).insert(ignore_permissions=True)
+		attachment = frappe.db.get_value(
+			"File",
+			{"attached_to_doctype": "Communication", "file_name": ["like", "%helpdesk_proof%"]},
+			"file_url",
+			order_by="creation desc",
+		)
+
+		frappe.set_user(admin)
+		listed = frappe.get_list("HD Ticket", pluck="name")
+		self.assertIn(ticket, listed)
+		self.assertNotIn(other.name, listed)
+		self.assertTrue(frappe.get_doc("HD Ticket", ticket).has_permission("read"))
+		self.assertFalse(frappe.get_doc("HD Ticket", other.name).has_permission("read"))
+		self.assertTrue(attachment and find_file_by_url(attachment))
+		# the CLAT Admin hands the ticket to an agent
+		frappe.db.delete("ToDo", {"reference_type": "HD Ticket", "reference_name": ticket})
+		assign({"assign_to": [agent], "doctype": "HD Ticket", "name": ticket})
+		self.assertTrue(
+			frappe.db.exists(
+				"ToDo",
+				{
+					"reference_type": "HD Ticket",
+					"reference_name": ticket,
+					"allocated_to": agent,
+					"status": "Open",
+				},
+			)
+		)
+
+	def test_user_without_clat_admin_is_not_made_agent(self):
+		user = "clat-helpdesk-norole@example.com"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc(
+				{"doctype": "User", "email": user, "first_name": "No Role", "send_welcome_email": 0}
+			).insert(ignore_permissions=True)
+		helpdesk.ensure_clat_admin_agent(user)
+		self.assertFalse(frappe.db.exists("HD Agent", user))

@@ -632,7 +632,13 @@ doc_events = {
         "on_update": [
             "slcm.slcm.utils.academics_desktop.sync_user_layout",
             "slcm.api.helpdesk_views.sync_user_ticket_views",
+            # CLAT Admin → Helpdesk agent in the CLAT Admission Team (sees every CLAT ticket)
+            "slcm.admission.clat.helpdesk.queue_clat_admin_agent",
         ]
+    },
+    # CLAT Admins see and assign CLAT tickets; they are kept out of the CLAT team's auto-assignment
+    "Assignment Rule": {
+        "validate": "slcm.admission.clat.helpdesk.keep_clat_admins_out_of_rotation",
     },
     "HD Agent": {
         "after_insert": "slcm.api.helpdesk_views.sync_agent_ticket_views",
