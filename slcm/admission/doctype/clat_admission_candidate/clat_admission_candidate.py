@@ -1567,6 +1567,84 @@ class CLATAdmissionCandidate(Document):
 		clear_portal_password(self.admit_card_number)
 		return True
 
+	@frappe.whitelist(methods=["POST"])
+	def action_set_portal_password(self, new_password: str):
+		"""Set a known portal password for this candidate (every record of the admit card), with
+		no mail: the office gives it to the candidate itself. Older portal sessions end."""
+		check_set_portal_password(self)
+		from slcm.admission.clat.portal import office_set_portal_password
+
+		office_set_portal_password(self.admit_card_number, new_password)
+		_note_password_set(self)
+		return True
+
+
+def check_set_portal_password(doc):
+	"""A known password lets staff sign in to the portal as the candidate, so it needs write on
+	the candidate's admin (permlevel 1) fields as well, as granted in Role Permissions."""
+	doc.check_permission("write")
+	if 1 not in doc.get_permlevel_access("write"):
+		frappe.throw(
+			_("You are not permitted to set portal passwords for CLAT candidates."), frappe.PermissionError
+		)
+
+
+def can_set_portal_passwords() -> bool:
+	"""For showing the action: the user's roles have write on permlevel 1 of the candidate."""
+	if not frappe.has_permission("CLAT Admission Candidate", "write"):
+		return False
+	roles = set(frappe.get_roles())
+	return any(
+		p.permlevel == 1 and p.write and p.role in roles
+		for p in frappe.get_meta("CLAT Admission Candidate").permissions
+	)
+
+
+def _note_password_set(doc):
+	# audit trail on the timeline: who set it (never the password itself)
+	doc.add_comment(
+		"Info",
+		_("Portal password set by {0}. No mail was sent.").format(
+			frappe.utils.get_fullname(frappe.session.user)
+		),
+	)
+
+
+PASSWORD_BULK_LIMIT = 500
+
+
+@frappe.whitelist(methods=["POST"])
+def bulk_set_portal_password(names: list | str, new_password: str):
+	"""Set one portal password on many candidates, with no mail. Runs in the request, never as a
+	background job, so the password is not stored with the job."""
+	from slcm.admission.clat.portal import office_set_portal_password
+
+	names = frappe.parse_json(names) if isinstance(names, str) else names
+	if not isinstance(names, list) or not names:
+		frappe.throw(_("Select at least one candidate."))
+	if len(names) > PASSWORD_BULK_LIMIT:
+		frappe.throw(_("Select at most {0} candidates at a time.").format(PASSWORD_BULK_LIMIT))
+	if not isinstance(new_password, str) or not new_password:
+		frappe.throw(_("Enter the password."))
+	docs = [frappe.get_doc("CLAT Admission Candidate", str(n)) for n in dict.fromkeys(names)]
+	for doc in docs:  # every candidate is checked before any password changes
+		check_set_portal_password(doc)
+
+	done, failed, set_for = 0, [], set()
+	for doc in docs:
+		frappe.db.savepoint("clat_portal_pw")
+		try:
+			if doc.admit_card_number not in set_for:  # one admit card can have records in several rounds
+				office_set_portal_password(doc.admit_card_number, new_password)
+				set_for.add(doc.admit_card_number)
+			_note_password_set(doc)
+			done += 1
+		except Exception as e:
+			frappe.db.rollback(save_point="clat_portal_pw")
+			frappe.clear_last_message()
+			failed.append({"name": doc.name, "error": frappe.utils.strip_html(str(e))[:300]})
+	return {"done": done, "failed": failed}
+
 
 # ---------------------------------------------------------------------- bulk actions
 

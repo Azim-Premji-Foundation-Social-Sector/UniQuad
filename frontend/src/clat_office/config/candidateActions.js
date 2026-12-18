@@ -131,6 +131,22 @@ export function moreActions(d, can, mailTypes) {
 			key: "reset_password", label: "Reset portal password", icon: "lucide-key-round", method: "action_reset_portal_password", done: "Password reset: at the next visit the candidate gets a link by email to set a new one.",
 			dialog: { title: "Reset the portal password?", confirmLabel: "Reset", message: "The candidate is logged out. At the next visit they get a link at the email registered with CLAT to set a new password.", fields: [], build: () => ({}) },
 		},
+		// a known password, no mail (permlevel-1 write; the server checks it again)
+		...(can.set_portal_password ? [{
+			key: "set_password", label: "Set portal password", icon: "lucide-key-square", method: "action_set_portal_password", done: "Portal password set. No mail was sent.",
+			dialog: {
+				title: "Set the portal password", confirmLabel: "Set password",
+				message: "The candidate logs in at /clat-admission with the Admit Card Number and this password. No mail is sent: share it yourself. Older portal sessions end.",
+				fields: [
+					{ name: "new_password", label: "New password", type: "password", required: true, description: "8 to 128 characters, with letters and numbers, without the admit card number." },
+					{ name: "confirm_password", label: "Confirm password", type: "password", required: true },
+				],
+				build: (v) => {
+					if (v.new_password !== v.confirm_password) throw new Error("The passwords do not match.");
+					return { new_password: v.new_password };
+				},
+			},
+		}] : []),
 		...(closed ? [] : [{
 			key: "close", label: "Withdraw / cancel", icon: "lucide-circle-x", theme: "red", method: "action_close", done: "Candidate closed.",
 			dialog: {

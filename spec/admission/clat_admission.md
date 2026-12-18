@@ -465,6 +465,20 @@ link-only portal before). The mails link to this login page; the link alone open
 - **Forgot password:** a one-hour, one-use reset link goes to the email registered with CLAT.
   The office can also use **Portal → Reset Portal Password** on the candidate. That ends the
   candidate's sessions, and at the next visit they get a set-password link by mail.
+- **Set Portal Password (no mail)** (added 2026-12-17): the office sets a known password and gives
+  it to the candidate itself, e.g. for test candidates or a candidate who cannot get the mail.
+  - Desk form: **Portal → Set Portal Password**. Desk list: tick candidates →
+    **CLAT Bulk Actions → Set Portal Password (no mail)…** (one password for all, at most 500).
+    Staff app: candidate → **More actions → Set portal password**.
+  - Allowed only for users with **write on permlevel 1** of CLAT Admission Candidate (Role
+    Permissions; by default System Manager, Admission Admin, CLAT Admin), because a known password
+    lets staff sign in as the candidate. Write on the candidate alone (Admission Officer, AAD) is not
+    enough. The server checks every candidate before any password changes.
+  - Same password rules as the portal. It is set on every record of the admit card, ends older
+    portal sessions and lifts a login lock. No mail is sent. The timeline notes who set it (never
+    the password).
+  - The bulk call (`bulk_set_portal_password`) always runs in the request, never as a background
+    job, so the password is not stored with a queued job.
 - Passwords are hashed in `__Auth` (as Frappe's user passwords), on every record of the admit
   card, so a candidate allotted again in a later round keeps the same password.
 - A login gives a random 256-bit session token, kept in the browser tab's `sessionStorage`

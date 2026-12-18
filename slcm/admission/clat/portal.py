@@ -246,6 +246,18 @@ def _start_session(name: str) -> dict:
 	return {"token": token}
 
 
+def office_set_portal_password(admit: str, pwd: str):
+	"""Office: set a known password on every record of this admit card, with no mail. Same rules
+	as the candidate's own password; their older sessions end and a login lock is lifted.
+	Callers check who may do this (clat_admission_candidate.check_set_portal_password)."""
+	admit = str(admit or "").strip()
+	if not admit or not _records(admit):
+		frappe.throw(_("No CLAT candidate has the admit card number {0}.").format(admit))
+	_validate_new_password(pwd, admit)
+	_set_password(admit, pwd)
+	frappe.cache.delete_value(_fail_key(admit))
+
+
 def clear_portal_password(admit: str):
 	"""Office reset: at the next visit the candidate gets a link by mail to set a new password."""
 	for r in _records(admit):

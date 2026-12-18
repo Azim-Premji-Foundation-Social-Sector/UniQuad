@@ -1120,6 +1120,68 @@ class TestCLATAdmission(IntegrationTestCase):
 			portal.reset_password(reset, "Again1234x")
 		self.assertTrue(portal.login("900000104", "Reset1234x")["token"])
 
+	def test_office_sets_portal_password_without_mail(self):
+		cand = make_candidate(self.round.name, "900000260")
+		tok = _tok(cand)  # a live portal session with the old password
+		frappe.cache.set_value(portal._fail_key("900000260"), portal.LOCK_AFTER)  # locked out
+		mails = _link_mails(cand.name)
+		frappe.set_user("Administrator")
+		frappe.get_doc(CANDIDATE, cand.name).action_set_portal_password("Office2027x")
+		self.assertEqual(_link_mails(cand.name), mails)  # no mail
+		self.assertTrue(
+			frappe.db.exists(
+				"Comment",
+				{"reference_name": cand.name, "content": ["like", "Portal password set by%"]},
+			)
+		)
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			portal.get_portal_data(tok)  # older sessions end
+		self.assertEqual(portal.check_admit_card("900000260"), {"next": "password"})
+		self.assertTrue(portal.login("900000260", "Office2027x")["token"])  # lock lifted
+		with self.assertRaises(frappe.AuthenticationError):
+			portal.login("900000260", PORTAL_PWD)  # the old password is gone
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc(CANDIDATE, cand.name)
+		for weak in ("Short1", "lettersonly", "12345678901", "Ab900000260"):
+			with self.assertRaises(frappe.ValidationError):
+				doc.action_set_portal_password(weak)
+		frappe.cache.delete_value(portal._fail_key("900000260"))
+
+	def test_set_portal_password_permissions_and_bulk(self):
+		from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import (
+			PASSWORD_BULK_LIMIT,
+			bulk_set_portal_password,
+			can_set_portal_passwords,
+		)
+
+		a = make_candidate(self.round.name, "900000261")
+		b = make_candidate(self.round.name, "900000262")
+		# Admission Officer can write the candidate but not its permlevel-1 fields: refused, nothing set
+		frappe.set_user(_user("clat-pwtest-officer@example.com", "Admission Officer"))
+		self.assertTrue(frappe.has_permission(CANDIDATE, "write", doc=a.name))
+		self.assertFalse(can_set_portal_passwords())
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_doc(CANDIDATE, a.name).action_set_portal_password("Officer2027x")
+		with self.assertRaises(frappe.PermissionError):
+			bulk_set_portal_password([a.name, b.name], "Officer2027x")
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.get_value(CANDIDATE, a.name, "portal_password_set_on"))
+
+		frappe.set_user(_user("clat-admin-pwtest@example.com", "Admission Admin"))
+		self.assertTrue(can_set_portal_passwords())
+		res = bulk_set_portal_password(frappe.as_json([a.name, b.name, a.name]), "Bulk2027x")
+		self.assertEqual(res, {"done": 2, "failed": []})
+		# a password with one candidate's admit card number fails for that one only
+		res = bulk_set_portal_password([a.name, b.name], "Pw900000261")
+		self.assertEqual(res["done"], 1)
+		self.assertEqual([f["name"] for f in res["failed"]], [a.name])
+		with self.assertRaises(frappe.ValidationError):
+			bulk_set_portal_password(["x"] * (PASSWORD_BULK_LIMIT + 1), "Bulk2027x")
+		frappe.set_user("Guest")
+		self.assertTrue(portal.login("900000261", "Bulk2027x")["token"])
+		self.assertTrue(portal.login("900000262", "Pw900000261")["token"])
+
 	def test_portal_form_and_upload_flow(self):
 		cand = make_candidate(self.round.name, "900000030")
 		cand.send_form()
