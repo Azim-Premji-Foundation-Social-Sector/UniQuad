@@ -5,7 +5,8 @@
 - University Financial Aid as a fee waiver per component (Tuition and Facilities, Housing only), as
   SLCM's University Financial Aid: caps, net fee, portal, the three fee PDFs, Zoho, the Outstanding
   Fee report, the data patch and the hand-over to SLCM on conversion
-- Fee Structure: "For Education Loan Purpose" heading, intro and bank note from Settings
+- Fee Structure: intro, note and bank note from Settings; University Scholarship rows always, signature
+  and bank account (Fee Certificate Settings when Settings has none), one A4 sheet (2026-12-18)
 - Bulk Approve / Reject of bank transfers from an Excel sheet (preview, apply, permissions)
 """
 
@@ -211,8 +212,8 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		)
 		self.assertIn("adjusted against the Housing fee", e)
 		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
-		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Tuition and Facilities fee", r)
-		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Housing Fee", r)
+		self.assertIn(f"Less: University Scholarship {DASH} Tuition and Facilities fee", r)
+		self.assertIn(f"Less: University Scholarship {DASH} Housing Fee", r)
 		self.assertIn(f"({amt(10000)})", r)
 		self.assertNotIn("- " + amt(50000), r)  # no minus sign: brackets
 
@@ -224,9 +225,9 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		# Fee Structure (printed last: a print in a test drops the writes that follow it): heading and
 		# the waiver against each component (first year)
 		cert = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
-		self.assertIn("For Education Loan Purpose", cert)
-		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Tuition and Facilities fee", cert)
-		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Housing fee", cert)
+		self.assertNotIn("For Education Loan Purpose", cert)  # Finance, 2026-12-18
+		self.assertIn(f"Less: University Scholarship {DASH} Tuition and Facilities fee", cert)
+		self.assertIn(f"Less: University Scholarship {DASH} Housing fee", cert)
 		self.assertIn(f"({amt(40000)})", cert)
 		self.assertIn(f"({amt(10000)})", cert)
 
@@ -242,7 +243,7 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 			return frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
 
 		default = html()
-		self.assertIn("For Education Loan Purpose", default)
+		self.assertNotIn("For Education Loan Purpose", default)
 		self.assertIn("is required to pay following fee", default)
 		frappe.db.set_single_value(
 			SETTINGS, "fee_structure_intro", "Finance intro for {{ candidate_name }}, AY {{ academic_year }}."
@@ -581,3 +582,115 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		clat_default_fee_structure.execute()
 		programme.reload()
 		self.assertEqual(flt(programme.fee_structure[0].admission_fee), 15000)
+
+	# ------------------------------------------------------------------ Fee Structure / Fee Receipt (2026-12-18)
+	def _png_file(self) -> str:
+		from io import BytesIO
+
+		from PIL import Image
+
+		buf = BytesIO()
+		Image.new("RGB", (40, 20), (20, 20, 120)).save(buf, format="PNG")
+		f = frappe.get_doc(
+			{"doctype": "File", "file_name": "_test_cfo_sign.png", "is_private": 1, "content": buf.getvalue()}
+		).insert(ignore_permissions=True)
+		return f.file_url
+
+	def _keep_settings(self, doctype, fields):
+		saved = {f: frappe.db.get_single_value(doctype, f) for f in fields}
+
+		def restore():
+			for f, v in saved.items():
+				frappe.db.set_single_value(doctype, f, v)
+			frappe.clear_document_cache(doctype, doctype)
+
+		self.addCleanup(restore)
+
+	def _set(self, doctype, values):
+		for f, v in values.items():
+			frappe.db.set_single_value(doctype, f, v)
+		frappe.clear_document_cache(doctype, doctype)
+
+	def test_fee_structure_and_receipt_finance_changes(self):
+		"""Finance's review of the Fee Structure: no "For Education Loan Purpose", the note and the bank
+		account, signed (no computer-generated line), University Scholarship rows even at 0, the space before
+		the name, one A4 sheet. Signature and bank account come from Fee Certificate Settings when CLAT
+		Settings has none; CLAT Settings wins when set. The Fee Receipt is signed and lists the scholarship."""
+		fc = "Fee Certificate Settings"
+		self._keep_settings(
+			SETTINGS,
+			("fee_doc_signature", "bank_account_number", "bank_ifsc", "fee_structure_intro", "fee_structure_note"),
+		)
+		self._keep_settings(
+			fc,
+			("cfo_signature", "seal_image", "signature_includes_designation", "cfo_designation")
+			+ ("bank_account_name", "bank_account_no", "bank_ifsc_code", "bank_name", "bank_branch"),
+		)
+		self._set(
+			SETTINGS,
+			{"fee_doc_signature": "", "bank_account_number": "", "fee_structure_intro": "", "fee_structure_note": ""},
+		)
+		self._set(
+			fc,
+			{
+				"cfo_signature": self._png_file(),
+				"seal_image": "",
+				"signature_includes_designation": 1,
+				"bank_account_name": "NLSIU",
+				"bank_account_no": "50100508244465",
+				"bank_ifsc_code": "HDFC0000361",
+				"bank_name": "HDFC BANK",
+				"bank_branch": "Basaveshwaranagar Branch",
+			},
+		)
+		cand = self._accepted("900000241")  # opts for accommodation: Housing Fee charged, no aid
+		self.assertTrue(cand.housing_fee)
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+
+		def cert():
+			return frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
+
+		html = cert()
+		self.assertNotIn("For Education Loan Purpose", html)  # 1
+		self.assertIn("Note: The fees / charges are provisional and subject to ratification &amp; revision", html)  # 2
+		self.assertIn("<td>50100508244465</td>", html)
+		self.assertIn("<td>HDFC0000361</td>", html)
+		self.assertNotIn("computer generated", html)  # 3, 7
+		self.assertIn('<div class="nf-sign"><img src="data:image/png;base64,', html)
+		self.assertNotIn('class="nf-desig"', html)  # the signature image carries the designation
+		for label in ("Tuition and Facilities fee", "Housing fee"):  # 4: there even at 0
+			self.assertIn(f'Less: University Scholarship {DASH} {label}</td><td class="n">0</td>', html)
+		self.assertIn("This is to certify that&nbsp;<b>", html)  # 5
+		# 6: one A4 sheet (was 335mm), footer at the foot of the page, sized for this server's wkhtmltopdf
+		from slcm.admission.clat.receipt import clat_pdf_true_scale
+
+		self.assertIn(".nf{position:relative;min-height:258mm;", html)  # true size (Frappe Cloud)
+		self.assertIn(".nf.nf-shrunk{min-height:343mm}", html)  # unpatched build, CSS at 0.765
+		self.assertEqual('class="nf nf-shrunk"' in html, not clat_pdf_true_scale())
+		self.assertNotIn("min-height:335mm", html)
+
+		# CLAT Settings' own account and wording win; no signature anywhere: the designation, signed by hand
+		self._set(SETTINGS, {"bank_account_number": "50200000000000", "bank_ifsc": "ICIC0000001"})
+		self._set(SETTINGS, {"fee_structure_note": "Note: fees for {{ academic_year }} as ratified."})
+		self._set(fc, {"cfo_signature": "", "cfo_designation": "Chief Finance Officer"})
+		html = cert()
+		self.assertIn("<td>50200000000000</td>", html)
+		self.assertNotIn("50100508244465", html)
+		self.assertIn("Note: fees for 2027-28 as ratified.", html)
+		self.assertIn('<span class="nf-sign-space"></span><div class="nf-desig">Chief Finance Officer</div>', html)
+		self.assertNotIn("computer generated", html)
+
+		# Fee Receipt: signed, scholarship row at 0; the Electronic Fee Receipt keeps its own line
+		self._set(fc, {"cfo_signature": self._png_file()})
+		cand.send_fee_link()
+		cand.action_record_offline_payment(cand.net_fee_payable, "UTRSIGN0241", send_mail=0)
+		cand.reload()
+		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
+		self.assertNotIn("computer generated", r)
+		self.assertIn('<div class="nf-sign"><img src="data:image/png;base64,', r)
+		self.assertIn(f'Less: University Scholarship {DASH} Tuition and Facilities fee</td><td class="n">0</td>', r)
+		self.assertIn("This is to certify that&nbsp;<b>", r)
+		e = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1)
+		self.assertIn("computer generated receipt", e)
+		self.assertIn("min-height:258mm", e)

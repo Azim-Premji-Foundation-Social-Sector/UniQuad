@@ -11,7 +11,7 @@ received" mail and staff:
 import frappe
 from frappe import _
 
-from slcm.admission.clat import CANDIDATE
+from slcm.admission.clat import CANDIDATE, SETTINGS
 
 PRINT_FORMAT = "CLAT Fee Receipt"
 FORMATS = {
@@ -109,13 +109,101 @@ DEFAULT_FEE_STRUCTURE_INTRO = (
 DEFAULT_FEE_STRUCTURE_BANK_NOTE = (
 	"The amount sanctioned towards fees may be remitted to the University bank account provided below:"
 )
+# Fee Structure: the note above the bank account, Finance's wording on the SLCM Fee Certificate
+DEFAULT_FEE_STRUCTURE_NOTE = (
+	"Note: The fees / charges are provisional and subject to ratification & revision by the governing"
+	" authorities of the University."
+)
 # template kind → (Settings field, default template)
 REMARKS = {
 	"e_receipt": ("e_receipt_remarks", DEFAULT_E_RECEIPT_REMARKS),
 	"receipt": ("fee_receipt_remarks", DEFAULT_FEE_RECEIPT_REMARKS),
 	"structure_intro": ("fee_structure_intro", DEFAULT_FEE_STRUCTURE_INTRO),
 	"structure_bank": ("fee_structure_bank_note", DEFAULT_FEE_STRUCTURE_BANK_NOTE),
+	"structure_note": ("fee_structure_note", DEFAULT_FEE_STRUCTURE_NOTE),
 }
+
+# Finance's SLCM fee certificate set-up (CFO signature, seal, University bank account): the CLAT fee
+# documents use it wherever CLAT Admission Settings leaves the value empty, so it is kept in one place
+FEE_CERTIFICATE_SETTINGS = "Fee Certificate Settings"
+
+
+def _fee_certificate_settings():
+	return frappe.get_cached_doc(FEE_CERTIFICATE_SETTINGS)
+
+
+def _image_uri(file_url) -> str:
+	"""An attached image as a data URI, its blank border cropped (as on the SLCM fee certificate), so a
+	signature lines up on the right margin. Empty when the file is missing."""
+	if not file_url:
+		return ""
+	from slcm.slcm.doctype.fee_certificate_request.fee_certificate_request import _trimmed_image_b64
+
+	b64 = _trimmed_image_b64(file_url)
+	return f"data:image/png;base64,{b64}" if b64 else ""
+
+
+def clat_pdf_true_scale() -> bool:
+	"""Jinja method: True when this server's wkhtmltopdf prints CSS at true size (the patched-Qt build of
+	Frappe Cloud and the official packages); the unpatched build (e.g. Ubuntu's package) shrinks it to
+	about 0.765. The fee documents size their one-A4 page box for the build in use, so the footer lands
+	at the foot of the page on both (as the SLCM Fee Certificate does)."""
+	from slcm.slcm.doctype.fee_certificate_request.fee_certificate_request import pdf_true_scale
+
+	return pdf_true_scale()
+
+
+def clat_fee_signatory() -> dict:
+	"""Jinja method: the signature block of the Fee Structure and the Fee Receipt.
+
+	CLAT Admission Settings → Signature and seal when set (the image carries the designation);
+	otherwise the CFO signature and seal in Fee Certificate Settings. The designation is printed as
+	text when no image carries it; with no signature anywhere it stands alone, to be signed by hand.
+	"""
+	s = frappe.get_cached_doc(SETTINGS)
+	fc = _fee_certificate_settings()
+	designation = fc.cfo_designation or "Chief Finance Officer"
+	if s.fee_doc_signature:
+		signature, seal, carries_designation = s.fee_doc_signature, None, True
+	else:
+		signature, seal = fc.cfo_signature, fc.seal_image
+		carries_designation = bool(signature and fc.signature_includes_designation)
+	return {
+		"signature": _image_uri(signature),
+		"seal": _image_uri(seal),
+		"designation": "" if carries_designation else designation,
+		"university": "" if carries_designation else (s.university_name or fc.institute_name or ""),
+	}
+
+
+def clat_fee_bank_rows() -> list[list[str]]:
+	"""Jinja method: the University bank account on the Fee Structure, as (label, value) rows, blank
+	values left out. CLAT Admission Settings → Bank when its account number is set, otherwise the
+	account in Fee Certificate Settings."""
+	s = frappe.get_cached_doc(SETTINGS)
+	if s.bank_account_number:
+		values = (
+			s.bank_account_holder or s.university_name,
+			s.bank_account_number,
+			s.bank_ifsc,
+			s.bank_name,
+			s.bank_branch,
+			s.bank_account_type,
+		)
+	else:
+		fc = _fee_certificate_settings()
+		values = (
+			fc.bank_account_name or fc.institute_name,
+			fc.bank_account_no,
+			fc.bank_ifsc_code,
+			fc.bank_name,
+			fc.bank_branch,
+			fc.bank_account_type,
+		)
+	labels = ("Account Holder Name", "Account Number", "IFSC", "Bank Name", "Branch", "Account Type")
+	if not values[1]:
+		return []  # no account number: no bank details at all
+	return [[label, value] for label, value in zip(labels, values, strict=True) if value]
 
 
 def clat_receipt_remarks(candidate, kind: str = "e_receipt") -> str:

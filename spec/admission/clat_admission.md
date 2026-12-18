@@ -1130,3 +1130,37 @@ Total Fee, Net Fee Payable to the University.
   `test_default_fee_structure_patch` (test_clat_fee_finance_items).
 
 Deployment: `bench migrate` (DocType change + patch), `bench build --app slcm`, restart.
+
+## Fee Structure and Fee Receipt: Finance's review (2026-12-18)
+
+Changes Finance asked for after UAT, and why the scholarship line and the signature had gone:
+
+- **University Scholarship always printed.** The Fee Structure and the Fee Receipt list *Less: University
+  Scholarship – Tuition and Facilities fee* (and *– Housing fee* when Housing is charged) even at 0. The
+  per-component waiver (2026-12-14) had made these rows appear only when non-zero.
+- **Signed, never "computer generated".** The Fee Structure and the Fee Receipt carry the CFO signature
+  (`clat_fee_signatory`): CLAT Admission Settings → *Signature and seal* when set, otherwise
+  **Fee Certificate Settings** → CFO signature (+ seal, + designation unless the image carries it). With
+  neither, the designation is printed with space to sign by hand. The signature showed only when the CLAT
+  Settings image was uploaded, so a site without it printed "computer generated". The Electronic Fee Receipt
+  keeps its computer-generated line (Finance's format).
+- **Note and bank account** on the Fee Structure: *Fee Structure Note* (new Settings field; default
+  "Note: The fees / charges are provisional and subject to ratification & revision by the governing
+  authorities of the University.", Finance's SLCM fee certificate wording), then the bank sentence and
+  the account (`clat_fee_bank_rows`): CLAT Settings → Bank when its account number is set, otherwise the
+  account in Fee Certificate Settings.
+- **"For Education Loan Purpose" removed**; no-break space before the candidate's name (wkhtmltopdf lost
+  the plain space in justified text: "thatMeera").
+- **One A4 sheet, footer at the foot of the page.** The page box was `min-height: 335mm`: Frappe Cloud's
+  patched wkhtmltopdf prints CSS at true size, so the footer ran onto page 2. The box is now sized for the
+  wkhtmltopdf in use (`clat_pdf_true_scale()`, the SLCM Fee Certificate's check for "patched qt"):
+  258mm at true size, 343mm on the unpatched build (e.g. Ubuntu's package), which prints CSS at 0.765.
+  It starts 20mm down (page margin + `.print-format` margin) and, with the 8mm margin after it, ends
+  within 289mm, so there is no blank second page. Measured: footer ends at 280mm (local, unpatched) and
+  276mm (true size). 11pt text and a tighter table; worst case (housing, both scholarship rows, long
+  name, signature and seal) is 231mm of content, inside the 258mm box.
+- Tests: `test_fee_structure_and_receipt_finance_changes` (test_clat_fee_finance_items).
+
+Deployment: `bench migrate` (print formats, new Settings field), restart. Check that Fee Certificate
+Settings has the CFO signature and the bank account, or fill CLAT Admission Settings → Fee documents / Bank.
+
