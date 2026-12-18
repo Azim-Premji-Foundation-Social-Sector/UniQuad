@@ -23,6 +23,8 @@
   "ifsc",
   "proof",
   "review_section",
+  "settlement_date",
+  "university_bank_account",
   "office_remarks",
   "cb_3",
   "reviewed_by",
@@ -162,6 +164,21 @@
    "label": "Office check"
   },
   {
+   "fieldname": "settlement_date",
+   "fieldtype": "Date",
+   "label": "Settlement Date",
+   "in_standard_filter": 1,
+   "description": "The date the money reached the University's bank account (pick it from the calendar)."
+  },
+  {
+   "fieldname": "university_bank_account",
+   "fieldtype": "Select",
+   "label": "University Bank Account",
+   "description": "The University bank account the money was credited to (HDFC Bank General unless changed).",
+   "options": "HDFC Bank General 50100508244465\nICICI Bank General 231701001061\nUBI Bank General 520101045114133\nUBI Bank PACE 520101045120011",
+   "default": "HDFC Bank General 50100508244465"
+  },
+  {
    "fieldname": "office_remarks",
    "fieldtype": "Small Text",
    "label": "Remarks",
@@ -188,7 +205,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-18 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Offline Payment",

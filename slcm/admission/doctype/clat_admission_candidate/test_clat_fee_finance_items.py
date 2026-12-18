@@ -464,3 +464,35 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		)
 		self.assertEqual(rows["Part payments by bank transfer (not split by component)"]["collected"], 20000)
 		self.assertEqual([s["value"] for s in summary], [2, 1, 1])
+
+	# ------------------------------------------------------------------ settlement (office check)
+	def test_offline_payment_settlement_fields(self):
+		"""The portal's transfer gets the default University Bank Account (HDFC Bank General); the office
+		records the settlement date and can pick another listed account, not one off the list. A record
+		whose account was emptied gets the default again on save; the report shows both."""
+		from slcm.admission.report.clat_offline_payments.clat_offline_payments import execute
+
+		hdfc = "HDFC Bank General 50100508244465"
+		cand = self._accepted("900000231")
+		cand.send_fee_link()
+		frappe.db.delete(OFFLINE, {"utr": "SETTLEUTR0001"})
+		pay = self._transfer(cand, "SETTLEUTR0001", 1000)
+		self.assertEqual(pay.university_bank_account, hdfc)
+		self.assertFalse(pay.settlement_date)
+
+		pay.settlement_date, pay.university_bank_account = today(), "UBI Bank PACE 520101045120011"
+		pay.save()
+		pay.reload()
+		self.assertEqual(str(pay.settlement_date), today())
+		self.assertEqual(pay.university_bank_account, "UBI Bank PACE 520101045120011")
+
+		pay.university_bank_account = "SBI 123"
+		self.assertRaises(frappe.ValidationError, pay.save)
+		pay.reload()
+
+		pay.university_bank_account = ""
+		pay.save()
+		self.assertEqual(pay.university_bank_account, hdfc)
+
+		row = next(r for r in execute({})[1] if r.name == pay.name)
+		self.assertEqual((str(row.settlement_date), row.university_bank_account), (today(), hdfc))

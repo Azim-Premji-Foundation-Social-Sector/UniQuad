@@ -553,7 +553,13 @@ From Finance's "CLAT - Frappe - Finance requirements":
   (Offline Payments in the office app, or the candidate's Fees tab) views the proof and **Accepts**:
   the fee is booked as Offline with the receipt and the fee received mail. **Reject** needs a reason;
   the candidate gets the "Offline Payment Not Accepted" mail and can send the details again.
-  Report: **CLAT Offline Payments**.
+  In *Office check* the office records the **Settlement Date** (date picker: when the money reached
+  the University's account) and the **University Bank Account** it was credited to (2026-12-18;
+  office-only). The account is a dropdown: HDFC Bank General 50100508244465 (default, filled in on
+  every new or saved payment left empty), ICICI Bank General 231701001061, UBI Bank General
+  520101045114133, UBI Bank PACE 520101045120011. Patch `clat_offline_payment_default_bank` fills the
+  default on existing payments (not Rejected ones).
+  Report: **CLAT Offline Payments** (shows both).
 - **Fee collection report:** **CLAT Fee Collection**, the NLSAT format (Student ID, CLAT Admit Card
   Number in place of the application number, payment / settlement dates and status), online
   (Razorpay Payment Requests) and offline (accepted bank transfers).

@@ -49,6 +49,9 @@ class CLATOfflinePayment(Document):
 		self.ifsc = (self.ifsc or "").strip().upper()
 		for f in ("account_holder_name", "bank_name"):
 			self.set(f, (self.get(f) or "").strip()[:140])
+		if not self.university_bank_account:
+			# records from before the field (or cleared) get the default account: HDFC Bank General
+			self.university_bank_account = self.meta.get_field("university_bank_account").default
 		if flt(self.amount) <= 0:
 			frappe.throw(_("Enter the amount paid."))
 		if not IFSC_RE.match(self.ifsc):

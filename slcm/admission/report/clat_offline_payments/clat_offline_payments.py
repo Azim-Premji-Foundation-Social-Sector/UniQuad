@@ -1,5 +1,6 @@
 """CLAT Offline Payments: the bank transfer details candidates entered on the portal (Finance: date,
-UTR, amount, account holder, bank, IFSC, proof) and the office's decision."""
+UTR, amount, account holder, bank, IFSC, proof), the office's decision and the settlement (date, University
+bank account) the office records."""
 
 import frappe
 from frappe import _
@@ -46,6 +47,8 @@ def execute(filters=None):
 			"status",
 			"reviewed_by",
 			"reviewed_on",
+			"settlement_date",
+			"university_bank_account",
 			"office_remarks",
 		],
 		order_by="submitted_on desc",
@@ -79,5 +82,7 @@ def _columns():
 		col("status", "Status", width=150),
 		col("reviewed_by", "Checked By", "Link", 160, options="User"),
 		col("reviewed_on", "Checked On", "Datetime", 150),
+		col("settlement_date", "Settlement Date", "Date", 110),
+		col("university_bank_account", "University Bank Account", width=180),
 		col("office_remarks", "Remarks", width=220),
 	]
