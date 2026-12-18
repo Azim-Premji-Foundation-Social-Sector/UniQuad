@@ -127,6 +127,8 @@ MAIL_TYPES = {
 FEE_GROUP_SC_ST = "SC/ST"
 FEE_GROUP_RESERVED = "OBC/BC/EWS/PwD"
 FEE_GROUP_GENERAL = "General"
+# a fee row for any own category on its allotted seat (Finance's sheet: General/OBC/BC/EWS/PwD/SC/ST)
+FEE_GROUP_ALL = "General/OBC/BC/EWS/PwD/SC/ST"
 PROGRAMME = "CLAT Programme"
 
 
@@ -344,6 +346,45 @@ def fee_category_group(doc) -> str:
 	if cats & {"OBC", "EWS"} or doc.get("is_pwd"):
 		return FEE_GROUP_RESERVED
 	return FEE_GROUP_GENERAL
+
+
+def own_fee_group(doc) -> str:
+	"""Category Group of the candidate's own category (the fee sheet's "Category" column)."""
+	cat = doc.get("category") or ""
+	if cat in ("SC", "ST"):
+		return FEE_GROUP_SC_ST
+	if cat in ("OBC", "EWS") or doc.get("is_pwd"):
+		return FEE_GROUP_RESERVED
+	return FEE_GROUP_GENERAL
+
+
+def fee_seat(doc) -> str:
+	"""The fee sheet's "Allotted Category" of the candidate's seat: General, KA-Students, OBC/EWS or
+	SC/ST. Without an allotted category, the seat's vertical reservation (see seat_reservation)."""
+	if doc.get("allotted_category") == "KA-Students":
+		return "KA-Students"
+	vertical = seat_reservation(doc)["vertical"]
+	return {"OBC": "OBC/EWS", "EWS": "OBC/EWS", "SC": "SC/ST", "ST": "SC/ST"}.get(vertical, "General")
+
+
+def match_fee_row(rows: list, doc):
+	"""The programme's fee row for a candidate: their own category on their allotted seat, else the
+	any-category row of that seat. Older rows without an Allotted Category match as before, by the
+	Category Group from the own and allotted category (fee_category_group)."""
+	seat, own = fee_seat(doc), own_fee_group(doc)
+	by_seat = [r for r in rows if r.get("allotted_category") == seat]
+	legacy = [r for r in rows if not r.get("allotted_category")]
+	group = fee_category_group(doc)
+	for candidates, wanted in (
+		(by_seat, own),
+		(by_seat, FEE_GROUP_ALL),
+		(legacy, group),
+		(legacy, FEE_GROUP_ALL),
+	):
+		row = next((r for r in candidates if r.get("fee_category") == wanted), None)
+		if row:
+			return row
+	return None
 
 
 def portal_url(token: str | None = None) -> str:

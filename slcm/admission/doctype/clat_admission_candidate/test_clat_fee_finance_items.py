@@ -29,6 +29,7 @@ from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candida
 
 OFFLINE = "CLAT Offline Payment"
 SETTINGS = "CLAT Admission Settings"
+ROUND_DT = "CLAT Admission Round"
 DASH = "\u2013"  # the en dash in Finance's row labels, e.g. Fee Waiver <dash> Housing fee
 
 
@@ -496,3 +497,87 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 
 		row = next(r for r in execute({})[1] if r.name == pay.name)
 		self.assertEqual((str(row.settlement_date), row.university_bank_account), (today(), hdfc))
+
+	# ------------------------------------------------------------------ fee structure by allotted seat
+	def _sheet_fees(self):
+		from slcm.admission.clat.defaults import default_fee_rows
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import (
+			set_test_fees,
+		)
+
+		set_test_fees("UG", default_fee_rows())
+		return frappe.get_doc("CLAT Programme", frappe.db.get_value(ROUND_DT, self.round.name, "clat_programme"))
+
+	def test_fee_structure_sheet_columns(self):
+		"""Finance's sheet: Net Tuition and Facilities Fee = Tuition - Counselling - Confirmation; Total and
+		Net Fee Payable as before. One row per own category on each allotted seat."""
+		programme = self._sheet_fees()
+		rows = {(r.fee_category, r.allotted_category): r for r in programme.fee_structure}
+		self.assertEqual(len(rows), 6)
+		general = rows[("General/OBC/BC/EWS/PwD/SC/ST", "General")]
+		self.assertEqual(
+			(general.net_tuition_fee, general.total_fee, general.net_payable), (268200, 488600, 438600)
+		)
+		obc_ka = rows[("OBC/BC/EWS/PwD", "KA-Students")]
+		self.assertEqual((obc_ka.net_tuition_fee, obc_ka.net_payable), (278200, 448600))
+		sc = rows[("SC/ST", "SC/ST")]
+		self.assertEqual((sc.net_tuition_fee, sc.total_fee, sc.net_payable), (278200, 483700, 443700))
+
+		# the same category may sit on two seats, but not twice on one
+		programme.append("fee_structure", {"fee_category": "SC/ST", "allotted_category": "SC/ST"})
+		self.assertRaises(frappe.ValidationError, programme.save)
+
+	def test_fee_row_by_own_category_and_allotted_seat(self):
+		"""The candidate's own category on the allotted seat picks the row: anyone on a General seat pays
+		the General row (an SC candidate too), KA-Students by own category, PwD with OBC/EWS."""
+		self._sheet_fees()
+		cases = [
+			# (category, allotted, pwd) -> (counselling, deposit, net payable)
+			("SC", "General", 0, (30000, 23700, 438600)),
+			("General", "KA-Students", 0, (30000, 23700, 438600)),
+			("OBC", "OBC", 0, (20000, 23700, 448600)),
+			("EWS", "EWS", 0, (20000, 23700, 448600)),
+			("OBC", "KA-Students", 0, (20000, 23700, 448600)),
+			("General", "KA-Students", 1, (20000, 23700, 448600)),
+			("SC", "SC", 0, (20000, 18800, 443700)),
+			("ST", "KA-Students", 0, (20000, 18800, 443700)),
+		]
+		for i, (category, allotted, pwd, want) in enumerate(cases):
+			cand = make_candidate(
+				self.round.name,
+				f"9000003{i:02d}",
+				category=category,
+				allotted_category=allotted,
+				is_pwd=pwd,
+			)
+			cand.compute_fee()
+			# the sheet's Net Fee Payable includes the Housing Fee, charged only on opting for housing
+			unopted_housing = 132800 - flt(cand.housing_fee)
+			got = (
+				flt(cand.less_counselling_fee),
+				flt(cand.refundable_deposit),
+				flt(cand.net_fee_payable) + unopted_housing,
+			)
+			self.assertEqual(got, want, f"{category} on {allotted} (PwD {pwd})")
+
+		# no row for a General candidate on an SC/ST seat: the office is told which row is missing
+		cand = make_candidate(self.round.name, "900000399", category="General", allotted_category="SC")
+		with self.assertRaisesRegex(frappe.ValidationError, "General on a SC/ST seat"):
+			cand.compute_fee()
+
+	def test_default_fee_structure_patch(self):
+		"""The patch sets the sheet on a programme still in the older shape, and keeps the office's edits
+		once it is by allotted seat (safe to run again)."""
+		from slcm.patches.v2_0 import clat_default_fee_structure
+
+		programme = frappe.get_doc("CLAT Programme", frappe.db.get_value(ROUND_DT, self.round.name, "clat_programme"))
+		self.assertFalse(any(r.allotted_category for r in programme.fee_structure))  # make_round's older rows
+		clat_default_fee_structure.execute()
+		programme.reload()
+		self.assertEqual(len(programme.fee_structure), 6)
+
+		programme.fee_structure[0].admission_fee = 15000
+		programme.save()
+		clat_default_fee_structure.execute()
+		programme.reload()
+		self.assertEqual(flt(programme.fee_structure[0].admission_fee), 15000)

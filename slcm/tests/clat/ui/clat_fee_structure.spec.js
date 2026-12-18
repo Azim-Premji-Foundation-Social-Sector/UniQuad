@@ -48,7 +48,8 @@ test.describe("Programmes and their fee structure", () => {
 		await page.goto(`/clat-office/records/programmes/${encodeURIComponent(name)}`);
 		const box = page.locator("div.min-w-0", { has: page.getByText(/^Fee Structure/) }).last();
 		const headers = (await box.locator("thead th").allInnerTexts()).map((t) => t.trim());
-		for (const h of ["Category Group", "Admission Fee", "Tuition and Facilities Fee", "Housing Fee", "Student Refundable Deposit", "Total Fee", "Less: Counselling Registration Fee", "Less: Confirmation Fee", "Net Fee Payable to the University"])
+		// Finance's fee sheet, every column (none dropped by the 10-unit desk grid)
+		for (const h of ["Category Group", "Allotted Category", "Admission Fee", "Tuition and Facilities Fee", "Less: Counselling Registration Fee", "Less: Confirmation Fee", "Net Tuition and Facilities Fee", "Housing Fee", "Student Refundable Deposit", "Total Fee", "Net Fee Payable to the University"])
 			expect(headers).toContain(h);
 		const doc = await (await page.request.get(`/api/v2/document/CLAT Programme/${encodeURIComponent(name)}`)).json();
 		const fees = doc.data.fee_structure || [];

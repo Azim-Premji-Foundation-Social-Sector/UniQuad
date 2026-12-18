@@ -24,10 +24,13 @@ from slcm.admission.clat import (
 	XII_FINAL_LABEL,
 	check_verifier,
 	fee_category_group,
+	fee_seat,
 	fee_structure,
 	get_settings,
 	mailer,
 	mark_consortium_fields,
+	match_fee_row,
+	own_fee_group,
 	parse_verifiers,
 	portal_url,
 	programme_of,
@@ -451,26 +454,31 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(_("The University Fee is already paid, so its amounts can't be changed."))
 
 	def compute_fee(self, silent: bool = False):
-		group = fee_category_group(self)
-		self.fee_category_group = group
+		rows = []
+		programme = None
+		if self.admission_round:
+			# one fee structure per programme, kept on the round's CLAT Programme
+			programme = programme_of(self)
+			rows = fee_structure(programme.name if programme else None)
+		has_seat_rows = any(r.allotted_category for r in rows)
+		# rows by Allotted Category look at the candidate's own category; older rows at both
+		self.fee_category_group = own_fee_group(self) if has_seat_rows else fee_category_group(self)
 		if self.fee_set_by_hand:
 			# set by hand by the Admissions Office (permlevel 1): keep the amounts, only add them up
 			self._total_manual_fee()
 			return
-		row = programme = None
-		if self.admission_round:
-			# one fee structure per programme, kept on the round's CLAT Programme
-			programme = programme_of(self)
-			row = next(
-				(r for r in fee_structure(programme.name if programme else None) if r.fee_category == group),
-				None,
-			)
+		row = match_fee_row(rows, self)
 		if not row:
 			if not silent:
 				frappe.throw(
 					_(
 						"The {0} fee structure has no row for {1}. Add it on the CLAT Programme → Fee Structure."
-					).format(programme.name if programme else _("programme's"), group)
+					).format(
+						programme.name if programme else _("programme's"),
+						_("{0} on a {1} seat").format(self.fee_category_group, fee_seat(self))
+						if has_seat_rows
+						else self.fee_category_group,
+					)
 				)
 			self.total_fee = self.housing_fee = 0
 			self.admission_fee = self.tuition_fee = self.refundable_deposit = 0

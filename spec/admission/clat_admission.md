@@ -38,7 +38,7 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 | CLAT Admission Round | One Consortium list for one programme: CLAT year, list (First, Second, …), **CLAT Programme** (level and SLCM Programme follow it), Academic Year, all D-dates, Teams slots (fees come from the programme) |
 | CLAT Admission Candidate | One allotted candidate (one row of the old master sheet): allotment, form, documents, verification, fees, reporting, mail log |
 | CLAT Document Requirement | Settings rows: document, UG/PG/Both, *required when* (Always, Category SC/ST/OBC, EWS, PwD, Karnataka Student, Class XII Appearing, LLB Awaiting Result, …), mandatory, guidance |
-| CLAT Round Fee | Fee structure rows per category group (SC/ST, OBC/BC/EWS/PwD, General); the *Fee Structure* table of each CLAT Programme |
+| CLAT Round Fee | Fee structure rows per own category group on each allotted seat (see *Fee structure by allotted seat*); the *Fee Structure* table of each CLAT Programme |
 | CLAT Interview Slot | Date, time, capacity, Teams link, meeting ID, passcode, verifier |
 | CLAT Candidate Document / Schooling | Candidate child tables |
 | CLAT Document Version | Candidate child table *Earlier Uploads (Audit Trail)*: every file a newer upload replaced |
@@ -1092,3 +1092,41 @@ Component-wise rules (same as Finance's receipt):
 - "Approve from Excel" (the sheet flow) is still on the page.
 
 Deployment: `bench migrate` (new Script Report), `bench build --app slcm`, restart.
+
+## Fee structure by allotted seat (2026-12-18)
+
+Finance's CLAT fee sheet is the default **Fee Structure** of BA LLB and LLM (editable on each
+programme in the office app, *Programmes*). The table has the sheet's columns, in its order:
+Category Group, **Allotted Category** (new), Admission Fee, Tuition and Facilities Fee, Less:
+Counselling Registration Fee, Less: Confirmation Fee, **Net Tuition and Facilities Fee** (new, =
+Tuition - Counselling - Confirmation, fills in on save), Housing Fee, Student Refundable Deposit,
+Total Fee, Net Fee Payable to the University.
+
+| Category Group | Allotted Category | Counselling | Deposit | Net Fee Payable |
+|---|---|---|---|---|
+| General/OBC/BC/EWS/PwD/SC/ST (any) | General | 30,000 | 23,700 | 4,38,600 |
+| General | KA-Students | 30,000 | 23,700 | 4,38,600 |
+| OBC/BC/EWS/PwD | OBC/EWS | 20,000 | 23,700 | 4,48,600 |
+| OBC/BC/EWS/PwD | KA-Students | 20,000 | 23,700 | 4,48,600 |
+| SC/ST | SC/ST | 20,000 | 18,800 | 4,43,700 |
+| SC/ST | KA-Students | 20,000 | 18,800 | 4,43,700 |
+
+(All rows: Admission 13,900, Tuition and Facilities 3,18,200, Housing 1,32,800, Confirmation 20,000.)
+
+- **Which row a candidate gets** (`match_fee_row`): their own category (Category Group: SC/ST; OBC,
+  EWS or PwD; else General) on their allotted seat (General, KA-Students, OBC/EWS from OBC or EWS,
+  SC/ST; without an allotted category, the seat's vertical reservation), else the seat's
+  any-category row. So anyone on a General seat pays the General row (an SC candidate too, as in the
+  sheet). No matching row: "has no row for General on a SC/ST seat"; add it or set the fee by hand.
+- **Older rows** (no Allotted Category) still match as before, by the Category Group from the own and
+  allotted category. One row per Category Group + Allotted Category pair.
+- Patch `clat_default_fee_structure` sets the sheet on BA LLB and LLM when their table is empty or
+  still in the older shape; once set, the office's edits are kept. Saving recalculates the fee of
+  unpaid candidates in the programme's open rounds (as any fee edit does). New sites get the sheet
+  with the default programmes.
+- Office app: the fee table shows every column (the 10-unit desk-grid limit does not apply to
+  CLAT Round Fee), long text wraps, and the row actions stay pinned on the right.
+- Tests: `test_fee_structure_sheet_columns`, `test_fee_row_by_own_category_and_allotted_seat`,
+  `test_default_fee_structure_patch` (test_clat_fee_finance_items).
+
+Deployment: `bench migrate` (DocType change + patch), `bench build --app slcm`, restart.

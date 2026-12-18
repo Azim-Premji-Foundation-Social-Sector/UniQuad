@@ -816,6 +816,35 @@ DEFAULT_PROGRAMMES = {
 	"BA LLB": {"programme_name": "B.A., LL.B. (Hons.)", "programme_level": "UG"},
 	"LLM": {"programme_name": "LL.M.", "programme_level": "PG"},
 }
+# Finance's CLAT fee sheet (2026-12-18): the default Fee Structure of BA LLB and LLM, editable on the
+# programme. (Category, Allotted Category, Admission, Tuition and Facilities, Housing, Student
+# Refundable Deposit, Less: Counselling Registration, Less: Confirmation); totals fill in on save.
+DEFAULT_FEE_STRUCTURE = [
+	("General/OBC/BC/EWS/PwD/SC/ST", "General", 13900, 318200, 132800, 23700, 30000, 20000),
+	("General", "KA-Students", 13900, 318200, 132800, 23700, 30000, 20000),
+	("OBC/BC/EWS/PwD", "OBC/EWS", 13900, 318200, 132800, 23700, 20000, 20000),
+	("OBC/BC/EWS/PwD", "KA-Students", 13900, 318200, 132800, 23700, 20000, 20000),
+	("SC/ST", "SC/ST", 13900, 318200, 132800, 18800, 20000, 20000),
+	("SC/ST", "KA-Students", 13900, 318200, 132800, 18800, 20000, 20000),
+]
+
+
+def default_fee_rows() -> list[dict]:
+	return [
+		{
+			"fee_category": cat,
+			"allotted_category": seat,
+			"admission_fee": admission,
+			"tuition_fee": tuition,
+			"housing_fee": housing,
+			"refundable_deposit": deposit,
+			"counselling_registration_fee": counselling,
+			"confirmation_fee": confirmation,
+		}
+		for cat, seat, admission, tuition, housing, deposit, counselling, confirmation in DEFAULT_FEE_STRUCTURE
+	]
+
+
 # TEMPLATES keys of the mails that differ per programme -> (default programme, CLAT Programme field)
 PROGRAMME_TEMPLATES = {
 	"tpl_form_ug": ("BA LLB", "tpl_form"),
@@ -834,9 +863,15 @@ def apply_programme_defaults():
 		return  # an older patch running before the DocType is synced
 	if not frappe.db.count("CLAT Programme"):
 		for name, values in DEFAULT_PROGRAMMES.items():
-			frappe.get_doc({"doctype": "CLAT Programme", "short_name": name, "enabled": 1, **values}).insert(
-				ignore_permissions=True  # setup: runs from a patch
-			)
+			frappe.get_doc(
+				{
+					"doctype": "CLAT Programme",
+					"short_name": name,
+					"enabled": 1,
+					"fee_structure": default_fee_rows(),
+					**values,
+				}
+			).insert(ignore_permissions=True)  # setup: runs from a patch
 	for key, (programme, field) in PROGRAMME_TEMPLATES.items():
 		template = TEMPLATES[key][0]
 		if (

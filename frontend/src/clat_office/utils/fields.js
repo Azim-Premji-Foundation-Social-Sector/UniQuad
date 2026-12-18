@@ -55,16 +55,16 @@ export function listColumns(fields) {
 
 /**
  * Child-table columns, picked like the desk grid: the "in list view" fields in order while their
- * column widths (default 2) fit in 10, so the table shows what the desk form shows.
+ * column widths (default 2) fit in maxColumns (10, as the desk form), so the table shows what the desk form shows.
  */
-export function gridColumns(fields) {
+export function gridColumns(fields, maxColumns = 10) {
 	const marked = fields.filter((f) => f.fieldname && !f.hidden && !NOT_IN_LIST.has(f.fieldtype) && f.in_list_view);
 	if (!marked.length) return listColumns(fields).slice(0, 4);
 	const out = [];
 	let used = 0;
 	for (const f of marked) {
 		used += Number(f.columns) || 2;
-		if (used > 10) break;
+		if (used > maxColumns) break;
 		out.push(f);
 	}
 	return out.length ? out : marked.slice(0, 1);
