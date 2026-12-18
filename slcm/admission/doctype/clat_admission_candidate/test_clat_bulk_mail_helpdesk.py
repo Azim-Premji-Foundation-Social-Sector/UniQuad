@@ -340,6 +340,98 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 				],
 			)
 
+	def test_office_helpdesk_page(self):
+		"""Office → Helpdesk: the menu and the list follow Helpdesk's permissions (a CLAT Admin once an agent
+		of the CLAT team sees CLAT tickets only, not another team's); staff without them get nothing."""
+		from slcm.admission.clat.office import get_boot
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import _user
+
+		admin, outsider = "clat-office-helpdesk@example.com", "clat-office-hd-agent@example.com"
+		_drop_agents(admin, outsider)
+		self.addCleanup(_drop_agents, admin, outsider)
+		self.addCleanup(_drop_other_team_tickets)
+		saved = {
+			f: frappe.db.get_single_value("HD Settings", f)
+			for f in ("restrict_tickets_by_agent_group", "do_not_restrict_tickets_without_an_agent_group")
+		}
+		self.addCleanup(lambda: [frappe.db.set_single_value("HD Settings", f, v) for f, v in saved.items()])
+		frappe.db.set_single_value("HD Settings", "restrict_tickets_by_agent_group", 1)
+		frappe.db.set_single_value("HD Settings", "do_not_restrict_tickets_without_an_agent_group", 0)
+		_user(admin, "CLAT Admin")
+		_user(outsider, "Agent")  # a Helpdesk agent with no CLAT office access
+
+		a = make_candidate(self.round.name, admit="900000771", candidate_name="Meera Iyer")
+		tok = _tok(a)
+		frappe.set_user("Guest")
+		ticket = helpdesk.create_ticket(
+			tok, issue="Documents", subject="Caste certificate", description="Which format?"
+		)["ticket"]
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("HD Team", "_Test Other Team"):
+			frappe.get_doc({"doctype": "HD Team", "team_name": "_Test Other Team"}).insert()
+		other = frappe.get_doc(
+			{
+				"doctype": "HD Ticket",
+				"subject": "Other team question",
+				"description": "Not CLAT",
+				"raised_by": "someone-else@example.com",
+				"ticket_type": helpdesk.TICKET_TYPE,  # CLAT type, but another team's ticket
+				"agent_group": "_Test Other Team",
+			}
+		).insert(ignore_permissions=True)
+
+		# not a Helpdesk agent yet: no menu, and the call is refused
+		frappe.set_user(admin)
+		self.assertFalse(get_boot()["can"]["helpdesk"])
+		with self.assertRaises(frappe.PermissionError):
+			helpdesk.office_tickets(tab="all")
+
+		frappe.set_user("Administrator")
+		helpdesk.ensure_clat_admin_agent(admin)
+		frappe.set_user(admin)
+		self.assertTrue(get_boot()["can"]["helpdesk"])
+		res = helpdesk.office_tickets(tab="all")
+		names = [r["name"] for r in res["rows"]]
+		self.assertIn(ticket, names)
+		self.assertNotIn(other.name, names)  # Helpdesk's team rule, through frappe.get_list
+		row = next(r for r in res["rows"] if r["name"] == ticket)
+		self.assertEqual((row["candidate"], row["admit_card_number"]), (a.name, "900000771"))
+		self.assertEqual(row["issue"], "Documents")
+		self.assertEqual(row["team"], helpdesk.TEAM)
+		self.assertEqual(res["counts"]["all"], len(names))
+
+		# search: admit card, name, #ID; nothing → empty, never everything
+		self.assertEqual(
+			[r["name"] for r in helpdesk.office_tickets(tab="all", search="900000771")["rows"]], [ticket]
+		)
+		self.assertEqual(
+			[r["name"] for r in helpdesk.office_tickets(tab="all", search="meera")["rows"]], [ticket]
+		)
+		self.assertEqual(
+			[r["name"] for r in helpdesk.office_tickets(tab="all", search=f"#{ticket}")["rows"]], [ticket]
+		)
+		self.assertEqual(helpdesk.office_tickets(tab="all", search="no-such-ticket-zz")["counts"]["all"], 0)
+		self.assertEqual(helpdesk.office_tickets(tab="all", search=other.name)["rows"], [])
+
+		# tabs: "Replied" waits on the candidate; the status Closed is Closed, not Resolved
+		frappe.set_user("Administrator")
+		frappe.db.set_value("HD Ticket", ticket, {"status": "Replied", "status_category": "Paused"})
+		frappe.set_user(admin)
+		waiting = helpdesk.office_tickets(tab="waiting", search="900000771")["rows"]
+		self.assertEqual([(r["name"], r["label"]) for r in waiting], [(ticket, "Waiting on candidate")])
+		frappe.set_user("Administrator")
+		frappe.db.set_value("HD Ticket", ticket, {"status": "Closed", "status_category": "Resolved"})
+		frappe.set_user(admin)
+		self.assertEqual(helpdesk.office_tickets(tab="resolved", search="900000771")["rows"], [])
+		self.assertEqual(len(helpdesk.office_tickets(tab="closed", search="900000771")["rows"]), 1)
+		with self.assertRaises(frappe.ValidationError):
+			helpdesk.office_tickets(tab="nope")
+
+		# a Helpdesk agent outside the CLAT office: refused (the office's own check)
+		frappe.set_user(outsider)
+		with self.assertRaises(frappe.PermissionError):
+			helpdesk.office_tickets(tab="all")
+
 	def test_clat_admin_sees_every_clat_ticket(self):
 		"""A CLAT Admin becomes a Helpdesk agent in the CLAT Admission Team: they see every CLAT ticket and
 		its attachments (not another team's tickets), and assign tickets to agents, but are kept out of the

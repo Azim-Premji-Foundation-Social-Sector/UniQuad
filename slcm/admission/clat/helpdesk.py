@@ -614,3 +614,147 @@ def download_attachment(token: str, ticket: str, file: str):
 	frappe.response.content_type = VIEW_TYPES.get(ext, "application/octet-stream")
 	frappe.response.display_content_as = "inline" if ext in VIEW_TYPES else "attachment"
 	frappe.response.type = "download"
+
+
+# ---------------------------------------------------------------------- office (/clat-office/helpdesk)
+
+# the office's tabs, by what Helpdesk stores (the status Closed sits under the category Resolved: _category)
+OFFICE_TABS = {
+	"open": {"status_category": "Open"},
+	"waiting": {"status_category": "Paused"},
+	"resolved": {"status_category": "Resolved", "status": ["!=", "Closed"]},
+	"closed": {"status": "Closed"},
+	"all": {},
+}
+OFFICE_PAGE = 50
+OFFICE_LABELS = {"Paused": "Waiting on candidate"}
+OFFICE_FIELDS = (
+	"name",
+	"subject",
+	"status",
+	"status_category",
+	"priority",
+	"custom_type_of_issue",
+	"agent_group",
+	"raised_by",
+	"custom_student_name",
+	"custom_student_id",
+	LINK_FIELD,
+	"_assign",
+	"creation",
+	"modified",
+)
+
+
+def can_see_tickets() -> bool:
+	"""Office menu: Helpdesk installed and the user may read HD Tickets (Helpdesk then shows an agent the
+	tickets of their teams; a CLAT Admin is made an agent of the CLAT team, see ensure_clat_admin_agent)."""
+	return bool(frappe.db.exists("DocType", "HD Ticket") and frappe.has_permission("HD Ticket", "read"))
+
+
+# CLAT tickets: of the CLAT ticket type, or raised from the portal (an agent may have changed the type)
+def _office_scope() -> list:
+	return [["ticket_type", "=", TICKET_TYPE], [LINK_FIELD, "is", "set"]]
+
+
+def _office_search(search: str) -> list[str] | None:
+	"""Ticket names matching the search (ID, subject, candidate name, admit card, email); None = no search."""
+	search = (search or "").strip().lstrip("#")[:100]
+	if not search:
+		return None
+	names = []
+	if search.isdigit():  # a ticket ID, or digits of an admit card / subject
+		names += frappe.get_list(
+			"HD Ticket", filters={"name": search}, or_filters=_office_scope(), pluck="name", limit=1
+		)
+	like = f"%{search}%"
+	for field in ("subject", "custom_student_name", "custom_student_id", "raised_by"):
+		names += frappe.get_list(
+			"HD Ticket",
+			filters={field: ["like", like]},
+			or_filters=_office_scope(),
+			pluck="name",
+			limit=500,
+		)
+	return list(dict.fromkeys(names))
+
+
+@frappe.whitelist(methods=["GET"])
+def office_tickets(tab: str = "open", search: str | None = None, start: int = 0) -> dict:
+	"""The office's Helpdesk page: CLAT tickets the user may see (frappe.get_list: Helpdesk's own
+	permission rules, e.g. agents see their teams' tickets), a page at a time, and a count per tab.
+	Replies are written in the Helpdesk app (`helpdesk_url`)."""
+	frappe.has_permission(CANDIDATE, "read", throw=True)  # the CLAT office, as office._check
+	if not can_see_tickets():
+		frappe.throw(_("You do not have access to Helpdesk tickets."), frappe.PermissionError)
+	if tab not in OFFICE_TABS:
+		frappe.throw(_("Unknown tab."))
+	start = max(0, int(start or 0))
+	names = _office_search(search)
+	base = {"name": ["in", names or [""]]} if names is not None else {}
+
+	counts = {}
+	for key, f in OFFICE_TABS.items():
+		counts[key] = frappe.get_list(
+			"HD Ticket",
+			filters={**base, **f},
+			or_filters=_office_scope(),
+			fields=[{"COUNT": "name", "as": "n"}],
+		)[0].n
+	rows = frappe.get_list(
+		"HD Ticket",
+		filters={**base, **OFFICE_TABS[tab]},
+		or_filters=_office_scope(),
+		fields=list(OFFICE_FIELDS),
+		order_by="modified desc",
+		limit_start=start,
+		limit=OFFICE_PAGE + 1,
+	)
+	more = len(rows) > OFFICE_PAGE
+	rows = rows[:OFFICE_PAGE]
+
+	assignees = {}
+	for r in rows:
+		r.assigned = _assigned(r._assign)
+		assignees.update(dict.fromkeys(r.assigned))
+	if assignees:
+		assignees = dict(
+			frappe.get_all(
+				"User", filters={"name": ["in", list(assignees)]}, fields=["name", "full_name"], as_list=True
+			)
+		)
+	return {
+		"rows": [
+			{
+				"name": r.name,
+				"subject": r.subject,
+				"issue": (r.custom_type_of_issue or "").removeprefix(f"{TICKET_TYPE}-"),
+				"team": r.agent_group or "",
+				"priority": r.priority or "",
+				"candidate": r.get(LINK_FIELD) or "",
+				"candidate_name": r.custom_student_name or "",
+				"admit_card_number": r.custom_student_id or "",
+				"raised_by": r.raised_by or "",
+				"assigned": [assignees.get(u) or u for u in r.assigned],
+				"created": r.creation,
+				"updated": r.modified,
+				**_status(r),
+				# the office's words (the portal says "Waiting for your reply")
+				"label": OFFICE_LABELS.get(_category(r)) or _status(r)["label"],
+			}
+			for r in rows
+		],
+		"counts": counts,
+		"start": start,
+		"page_length": OFFICE_PAGE,
+		"has_more": more,
+		"helpdesk_url": "/helpdesk/tickets",
+	}
+
+
+def _assigned(value) -> list[str]:
+	try:
+		users = frappe.parse_json(value) if value else []
+	except ValueError:
+		return []
+	return [u for u in users if isinstance(u, str)] if isinstance(users, list) else []

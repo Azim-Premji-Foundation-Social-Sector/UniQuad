@@ -14,6 +14,7 @@ from frappe.utils import flt
 
 from slcm.admission.clat import MAIL_TYPES
 from slcm.admission.clat.field_changes import may_decide as may_decide_field_changes
+from slcm.admission.clat.helpdesk import can_see_tickets as helpdesk_can_see_tickets
 from slcm.admission.clat.permissions import can_review_corrections, is_verifier_scoped, may_review_own_request
 
 CANDIDATE = "CLAT Admission Candidate"
@@ -55,6 +56,9 @@ def get_boot() -> dict:
 			"decide_field_changes": may_decide_field_changes(),
 			# Bulk Approval page: approve / reject bank transfers (offline_bulk checks it again per payment)
 			"approve_offline": bool(frappe.has_permission("CLAT Offline Payment", "write")),
+			# Helpdesk page: CLAT tickets (helpdesk.office_tickets checks it again; Helpdesk's own rules
+			# decide which tickets an agent sees)
+			"helpdesk": helpdesk_can_see_tickets(),
 			# per round: Round → Verifiers → Correction Reviewers (empty list = anyone with the role)
 			"review_corrections_for": {
 				r: can_review_corrections(round_name=r) and bool(frappe.has_permission(CANDIDATE, "write"))

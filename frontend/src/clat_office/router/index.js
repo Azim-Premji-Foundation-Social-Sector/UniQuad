@@ -11,6 +11,7 @@ export const router = createRouter({
 		{ path: "/rounds", name: "rounds", component: () => import("../pages/RoundsPage.vue") },
 		{ path: "/rounds/:name", name: "round", component: () => import("../pages/RoundPage.vue"), props: true },
 		{ path: "/offline-approval", name: "offline-approval", component: () => import("../pages/OfflineApprovalPage.vue") },
+		{ path: "/helpdesk", name: "helpdesk", component: () => import("../pages/HelpdeskPage.vue") },
 		{ path: "/change-requests", name: "change-requests", component: () => import("../pages/ChangeRequestsPage.vue") },
 		{ path: "/settings", name: "settings", component: () => import("../pages/SettingsPage.vue") },
 		{ path: "/reports", name: "reports", component: () => import("../pages/ReportsPage.vue") },

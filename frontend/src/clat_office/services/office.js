@@ -21,6 +21,8 @@ export const officeApi = {
 	fieldChangeRequests: (status) => callMethod(FIELD_CHANGES + "list_requests", { status }),
 	decideFieldChange: (name, decision, note) =>
 		callMethod(FIELD_CHANGES + "decide_request", { name, decision, note: note || "" }, { post: true }),
+	// Helpdesk page: CLAT tickets the user may see (slcm/admission/clat/helpdesk.py office_tickets)
+	tickets: (tab, search, start) => callMethod("slcm.admission.clat.helpdesk.office_tickets", { tab, search: search || undefined, start: start || 0 }),
 	logout: () => callMethod("logout", {}, { post: true }),
 	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),
 

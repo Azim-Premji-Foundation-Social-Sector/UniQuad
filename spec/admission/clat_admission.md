@@ -708,9 +708,29 @@ ticket at `/clat-admission/helpdesk/<ticket>`).
   Raised By label and the HD Ticket field. It only adds what is missing and does nothing without the
   Helpdesk app.
 
+### Helpdesk in the CLAT office (2026-12-18)
+
+Office (`/clat-office`) → **Helpdesk** (`/clat-office/helpdesk`, in Setup just before Settings): the CLAT tickets for staff.
+
+- **Who sees it:** the menu shows when the user may read HD Tickets (`get_boot` → `can.helpdesk`,
+  `helpdesk.can_see_tickets`); no role names. A CLAT Admin gets it once made a Helpdesk agent of the
+  CLAT Admission Team (automatic, see above). The endpoint checks CLAT office access and Helpdesk access
+  again, and lists through `frappe.get_list`, so Helpdesk's own rules apply (with *Restrict tickets by
+  team* on, an agent sees their teams' tickets only).
+- **What it shows:** tickets of the ticket type *CLAT Admission* or raised from the portal; tabs Open,
+  Waiting on candidate (Helpdesk *Replied*), Resolved, Closed (the status Closed) and All, with counts;
+  search by ID, subject, candidate name, admit card or email; ID, subject (topic · team), candidate
+  (link to the candidate page), status, assignees, last updated; 50 a page. The tab stays in the URL.
+- **Replying** stays in the Helpdesk app (editor, assignment, SLA, canned replies): the ID / subject and
+  **Open Helpdesk** open `/helpdesk/tickets/<ticket>` in a new tab.
+- Code: `helpdesk.office_tickets` (GET), `frontend/src/clat_office/pages/HelpdeskPage.vue`, menu in
+  `config/sections.js`.
+
 ### Tests
 
 - `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_bulk_mail_helpdesk`
+  (`test_office_helpdesk_page`: menu and list for an agent CLAT Admin, a non-agent CLAT Admin and an
+  agent outside the CLAT office; another team's ticket hidden; search; tabs)
 - Browser: `cd slcm/tests/clat/ui && CLAT_OFFICE_SID=<sid> CLAT_PORTAL_TOKEN=<token> npx playwright test`
   (9 tests: list filters, raise, reply, close with and without a rating; writes are canned, nothing
   is sent). Token: `slcm.tests.clat.session.make_portal_token`.
