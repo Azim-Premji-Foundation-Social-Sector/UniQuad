@@ -1201,7 +1201,16 @@ Changes Finance asked for after UAT, and why the scholarship line and the signat
   within 289mm, so there is no blank second page. Measured: footer ends at 280mm (local, unpatched) and
   276mm (true size). 11pt text and a tighter table; worst case (housing, both scholarship rows, long
   name, signature and seal) is 231mm of content, inside the 258mm box.
-- Tests: `test_fee_structure_and_receipt_finance_changes` (test_clat_fee_finance_items).
+- **Fee Receipt: payment details as a table, one row per payment.** The one-line "Receipt No. · Payment
+  Date · Mode · Reference · Bank" summary (which joined part payments' UTRs and banks with commas) is
+  replaced by a table in Finance's format: Sl No, Receipt No, Payment Date, Payment mode, Payment
+  Reference No, Bank Name (no amount column). Every row carries the candidate's receipt number (one
+  receipt per fee). `clat_fee_payment_rows(doc)` (Jinja method, receipt.py) builds the rows: offline =
+  each accepted CLAT Offline Payment (oldest first), then the balance Finance recorded directly, if any
+  (its reference and bank are those not taken by a transfer; dated `fee_paid_on`); online = the single
+  gateway payment (gateway id, Razorpay / Easebuzz). The Electronic Fee Receipt is unchanged.
+- Tests: `test_fee_structure_and_receipt_finance_changes`, `test_fee_receipt_lists_each_payment`
+  (test_clat_fee_finance_items).
 
 Deployment: `bench migrate` (print formats, new Settings field), restart. Check that Fee Certificate
 Settings has the CFO signature and the bank account, or fill CLAT Admission Settings → Fee documents / Bank.

@@ -694,3 +694,58 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		e = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1)
 		self.assertIn("computer generated receipt", e)
 		self.assertIn("min-height:258mm", e)
+
+	def test_fee_receipt_lists_each_payment(self):
+		"""Finance: the Fee Receipt shows the payment details as a table in Finance's format (Sl No, Receipt No,
+		Payment Date, Payment mode, Payment Reference No, Bank Name), one row per part payment (each accepted
+		bank transfer, then the balance recorded directly); the rows add up to the fee paid."""
+		from slcm.admission.clat.receipt import clat_fee_payment_rows
+
+		cand = self._accepted("900000242")
+		cand.send_fee_link()
+		self.assertEqual(clat_fee_payment_rows(cand), [])  # not paid yet: no rows
+		frappe.db.delete(OFFLINE, {"utr": ["like", "PAYROW%"]})
+		self._transfer(cand, "PAYROW0001", 60000).accept(send_mail=0)
+		self._transfer(cand, "PAYROW0002", 40000).accept(send_mail=0)
+		cand.reload()
+		rest = flt(cand.net_fee_payable) - 100000
+		cand.action_record_offline_payment(rest, "NEFT-PAYROW", send_mail=0, bank="Canara Bank")
+		cand.reload()
+		rows = clat_fee_payment_rows(cand)
+		self.assertEqual(
+			[(r["reference"], r["bank"], r["amount"], r["mode"]) for r in rows],
+			[
+				("PAYROW0001", "HDFC Bank", 60000, "Offline"),
+				("PAYROW0002", "HDFC Bank", 40000, "Offline"),
+				("NEFT-PAYROW", "Canara Bank", rest, "Offline"),
+			],
+		)
+		self.assertEqual(sum(r["amount"] for r in rows), flt(cand.fee_paid_amount))
+
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+		html = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
+		self.assertIn('<table class="nf-t nf-pay">', html)
+		self.assertIn(
+			"<tr><th style=\"width:8%\">Sl No</th><th style=\"width:16%\">Receipt No</th>"
+			"<th style=\"width:14%\">Payment Date</th><th style=\"width:12%\">Payment mode</th>"
+			"<th>Payment Reference No</th><th style=\"width:20%\">Bank Name</th></tr>",
+			html,
+		)
+		for i, r in enumerate(rows, 1):
+			self.assertIn(
+				f'<tr><td class="c">{i}</td><td class="c">{cand.receipt_number}</td><td class="c">{r["date"]}</td>'
+				f'<td class="c">Offline</td><td class="ref">{r["reference"]}</td><td>{r["bank"]}</td></tr>',
+				html,
+			)
+		self.assertNotIn("Payment Reference:", html)  # the one-line summary is replaced by the table
+		self.assertNotIn("Receipt No.:", html)  # the receipt number is a column, not a line above
+
+		# online: the one gateway payment
+		cand.db_set(
+			{"payment_mode": "Online", "payment_reference": "pay_ONLINEROW1", "payment_request": None}
+		)
+		self.assertEqual(
+			[(r["mode"], r["reference"], r["bank"]) for r in clat_fee_payment_rows(cand)],
+			[("Online", "pay_ONLINEROW1", "Razorpay")],
+		)

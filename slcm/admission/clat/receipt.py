@@ -10,6 +10,7 @@ received" mail and staff:
 
 import frappe
 from frappe import _
+from frappe.utils import flt
 
 from slcm.admission.clat import CANDIDATE, SETTINGS
 
@@ -224,3 +225,69 @@ def clat_e_receipt_remarks(candidate) -> str:
 	"""Old name of clat_receipt_remarks(candidate, "e_receipt"), kept so a print format still cached by a
 	running worker during a deploy (or copied into a custom format) keeps printing."""
 	return clat_receipt_remarks(candidate, "e_receipt")
+
+
+def clat_fee_payment_rows(candidate) -> list[dict]:
+	"""Jinja method for the Fee Receipt: one row per payment that makes up the University Fee booked as
+	paid (Finance), oldest first, each a dict of date, mode, reference, bank and amount.
+	- Offline: every bank transfer the office accepted (CLAT Offline Payment), then the balance Finance
+	  recorded directly, if any (its reference and bank are the ones not taken by a transfer).
+	- Online: the one gateway payment (online payment is refused once a transfer was accepted).
+	The rows add up to fee_paid_amount."""
+	from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import TOLERANCE, _join
+
+	paid = flt(candidate.fee_paid_amount)
+	if candidate.university_fee_status != "Paid" or paid <= 0:
+		return []
+	if candidate.payment_mode != "Offline":
+		pr = (
+			frappe.db.get_value(
+				"SLCM Payment Request",
+				candidate.payment_request,
+				["gateway_payment_id", "razorpay_payment_id", "payment_gateway"],
+				as_dict=True,
+			)
+			if candidate.payment_request
+			else None
+		)
+		reference = (
+			(pr.gateway_payment_id or pr.razorpay_payment_id) if pr else ""
+		) or candidate.payment_reference
+		gateway = (pr.payment_gateway if pr else "") or "Razorpay"
+		return [
+			_payment_row(candidate.fee_paid_on, candidate.payment_mode or "Online", reference, gateway, paid)
+		]
+	parts = frappe.get_all(
+		"CLAT Offline Payment",
+		filters={"candidate": candidate.name, "status": "Accepted"},
+		fields=["amount", "utr", "bank_name", "payment_date"],
+		order_by="payment_date asc, creation asc",
+	)
+	rows = [_payment_row(p.payment_date, "Offline", p.utr, p.bank_name, p.amount) for p in parts]
+	direct = paid - sum(flt(p.amount) for p in parts)
+	if direct > TOLERANCE or not rows:
+		utrs, banks = {p.utr for p in parts}, {p.bank_name for p in parts}
+
+		def split(text):
+			return [t for t in (text or "").split(", ") if t]
+
+		rows.append(
+			_payment_row(
+				candidate.fee_paid_on,
+				"Offline",
+				_join(t for t in split(candidate.payment_reference) if t not in utrs),
+				_join(t for t in split(candidate.payment_bank) if t not in banks),
+				direct if parts else paid,
+			)
+		)
+	return rows
+
+
+def _payment_row(date, mode, reference, bank, amount) -> dict:
+	return {
+		"date": frappe.utils.format_date(date, "dd-MM-yyyy") if date else "-",
+		"mode": mode,
+		"reference": reference or "-",
+		"bank": bank or "-",
+		"amount": flt(amount),
+	}

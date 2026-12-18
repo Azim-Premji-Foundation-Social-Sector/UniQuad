@@ -28,7 +28,8 @@
   "office_remarks",
   "cb_3",
   "reviewed_by",
-  "reviewed_on"
+  "reviewed_on",
+  "receipt_number"
  ],
  "fields": [
   {
@@ -201,11 +202,20 @@
    "fieldtype": "Datetime",
    "label": "Checked On",
    "read_only": 1
+  },
+  {
+   "description": "The candidate's fee receipt, once this transfer is approved and the University Fee is paid",
+   "fieldname": "receipt_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Receipt No.",
+   "no_copy": 1,
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-18 14:00:00.000000",
+ "modified": "2026-12-18 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Offline Payment",

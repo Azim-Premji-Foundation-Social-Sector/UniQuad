@@ -3248,7 +3248,7 @@ class TestCLATAdmission(IntegrationTestCase):
 
 	def test_fee_receipt_aid_total_layout_and_remarks(self):
 		"""Fee Receipt: rows only for charged fees, financial aid (University Scholarship) comes off so the
-		rows add up to the Total, Payment Date / Reference line, signed (no computer-generated line), and
+		rows add up to the Total, a payment table (one row per payment), signed (no computer-generated line), and
 		remarks from Settings."""
 		saved = {
 			f: frappe.db.get_single_value("CLAT Admission Settings", f)
@@ -3286,8 +3286,7 @@ class TestCLATAdmission(IntegrationTestCase):
 			paid_total, cand.fee_paid_amount + cand.less_counselling_fee + cand.less_confirmation_fee
 		)
 		self.assertIn(f'<td>Total</td><td class="n">{amt(paid_total)}</td>', r)
-		self.assertIn("Payment Date: ", r)
-		self.assertIn("Payment Mode: Offline · Payment Reference: UTR900000072 · Bank: Canara", r)
+		self.assertIn('<td class="c">Offline</td><td class="ref">UTR900000072</td><td>Canara</td></tr>', r)
 		self.assertNotIn("computer generated", r)  # signed by the CFO (Finance, 2026-12-18)
 		self.assertIn('class="nf-sign"', r)
 		self.assertIn("These amounts will be transferred to the University from CLAT", r)  # default remarks

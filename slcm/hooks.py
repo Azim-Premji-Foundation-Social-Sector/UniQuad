@@ -149,6 +149,7 @@ jinja = {
 		"slcm.admission.clat.receipt.clat_fee_signatory",
 		"slcm.admission.clat.receipt.clat_fee_bank_rows",
 		"slcm.admission.clat.receipt.clat_pdf_true_scale",
+		"slcm.admission.clat.receipt.clat_fee_payment_rows",
 		"slcm.admission.utils.jinja.get_merriweather_font_css",
 		"slcm.utils.print_logo.get_nls_logo",
 		"slcm.slcm.doctype.student_transcript.student_transcript.get_transcript_context",
