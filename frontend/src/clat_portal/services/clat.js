@@ -36,6 +36,7 @@ export const portalApi = {
 	ticket: (token, ticket) => callMethod(P + "get_ticket", { token, ticket }, { get: true }),
 	createTicket: (token, data, files) => callMethod(P + "create_ticket", { token, ...data, files }),
 	replyTicket: (token, ticket, message, files) => callMethod(P + "reply_ticket", { token, ticket, message, files }),
+	closeTicket: (token, ticket, feedback) => callMethod(P + "close_ticket", { token, ticket, ...feedback }),
 };
 
 // Public documents (FAQs, Admission Notification …): the login page and Helpdesk → Useful links.

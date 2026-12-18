@@ -254,9 +254,17 @@ def _ticket(c, ticket):
 	return frappe.get_doc("HD Ticket", str(ticket))
 
 
+def _category(t) -> str:
+	"""status_category, with the status "Closed" as Closed: Helpdesk files that status under Resolved, but
+	it refuses a customer's reply to it (HD Ticket "Closed or rated tickets cannot be updated")."""
+	if t.get("status") == "Closed":
+		return "Closed"
+	return t.get("status_category") or ""
+
+
 def _status(t) -> dict:
 	"""The ticket's state in the candidate's words."""
-	category = t.get("status_category") or ""
+	category = _category(t)
 	if category == "Paused":
 		text = _("Waiting for your reply")
 	elif category in ("Resolved", "Closed"):
@@ -267,7 +275,7 @@ def _status(t) -> dict:
 
 
 def _closed(t) -> bool:
-	return (t.get("status_category") == "Closed") or bool(t.get("feedback"))
+	return _category(t) == "Closed" or bool(t.get("feedback"))
 
 
 def _clean_text(value, field: str, limit: int) -> str:
@@ -281,6 +289,17 @@ def _clean_text(value, field: str, limit: int) -> str:
 
 def _as_html(text: str) -> str:
 	return "<p>" + escape_html(text).replace("\n", "<br>") + "</p>"
+
+
+# create_ticket's "Raised by … from the CLAT Admission portal." line, for the office: the last
+# <p><em> of the candidate's first message (their own text is escaped, so it has no tags)
+SOURCE_NOTE = re.compile(r"<p><em>[^<]*</em></p>\s*$")
+
+
+def _without_source_note(m) -> str:
+	if m.sent_or_received == "Sent":
+		return m.content
+	return SOURCE_NOTE.sub("", m.content or "")
 
 
 def _save_files(c, files) -> list[str]:
@@ -353,6 +372,7 @@ def get_tickets(token: str) -> dict:
 			"creation",
 			"modified",
 			"custom_type_of_issue",
+			"agent_group",
 		],
 		order_by="modified desc",
 		limit_page_length=100,
@@ -363,6 +383,7 @@ def get_tickets(token: str) -> dict:
 				"name": r.name,
 				"subject": r.subject,
 				"issue": (r.custom_type_of_issue or "").removeprefix(f"{TICKET_TYPE}-"),
+				"team": r.agent_group or "",
 				"created": r.creation,
 				"updated": r.modified,
 				**_status(r),
@@ -417,7 +438,7 @@ def get_ticket(token: str, ticket: str) -> dict:
 			"author": _("Admissions Office") if m.sent_or_received == "Sent" else _("You"),
 			"at": m.creation,
 			# plain text: the portal never renders mail HTML
-			"text": html2text(m.content or "").strip(),
+			"text": html2text(_without_source_note(m) or "").strip(),
 			"files": files.get(m.name, []),
 		}
 		for m in comms
@@ -426,8 +447,15 @@ def get_ticket(token: str, ticket: str) -> dict:
 		"name": t.name,
 		"subject": t.subject,
 		"issue": (t.get("custom_type_of_issue") or "").removeprefix(f"{TICKET_TYPE}-"),
+		"team": t.agent_group or "",
+		"ticket_type": t.ticket_type or "",
 		"created": t.creation,
+		"updated": t.modified,
 		"can_reply": not _closed(t),
+		"can_close": not _closed(t),
+		# Helpdesk's customer portal asks for a rating when an answered ticket is closed
+		"feedback_required": not _closed(t) and _feedback_required(t),
+		"feedback_options": _feedback_options() if not _closed(t) else [],
 		"messages": messages,
 		**_status(t),
 	}
@@ -493,6 +521,57 @@ def reply_ticket(token: str, ticket: str, message: str, files: list | str | None
 	# Helpdesk's own "reply from the customer" (reopens the ticket, mails the assigned agents)
 	t.create_communication_via_contact(_as_html(message), attachments=[{"name": n} for n in file_names])
 	_mark_sender(t.name, c)
+	return {"ticket": t.name}
+
+
+MAX_FEEDBACK = 1000
+
+
+def _feedback_required(t) -> bool:
+	"""As Helpdesk (HD Ticket.validate_feedback): a rating when the office has replied and HD Settings
+	makes feedback mandatory."""
+	return bool(frappe.db.get_single_value("HD Settings", "is_feedback_mandatory")) and t.has_agent_replied
+
+
+def _feedback_options() -> list[dict]:
+	"""Helpdesk's feedback options (HD Ticket Feedback Option); rating 0.2 = one star … 1.0 = five."""
+	if not frappe.db.exists("DocType", "HD Ticket Feedback Option"):
+		return []
+	return frappe.get_all(
+		"HD Ticket Feedback Option",
+		filters={"disabled": 0},
+		fields=["name", "label", "rating"],
+		order_by="rating desc, label asc",
+	)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(key="token", limit=30, seconds=60 * 60)
+def close_ticket(
+	token: str, ticket: str, feedback: str | None = None, feedback_extra: str | None = None
+) -> dict:
+	"""The candidate closes their own ticket (Helpdesk's "Close" on the customer portal), with a rating
+	when Helpdesk asks for one."""
+	c = _candidate(token)
+	_ready()
+	t = _ticket(c, ticket)
+	if _closed(t):
+		frappe.throw(_("This ticket is already closed."))
+	feedback = feedback.strip() if isinstance(feedback, str) else ""
+	if feedback and feedback not in {o.name for o in _feedback_options()}:
+		frappe.throw(_("Please pick one of the options."))
+	if not feedback and _feedback_required(t):
+		frappe.throw(_("Please rate the help you got before closing the ticket."))
+	extra = feedback_extra.strip() if isinstance(feedback_extra, str) else ""
+	if len(extra) > MAX_FEEDBACK:
+		frappe.throw(_("The comment must be {0} characters or fewer.").format(MAX_FEEDBACK))
+	if feedback:
+		t.feedback = feedback  # Helpdesk sets feedback_rating from the option
+		t.feedback_extra = extra or None  # Frappe escapes HTML in a Long Text on save
+	t.status = "Closed"
+	t.flags.closed_by_contact = True  # as Helpdesk's close_by_contact
+	# system action: a portal candidate has no Frappe user; _ticket checked it is their own ticket
+	t.save(ignore_permissions=True)
 	return {"ticket": t.name}
 
 

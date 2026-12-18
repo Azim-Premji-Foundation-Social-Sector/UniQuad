@@ -1120,6 +1120,7 @@ from slcm.admission.clat.undertakings import (  # noqa: E402
 
 # Helpdesk tab (/clat-admission/helpdesk): the candidate's own Helpdesk tickets (helpdesk.py)
 from slcm.admission.clat.helpdesk import (  # noqa: E402
+	close_ticket,  # noqa: F401
 	create_ticket,  # noqa: F401
 	download_attachment,  # noqa: F401
 	get_ticket,  # noqa: F401

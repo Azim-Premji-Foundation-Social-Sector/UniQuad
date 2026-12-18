@@ -176,6 +176,8 @@ export async function replyTicket(ticket, message, files) {
 	const uploads = await asUploads(files);
 	return guarded("replyTicket", () => portalApi.replyTicket(portal.token, ticket, message, uploads));
 }
+// feedback: { feedback, feedback_extra } when Helpdesk asks for a rating
+export const closeTicket = (ticket, feedback = {}) => guarded("closeTicket", () => portalApi.closeTicket(portal.token, ticket, feedback));
 
 export const createFeeOrder = () => guarded("createFeeOrder", () => portalApi.createFeeOrder(portal.token));
 export const verifyFeePayment = (resp) => guarded("verifyFeePayment", () => portalApi.verifyFeePayment(portal.token, resp));

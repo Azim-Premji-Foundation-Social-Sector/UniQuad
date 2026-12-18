@@ -414,6 +414,11 @@ Parent portals. `slcm/www/clat-admission/index.py` renders the host page with pu
 `/clat-admission/<step>` to it. One route per step: `overview`, `form`, `documents`, `submit`,
 `interview`, `fee`, `reporting`, `class-xii`, `undertakings`, `helpdesk`; the steps shown and the one
 opened first follow the record (`composables/useTabs.js`), and old `#tab` links are moved to the path.
+**Layout** (`layouts/PortalLayout.vue`, 2026-12-18): on a desktop (≥ 1024 px) the open step's card runs
+down to the bottom of the left column (profile, tabs, admission progress), so both columns end on one
+line on every tab; a longer step simply makes the page longer. The card that grows is the step's last
+one (Submit has two). The Back / Next row (`components/common/StepFooter.vue`) sits below that line.
+Phones are unchanged.
 The backend (`slcm.admission.clat.portal`) is unchanged: `services/clat.js` is the only file naming
 its methods. The session token stays in the browser tab (`sessionStorage`, same key as before, so a
 signed-in tab stays signed in); a 403 outside login shows the login again and keeps the typed form.
@@ -658,11 +663,24 @@ Public files on the candidate portal: FAQs, brochure, fee structure, Admission N
 
 ## Helpdesk on the candidate portal (2026-12-14)
 
-Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admission/helpdesk/<ticket>`).
+Portal → **Helpdesk** (`/clat-admission/helpdesk`, a new ticket at `/clat-admission/helpdesk/new`, one
+ticket at `/clat-admission/helpdesk/<ticket>`).
 
-- Candidates are not Frappe users, so the Helpdesk customer portal cannot serve them. The portal has
-  its own Helpdesk tab: list of the candidate's tickets, **New ticket** (topic, subject, question, up
-  to 3 files of the portal's allowed types and size), the conversation, and **Send reply**.
+- Candidates are not Frappe users, so the Helpdesk customer portal (which the NLSAT portal shows in an
+  iframe) cannot serve them. The portal has its own Helpdesk tab, laid out as that customer portal
+  (2026-12-18):
+  - **List:** a table (ID, Subject, Topic, Status, Last updated; cards on a phone), search by ID or
+    subject, a status filter (Open, Waiting for your reply, Resolved, Closed), Refresh, "n of m".
+  - **New ticket:** the candidate's details read only (name, admit card, programme, rank, email,
+    mobile), Topic, Subject, and the question in Helpdesk's message box (who is writing, the text, the
+    paperclip for up to 3 files of the portal's allowed types and size, Submit).
+  - **Ticket:** breadcrumb, **Activity** (avatars, "Admissions Office" for the office, times as
+    "2 hours ago"), the reply box, and a **Ticket details** panel (ID, status, topic, team, raised,
+    last updated).
+  - **Close ticket** (Helpdesk's customer "Close"): unanswered → a confirm; answered and HD Settings
+    *Feedback mandatory* on → **Rate this ticket** (1–5 stars, one of the HD Ticket Feedback Options
+    for that rating, an optional comment ≤ 1000 characters), saved on the ticket's feedback fields.
+    Endpoint `close_ticket` (token, own ticket only; the server re-checks the rating and the option).
 - There is no separate Help tab (2026-12-14): its links (Counselling FAQ, Fee details, PM Vidyalaxmi
   loan from CLAT Admission Settings) and the Admissions Office email show as **Useful links** under
   the ticket list (`components/helpdesk/HelpLinks.vue`). Old `/clat-admission/help` and `#help` links
@@ -678,6 +696,9 @@ Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admiss
   (never agents' internal comments) and gets the reply by email; the mail's ticket link opens the
   CLAT portal (`HDTicket.portal_uri` in the Helpdesk app, for tickets with `clat_candidate`).
   A reply from the candidate reopens a resolved ticket; a closed (or rated) ticket takes no replies.
+  The status **Closed** counts as closed even though Helpdesk files it under the category Resolved
+  (before 2026-12-18 such a ticket showed "Resolved" with a reply box, and the reply failed).
+  The "Raised by … from the CLAT Admission portal" note on the first message is for the office only.
 - Security: every endpoint is Guest + the portal session token, rate-limited, and reaches only tickets
   linked to the candidate's own records (all rounds of the admit card); another ticket is "not found".
   Files are checked as portal uploads (type, size, content) and served only from that ticket's messages.
@@ -691,7 +712,8 @@ Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admiss
 
 - `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_bulk_mail_helpdesk`
 - Browser: `cd slcm/tests/clat/ui && CLAT_OFFICE_SID=<sid> CLAT_PORTAL_TOKEN=<token> npx playwright test`
-  (6 tests; writes are canned, nothing is sent). Token: `slcm.tests.clat.session.make_portal_token`.
+  (9 tests: list filters, raise, reply, close with and without a rating; writes are canned, nothing
+  is sent). Token: `slcm.tests.clat.session.make_portal_token`.
 
 ### Deployment (bulk mail + Helpdesk)
 

@@ -229,6 +229,95 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			helpdesk.get_tickets("not-a-real-session-token-0000000000")
 
+	def test_closed_status_is_closed_for_the_candidate(self):
+		# Helpdesk files the status "Closed" under the category Resolved, and refuses a customer's reply
+		# to it: the portal must show it closed (it showed "Resolved" with a reply box)
+		a = make_candidate(self.round.name, admit="900000751")
+		tok = _tok(a)
+		frappe.set_user("Guest")
+		name = helpdesk.create_ticket(tok, issue="Other", subject="Q", description="Question")["ticket"]
+		frappe.set_user("Administrator")
+		frappe.db.set_value("HD Ticket", name, {"status": "Closed", "status_category": "Resolved"})
+		frappe.set_user("Guest")
+		detail = helpdesk.get_ticket(tok, name)
+		self.assertEqual((detail["category"], detail["label"]), ("Closed", "Closed"))
+		self.assertFalse(detail["can_reply"])
+		self.assertFalse(detail["can_close"])
+		self.assertEqual(helpdesk.get_tickets(tok)["tickets"][0]["category"], "Closed")
+
+	def test_office_source_note_is_not_shown_to_the_candidate(self):
+		a = make_candidate(self.round.name, admit="900000752", candidate_name="Ravi K")
+		tok = _tok(a)
+		frappe.set_user("Guest")
+		name = helpdesk.create_ticket(tok, issue="Other", subject="Q", description="My question")["ticket"]
+		frappe.set_user("Administrator")
+		# the office still sees where the ticket came from
+		content = frappe.db.get_value("Communication", {"reference_name": name}, "content")
+		self.assertIn("CLAT Admission portal", content)
+		frappe.set_user("Guest")
+		text = helpdesk.get_ticket(tok, name)["messages"][0]["text"]
+		self.assertEqual(text, "My question")
+
+	def test_candidate_closes_own_ticket(self):
+		a = make_candidate(self.round.name, admit="900000753")
+		b = make_candidate(self.round.name, admit="900000754")
+		tok_a, tok_b = _tok(a), _tok(b)
+		frappe.set_user("Guest")
+		name = helpdesk.create_ticket(tok_a, issue="Other", subject="Q", description="Never mind")["ticket"]
+		with self.assertRaises(frappe.DoesNotExistError):
+			helpdesk.close_ticket(tok_b, name)  # not theirs
+		# unanswered: no rating needed
+		self.assertFalse(helpdesk.get_ticket(tok_a, name)["feedback_required"])
+		helpdesk.close_ticket(tok_a, name)
+		self.assertEqual(frappe.db.get_value("HD Ticket", name, "status"), "Closed")
+		self.assertFalse(helpdesk.get_ticket(tok_a, name)["can_reply"])
+		with self.assertRaises(frappe.ValidationError):
+			helpdesk.close_ticket(tok_a, name)  # already closed
+
+	def test_close_answered_ticket_needs_a_rating(self):
+		frappe.set_user("Administrator")
+		option = frappe.db.get_value("HD Ticket Feedback Option", {"disabled": 0, "rating": 0.8}, "name")
+		if not option:
+			option = (
+				frappe.get_doc(
+					{"doctype": "HD Ticket Feedback Option", "label": "_Test CLAT helpful", "rating": 0.8}
+				)
+				.insert(ignore_permissions=True)
+				.name
+			)
+		mandatory = frappe.db.get_single_value("HD Settings", "is_feedback_mandatory")
+		frappe.db.set_single_value("HD Settings", "is_feedback_mandatory", 1)
+		try:
+			a = make_candidate(self.round.name, admit="900000755")
+			tok = _tok(a)
+			frappe.set_user("Guest")
+			name = helpdesk.create_ticket(tok, issue="Other", subject="Q", description="Hostel?")["ticket"]
+			frappe.set_user("Administrator")
+			t = frappe.get_doc("HD Ticket", name)
+			t.reply_via_agent("<p>Done.</p>", to=t.raised_by)
+			frappe.set_user("Guest")
+			detail = helpdesk.get_ticket(tok, name)
+			self.assertTrue(detail["feedback_required"])
+			self.assertIn(option, [o["name"] for o in detail["feedback_options"]])
+			with self.assertRaises(frappe.ValidationError):
+				helpdesk.close_ticket(tok, name)  # no rating
+			with self.assertRaises(frappe.ValidationError):
+				helpdesk.close_ticket(tok, name, feedback="not an option")
+			with self.assertRaises(frappe.ValidationError):
+				helpdesk.close_ticket(tok, name, feedback=option, feedback_extra="x" * 1001)
+			helpdesk.close_ticket(
+				tok, name, feedback=option, feedback_extra="Thanks <script>alert(1)</script>"
+			)
+			frappe.set_user("Administrator")
+			row = frappe.db.get_value(
+				"HD Ticket", name, ["status", "feedback", "feedback_rating", "feedback_extra"], as_dict=True
+			)
+			self.assertEqual((row.status, row.feedback, float(row.feedback_rating)), ("Closed", option, 0.8))
+			self.assertNotIn("<script", row.feedback_extra)
+		finally:
+			frappe.set_user("Administrator")
+			frappe.db.set_single_value("HD Settings", "is_feedback_mandatory", mandatory)
+
 	def test_create_ticket_validates_input(self):
 		a = make_candidate(self.round.name, admit="900000751")
 		tok = _tok(a)
