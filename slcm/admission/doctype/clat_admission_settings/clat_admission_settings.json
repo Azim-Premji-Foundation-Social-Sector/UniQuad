@@ -93,6 +93,7 @@
   "tpl_fee_reminder",
   "tpl_fee_received",
   "tpl_offline_payment_rejected",
+  "tpl_offline_payment_accepted",
   "tpl_cancellation",
   "tpl_stage3",
   "tpl_reporting",
@@ -590,6 +591,13 @@
    "options": "Email Template"
   },
   {
+   "fieldname": "tpl_offline_payment_accepted",
+   "fieldtype": "Link",
+   "label": "Part Payment Received Mail",
+   "options": "Email Template",
+   "description": "Sent with the Electronic Fee Receipt when the office approves a bank transfer that does not yet complete the fee (the transfer that completes it sends the Fee Received mail)"
+  },
+  {
    "fieldname": "tpl_cancellation",
    "fieldtype": "Link",
    "label": "Admission Cancelled Mail",
@@ -729,7 +737,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-18 18:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

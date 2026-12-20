@@ -288,13 +288,13 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
   accommodation is opted) now also stores the components on the candidate: Admission Fee, Tuition and
   Facilities Fee, Housing Fee, Refundable Deposit (Finance: one Zoho ledger each). SC/ST pay the
   lower Refundable Deposit (18,800 vs 23,700 in the 2027-28 certificates).
-- **Receipt No.**: given when the fee is recorded as paid, series `receipt_series` in Settings
+- **Receipt No.**: one per payment (each approved bank transfer, the online payment), series `receipt_series` in Settings
   (default `NLS-RPT-.#####`, the same counter as SLCM's Fee Receipt, so numbers never repeat).
 - **Print formats** (Finance's drafts): *CLAT Electronic Fee Receipt* (at payment, mailed with the
   Fee received mail; the fees paid to CLAT are adjusted against Tuition), *CLAT Fee Receipt*
   (gross, with the Confirmation and Counselling fees paid to CLAT), *CLAT Fee Certificate* (shown as **Fee Structure** since 2026-12-14; fee per
   academic year, 5 years BA LLB / 1 year LLM, with the University bank account from Settings; any
-  candidate whose fee is worked out). All three on the candidate (Fee menu); the portal Fee tab offers the Fee Receipt and Fee Structure only (2026-12-15).
+  candidate whose fee is worked out). All three on the candidate (Fee menu); the portal Fee tab offers the Fee Receipt, the Fee Structure and (since 2026-12-20) the Electronic Fee Receipt of each payment.
 - **Report CLAT Outstanding Fee**: Finance's student-wise format (components + total), unpaid only.
 - **Stage reminders**: Settings > Automation > Reminder Rules (CLAT Reminder Rule): stage, *days
   before a deadline* (form, correction, interview, Consortium fee, University Fee, reporting, Class
@@ -564,12 +564,9 @@ From Finance's "CLAT - Frappe - Finance requirements":
   every new or saved payment left empty), ICICI Bank General 231701001061, UBI Bank General
   520101045114133, UBI Bank PACE 520101045120011. Patch `clat_offline_payment_default_bank` fills the
   default on existing payments (not Rejected ones).
-  **Receipt No.** (`receipt_number`, read-only, 2026-12-18): an approved transfer shows the
-  candidate's fee receipt number once the University Fee is paid; part payments share the one
-  receipt, pending and rejected transfers show none. It is copied from the candidate
-  (`sync_receipt_numbers`, run when the fee status or receipt changes, including when a correction
-  sets the fee back to unpaid) and is a column in the office Offline Payments list. Patch
-  `clat_offline_payment_receipt_number` fills it on existing transfers (safe to run again). The office
+  **Receipt No.** (`receipt_number`, read-only): see *Electronic Fee Receipt for each payment* below
+  (each approved transfer has its own number since 2026-12-20; pending and rejected transfers have
+  none). It is a column in the office Offline Payments list. The office
   record lists now show up to 6 "in list view" fields besides the title column (the title no longer
   takes one of the slots), so the list shows Amount Paid and Receipt No. The Offline Payments list opens with
   Receipt No., Candidate, then Candidate Name (with the payment ID under it) and the rest: a section in
@@ -942,10 +939,39 @@ From the Admissions Office's review of the portal Fee step.
 - **Portal Fee step once paid** (2026-12-15): the table ends with *Net Fee*, *Less: Amount Paid* and
   **Balance Payable** (₹0 in green; what is left, in red, if a payment was short) instead of *Net Fee
   Payable*, and the "Pay by …" deadline line is hidden. Unpaid: unchanged (*Net Fee Payable*).
-- **No Electronic Fee Receipt on the portal** (2026-12-15): the Fee step offers the **Fee Receipt** and
-  the **Fee Structure** only; `portal.download_receipt` refuses `kind=e_receipt` (default kind is now
-  `receipt`). The Electronic Fee Receipt is still attached to the *Fee received* mail and available to
-  staff (office Fees tab, desk Fee menu).
+- ~~No Electronic Fee Receipt on the portal~~ (2026-12-15, reversed 2026-12-20): see *Electronic Fee
+  Receipt for each payment* below.
+- **Electronic Fee Receipt for each payment** (2026-12-20; Finance: "available against each transaction
+  even if partial payment is captured", Vidya's mail of 2026-12-14 point 2):
+  - *Receipt numbers*: every bank transfer the office approves gets the next number of the receipt
+    series (`CLAT Offline Payment.receipt_number`, given in `validate` when it becomes Accepted, never
+    taken back). A fee booked from approved transfers alone takes the **first** transfer's number as the
+    candidate's Receipt No. (no extra number); online payments and a balance Finance records directly
+    get a number of their own (`receipt.next_receipt_number`, `_transfers_receipt`).
+  - *The receipt*: the same print format, *CLAT Electronic Fee Receipt*, printed for one transfer
+    (`receipt.payment_receipt_pdf`, Jinja `clat_e_receipt_payment`): its receipt number, approval date,
+    UTR, bank, payment date and amount. A part payment has one line, *University Fee, AY … (part
+    payment)*, and a line *Net Fee Payable · Received so far (with this payment) · Balance*; a single
+    transfer for the whole fee lists the components as before. Printed for a fee paid by transfers
+    without naming one (desk Fee menu), it shows the latest transfer.
+  - *Mail*: approving a part payment sends the new **Part Payment Received** mail (Settings →
+    `tpl_offline_payment_accepted`, template "CLAT - Part Payment Received", stamp
+    `offline_payment_accepted_mail_sent_on`) with that transfer's e-receipt; the transfer that completes
+    the fee sends the *Fee received* mail with its own e-receipt. The office Accept dialog offers the
+    mail tick-box for both.
+  - *Portal* (payment history): each approved transfer shows *Receipt No.* and an **E-Receipt** link
+    (`download_receipt(kind="e_receipt", payment=<transfer>)`, the candidate's own approved transfers
+    only); the paid online payment shows **E-Receipt** and **Fee Receipt**. A fee paid by transfers has
+    no e-receipt of its own (refused without `payment`).
+  - *Office*: Fees tab lists each approved transfer with its Receipt No. and **E-Receipt**; the offline
+    payment page has **E-Receipt <no.>**; staff download `receipt.download_payment_receipt(payment)`
+    (read permission on the transfer and the candidate). The fee-level *Electronic Fee Receipt* button is
+    hidden for a fee paid by transfers. The Fee Receipt's payment table shows each payment's own number.
+  - Patch `clat_offline_payment_own_receipts`: existing approved transfers get their own numbers (a fee
+    paid by transfers keeps its number on the first one; copies of the candidate's number get a new
+    one), pending / rejected lose any, and the new mail template is created. Safe to run again.
+    `clat_offline_payment_receipt_number` (2026-12-18, copied the candidate's number) is now a no-op.
+  - Not changed: Report *CLAT Fee Collection* still shows one row per candidate for offline fees.
 - **Pay button label** (2026-12-15): "Pay ₹… **again**" only when the newest online attempt *Failed* or
   was *Cancelled*. Clicking Pay creates a Payment Request at once, so a checkout opened and closed
   without paying leaves a *Pending* attempt; the next Pay reuses that request, so the button stays
@@ -965,7 +991,8 @@ From the Admissions Office's review of the portal Fee step.
     - Complete: the fee is booked once as *Offline* for the sum of the accepted transfers (UTRs and banks
       joined, latest payment date), with the receipt and, if ticked, the fee received mail.
     - Part: only the new field **Received by bank transfer** (`offline_received`, read-only) on the
-      candidate is updated and a comment is added; the fee stays Pending and no mail is sent.
+      candidate is updated and a comment is added; the fee stays Pending. Since 2026-12-20 the transfer
+      gets its own receipt number and the *Part Payment Received* mail with its e-receipt (if ticked).
   - Accepting a transfer for a candidate whose fee is already Paid is refused (reject it instead).
   - **Record Offline Payment** (desk/office direct action) counts the accepted transfers and refuses an
     amount that would leave a balance. Amount 0 is allowed when the accepted parts already cover the fee.
@@ -1023,8 +1050,8 @@ the rest.
 - **Receipt in the payment history (A2)**: the Fee Receipt is offered with the payment it belongs to:
   under the *Paid …* notice, on the Paid row of *Online payments* (was *Payment attempts*), and on
   approved bank transfers. Bank transfers stay listed after the fee is paid (without the notes and
-  the form). It is still mailed with the Fee received mail. The Electronic Fee Receipt stays off the
-  portal (office decision of 2026-12-14; add `e_receipt` to `portal.PORTAL_FEE_DOCUMENTS` to offer it).
+  the form). It is still mailed with the Fee received mail. The Electronic Fee Receipt is offered per
+  payment since 2026-12-20 (see *Electronic Fee Receipt for each payment*).
 - **Paid fee display (C11, C12, C13)**: *Less: Amount Paid* is bold, larger and green; *Balance
   Payable* ₹0 when fully paid, else what is left. All deductions on the portal are in brackets
   (*(₹X)*), not with a minus sign.

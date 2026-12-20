@@ -204,7 +204,7 @@
    "read_only": 1
   },
   {
-   "description": "The candidate's fee receipt, once this transfer is approved and the University Fee is paid",
+   "description": "This payment's own receipt number (its Electronic Fee Receipt), given when the office approves it, part payments included",
    "fieldname": "receipt_number",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -215,7 +215,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-18 18:30:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Offline Payment",

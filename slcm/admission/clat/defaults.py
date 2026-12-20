@@ -528,6 +528,18 @@ TEMPLATES = {
 """
 		+ SIGN,
 	),
+	"tpl_offline_payment_accepted": (
+		"CLAT - Part Payment Received",
+		"CLAT {{ round.clat_year }}: University Fee part payment received",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is to acknowledge the receipt of {% if offline_payment %}<b>{{ fmt_money(offline_payment.amount) }}</b> (Transaction ID / UTR: {{ offline_payment.utr | e }}, receipt no. {{ offline_payment.receipt_number | e }}){% else %}your bank transfer{% endif %} towards the University Fee for the {{ programme_name }} Programme. The Electronic Fee Receipt is attached.</p>
+<p>Received so far: <b>{{ fmt_money(doc.offline_received) }}</b> of {{ fmt_money(doc.net_fee_payable) }}. Balance still to be paid: <b>{{ fmt_money((doc.net_fee_payable or 0) - (doc.offline_received or 0)) }}</b>{% if round.fee_deadline %}, by <b>{{ fmt_datetime(round.fee_deadline) }}</b>{% endif %}. After transferring the balance, please submit its details with the proof of payment on the admission portal.</p>
+"""
+		+ button("Open the admission portal")
+		+ HELP
+		+ SIGN,
+	),
 	"tpl_offline_payment_rejected": (
 		"CLAT - Offline Payment Not Accepted",
 		"CLAT {{ round.clat_year }}: University Fee payment details not accepted",

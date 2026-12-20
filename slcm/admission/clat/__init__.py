@@ -96,6 +96,12 @@ MAIL_TYPES = {
 		"template": "tpl_fee_received",
 		"stamp": "fee_received_mail_sent_on",
 	},
+	# a bank transfer approved that does not complete the fee: its Electronic Fee Receipt goes with it
+	"offline_payment_accepted": {
+		"label": "Part Payment Received",
+		"template": "tpl_offline_payment_accepted",
+		"stamp": "offline_payment_accepted_mail_sent_on",
+	},
 	"offline_payment_rejected": {
 		"label": "Offline Payment Not Accepted",
 		"template": "tpl_offline_payment_rejected",

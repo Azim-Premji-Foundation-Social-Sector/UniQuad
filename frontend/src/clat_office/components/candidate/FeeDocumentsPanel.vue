@@ -16,8 +16,10 @@
 			</p>
 			<ul class="divide-y divide-outline-gray-1">
 				<li v-for="p in offline" :key="p.name" class="flex flex-wrap items-center justify-between gap-2 py-2 text-p-sm">
-					<span class="text-ink-gray-8">{{ money(p.amount) }} · UTR {{ p.utr }} · {{ fmtDate(p.payment_date) }} · {{ p.bank_name }}</span>
+					<span class="text-ink-gray-8">{{ money(p.amount) }} · UTR {{ p.utr }} · {{ fmtDate(p.payment_date) }} · {{ p.bank_name }}<template v-if="p.status === 'Accepted' && p.receipt_number"> · Receipt No. {{ p.receipt_number }}</template></span>
 					<span class="flex items-center gap-2">
+						<!-- each approved transfer has its own Electronic Fee Receipt, part payments included -->
+						<Button v-if="p.status === 'Accepted' && p.receipt_number" size="sm" icon-left="lucide-file-down" label="E-Receipt" :href="officeLinks.paymentReceipt(p.name)" target="_blank" />
 						<Badge :theme="offlineTheme(p.status)" :label="offlineLabel(p.status)" />
 						<Button size="sm" :label="p.status === 'Pending Verification' ? 'Check' : 'Open'" :route="{ name: 'record', params: { recordKey: 'offline-payments', name: p.name } }" />
 					</span>
@@ -51,9 +53,12 @@ watch(
 );
 const paid = computed(() => props.doc.university_fee_status === "Paid");
 const receiptNo = computed(() => props.doc.receipt_number || "");
+// a fee paid by bank transfers alone: its receipt number is the first transfer's and each transfer has its
+// own Electronic Fee Receipt (listed below), so there is none for the fee as a whole
+const byTransfers = computed(() => paid.value && !!receiptNo.value && offline.value.some((p) => p.status === "Accepted" && p.receipt_number === receiptNo.value));
 // same conditions as the desk form's Fee menu (clat_admission_candidate.js add_fee_buttons)
 const docs = computed(() => [
-	{ format: "CLAT Electronic Fee Receipt", label: "Electronic Fee Receipt", show: paid.value },
+	{ format: "CLAT Electronic Fee Receipt", label: "Electronic Fee Receipt", show: paid.value && !byTransfers.value },
 	{ format: "CLAT Fee Receipt", label: "Fee Receipt", show: paid.value },
 	{ format: "CLAT Fee Certificate", label: "Fee Structure", show: !!props.doc.total_fee },
 ]);

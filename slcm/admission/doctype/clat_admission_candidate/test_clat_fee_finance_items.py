@@ -732,9 +732,13 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 			"<th>Payment Reference No</th><th style=\"width:20%\">Bank Name</th></tr>",
 			html,
 		)
+		# each transfer its own receipt (2026-12-20); the balance Finance recorded, the fee's own number
+		receipts = [r["receipt"] for r in rows]
+		self.assertEqual(len(set(receipts)), 3)
+		self.assertEqual(receipts[2], cand.receipt_number)
 		for i, r in enumerate(rows, 1):
 			self.assertIn(
-				f'<tr><td class="c">{i}</td><td class="c">{cand.receipt_number}</td><td class="c">{r["date"]}</td>'
+				f'<tr><td class="c">{i}</td><td class="c">{r["receipt"]}</td><td class="c">{r["date"]}</td>'
 				f'<td class="c">Offline</td><td class="ref">{r["reference"]}</td><td>{r["bank"]}</td></tr>',
 				html,
 			)

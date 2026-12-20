@@ -94,5 +94,7 @@ export const officeLinks = {
 	slotSheet: (round) => fileUrl(SLOTS + "download_slot_sheet", { round_name: round }),
 	pdf: (name, format) =>
 		fileUrl("frappe.utils.print_format.download_pdf", { doctype: CANDIDATE, name, format, no_letterhead: 1 }),
+	// an approved bank transfer's own Electronic Fee Receipt (part payments included)
+	paymentReceipt: (payment) => fileUrl("slcm.admission.clat.receipt.download_payment_receipt", { payment }),
 	file: (url) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : ""),
 };

@@ -3,7 +3,9 @@
 """University Fee documents as PDFs, in the Finance team's formats, for the portal, the "Fee
 received" mail and staff:
 
-- e_receipt: Electronic Fee Receipt, made as soon as the fee is paid (goes with the mail)
+- e_receipt: Electronic Fee Receipt, one per payment: the online payment (or a payment Finance recorded),
+  or each bank transfer the office accepts, part payments included (payment_receipt_pdf); it goes with
+  the mail sent for that payment
 - receipt: Fee Receipt with the fees paid to CLAT, after the full fee is paid
 - certificate: Fee Structure (print format "CLAT Fee Certificate"), for every candidate whatever the payment status
 """
@@ -22,8 +24,129 @@ FORMATS = {
 }
 
 
+OFFLINE = "CLAT Offline Payment"
+# paise rounding must not leave a balance of ₹0.004 (as CLAT Offline Payment's TOLERANCE)
+TOLERANCE = 0.5
+
+
+def next_receipt_number() -> str:
+	"""The next number of Settings → Receipt Series (one counter for every CLAT payment receipt)."""
+	from frappe.model.naming import make_autoname
+
+	return make_autoname(frappe.get_cached_doc(SETTINGS).receipt_series or "NLS-RPT-.#####")
+
+
 def receipt_file_name(candidate, kind: str = "e_receipt") -> str:
 	return f"{FORMATS[kind][1]}-{candidate.admit_card_number or candidate.name}.pdf"
+
+
+def accepted_transfers(candidate_name: str) -> list:
+	"""The candidate's accepted bank transfers in the order they were accepted (internal: callers check
+	access)."""
+	return frappe.get_all(
+		OFFLINE,
+		filters={"candidate": candidate_name, "status": "Accepted"},
+		fields=["name", "amount", "utr", "bank_name", "payment_date", "reviewed_on", "receipt_number"],
+		order_by="reviewed_on asc, creation asc",
+	)
+
+
+def paid_by_transfers(candidate) -> bool:
+	"""The fee was booked from accepted bank transfers alone: its receipt number is the first transfer's
+	and each transfer has its own Electronic Fee Receipt (no receipt for the fee as a whole)."""
+	if candidate.university_fee_status != "Paid" or candidate.payment_mode != "Offline":
+		return False
+	if not candidate.receipt_number:
+		return False
+	return bool(
+		frappe.db.exists(
+			OFFLINE,
+			{"candidate": candidate.name, "status": "Accepted", "receipt_number": candidate.receipt_number},
+		)
+	)
+
+
+def payment_context(candidate, payment) -> dict:
+	"""What the Electronic Fee Receipt prints for one accepted bank transfer: its own receipt number and
+	details, and where the fee stands with it (received so far, balance). `whole`: this transfer alone
+	is the fee booked as paid, so the receipt lists the fee components as for an online payment."""
+	parts = accepted_transfers(candidate.name)
+	received, upto = 0.0, 0.0
+	for r in parts:
+		received += flt(r.amount)
+		if r.name == payment.name:
+			upto = received
+	net = flt(candidate.net_fee_payable)
+	whole = (
+		candidate.university_fee_status == "Paid"
+		and len(parts) == 1
+		and abs(flt(payment.amount) - flt(candidate.fee_paid_amount)) <= TOLERANCE
+	)
+	return {
+		"name": payment.name,
+		"receipt_number": payment.receipt_number,
+		"date": payment.reviewed_on,
+		"mode": "Offline",
+		"reference": payment.utr,
+		"bank": payment.bank_name,
+		"payment_date": payment.payment_date,
+		"amount": flt(payment.amount),
+		"whole": whole,
+		"net_fee_payable": net,
+		"received": upto,
+		"balance": max(net - upto, 0) if net - upto > TOLERANCE else 0,
+	}
+
+
+def clat_e_receipt_payment(doc):
+	"""Jinja method for the Electronic Fee Receipt: the bank transfer it is printed for (payment_context),
+	or None for the receipt of the fee as a whole (online payment, or a payment Finance recorded).
+	Printed for a fee paid by bank transfers alone without naming one (desk print, Fee menu): the latest
+	transfer, the one that completed the fee, so no receipt shows the fee as a whole under the first
+	transfer's number."""
+	flags = getattr(doc, "flags", None) or {}
+	if flags.get("receipt_payment"):
+		return flags["receipt_payment"]
+	if getattr(doc, "doctype", None) == CANDIDATE and paid_by_transfers(doc):
+		last = accepted_transfers(doc.name)[-1]
+		return payment_context(doc, frappe.get_doc(OFFLINE, last.name))
+	return None
+
+
+def payment_receipt_file_name(candidate, payment) -> str:
+	return f"Electronic-Fee-Receipt-{payment.receipt_number or payment.name}-{candidate.admit_card_number or candidate.name}.pdf"
+
+
+def payment_receipt_pdf(candidate, payment) -> bytes:
+	"""The Electronic Fee Receipt of one accepted bank transfer (CLAT Offline Payment), part payments
+	included. Callers check who may see it (as receipt_pdf)."""
+	if payment.candidate != candidate.name or payment.status != "Accepted" or not payment.receipt_number:
+		frappe.throw(_("This bank transfer has no receipt: only an approved transfer has one."))
+	candidate.flags.receipt_payment = payment_context(candidate, payment)
+	previous = frappe.flags.ignore_print_permissions
+	frappe.flags.ignore_print_permissions = True
+	try:
+		return frappe.get_print(
+			CANDIDATE, candidate.name, FORMATS["e_receipt"][0], doc=candidate, as_pdf=True, no_letterhead=1
+		)
+	finally:
+		frappe.flags.ignore_print_permissions = previous
+		candidate.flags.pop("receipt_payment", None)
+
+
+@frappe.whitelist(methods=["GET"])
+def download_payment_receipt(payment: str):
+	"""Staff (office app, desk): the Electronic Fee Receipt of one approved bank transfer."""
+	if not isinstance(payment, str) or not payment:
+		frappe.throw(_("Choose a bank transfer."))
+	pay = frappe.get_doc(OFFLINE, payment)
+	pay.check_permission("read")
+	cand = frappe.get_doc(CANDIDATE, pay.candidate)
+	cand.check_permission("read")
+	frappe.response.filename = payment_receipt_file_name(cand, pay)
+	frappe.response.filecontent = payment_receipt_pdf(cand, pay)
+	frappe.response.type = "download"
+	frappe.response.display_content_as = "attachment"
 
 
 def receipt_pdf(candidate, kind: str = "e_receipt") -> bytes:
@@ -255,15 +378,25 @@ def clat_fee_payment_rows(candidate) -> list[dict]:
 		) or candidate.payment_reference
 		gateway = (pr.payment_gateway if pr else "") or "Razorpay"
 		return [
-			_payment_row(candidate.fee_paid_on, candidate.payment_mode or "Online", reference, gateway, paid)
+			_payment_row(
+				candidate.fee_paid_on,
+				candidate.payment_mode or "Online",
+				reference,
+				gateway,
+				paid,
+				candidate.receipt_number,
+			)
 		]
 	parts = frappe.get_all(
 		"CLAT Offline Payment",
 		filters={"candidate": candidate.name, "status": "Accepted"},
-		fields=["amount", "utr", "bank_name", "payment_date"],
+		fields=["amount", "utr", "bank_name", "payment_date", "receipt_number"],
 		order_by="payment_date asc, creation asc",
 	)
-	rows = [_payment_row(p.payment_date, "Offline", p.utr, p.bank_name, p.amount) for p in parts]
+	# each accepted transfer has its own receipt number (its Electronic Fee Receipt)
+	rows = [
+		_payment_row(p.payment_date, "Offline", p.utr, p.bank_name, p.amount, p.receipt_number) for p in parts
+	]
 	direct = paid - sum(flt(p.amount) for p in parts)
 	if direct > TOLERANCE or not rows:
 		utrs, banks = {p.utr for p in parts}, {p.bank_name for p in parts}
@@ -278,13 +411,15 @@ def clat_fee_payment_rows(candidate) -> list[dict]:
 				_join(t for t in split(candidate.payment_reference) if t not in utrs),
 				_join(t for t in split(candidate.payment_bank) if t not in banks),
 				direct if parts else paid,
+				candidate.receipt_number,
 			)
 		)
 	return rows
 
 
-def _payment_row(date, mode, reference, bank, amount) -> dict:
+def _payment_row(date, mode, reference, bank, amount, receipt=None) -> dict:
 	return {
+		"receipt": receipt or "-",
 		"date": frappe.utils.format_date(date, "dd-MM-yyyy") if date else "-",
 		"mode": mode,
 		"reference": reference or "-",

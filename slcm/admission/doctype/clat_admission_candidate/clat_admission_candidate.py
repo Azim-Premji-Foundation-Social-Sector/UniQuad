@@ -358,11 +358,6 @@ class CLATAdmissionCandidate(Document):
 
 		# a document uploaded into a row by staff: attach it here, else only the uploader can open it
 		attach_child_files(self)
-		# fee booked or un-booked, or a new receipt: the approved bank transfers show the receipt number
-		if self.has_value_changed("university_fee_status") or self.has_value_changed("receipt_number"):
-			from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import sync_receipt_numbers
-
-			sync_receipt_numbers(self.name)
 		# Document Verifier set on the form (the assign actions sync it themselves): keep the ToDos in line
 		if self.flags.verifier_todos_synced or not self.has_value_changed("document_verifier"):
 			return
@@ -1071,9 +1066,13 @@ class CLATAdmissionCandidate(Document):
 			self.status = "Fee Paid"
 		self.university_fee_status = "Paid"
 		if not self.receipt_number:
-			from frappe.model.naming import make_autoname
+			from slcm.admission.clat.receipt import next_receipt_number
 
-			self.receipt_number = make_autoname(get_settings().receipt_series or "NLS-RPT-.#####")
+			# booked from accepted bank transfers alone: the first transfer's receipt (each transfer has
+			# its own); otherwise (online, or a balance Finance recorded) a number of its own
+			self.receipt_number = (
+				mode == "Offline" and self._transfers_receipt(amount)
+			) or next_receipt_number()
 		self.fee_paid_amount = flt(amount)
 		self.fee_paid_on = get_datetime(paid_on) if paid_on else now_datetime()
 		self.payment_mode = mode
@@ -1326,6 +1325,15 @@ class CLATAdmissionCandidate(Document):
 			send_mail=cint(send_mail),
 		)
 
+	def _transfers_receipt(self, amount) -> str | None:
+		"""The first accepted transfer's receipt number when the accepted transfers alone make up `amount`."""
+		from slcm.admission.clat.receipt import TOLERANCE, accepted_transfers
+
+		parts = accepted_transfers(self.name)
+		if parts and sum(flt(r.amount) for r in parts) >= flt(amount) - TOLERANCE:
+			return parts[0].receipt_number
+		return None
+
 	def _accepted_transfers(self):
 		return frappe.get_all(
 			"CLAT Offline Payment",
@@ -1368,6 +1376,11 @@ class CLATAdmissionCandidate(Document):
 			}
 		self.db_set("offline_received", received)
 		balance = max(net - received, 0)
+		if accepted:
+			# a part payment is a payment too: the candidate gets its Electronic Fee Receipt by mail
+			mailer.maybe_send(
+				self, "offline_payment_accepted", send_mail, extra={"offline_payment": accepted}
+			)
 		return {
 			"complete": False,
 			"received": received,
@@ -1428,10 +1441,6 @@ class CLATAdmissionCandidate(Document):
 					"payment_bank": None,
 				}
 			)
-			# db_set skips on_update: the transfers no longer show the receipt while the fee is unpaid
-			from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import sync_receipt_numbers
-
-			sync_receipt_numbers(self.name)
 			frappe.msgprint(
 				_("The University Fee is set back to unpaid: balance {0} is due.").format(
 					_money(net - received)

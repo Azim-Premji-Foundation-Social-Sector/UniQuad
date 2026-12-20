@@ -33,32 +33,6 @@ def offline_totals(candidate: str, exclude: str | None = None) -> dict:
 	return out
 
 
-def _receipt_for(status: str, cand) -> str:
-	"""The candidate's fee receipt belongs to an approved transfer once the University Fee is paid (part
-	payments share it); a pending or rejected transfer has none."""
-	if status == "Accepted" and cand and cand.university_fee_status == "Paid":
-		return cand.receipt_number or ""
-	return ""
-
-
-def sync_receipt_numbers(candidate: str) -> None:
-	"""Carry the candidate's receipt number to its bank transfers (internal: called when the fee is booked,
-	un-booked or the receipt changes). Written without a new version: it mirrors the candidate."""
-	cand = frappe.db.get_value(
-		CANDIDATE, candidate, ["university_fee_status", "receipt_number"], as_dict=True
-	)
-	for r in frappe.get_all(
-		"CLAT Offline Payment",
-		filters={"candidate": candidate},
-		fields=["name", "status", "receipt_number"],
-	):
-		receipt = _receipt_for(r.status, cand)
-		if (r.receipt_number or "") != receipt:
-			frappe.db.set_value(
-				"CLAT Offline Payment", r.name, "receipt_number", receipt, update_modified=False
-			)
-
-
 def _inr(v) -> str:
 	return frappe.format_value(flt(v), {"fieldtype": "Currency", "options": "INR"})
 
@@ -99,12 +73,12 @@ class CLATOfflinePayment(Document):
 			self.submitted_on = now_datetime()
 		self._guard_decided_details()
 		self._guard_accepted_amount()
-		self.receipt_number = _receipt_for(
-			self.status,
-			frappe.db.get_value(
-				CANDIDATE, self.candidate, ["university_fee_status", "receipt_number"], as_dict=True
-			),
-		)
+		if self.status == "Accepted" and not self.receipt_number:
+			# every accepted transfer is a payment with its own receipt (Electronic Fee Receipt), part
+			# payments included; the number is kept whatever happens to the fee later
+			from slcm.admission.clat.receipt import next_receipt_number
+
+			self.receipt_number = next_receipt_number()
 
 	def on_update(self):
 		# a new proof file is linked to this payment by Frappe (attach_files_to_document)

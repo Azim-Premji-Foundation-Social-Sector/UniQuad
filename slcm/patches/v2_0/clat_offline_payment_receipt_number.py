@@ -1,17 +1,6 @@
-"""CLAT Offline Payment.receipt_number (new): approved bank transfers of a candidate whose University Fee
-is paid show the candidate's fee receipt number. Recomputed from the candidate, so safe to run again."""
-
-import frappe
+"""Superseded by clat_offline_payment_own_receipts (2026-12-20): an approved bank transfer now has its own
+receipt number instead of a copy of the candidate's. Kept, as a no-op, because sites may have run it."""
 
 
 def execute():
-	if not frappe.db.table_exists("CLAT Offline Payment") or not frappe.db.has_column(
-		"CLAT Offline Payment", "receipt_number"
-	):
-		return
-	from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import sync_receipt_numbers
-
-	# internal data fix: every transfer, whoever runs migrate
-	for candidate in frappe.get_all("CLAT Offline Payment", distinct=True, pluck="candidate"):
-		if candidate:
-			sync_receipt_numbers(candidate)
+	pass
