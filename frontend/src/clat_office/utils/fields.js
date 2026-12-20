@@ -46,11 +46,14 @@ export function newDoc(fields) {
 
 const NOT_IN_LIST = new Set(["Table", "Table MultiSelect", "Text Editor", "Small Text", "Long Text", "Text", "Code", "Attach", "Section Break", "Column Break", "Tab Break", "HTML", "Button"]);
 
-/** List columns: the DocType's "in list view" fields (max 5), or its first few plain fields. */
-export function listColumns(fields) {
-	const usable = fields.filter((f) => f.fieldname && !f.hidden && !NOT_IN_LIST.has(f.fieldtype));
+/**
+ * List columns: the DocType's "in list view" fields (max 6), or its first few plain fields.
+ * The title field is left out before counting: the list shows it in its own first column.
+ */
+export function listColumns(fields, titleField = null) {
+	const usable = fields.filter((f) => f.fieldname && f.fieldname !== titleField && !f.hidden && !NOT_IN_LIST.has(f.fieldtype));
 	const marked = usable.filter((f) => f.in_list_view);
-	return (marked.length ? marked : usable.slice(0, 4)).slice(0, 5);
+	return (marked.length ? marked : usable.slice(0, 4)).slice(0, 6);
 }
 
 /**

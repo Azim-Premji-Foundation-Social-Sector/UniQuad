@@ -358,6 +358,11 @@ class CLATAdmissionCandidate(Document):
 
 		# a document uploaded into a row by staff: attach it here, else only the uploader can open it
 		attach_child_files(self)
+		# fee booked or un-booked, or a new receipt: the approved bank transfers show the receipt number
+		if self.has_value_changed("university_fee_status") or self.has_value_changed("receipt_number"):
+			from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import sync_receipt_numbers
+
+			sync_receipt_numbers(self.name)
 		# Document Verifier set on the form (the assign actions sync it themselves): keep the ToDos in line
 		if self.flags.verifier_todos_synced or not self.has_value_changed("document_verifier"):
 			return
@@ -1423,6 +1428,10 @@ class CLATAdmissionCandidate(Document):
 					"payment_bank": None,
 				}
 			)
+			# db_set skips on_update: the transfers no longer show the receipt while the fee is unpaid
+			from slcm.admission.doctype.clat_offline_payment.clat_offline_payment import sync_receipt_numbers
+
+			sync_receipt_numbers(self.name)
 			frappe.msgprint(
 				_("The University Fee is set back to unpaid: balance {0} is due.").format(
 					_money(net - received)

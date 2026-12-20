@@ -38,8 +38,9 @@
 					<thead class="bg-surface-gray-1 text-left text-xs text-ink-gray-5">
 						<tr>
 							<th v-if="canSelect" class="w-10 px-3 py-2.5"><Checkbox :model-value="allSelected" aria-label="Select all on this page" @update:model-value="toggleAll" /></th>
+							<th v-for="c in leadColumns" :key="c.fieldname" class="px-3 py-2.5 font-normal">{{ c.label }}</th>
 							<th class="px-3 py-2.5 font-normal">{{ meta.title_field ? titleLabel : "Name" }}</th>
-							<th v-for="c in columns" :key="c.fieldname" class="px-3 py-2.5 font-normal">{{ c.label }}</th>
+							<th v-for="c in restColumns" :key="c.fieldname" class="px-3 py-2.5 font-normal">{{ c.label }}</th>
 							<th class="px-3 py-2.5 text-right font-normal">Last changed</th>
 						</tr>
 					</thead>
@@ -47,11 +48,12 @@
 						<tr v-if="loading && !rows.length"><td :colspan="columns.length + 3" class="p-3"><Skeleton class="h-24 w-full" /></td></tr>
 						<tr v-for="r in rows" :key="r.name" class="cursor-pointer border-t border-outline-gray-1 hover:bg-surface-gray-1" @click="open(r)">
 							<td v-if="canSelect" class="px-3 py-2.5" @click.stop><Checkbox :model-value="selected.includes(r.name)" :aria-label="`Select ${r.name}`" @update:model-value="(v) => toggle(r.name, v)" /></td>
+							<td v-for="c in leadColumns" :key="c.fieldname" class="max-w-[240px] truncate px-3 py-2.5 text-ink-gray-7">{{ display(c, r[c.fieldname]) }}</td>
 							<td class="max-w-[320px] px-3 py-2.5">
 								<div class="truncate text-ink-gray-9">{{ r[meta.title_field] || r.name }}</div>
 								<div v-if="meta.title_field && r[meta.title_field] !== r.name" class="truncate text-xs text-ink-gray-5">{{ r.name }}</div>
 							</td>
-							<td v-for="c in columns" :key="c.fieldname" class="max-w-[240px] truncate px-3 py-2.5 text-ink-gray-7">{{ display(c, r[c.fieldname]) }}</td>
+							<td v-for="c in restColumns" :key="c.fieldname" class="max-w-[240px] truncate px-3 py-2.5 text-ink-gray-7">{{ display(c, r[c.fieldname]) }}</td>
 							<td class="whitespace-nowrap px-3 py-2.5 text-right text-xs text-ink-gray-5">{{ fmtDT(r.modified) }}</td>
 						</tr>
 						<tr v-if="!loading && !rows.length">
@@ -110,7 +112,10 @@ const selected = ref([]);
 const exporting = ref(false);
 const bulkReview = ref(false);
 
-const columns = computed(() => (meta.value ? listColumns(meta.value.fields).filter((c) => c.fieldname !== meta.value.title_field) : []));
+const columns = computed(() => (meta.value ? listColumns(meta.value.fields, meta.value.title_field) : []));
+// section.leadColumns: list columns shown before the title column, in that order (the rest follow it)
+const leadColumns = computed(() => (section.value.leadColumns || []).map((fn) => columns.value.find((c) => c.fieldname === fn)).filter(Boolean));
+const restColumns = computed(() => columns.value.filter((c) => !leadColumns.value.includes(c)));
 const filters = computed(() => (meta.value ? filterFields(meta.value.fields) : []));
 const titleLabel = computed(() => meta.value?.fields.find((f) => f.fieldname === meta.value.title_field)?.label || "Name");
 const canSelect = computed(() => !!(meta.value?.can.delete || meta.value?.can.bulk_edit));

@@ -7,7 +7,7 @@ export const SECTIONS = [
 	// approvers only (CLAT Settings → Rules → Who approves): boot.can.decide_field_changes
 	{ group: "Admissions", key: "change-requests", label: "Change Requests", icon: "lucide-file-pen-line", route: { name: "change-requests" }, can: "decide_field_changes" },
 	// readers of HD Tickets (boot.can.helpdesk); Helpdesk shows an agent their teams' tickets
-	{ group: "Admissions", key: "offline-payments", label: "Offline Payments", singular: "Offline Payment", icon: "lucide-landmark", description: "Bank transfer details candidates sent with their proof: check them and accept or reject" },
+	{ group: "Admissions", key: "offline-payments", label: "Offline Payments", singular: "Offline Payment", icon: "lucide-landmark", leadColumns: ["receipt_number", "candidate"], description: "Bank transfer details candidates sent with their proof: check them and accept or reject" },
 	// write access to offline payments: boot.can.approve_offline (the server checks each payment again)
 	{ group: "Admissions", key: "offline-approval", label: "Payment Approval", icon: "lucide-list-checks", route: { name: "offline-approval" }, can: "approve_offline", description: "Tick bank transfers awaiting approval and approve or reject them together" },
 	{ group: "Admissions", key: "payments", label: "Payments", singular: "Payment", icon: "lucide-indian-rupee", description: "Online and recorded fee payments of CLAT candidates (view only)" },

@@ -564,7 +564,17 @@ From Finance's "CLAT - Frappe - Finance requirements":
   every new or saved payment left empty), ICICI Bank General 231701001061, UBI Bank General
   520101045114133, UBI Bank PACE 520101045120011. Patch `clat_offline_payment_default_bank` fills the
   default on existing payments (not Rejected ones).
-  Report: **CLAT Offline Payments** (shows both).
+  **Receipt No.** (`receipt_number`, read-only, 2026-12-18): an approved transfer shows the
+  candidate's fee receipt number once the University Fee is paid; part payments share the one
+  receipt, pending and rejected transfers show none. It is copied from the candidate
+  (`sync_receipt_numbers`, run when the fee status or receipt changes, including when a correction
+  sets the fee back to unpaid) and is a column in the office Offline Payments list. Patch
+  `clat_offline_payment_receipt_number` fills it on existing transfers (safe to run again). The office
+  record lists now show up to 6 "in list view" fields besides the title column (the title no longer
+  takes one of the slots), so the list shows Amount Paid and Receipt No. The Offline Payments list opens with
+  Receipt No., Candidate, then Candidate Name (with the payment ID under it) and the rest: a section in
+  `config/sections.js` can set `leadColumns` to show list columns before the title column.
+  Report: **CLAT Offline Payments** (shows the settlement and Receipt No., after the payment ID).
 - **Fee collection report:** **CLAT Fee Collection**, the NLSAT format (Student ID, CLAT Admit Card
   Number in place of the application number, payment / settlement dates and status), online
   (Razorpay Payment Requests) and offline (accepted bank transfers).
@@ -1118,7 +1128,7 @@ by / on, note). Code: `slcm/admission/clat/field_changes.py`. The portal call
 |---|---|
 | Outstanding Fee | Candidates who still owe the University Fee, one column per component, with part payments received and the balance |
 | **Component-wise Fee** (new, `CLAT Fee Components`) | One row per component (Admission, Tuition and Facilities, Housing, Refundable Deposit): candidates, fee, less paid to CLAT, less Financial Aid waiver, net due, collected, outstanding, and a total. Summary: candidates, fee paid, fee not paid |
-| Offline Payments Report | Every bank transfer a candidate sent and the office's decision |
+| Offline Payments Report | Every bank transfer a candidate sent, the office's decision and the fee Receipt No. |
 
 Component-wise rules (same as Finance's receipt):
 - Fees paid to CLAT and the tuition waiver come off the Tuition and Facilities Fee; the housing waiver comes off the Housing Fee.

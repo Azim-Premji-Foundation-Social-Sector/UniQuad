@@ -2530,6 +2530,75 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "already Rejected"):
 			rej.save()
 
+	def test_offline_payment_receipt_number(self):
+		"""Approved transfers show the candidate's fee receipt once the fee is paid (parts share it);
+		pending and rejected ones show none; un-booking the fee clears it; office list and report show it."""
+		from slcm.admission.clat.office import get_record_meta
+		from slcm.admission.report.clat_offline_payments.clat_offline_payments import execute as report
+		from slcm.patches.v2_0.clat_offline_payment_receipt_number import execute as backfill
+
+		def receipts():
+			return {
+				r.utr: r.receipt_number or ""
+				for r in frappe.get_all(
+					"CLAT Offline Payment",
+					filters={"candidate": cand.name},
+					fields=["utr", "receipt_number"],
+				)
+			}
+
+		cand = self._accepted("900000083")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "RCPTUTR%"]})
+		net = cand.net_fee_payable
+		self._send_transfer(cand, "RCPTUTR0001", 100000)
+		self._send_transfer(cand, "RCPTUTR0002", 500)
+		frappe.get_doc("CLAT Offline Payment", {"utr": "RCPTUTR0002"}).reject(
+			"Not in the statement", send_mail=0
+		)
+		one = frappe.get_doc("CLAT Offline Payment", {"utr": "RCPTUTR0001"})
+		one.accept(send_mail=0)
+		# part payment: the fee isn't paid, so no receipt yet
+		self.assertEqual(receipts(), {"RCPTUTR0001": "", "RCPTUTR0002": ""})
+
+		self._send_transfer(cand, "RCPTUTR0003", net - 100000)
+		frappe.get_doc("CLAT Offline Payment", {"utr": "RCPTUTR0003"}).accept(send_mail=0)
+		cand.reload()
+		self.assertTrue(cand.receipt_number)
+		got = receipts()
+		self.assertEqual(
+			(got["RCPTUTR0001"], got["RCPTUTR0003"], got["RCPTUTR0002"]),
+			(cand.receipt_number, cand.receipt_number, ""),
+		)
+
+		# office list column and report column
+		meta = get_record_meta("offline-payments")
+		self.assertIn("receipt_number", {f["fieldname"] for f in meta["fields"] if f.get("in_list_view")})
+		cols, rows = report({})
+		self.assertIn("receipt_number", [c["fieldname"] for c in cols])
+		self.assertEqual(
+			{r.utr: r.receipt_number or "" for r in rows if r.utr in ("RCPTUTR0001", "RCPTUTR0002")},
+			{"RCPTUTR0001": cand.receipt_number, "RCPTUTR0002": ""},
+		)
+
+		# a later save of the transfer keeps it; the backfill restores a lost value and is safe to rerun
+		one.reload()
+		one.office_remarks = "Checked"
+		one.save()
+		self.assertEqual(one.receipt_number, cand.receipt_number)
+		frappe.db.set_value("CLAT Offline Payment", one.name, "receipt_number", None)
+		backfill()
+		backfill()
+		self.assertEqual(receipts()["RCPTUTR0001"], cand.receipt_number)
+
+		# the office corrects a transfer down: the fee is unpaid again and the transfers lose the receipt
+		one.reload()
+		one.amount = 50000
+		one.save()
+		cand.reload()
+		self.assertEqual(cand.university_fee_status, "Pending")
+		self.assertEqual(set(receipts().values()), {""})
+
 	def test_admin_sets_fee_by_hand(self):
 		"""Admission Admin can edit the fee amounts (Edit fee by hand); other staff can't; a paid fee is locked."""
 		from slcm.admission.clat.office import get_record_meta
