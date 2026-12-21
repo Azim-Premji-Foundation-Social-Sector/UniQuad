@@ -38,6 +38,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 
 from slcm.security.access import safe_redirect_path
+from slcm.utils.portal_access import PORTALS, has_portal_access
 
 TAB_STAFF = "staff"
 TAB_FACULTY_STUDENT = "faculty-student"
@@ -299,11 +300,26 @@ def get_landing_page(user: str, tab: str, redirect_to: str = "") -> str | None:
 	redirect_to = safe_redirect_path(redirect_to, "")
 	if redirect_to and not redirect_to.startswith("/login"):
 		if kind == "staff":
+			# A portal link (e.g. the Parent sign-in's redirect-to=/parent-portal/) is followed only
+			# when this account may open that portal; otherwise the portal guard would refuse it.
+			portal = _portal_of(redirect_to)
+			if portal and not has_portal_access(portal, user):
+				return home
 			return redirect_to
 		# Portal users may only be sent somewhere inside their own portal.
 		if redirect_to == home or redirect_to.startswith(home + "/") or redirect_to.startswith(home + "?"):
 			return redirect_to
 	return home
+
+
+def _portal_of(path: str) -> str | None:
+	"""The portal ("student" / "faculty" / "parent") a path opens, or None. /parent-portal-sw.js and
+	the like are not portal pages."""
+	path = path.split("?", 1)[0].split("#", 1)[0]
+	return next(
+		(p["key"] for p in PORTALS if path == p["route"] or path.startswith(p["route"] + "/")),
+		None,
+	)
 
 
 def tab_for_redirect(redirect_to: str) -> str | None:

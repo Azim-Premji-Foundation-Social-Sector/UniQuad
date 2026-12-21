@@ -437,6 +437,23 @@ class TestLandingPage(unittest.TestCase):
 	def test_staff_follow_redirect_to(self):
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "/desk/student-master"), "/desk/student-master")
 
+	def test_staff_portal_redirect_needs_portal_access(self):
+		"""A staff account signing in from a portal link (the Parent sign-in's
+		redirect-to=/parent-portal/) lands on the desk unless it may open that portal, instead of
+		being sent to the portal guard's "does not have access" error."""
+		staff = kinds("staff")
+		with patch.object(lp, "has_portal_access", return_value=False) as access:
+			self.assertEqual(self.land(staff, lp.TAB_STAFF, "/parent-portal/"), "/desk")
+			access.assert_called_with("parent", "u@example.com")
+			self.assertEqual(self.land(staff, lp.TAB_STAFF, "/student-portal/fees?x=1"), "/desk")
+			self.assertEqual(self.land(staff, lp.TAB_PARENT, "/faculty-portal"), "/desk")
+			# not portal pages: followed as before
+			self.assertEqual(self.land(staff, lp.TAB_STAFF, "/clat-office"), "/clat-office")
+			self.assertEqual(self.land(staff, lp.TAB_STAFF, "/parent-portal-sw.js"), "/parent-portal-sw.js")
+		with patch.object(lp, "has_portal_access", return_value=True):
+			# a staff account given the portal's role (Roles & Permissions > Portals) still gets there
+			self.assertEqual(self.land(staff, lp.TAB_STAFF, "/parent-portal/"), "/parent-portal/")
+
 	def test_redirect_to_login_or_offsite_is_ignored(self):
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "/login?tab=parent"), "/desk")
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "https://evil.example/x"), "/desk")
