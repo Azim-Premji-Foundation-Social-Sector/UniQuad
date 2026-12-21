@@ -9,7 +9,8 @@ Allow about 45 minutes. Module overview: [clat_admission.md](clat_admission.md).
 - [ ] Outgoing email works (Email Account with *Enable Outgoing*), or check **Email Queue**.
 - [ ] Razorpay Settings has **test** keys (for the online payment step).
 - [ ] At least one **Programme** (e.g. BALLB) and one **Academic Year** exist.
-- [ ] Test users: one with **Admission Admin**, one with **AAD Staff** only, and one with no CLAT role.
+- [ ] Test users: one with **Admission Admin**, one with **CLAT Document Verifier** only, one with **AAD Staff** only (must get no CLAT access), and one with no CLAT role.
+- [ ] Programmes → the programme → **Verifier teams**: add the CLAT Document Verifier user as an Interview and Document Verifier. The round's Verifiers tab says "Team: from the programme" and lists them. Add someone else under the round's own Interview Verifiers: that list now applies to this round only; empty it again and the programme's team is back.
 - [ ] Sample file: `spec/admission/clat_sample_allotment_list.csv` (6 fake candidates).
       Replace the `example.com` emails with mailboxes you can open if you want to receive the mails.
 
@@ -124,7 +125,7 @@ Do this for 3–4 candidates. Leave 270000004 (Float) unsubmitted.
    - [ ] Submitted candidates are placed in **rank order**, at most *capacity* per slot. The message reports any still waiting.
    - [ ] Interview mail: date, slot, Teams link, meeting ID, passcode. The portal shows the same block.
    - [ ] The round's Interview Slots tab shows the **Assigned** counts.
-2. Log in as the **AAD Staff** user and open a candidate in Interview Scheduled.
+2. Log in as the **CLAT Document Verifier** user and open a candidate in Interview Scheduled.
    - [ ] The Verification tab shows the checklist. Document rows show the guidance.
 3. **Actions → Record Verification**:
    - **No: send a correction mail**, with text such as "EWS certificate is older than one year".
@@ -190,7 +191,7 @@ Use `bench --site <site> execute slcm.admission.clat.scheduler.daily` instead of
 - [ ] With one round selected: the header shows the current phase and the next deadline, and the **Needs action** rows have buttons (Send forms, Assign slots, Send fee links, Send mails, Create students) that run on that round.
 - [ ] The funnel (Allotted → Form submitted → Verified → Fee paid → Reported → Student created) shows % and the drop between steps. Fee collected and still due are shown with a bar. The category table matches the list.
 - [ ] Every number opens the candidate list with the same filters. Everything is maroon or grey.
-- [ ] As AAD Staff the dashboard works. As the no-role user it is not available.
+- [ ] As CLAT Document Verifier the dashboard works. As the AAD Staff-only user the CLAT office, candidates and reports are not available. As the no-role user it is not available.
 
 **CLAT Bulk Actions** (candidate list, top bar; tick candidates first):
 

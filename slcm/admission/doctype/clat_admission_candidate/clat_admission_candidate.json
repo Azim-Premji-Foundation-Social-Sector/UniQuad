@@ -54,6 +54,7 @@
   "religion",
   "id_proof_type",
   "id_proof_number",
+  "dob_on_class_x_marksheet",
   "cb_personal",
   "address",
   "city",
@@ -67,11 +68,13 @@
   "father_mobile",
   "father_email",
   "father_occupation",
+  "father_deceased",
   "cb_family1",
   "mother_name",
   "mother_mobile",
   "mother_email",
   "mother_occupation",
+  "mother_deceased",
   "cb_family2",
   "parents_unavailable",
   "guardian_name",
@@ -544,6 +547,13 @@
    "label": "Photo ID Number"
   },
   {
+   "description": "No: the Birth Certificate becomes a required document.",
+   "fieldname": "dob_on_class_x_marksheet",
+   "fieldtype": "Select",
+   "label": "Is your date of birth mentioned on your Class X marks card?",
+   "options": "\nYes\nNo"
+  },
+  {
    "fieldname": "cb_personal",
    "fieldtype": "Column Break"
   },
@@ -611,6 +621,13 @@
    "label": "Father's Occupation"
   },
   {
+   "description": "LL.M. only: Yes makes the father's mobile and email optional.",
+   "fieldname": "father_deceased",
+   "fieldtype": "Select",
+   "label": "Is your father deceased?",
+   "options": "\nNo\nYes"
+  },
+  {
    "fieldname": "cb_family1",
    "fieldtype": "Column Break"
   },
@@ -633,6 +650,13 @@
    "fieldname": "mother_occupation",
    "fieldtype": "Data",
    "label": "Mother's Occupation"
+  },
+  {
+   "description": "LL.M. only: Yes makes the mother's mobile and email optional.",
+   "fieldname": "mother_deceased",
+   "fieldtype": "Select",
+   "label": "Is your mother deceased?",
+   "options": "\nNo\nYes"
   },
   {
    "fieldname": "cb_family2",
@@ -732,10 +756,10 @@
   {
    "fieldname": "llb_status",
    "fieldtype": "Select",
-   "label": "LLB Status",
+   "label": "LLB Result",
    "options": "\nCompleted\nAwaiting Result (Undertaking)",
    "default": "Completed",
-   "description": "LLM candidates must have completed a law undergraduate degree."
+   "description": "Awaiting Result: the candidate submits the Annexure-I declaration now and the LL.B. marksheet and certificate by the marksheet deadline."
   },
   {
    "fieldname": "llb_degree",
@@ -1576,7 +1600,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-20 12:00:00.000000",
+ "modified": "2026-12-21 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
@@ -1644,7 +1668,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "AAD Staff",
+   "role": "CLAT Document Verifier",
    "write": 1
   },
   {
@@ -1700,7 +1724,7 @@
   {
    "permlevel": 1,
    "read": 1,
-   "role": "AAD Staff",
+   "role": "CLAT Document Verifier",
    "write": 0
   },
   {

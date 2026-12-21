@@ -1,7 +1,8 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
-"""One programme offered through CLAT counselling (BA LLB, LLM, ...): its level, fee structure, the
-mails that differ per programme and their links. Every round belongs to one programme; a new
+"""One programme offered through CLAT counselling (BA LLB, LLM, ...): its level, fee structure, its
+verifier teams (used by every round of the programme unless a round lists its own), the mails that
+differ per programme and their links. Every round belongs to one programme; a new
 programme is a new record here, with no code change."""
 
 import frappe
@@ -47,6 +48,9 @@ class CLATProgramme(Document):
 			row.net_payable = max(row.total_fee - paid_to_clat, 0)
 
 	def on_update(self):
+		from slcm.admission.clat.permissions import grant_reviewer_role
+
+		grant_reviewer_role([r.user for r in self.get("correction_reviewer_team") or []])
 		before = self.get_doc_before_save()
 		if before and before.programme_level != self.programme_level:
 			# rounds and candidates store the level (filters, document rules): keep them in step

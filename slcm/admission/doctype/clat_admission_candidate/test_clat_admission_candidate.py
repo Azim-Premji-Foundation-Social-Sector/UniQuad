@@ -12,6 +12,7 @@ from slcm.admission.clat import portal
 from slcm.admission.clat.defaults import apply_defaults
 from slcm.admission.clat.importer import _import_rows, map_header, parse_row
 from slcm.admission.clat.payment import complete_from_gateway, payment_window
+from slcm.admission.clat.permissions import VERIFIER_ROLE
 from slcm.admission.clat.scheduler import handle_fee_default
 
 CANDIDATE = "CLAT Admission Candidate"
@@ -224,10 +225,12 @@ def _link_mails(cand_name):
 	return frappe.db.count("Email Queue", {"reference_doctype": CANDIDATE, "reference_name": cand_name})
 
 
-def fill_and_submit(cand):
-	form = {
+def full_form(**overrides) -> dict:
+	"""A complete, valid UG application form (the answers fill_and_submit gives)."""
+	return {
 		"gender": "Female",
 		"date_of_birth": "2008-01-01",
+		"dob_on_class_x_marksheet": "Yes",
 		"mobile": "9999999999",
 		"nationality": "Indian",
 		"id_proof_type": "Aadhaar Card",
@@ -253,7 +256,12 @@ def fill_and_submit(cand):
 		"decl_share_information": 1,
 		"decl_receive_communications": 1,
 		"decl_withdrawal_conditions": 1,
+		**overrides,
 	}
+
+
+def fill_and_submit(cand):
+	form = full_form()
 	portal.save_form(_tok(cand), form, 0)
 	cand.reload()
 	for d in cand.documents:
@@ -322,17 +330,22 @@ def _set_field_change_approvers(users):
 REVIEWER = "clat-reviewer@example.com"
 
 
-def _user(email, *roles):
+def _user(email, *roles, first_name=None):
+	"""A test user with (at least) these roles; an existing one gets the roles it lacks."""
 	if not frappe.db.exists("User", email):
 		frappe.get_doc(
 			{
 				"doctype": "User",
 				"email": email,
-				"first_name": email.split("@")[0],
+				"first_name": first_name or email.split("@")[0],
 				"send_welcome_email": 0,
 				"roles": [{"role": r} for r in roles],
 			}
 		).insert(ignore_permissions=True)
+	elif missing := set(roles) - set(frappe.get_roles(email)):
+		u = frappe.get_doc("User", email)
+		u.flags.ignore_permissions = True
+		u.add_roles(*missing)
 	return email
 
 
@@ -814,6 +827,64 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn("Class XII Marksheet", mandatory(data))
 		self.assertNotIn(undertaking, mandatory(data))
 
+	def test_birth_certificate_when_dob_not_on_class_x_marksheet(self):
+		"""2026-12-21: some state boards leave the date of birth off the Class X marks card. Every
+		candidate answers "Is your date of birth mentioned on your Class X marks card?" before submitting;
+		No makes the Birth Certificate mandatory (right after the Class X Marksheet), Yes drops it.
+		The patch adds the row to existing settings once."""
+		from slcm.patches.v2_0 import clat_birth_certificate as patch
+
+		row = patch.ROW
+		settings = frappe.get_single("CLAT Admission Settings")
+		settings.set(
+			"document_requirements", [r for r in settings.document_requirements if r.document_type != row]
+		)
+		settings.save()
+		patch.execute()
+		patch.execute()  # safe to run again
+		types = [r.document_type for r in frappe.get_single("CLAT Admission Settings").document_requirements]
+		self.assertEqual(types.count(row), 1)
+		self.assertEqual(types[types.index(row) - 1], "Class X Marksheet")
+
+		cand = make_candidate(self.round.name, "900000180")
+		cand.send_form()
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+
+		def mandatory(data):
+			return {d["document_type"] for d in data["documents"] if d["is_mandatory"]}
+
+		data = portal.get_portal_data(tok)
+		self.assertIn("dob_on_class_x_marksheet", data["candidate"])
+		self.assertNotIn(row, mandatory(data))  # not answered yet
+		data = portal.save_form(tok, {"dob_on_class_x_marksheet": "No"}, 0)
+		self.assertIn(row, mandatory(data))
+		docs = [d["document_type"] for d in data["documents"]]
+		self.assertEqual(docs[docs.index(row) - 1], "Class X Marksheet")
+		data = portal.save_form(tok, {"dob_on_class_x_marksheet": "Yes"}, 0)
+		self.assertNotIn(row, mandatory(data))
+
+		# the answer is required to submit, for every candidate
+		form = full_form(dob_on_class_x_marksheet="")
+		portal.save_form(tok, form, 0)
+		for d in portal.get_portal_data(tok)["documents"]:
+			if d["is_mandatory"]:
+				portal.upload_document(tok, d["document_type"], "doc.pdf", PDF)
+		with self.assertRaisesRegex(
+			frappe.ValidationError, "Is your date of birth mentioned on your Class X"
+		):
+			portal.save_form(tok, {}, 1)
+
+		# No: submitting needs the Birth Certificate
+		form["dob_on_class_x_marksheet"] = "No"
+		portal.save_form(tok, form, 0)
+		with self.assertRaisesRegex(frappe.ValidationError, row):
+			portal.save_form(tok, {}, 1)
+		portal.upload_document(tok, row, "birth.pdf", PDF)
+		portal.save_form(tok, {}, 1)
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "status"), "Form Submitted")
+
 	def test_portal_session_survives_clear_cache(self):
 		"""Logins live in the cache: migrate / clear-cache / "Reload" must not log candidates out."""
 		cand = make_candidate(self.round.name, "900000106")
@@ -829,6 +900,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		form = {
 			"gender": "Female",
 			"date_of_birth": "2008-01-01",
+			"dob_on_class_x_marksheet": "Yes",
 			"mobile": "9999999999",
 			"nationality": "Indian",
 			"id_proof_type": "Aadhaar Card",
@@ -1012,8 +1084,14 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertNotIn("mobile", portal.get_portal_data(tok)["locked_fields"])
 
 	def test_admit_card_undertaking(self):
-		"""Admit card not signed by the invigilator: an optional undertaking right after the admit card,
-		with the template link on the portal; the patch adds the row to existing settings once."""
+		"""Admit card not signed by the invigilator: an optional undertaking right after the admit card; the
+		portal gives the undertaking filled with the candidate's name, admit card number and CLAT year
+		(2026-12-21, the University's "Admit Card Undertaking"); the patch adds the row once."""
+		import io
+		import re
+
+		from pypdf import PdfReader
+
 		from slcm.patches.v2_0 import clat_admit_card_undertaking as patch
 
 		row = patch.ROW
@@ -1021,7 +1099,6 @@ class TestCLATAdmission(IntegrationTestCase):
 		settings.set(
 			"document_requirements", [r for r in settings.document_requirements if r.document_type != row]
 		)
-		settings.admit_card_undertaking_url = "https://example.com/undertaking.pdf"
 		settings.save()
 		waiting = make_candidate(self.round.name, "900000151")
 		waiting.send_form()
@@ -1037,15 +1114,256 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn(row, docs)
 		self.assertTrue(docs[docs.index(row) - 1].startswith("CLAT Admit Card"))
 
-		cand = make_candidate(self.round.name, "900000152")
+		cand = make_candidate(self.round.name, "900000152", candidate_name="Meera Iyer")
 		cand.send_form()
 		undertaking = next(d for d in cand.documents if d.document_type == row)
 		self.assertFalse(undertaking.is_mandatory)  # only for an unsigned admit card
 		frappe.set_user("Guest")
 		data = portal.get_portal_data(_tok(cand))
-		self.assertEqual(data["links"]["admit_card_undertaking_url"], "https://example.com/undertaking.pdf")
 		self.assertTrue(next(d for d in data["documents"] if d["document_type"] == row)["can_upload"])
+		portal.download_admit_card_undertaking(_tok(cand))
+		self.assertEqual(frappe.response.filename, "Admit-Card-Undertaking-900000152.pdf")
+		raw = "".join(p.extract_text() for p in PdfReader(io.BytesIO(frappe.response.filecontent)).pages)
+		text = re.sub(r" ([,.])", r"\1", re.sub(r"\s+", " ", raw))  # bold runs extract with a stray space
+		for phrase in (
+			"NATIONAL LAW SCHOOL OF INDIA UNIVERSITY BENGALURU",
+			"UNDERTAKING FOR CLAT 2027 ADMIT CARD NOT SIGNED BY THE INVIGILATOR",
+			"I, Meera Iyer, Admit Card No. 900000152 appeared for the CLAT 2027 Examination at",
+			"my CLAT 2027 Admit Card was not signed by the Invigilator during the examination.",
+			"as part of CLAT 2027 Counselling.",
+			"Kindly allow me to get myself admitted now provisionally.",
+			"Signature of the candidate",
+			"Name: Meera Iyer",
+		):
+			self.assertIn(phrase, text)
+		with self.assertRaises(frappe.PermissionError):  # only with the candidate's own session
+			portal.download_admit_card_undertaking("x" * 40)
 		frappe.set_user("Administrator")
+
+	def test_llm_awaiting_result_on_annexure_declaration(self):
+		"""2026-12-21: an LL.M. candidate whose LL.B. result is awaited is admitted provisionally on the
+		Annexure-I declaration: LLB Result "Awaiting Result (Undertaking)" makes "LLB Declaration and
+		Signed Undertaking (Annexure-I)" mandatory instead of the transcript and degree certificate; LLB
+		% and the certificate choice are not asked and the year may be in the future. The patch adds
+		the row to existing settings once."""
+		from slcm.admission.clat.portal import LLB_AWAITING
+		from slcm.patches.v2_0 import clat_llm_annexure_declaration as patch
+
+		row = patch.ROW
+		settings = frappe.get_single("CLAT Admission Settings")
+		settings.set(
+			"document_requirements", [r for r in settings.document_requirements if r.document_type != row]
+		)
+		settings.save()
+		patch.execute()
+		patch.execute()  # safe to run again
+		types = [r.document_type for r in frappe.get_single("CLAT Admission Settings").document_requirements]
+		self.assertEqual(types.count(row), 1)
+		self.assertEqual(types[types.index(row) - 1], patch.AFTER)
+
+		pg_round = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		cand = make_candidate(pg_round.name, "900000183", programme_level="PG")
+		self.assertEqual(cand.llb_status, "Completed")  # the default
+		cand.send_form()
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+
+		def mandatory(data):
+			return {d["document_type"] for d in data["documents"] if d["is_mandatory"]}
+
+		transcript, degree = "LLB Transcript / Consolidated Marksheets", "LLB Degree Certificate"
+		data = portal.save_form(tok, {"llb_certificate_type": "Degree Certificate"}, 0)
+		self.assertTrue({transcript, degree} <= mandatory(data))
+		self.assertNotIn(row, mandatory(data))
+		data = portal.save_form(tok, {"llb_status": LLB_AWAITING}, 0)
+		self.assertIn(row, mandatory(data))
+		self.assertFalse({transcript, degree} & mandatory(data))
+		self.assertIsNone(
+			data["candidate"]["llb_certificate_type"]
+		)  # cleared: not asked for an awaited result
+		annexure = next(d for d in data["documents"] if d["document_type"] == row)
+		self.assertIn("LL.B. result is awaited", annexure["guidance"])
+
+		# submit: no LLB % or certificate choice needed, and the year may be next year
+		form = {
+			**full_form(),
+			"llb_status": LLB_AWAITING,
+			"llb_degree": "LL.B. (3-year)",
+			"llb_college": "Law College",
+			"llb_university": "Law University",
+			"llb_year": now_datetime().year + 1,
+			**{
+				f"concentration_preference_{i}": v
+				for i, v in enumerate(
+					("Public Law", "Law and Technology", "Commercial Law", "General Stream"), 1
+				)
+			},
+		}
+		portal.save_form(tok, form, 0)
+		for d in portal.get_portal_data(tok)["documents"]:
+			if d["is_mandatory"]:
+				portal.upload_document(tok, d["document_type"], "doc.pdf", PDF)
+		portal.save_form(tok, {}, 1)
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "status"), "Form Submitted")
+
+		# back to Completed: the year cannot be in the future, and LLB % / certificate are needed again
+		frappe.set_user("Administrator")
+		other = make_candidate(pg_round.name, "900000184", programme_level="PG")
+		other.send_form()
+		frappe.set_user("Guest")
+		tok2 = _tok(other)
+		with self.assertRaisesRegex(frappe.ValidationError, "LLB Year of Completion"):
+			portal.save_form(tok2, {**form, "llb_status": "Completed"}, 0)
+		portal.save_form(tok2, {**form, "llb_status": "Completed", "llb_year": now_datetime().year - 1}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok2, {}, 1)
+		self.assertIn("LLB % / CGPA", str(e.exception))
+
+	def test_llm_deceased_parent_and_class_xii_guidance(self):
+		"""2026-12-21, LL.M. only: a deceased parent's mobile and email are optional (name still needed);
+		BA LLB candidates are not asked and their answer is ignored. The Class XII Marksheet guidance
+		about the Class XII year is for BA LLB only; the patch splits the old row for both programmes."""
+		from slcm.patches.v2_0 import clat_class_xii_marksheet_per_programme as patch
+
+		xii = patch.DOC
+		# patch: one "Both" row on the default text -> a UG row and a PG row right after it
+		settings = frappe.get_single("CLAT Admission Settings")
+		rows = [
+			r for r in settings.document_requirements if not (r.document_type == xii and r.applies_to == "PG")
+		]
+		ug_row = next(r for r in rows if r.document_type == xii)
+		ug_row.applies_to, ug_row.guidance = "Both", patch.OLD
+		settings.set("document_requirements", rows)
+		settings.save()
+		patch.execute()
+		patch.execute()  # safe to run again
+		reqs = [
+			(r.document_type, r.applies_to, r.guidance)
+			for r in frappe.get_single("CLAT Admission Settings").document_requirements
+		]
+		at = reqs.index((xii, "UG", patch.OLD))
+		self.assertEqual(reqs[at + 1][:2], (xii, "PG"))
+		self.assertFalse(reqs[at + 1][2])  # no guidance for LL.M.
+		self.assertEqual(sum(1 for r in reqs if r[0] == xii), 2)
+
+		pg_round = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		pg = make_candidate(pg_round.name, "900000185", programme_level="PG")
+		ug = make_candidate(self.round.name, "900000186")
+		guidance = {
+			c.programme_level: next(d.guidance for d in c.documents if d.document_type == xii)
+			for c in (pg, ug)
+		}
+		self.assertFalse(guidance["PG"])
+		self.assertIn("previous year or earlier", guidance["UG"])
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		pg.send_form()
+		ug.send_form()
+		frappe.set_user("Guest")
+		no_father_contact = {"father_mobile": "", "father_email": ""}
+		# LL.M.: father deceased -> his mobile / email not needed; the mother's still are
+		tok = _tok(pg)
+		portal.save_form(tok, {**no_father_contact, "father_deceased": "Yes", "mother_mobile": ""}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, {}, 1)
+		msg = str(e.exception)
+		self.assertIn("Mother's Mobile", msg)
+		self.assertNotIn("Father's Mobile", msg)
+		self.assertNotIn("Father's Email", msg)
+		portal.save_form(tok, {"father_deceased": "No"}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, {}, 1)
+		self.assertIn("Father's Mobile", str(e.exception))
+		# BA LLB: not asked; a sent answer is dropped and the father's contact is still needed
+		tok_ug = _tok(ug)
+		form = full_form(**no_father_contact, father_deceased="Yes")
+		portal.save_form(tok_ug, form, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok_ug, {}, 1)
+		self.assertIn("Father's Mobile", str(e.exception))
+		frappe.set_user("Administrator")
+		self.assertIsNone(frappe.db.get_value(CANDIDATE, ug.name, "father_deceased"))
+
+	def test_staff_download_candidate_forms(self):
+		"""Office app (2026-12-21): staff with read access download the same filled Annexure-I / admit card
+		undertaking the candidate gets on the portal; others and unknown forms are refused."""
+		from slcm.admission.clat import annexure
+
+		cand = make_candidate(self.round.name, "900000181")
+		self.addCleanup(frappe.set_user, "Administrator")
+		for kind, name in (
+			("annexure", "Annexure-I-Undertaking-900000181.pdf"),
+			("admit_card_undertaking", "Admit-Card-Undertaking-900000181.pdf"),
+		):
+			annexure.download_for_candidate(cand.name, kind)
+			self.assertEqual(frappe.response.filename, name)
+			self.assertTrue(frappe.response.filecontent.startswith(b"%PDF"))
+		with self.assertRaisesRegex(frappe.ValidationError, "Unknown form"):
+			annexure.download_for_candidate(cand.name, "receipt")
+		frappe.set_user(_user("clat-no-access@example.com"))  # no CLAT role: no read permission
+		with self.assertRaises(frappe.PermissionError):
+			annexure.download_for_candidate(cand.name, "annexure")
+
+	def test_karnataka_study_certificate_one_pdf(self):
+		"""2026-12-21: the Karnataka Study Certificate is all the study certificates combined into one PDF:
+		the portal accepts only a PDF for it (other documents may still be images); the patch updates the
+		old default guidance in settings and on candidates' rows, and keeps an admin's own wording."""
+		from slcm.admission.clat.defaults import DOCUMENT_REQUIREMENTS
+		from slcm.patches.v2_0 import clat_karnataka_study_one_pdf as patch
+
+		ka = patch.DOC
+		png = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 32).decode()
+		settings = frappe.get_single("CLAT Admission Settings")
+		settings.allowed_file_types = "pdf, jpg, jpeg, png"
+		settings.save()
+		cand = make_candidate(
+			self.round.name, "900000182", allotted_category="KA-Students", horizontal_category="GC-KA*"
+		)
+		cand.send_form()
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		docs = {d["document_type"]: d for d in portal.get_portal_data(tok)["documents"]}
+		self.assertTrue(docs[ka]["pdf_only"])
+		self.assertFalse(docs["Class X Marksheet"]["pdf_only"])
+		self.assertIn("Combine all your study certificates into one PDF", docs[ka]["guidance"])
+		with self.assertRaisesRegex(frappe.ValidationError, "into one PDF"):
+			portal.upload_document(tok, ka, "certificates.png", png)
+		portal.upload_document(tok, "Class X Marksheet", "marks.png", png)  # images still fine elsewhere
+		portal.upload_document(tok, ka, "certificates.pdf", PDF)
+		frappe.set_user("Administrator")
+		cand.reload()
+		self.assertTrue(next(d for d in cand.documents if d.document_type == ka).file.endswith(".pdf"))
+
+		# patch: old default text -> new, in settings and on the candidate's row; own wording kept
+		row = next(
+			r
+			for r in frappe.get_single("CLAT Admission Settings").document_requirements
+			if r.document_type == ka
+		)
+		frappe.db.set_value("CLAT Document Requirement", row.name, "guidance", patch.OLD)
+		cand_row = next(d for d in cand.documents if d.document_type == ka)
+		frappe.db.set_value("CLAT Candidate Document", cand_row.name, "guidance", patch.OLD)
+		other = next(
+			r
+			for r in frappe.get_single("CLAT Admission Settings").document_requirements
+			if r.document_type == "Class X Marksheet"
+		)
+		patch.execute()
+		patch.execute()  # safe to run again
+		new = next(r[4] for r in DOCUMENT_REQUIREMENTS if r[0] == ka)
+		self.assertEqual(frappe.db.get_value("CLAT Document Requirement", row.name, "guidance"), new)
+		self.assertEqual(frappe.db.get_value("CLAT Candidate Document", cand_row.name, "guidance"), new)
+		self.assertEqual(
+			frappe.db.get_value("CLAT Document Requirement", other.name, "guidance"), other.guidance
+		)
+		frappe.db.set_value("CLAT Document Requirement", row.name, "guidance", "Our own wording")
+		patch.execute()
+		self.assertEqual(
+			frappe.db.get_value("CLAT Document Requirement", row.name, "guidance"), "Our own wording"
+		)
+		frappe.db.set_value("CLAT Document Requirement", row.name, "guidance", new)
 
 	def test_patch_backfills_consortium_fields(self):
 		from slcm.patches.v2_0 import clat_lock_consortium_fields
@@ -1464,17 +1782,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		users = []
 		for i in (1, 2):
 			email = f"clat_test_verifier{i}@example.com"
-			if not frappe.db.exists("User", email):
-				u = frappe.get_doc(
-					{
-						"doctype": "User",
-						"email": email,
-						"first_name": f"Test Verifier {i}",
-						"send_welcome_email": 0,
-					}
-				)
-				u.append("roles", {"role": "AAD Staff"})
-				u.insert(ignore_permissions=True)
+			_user(email, VERIFIER_ROLE, first_name=f"Test Verifier {i}")
 			users.append(email)
 		saved = [r.user for r in self.round.interview_verifier_team]
 		try:
@@ -1523,11 +1831,11 @@ class TestCLATAdmission(IntegrationTestCase):
 			set_team(self.round, "interview_verifier_team", [{"user": u} for u in saved])
 
 	def test_document_verifier_team_assignment_and_scoping(self):
-		"""Document Verifiers are their own master list; one per candidate, notified, and (AAD Staff
-		only) they see just their candidates."""
+		"""Document Verifiers are their own master list; one per candidate, notified, and (CLAT Document
+		Verifier only) they see just their candidates."""
 		from slcm.admission.clat.verifiers import assign_verifiers, auto_assign, get_verifier_board
 
-		docv = _user("clat_test_docverifier@example.com", "AAD Staff")
+		docv = _user("clat_test_docverifier@example.com", VERIFIER_ROLE)
 		saved = [r.user for r in self.round.get("document_verifier_team") or []]
 		try:
 			set_team(self.round, "document_verifier_team", [{"user": docv}])
@@ -3485,6 +3793,58 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			portal.download_receipt(_tok(cand), kind="something")
 
+	def test_annexure_i_follows_university_undertaking(self):
+		"""Annexure-I (2026-12-21, the University's "BA LLB - Undertaking for 12th Marksheet/ Transfer/ Migration"):
+		a BA LLB candidate's copy is the Class XII / Migration / Transfer undertaking filled with their name,
+		admit card number, the round's CLAT year and Class XII deadline; the LL.M. copy keeps the LL.B. text."""
+		import io
+		import re
+
+		from frappe.utils import format_date
+		from pypdf import PdfReader
+
+		def text(cand):
+			frappe.set_user("Guest")
+			portal.download_annexure(_tok(cand))
+			frappe.set_user("Administrator")
+			self.assertEqual(frappe.response.filename, f"Annexure-I-Undertaking-{cand.admit_card_number}.pdf")
+			raw = "".join(p.extract_text() for p in PdfReader(io.BytesIO(frappe.response.filecontent)).pages)
+			return re.sub(r" ([,.])", r"\1", re.sub(r"\s+", " ", raw))  # bold runs extract with a stray space
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		ug_round = make_round(round_title=f"_Test CLAT {self._testMethodName} UG")
+		ug = text(make_candidate(ug_round.name, admit="900000081", candidate_name="Asha Rao"))
+		deadline = format_date(ug_round.class_xii_deadline, "MMMM d, yyyy")
+		for phrase in (
+			"Annexure-I",
+			"NATIONAL LAW SCHOOL OF INDIA UNIVERSITY, BENGALURU",
+			"UNDERTAKING FOR CLASS XII MARKSHEET / CERTIFICATE / MIGRATION / TRANSFER CERTIFICATE",
+			"I Asha Rao, CLAT Admit Card No. 900000081 have not appeared for my Class XII examination",
+			"I acknowledge that the Class XII examination is the qualifying examination",
+			f"fail to submit the Class XII marksheet and certificate by {deadline}.",
+			"Kindly allow me to get myself provisionally admitted now.",
+			"Signature of the candidate:",
+			"Name of the Candidate: Asha Rao",
+			"CLAT 2027 Admit Card No: 900000081",
+		):
+			self.assertIn(phrase, ug)
+
+		pg_round = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		pg = text(
+			make_candidate(pg_round.name, admit="900000082", programme_level="PG", candidate_name="Ravi K")
+		)
+		for phrase in (
+			"Annexure-I",
+			"UNDERTAKING FOR LL.B. (OR EQUIVALENT) MARKSHEET / CERTIFICATE / TRANSFER CERTIFICATE",
+			"I have not written the LLB Examination / have not received the marksheet of my LL.B. examination",
+			f"fail to submit the LL.B. marksheet and certificate by {format_date(pg_round.class_xii_deadline, 'MMMM d, yyyy')}.",
+			"Kindly allow me to be admitted provisionally now.",
+			"Name of the candidate: Ravi K",
+			"CLAT 2027 Admit Card Number: 900000082",
+		):
+			self.assertIn(phrase, pg)
+		self.assertNotIn("MIGRATION", pg)
+
 	def test_portal_offers_fee_documents(self):
 		"""The portal offers the Fee Receipt, the Fee Structure and (2026-12-20, Finance: a receipt against
 		each transaction) the Electronic Fee Receipt of the online payment; the default is the Fee Receipt;
@@ -3717,12 +4077,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		from slcm.admission.clat import office
 
 		email = "clat_test_office_verifier@example.com"
-		if not frappe.db.exists("User", email):
-			u = frappe.get_doc(
-				{"doctype": "User", "email": email, "first_name": "Office Verifier", "send_welcome_email": 0}
-			)
-			u.append("roles", {"role": "AAD Staff"})
-			u.insert(ignore_permissions=True)
+		_user(email, VERIFIER_ROLE, first_name="Office Verifier")
 		mine = make_candidate(self.round.name, "900000701", rank=1)
 		other = make_candidate(self.round.name, "900000702", rank=2)
 		fill_and_submit(mine)
@@ -3802,12 +4157,7 @@ class TestCLATAdmission(IntegrationTestCase):
 			office.bulk_delete("candidates", [])
 
 		email = "clat_test_office_verifier@example.com"
-		if not frappe.db.exists("User", email):
-			u = frappe.get_doc(
-				{"doctype": "User", "email": email, "first_name": "Office Verifier", "send_welcome_email": 0}
-			)
-			u.append("roles", {"role": "AAD Staff"})
-			u.insert(ignore_permissions=True)
+		_user(email, VERIFIER_ROLE, first_name="Office Verifier")
 		frappe.db.set_value(CANDIDATE, a.name, "verifier", email)
 		frappe.set_user(email)
 		try:

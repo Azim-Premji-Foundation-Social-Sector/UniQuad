@@ -243,7 +243,8 @@ def seat_label(vertical: str, horizontal: list[str]) -> str:
 	return "-".join(parts)
 
 
-# The round's team lists per kind (Round → Verifiers tab)
+# Verifier teams per kind: kept on the CLAT Programme (Programmes → Verifier teams); a round may set
+# its own list of a kind for that allotment list only (Round → Verifiers tab). Same field names on both.
 TEAM_FIELDS = {
 	"interview": "interview_verifier_team",
 	"document": "document_verifier_team",
@@ -256,22 +257,36 @@ TEAM_LABELS = {
 }
 
 
-def verifier_team(round_name: str | None, kind: str = "interview") -> list[str]:
-	"""The round's team of that kind (Round → Verifiers tab); empty = no team set (any user)."""
-	if not round_name:
+def team_list(parenttype: str, parent: str | None, kind: str) -> list[str]:
+	"""One record's own list of that kind (a round's or a programme's), in order."""
+	if not parent:
 		return []
-	# internal lookup of the round's own list; callers check access to the round / candidate
+	# internal lookup of the list itself; callers check access to the round / programme / candidate
 	rows = frappe.get_all(
 		"CLAT Verifier",
-		filters={
-			"parenttype": "CLAT Admission Round",
-			"parent": round_name,
-			"parentfield": TEAM_FIELDS[kind],
-		},
+		filters={"parenttype": parenttype, "parent": parent, "parentfield": TEAM_FIELDS[kind]},
 		fields=["user"],
 		order_by="idx asc",
 	)
 	return list(dict.fromkeys(r.user for r in rows if r.user))
+
+
+def resolve_team(round_name: str | None, kind: str = "interview") -> tuple[list[str], str]:
+	"""The team in force for a round and where it comes from: the round's own list when it has one
+	("round"), else its programme's ("programme"), else none ("": any user may be picked)."""
+	if not round_name:
+		return [], ""
+	team = team_list(ROUND, round_name, kind)
+	if team:
+		return team, "round"
+	programme = frappe.db.get_value(ROUND, round_name, "clat_programme")
+	team = team_list(PROGRAMME, programme, kind)
+	return (team, "programme") if team else ([], "")
+
+
+def verifier_team(round_name: str | None, kind: str = "interview") -> list[str]:
+	"""The team in force for a round (its own list, else its programme's); empty = any user."""
+	return resolve_team(round_name, kind)[0]
 
 
 def verifier_options(round_name: str | None, kind: str = "interview") -> list[dict]:
@@ -306,16 +321,16 @@ def parse_verifiers(value) -> list[str]:
 
 
 def check_verifier(round_name: str | None, verifier, kind: str = "interview"):
-	"""Every verifier must be in the round's team of that kind (no team set = any user)."""
+	"""Every verifier must be in the team in force for the round (no team set = any user)."""
 	team = verifier_team(round_name, kind)
 	for v in parse_verifiers(verifier):
 		if not frappe.db.exists("User", v):
 			frappe.throw(_("User {0} not found.").format(v))
 		if team and v not in team:
 			frappe.throw(
-				_("{0} is not in this round's {1}. Add them on the round → Verifiers tab.").format(
-					v, _(TEAM_LABELS[kind])
-				)
+				_(
+					"{0} is not in the {1} for this round. Add them on the programme (Programmes → Verifier teams), or on the round's Verifiers tab for this round only."
+				).format(v, _(TEAM_LABELS[kind]))
 			)
 
 

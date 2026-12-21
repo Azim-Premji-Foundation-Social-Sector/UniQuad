@@ -43,7 +43,10 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 | CLAT Candidate Document / Schooling | Candidate child tables |
 | CLAT Document Version | Candidate child table *Earlier Uploads (Audit Trail)*: every file a newer upload replaced |
 
-Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission** (under Admission).
+Page: **clat-admission-dashboard**. Sidebar: **CLAT Admission**. Desktop icon **CLAT Admission**
+(Admission folder) is an External link to the Vue staff app **`/clat-office`** (2026-12-21); Frappe
+opens External icons in a new tab. It shows to the icon's roles, and only to users who can also
+see the Admission folder and the CLAT Admission sidebar.
 
 ## Rules built in
 
@@ -112,17 +115,33 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   Verifiers…*; Round → *Verifiers* tab → *Auto-assign* (rank order, each to the verifier with the
   least still to verify); or the verifiers picked in Schedule Interview. Every assignment is also a
   Frappe assignment (ToDo: notification + "Assigned to me"); unassigning closes it.
-  **Scoping:** a user whose only CLAT role is *AAD Staff* sees and edits only the candidates
+  **Scoping:** a user whose only CLAT role is *CLAT Document Verifier* sees and edits only the candidates
   assigned to them (list, form, reports, dashboard, API: `slcm/admission/clat/permissions.py`,
   `permission_query_conditions` + `has_permission` hooks) and cannot assign. Office roles see all.
-- **LL.M.** (2026-12-07): admission needs a **completed** law undergraduate degree (LLB status is
-  always Completed; the old "Awaiting Result / LLB Undertaking" path and the combined "LLB Degree
-  Certificate and Marksheet" row are switched off). Mandatory on submit: law degree (LL.B. 3-year /
-  integrated 5-year), college, university, year of completion (not in the future), LLB % / CGPA and
-  *Which degree certificate will you upload?*. Documents: **LLB Transcript / Consolidated
+- **LL.M.** (2026-12-07; declaration path since 2026-12-21): the portal asks **LL.B. result**
+  (`llb_status`): *Completed* (default) or *Awaiting Result (Undertaking)*. Completed: mandatory on
+  submit are law degree (LL.B. 3-year / integrated 5-year), college, university, year of completion
+  (not in the future), LLB % / CGPA and *Which degree certificate will you upload?*. Awaiting Result:
+  the candidate is admitted provisionally on the **Annexure-I** declaration, as BA LLB candidates are
+  on Class XII. LLB % and the certificate choice are not asked (the choice is hidden and cleared), the
+  year may be next year, and **LLB Declaration and Signed Undertaking (Annexure-I)** (Required When:
+  *LLB Awaiting Result*, after the transcript; patch `clat_llm_annexure_declaration`) replaces the
+  transcript and degree certificate. Its **Download Annexure-I** gives the University's "LLM -
+  Undertaking for LLB Certificate/Marksheet", filled with name and admit card number. The field hint
+  is the admission notification's text, with the round's **Marksheet deadline (declaration cases)**
+  (`class_xii_deadline`, used for both programmes). The retired "LLB Undertaking" and combined "LLB
+  Degree Certificate and Marksheet" rows stay switched off. Not built yet for LL.M.: the
+  after-admission marksheet tracking that BA LLB has (*Class XII Marksheet* compliance, upload page,
+  reminders). Documents: **LLB Transcript / Consolidated
   Marksheets** always; **LLB Degree Certificate**, or **LLB Provisional Degree Certificate** when the
   degree certificate is not issued yet (conditions *LLB Degree Certificate* / *LLB Provisional Degree
-  Certificate*).
+  Certificate*). Final-year students (LL.B. in 2027) and graduates without the degree or
+  provisional certificate yet use *Awaiting Result (Undertaking)* and upload the signed Annexure-I
+  undertaking (the LL.B. section note on the portal says so). **Class XII Marksheet** (2026-12-21) is
+  one row per programme: BA LLB keeps "Candidates who took Class XII in the previous year or earlier
+  must upload the marksheet. DigiLocker copy accepted."; the LL.M. row has no guidance. Patch
+  `clat_class_xii_marksheet_per_programme` splits a "Both" row still on the default text and clears
+  LL.M. candidates' copies.
 - **LL.M. concentration preferences** (2026-12-14): PG candidates rank four concentrations on the
   portal form (section *LLM concentration preferences*, Preference 1-4, all mandatory on submit).
   Options: Public Law, Law and Technology, Commercial Law, Criminal Law, General Stream. Each
@@ -163,6 +182,13 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
 - **PwD / Karnataka** are taken from the Consortium's horizontal category (`PWD*`, `GC-KA*`, …)
   and from the allotted category `KA-Students`. Staff can tick them by hand.
 - **Karnataka Students**: submission needs at least *Karnataka min years* (default 7) of schooling.
+  The **Karnataka Study Certificate** is one file (2026-12-21): the candidate combines all the study
+  certificates into one PDF. The portal's Upload for that row picks only a PDF and `upload_document`
+  refuses anything else ("Combine all your study certificates into one PDF and upload that one
+  file."); other documents still take images (`portal.PDF_ONLY`). Patch
+  `clat_karnataka_study_one_pdf` puts the new guidance in Settings and on candidates' rows where the
+  old default text ("one file may combine several certificates") is still there. Browser test:
+  `slcm/tests/clat/ui/clat_karnataka_study_one_pdf.spec.js`.
 - **Fee**: the category group is SC/ST if the candidate's category or allotted category is
   SC/ST. It is OBC/BC/EWS/PwD for OBC, EWS or PwD, and General otherwise.
   **Net = Total − Counselling Registration Fee − Confirmation Fee.** The candidate's own *Counselling Fee
@@ -175,26 +201,62 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   candidate answers *Are the details of both your parents unavailable?* (`parents_unavailable`,
   No / Yes, blank counts as No). With Yes, the guardian's name, mobile and email are required instead
   and the parents' fields become optional; the guardian fields are shown on the portal only then.
+  **LL.M. only** (2026-12-21): *Is your father deceased?* / *Is your mother deceased?*
+  (`father_deceased` / `mother_deceased`, No / Yes, shown as No until answered). Each is on a line of
+  its own above that parent's details (`WIDE_FIELDS` in the portal schema). Yes makes that parent's
+  mobile and email optional; the name is still required. BA LLB candidates are not asked, and the controller clears
+  the fields for them. Browser test (with the LL.B. *Awaiting Result* path, the Class XII hint and the
+  accommodation disclaimer): `slcm/tests/clat/ui/clat_form_declarations.spec.js`.
   The "local guardian" fields are now just **Guardian** (`guardian_name`, `guardian_mobile`,
   `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
   (`guardian_address`) is collected later by the office: it is no longer on the portal form and
   `save_form` ignores it. Checked in the browser and again in `_validate_submission`.
-- **Admit card not signed by the invigilator** (2026-12-11): the Documents tab shows, under the
-  *CLAT Admit Card* row, "If your CLAT Admit Card is not signed by the invigilator, kindly sign and
-  upload this undertaking", with "this" linking to **CLAT Admission Settings → Admit Card Undertaking
-  Template URL** (until it is set, the note says the Admissions Office will share the template). The
-  candidate uploads it under the optional row **Undertaking: CLAT Admit Card not signed by the
-  invigilator**, placed right after the admit card. Patch `clat_admit_card_undertaking` adds that row
+- **Admit card not signed by the invigilator** (2026-12-11; download since 2026-12-21): the candidate
+  uploads the signed undertaking under the optional row **Undertaking: CLAT Admit Card not signed by
+  the invigilator**, placed right after the admit card. That row has a **Download undertaking** button
+  (`download_admit_card_undertaking`, the candidate's own session only), and the note under the *CLAT
+  Admit Card* row ("…kindly download this undertaking, sign it and upload it") links the same PDF. It
+  follows the University's "Admit Card Undertaking" and is filled with the candidate's name, admit
+  card number and the round's **CLAT Year**; the exam centre, signature and date stay blank. Staff get
+  the same PDF from the office app (see *Office: filled forms* below). The old
+  **Admit Card Undertaking Template URL** setting is hidden and no longer used. Browser test:
+  `slcm/tests/clat/ui/clat_admit_card_undertaking.spec.js`. Patch `clat_admit_card_undertaking` adds that row
   to existing settings (once) and to candidates still filling the form (Allotted / Form Sent).
+- **Birth Certificate** (2026-12-21): some state boards leave the date of birth off the Class X marks
+  card. Every candidate (BA LLB and LL.M.) answers **"Is your date of birth mentioned on your Class X
+  marks card?"** (field `dob_on_class_x_marksheet`, Yes / No, under Personal details after the date of
+  birth; required to submit). **No** makes the **Birth Certificate** mandatory (Required When:
+  *DOB not on Class X Marksheet*, listed right after the Class X Marksheet); Yes or no answer leaves it
+  out. The answer is saved at once so the Documents tab follows. In the office app the answer is on
+  **Application Form → Personal details**, and the Birth Certificate row on the Documents tab says
+  why it is asked for. Patch `clat_birth_certificate` adds
+  the row to existing settings (once); existing candidates are not re-saved, since none has answered
+  yet. Browser test: `slcm/tests/clat/ui/clat_birth_certificate.spec.js`.
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
   (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
-  (Annexure-I)** mandatory instead.
+  (Annexure-I)** mandatory instead. The Class XII question's hint (2026-12-21) is the admission
+  notification's text: the declaration, the marksheet by the round's deadline, and "Candidates who have
+  written their Class XII examination in <CLAT year − 1> or earlier must submit their Class XII
+  Marksheet". That row has a **Download Annexure-I** button (`download_annexure`):
+  a PDF to sign and upload. For BA LLB (2026-12-21) it follows the University's "BA LLB - Undertaking
+  for 12th Marksheet/ Transfer/ Migration": *Undertaking for Class XII Marksheet / Certificate /
+  Migration / Transfer Certificate*, filled with the candidate's name, admit card number, the round's
+  **CLAT Year** ("CLAT 2027 Admit Card No") and **Class XII marksheet deadline** (set it to 30 Sept;
+  if it is blank the PDF says "the date notified by the University"). Signature and date stay blank.
+  LL.M. keeps its LL.B. undertaking text.
+- **Office: filled forms** (2026-12-21): on the office app's candidate → Documents tab, the
+  Annexure-I and admit card undertaking rows have **Download form**: the same filled PDF the
+  candidate gets (`slcm.admission.clat.annexure.download_for_candidate`, read permission on the
+  candidate), e.g. to mail it to a candidate who cannot open the portal. Browser test:
+  `slcm/tests/clat/ui/clat_office_candidate_forms.spec.js`.
 - **University accommodation** ("Do you want to opt for University arranged accommodation?", field
   `hostel_required`): the round's Total Fee includes the Housing Fee; it is charged only when the
   candidate opts in and is eligible. Bengaluru residents cannot opt in (forced to No). The
   candidate's *Housing Fee (included in Total)* shows the amount; a paid fee is never recalculated.
-  The portal shows the disclaimer "Housing fee once paid is non-refundable." under the question
-  (form and submitted view; 2026-12-11).
+  The portal shows the disclaimer "The applicable accommodation fee must be paid along with the
+  university fee. This amount will be refunded if the University is unable to allot accommodation."
+  under the question (form and submitted view; 2026-12-21, replacing "Housing fee once paid is
+  non-refundable." from 2026-12-11).
 
 - **Payment window**: only between *University Fee opens* and the *fee deadline*, and only while
   Fee Pending.
@@ -313,10 +375,30 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
   Fee Structure intro sentence and bank-transfer sentence (Settings → Fee Structure Intro / Bank
   Transfer Note; the current wording is used until they are filled).
 
-## Interview verifiers and document verifiers (2026-12-13)
+## Interview verifiers and document verifiers (2026-12-13, programme teams 2026-12-21)
 
-Three team lists on each **round → Verifiers tab** ("Teams for this round"; they moved there from
-CLAT Admission Settings on 2026-12-13, patch `clat_round_verifier_teams` copied the old per-programme lists):
+Three team lists, kept on the **CLAT Programme → Verifier teams** (office app: Programmes → the
+programme). Every round of the programme uses them. A round's **Verifiers tab → Teams for this round
+only (optional)** holds the same three lists: fill one only when that allotment list needs other
+people; it then replaces the programme's list **of that kind** for that round (the other kinds still
+come from the programme). The team in force for a round is: its own list, else its programme's, else
+none (any user). `clat.resolve_team(round, kind)` decides it (`verifier_team` returns the list); the
+assignment checks, Auto-assign, the verifier dropdowns, interview slot verifiers and the correction
+review all use it. The round's Verifiers tab says where each team comes from (`team_source` from
+`verifiers.get_verifier_board`) and links to the programme. A new round no longer copies the teams from
+the previous round. Saving a programme or round gives its Correction Reviewers the CLAT Correction
+Reviewer role (`permissions.grant_reviewer_role`). Editing a programme's teams needs write on CLAT
+Programme (System Manager, Admission Admin / Manager, CLAT Admin); a round's own lists need write on the round.
+Patch `clat_programme_verifier_teams`: a programme without a list of a kind gets its latest round's list
+of that kind; rounds whose list is exactly the programme's are emptied so they follow the programme
+(their team in force is unchanged); rounds with a different list keep it; a round that had no list
+now uses the programme's. Tests: `test_clat_programme_verifier_teams`, Playwright
+`slcm/tests/clat/ui/clat_programme_verifier_teams.spec.js`.
+
+History: the lists were per programme in CLAT Admission Settings, moved to each round on 2026-12-13
+(patch `clat_round_verifier_teams`), and back to the programme (as the default) on 2026-12-21.
+
+The three lists:
 - **Interview Verifiers**: they take the online interview. A candidate can have several, and the first
   is the Lead Verifier. An interview slot's **Verifiers** field also takes several (comma-separated,
   first = lead); everyone booked into the slot gets them.
@@ -324,10 +406,10 @@ CLAT Admission Settings on 2026-12-13, patch `clat_round_verifier_teams` copied 
   **Document Verifier** (Verification tab).
 - **Correction Reviewers**: the second check of a Return for correction (below).
 
-Each person must be in the matching list; an empty list means any user. Assigning someone, on the form,
+Each person must be in the matching list in force; no list means any user. Assigning someone, on the form,
 in bulk (Edit field) or with **Auto-assign** on the round's Verifiers tab, opens a Frappe assignment
-(ToDo). A verifier with only AAD Staff sees the candidates where they are an interview verifier or
-the document verifier.
+(ToDo). A verifier with only the **CLAT Document Verifier** role sees the candidates where they are an
+interview verifier or the document verifier. Give that role to every interview and document verifier.
 
 ## Correction review (second check, 2026-12-13)
 
@@ -368,7 +450,7 @@ the document verifier.
 | **CLAT Admin** (2026-12-17) | full | full (all candidates) | edit |
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
-| AAD Staff (verifiers) | read | edit | — |
+| **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only) | — |
 | CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
 
@@ -396,6 +478,20 @@ candidate documents and earlier uploads, bank transfer proofs, round notificatio
 documents, and the three fee PDFs (Electronic Fee Receipt, Fee Receipt, Fee Structure). Tests:
 `test_clat_admin_full_access`, `test_clat_admin_opens_payment_proof_and_fee_pdfs`,
 `test_clat_admin_sees_every_clat_ticket`.
+
+**CLAT Document Verifier (2026-12-21).** The verifier role, for interview and document verifiers
+alike. It replaces AAD Staff, the Academics staff role (Timetable, Attendance, Course, ...), which gives
+no CLAT access any more. A user whose only CLAT role is CLAT Document Verifier is verifier-scoped
+(`permissions.VERIFIER_ROLE`): they see and edit only the candidates assigned to them, read rounds,
+programmes and undertakings, and open the CLAT dashboard and the *CLAT Interview Schedule*, *CLAT
+Outstanding Fee* and *CLAT Fee Components* reports. Shipped in the DocType, Report, Page and Desktop
+Icon JSON and `fixtures/role.json`. Patch `clat_document_verifier_role` creates the role, gives it to
+every AAD Staff user named as a verifier today (round Interview / Document Verifiers team, an interview
+slot, or a candidate's verifier / document verifier; they keep AAD Staff), and moves AAD Staff rules on
+CLAT DocTypes (Custom DocPerm) and CLAT reports / the dashboard page (Custom Role) to the new role.
+AAD Staff users who are not named as a verifier lose CLAT access: give them the role by hand if they
+still need it. Correction reviewers keep their own role. Tests: `TestCLATDocumentVerifierRole`
+(`test_clat_patches`).
 
 **Viewing uploaded files (2026-12-17).** Files are private: Frappe opens one only for users who can
 read the record it is attached to. A file uploaded from the staff app's form (or any API upload) into a
@@ -823,7 +919,7 @@ needs no code change: add the record, fill it in, start a round.
   Collection*: the *Programme* filter is a CLAT Programme link (an older `programme_level` filter
   still works).
 - Access: System Manager, Admission Admin and Admission Manager edit programmes; AAD, Admission
-  Officer, AAD Staff, slcm_FINO Officer and CLAT Correction Reviewer read them.
+  Officer, CLAT Document Verifier, slcm_FINO Officer and CLAT Correction Reviewer read them.
 
 **Removed from CLAT Admission Settings**: Fee Structure (BA LLB) / (LLM), Admission Form, Provisional
 Acceptance and University Fee Payment Mail (BA LLB) / (LLM), Fee Details URL (BA LLB) / (LLM),

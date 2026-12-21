@@ -82,6 +82,8 @@ function buildDraft(state) {
 		if (!draft[f]) draft[f] = "";
 	}
 	if (!draft.parents_unavailable) draft.parents_unavailable = "No";
+	// LL.M. only (the questions are not on the BA LLB form): blank counts as No on the server too
+	if (state.profile?.programme_level === "PG") for (const f of ["father_deceased", "mother_deceased"]) if (!draft[f]) draft[f] = "No";
 	if (!draft.class_xii_status) draft.class_xii_status = "Passed";
 	for (const [f] of DECLARATIONS) draft[f] = !!c[f];
 	draft.schooling = (state.schooling?.length ? state.schooling : [{}]).map((r) => ({

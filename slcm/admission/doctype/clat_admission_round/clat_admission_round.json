@@ -273,7 +273,8 @@
   {
    "fieldname": "class_xii_deadline",
    "fieldtype": "Date",
-   "label": "Class XII marksheet deadline (declaration cases)"
+   "label": "Marksheet deadline (declaration cases)",
+   "description": "Annexure-I cases submit the qualifying marksheet by this date: Class XII for BA LLB, LL.B. for LL.M."
   },
   {
    "fieldname": "slots_tab",
@@ -305,8 +306,8 @@
   {
    "fieldname": "verifier_teams_section",
    "fieldtype": "Section Break",
-   "label": "Teams for this round",
-   "description": "Who may be picked for this round's candidates and interview slots. Empty = any user."
+   "label": "Teams for this round only (optional)",
+   "description": "Leave these empty to use the programme's teams (Programmes → Verifier teams). Fill a list here only when this allotment list needs other people: it then replaces the programme's list of that kind for this round. No list on either = any user."
   },
   {
    "fieldname": "interview_verifier_team",
@@ -356,7 +357,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-21 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",
@@ -421,7 +422,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "AAD Staff"
+   "role": "CLAT Document Verifier"
   },
   {
    "export": 1,

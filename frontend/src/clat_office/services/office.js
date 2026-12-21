@@ -47,13 +47,13 @@ export const officeApi = {
 	roundSummary: async (name) => (await docMethod(ROUND, name, "get_summary", {}, { post: false })).result,
 	runStageAction: async (name, action) => (await docMethod(ROUND, name, "run_stage_action", { action })).result,
 
-	/** A new round (Candidates → Import allotment list → New round): programme, academic year,
-	 *  verifier teams and the fixed dates copied from the latest round of the same programme; the
-	 *  form / verification / fee dates from D. The server checks create permission and the round rules. */
+	/** A new round (Candidates → Import allotment list → New round): programme, academic year and the
+	 *  fixed dates copied from the latest round of the same programme; the form / verification / fee
+	 *  dates from D. Verifier teams are not copied: the round uses its programme's (Programmes →
+	 *  Verifier teams). The server checks create permission and the round rules. */
 	createRound: async (values, datesFromD) => {
 		const latest = (await getList(ROUND, { fields: ["name"], filters: { clat_programme: values.clat_programme }, orderBy: "creation desc", limit: 1 })).rows[0];
 		const base = latest ? await getDoc(ROUND, latest.name) : {};
-		const rows = (list) => (list || []).map(({ name, parent, parentfield, parenttype, idx, creation, modified, modified_by, owner, docstatus, doctype, ...r }) => r);
 		const copy = {};
 		for (const f of ["programme", "academic_year", "notification", "notification_date", "reporting_date", "orientation_date", "class_xii_deadline"]) {
 			if (base[f] !== undefined && base[f] !== null && base[f] !== "") copy[f] = base[f];
@@ -63,9 +63,6 @@ export const officeApi = {
 			...values,
 			...datesFromD(values),
 			status: "Active",
-			interview_verifier_team: rows(base.interview_verifier_team),
-			document_verifier_team: rows(base.document_verifier_team),
-			correction_reviewer_team: rows(base.correction_reviewer_team),
 		};
 		return insertDoc(ROUND, doc);
 	},
@@ -96,5 +93,7 @@ export const officeLinks = {
 		fileUrl("frappe.utils.print_format.download_pdf", { doctype: CANDIDATE, name, format, no_letterhead: 1 }),
 	// an approved bank transfer's own Electronic Fee Receipt (part payments included)
 	paymentReceipt: (payment) => fileUrl("slcm.admission.clat.receipt.download_payment_receipt", { payment }),
+	// the filled form the candidate downloads on the portal (kind: annexure / admit_card_undertaking)
+	candidateForm: (candidate, kind) => fileUrl("slcm.admission.clat.annexure.download_for_candidate", { candidate, kind }),
 	file: (url) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : ""),
 };

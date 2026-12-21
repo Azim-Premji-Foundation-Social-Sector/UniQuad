@@ -136,11 +136,14 @@ def clean_and_validate(values: dict, candidate) -> dict:
 
 	this_year = getdate(today()).year
 	years = {}
+	llb_awaiting = (values.get("llb_status") or candidate.llb_status) == "Awaiting Result (Undertaking)"
 	for f in YEAR_FIELDS:
 		v = text(f)
 		if v not in (None, ""):
-			# Class XII may be next year's: candidates still in Class XII apply ("Appearing")
-			last = this_year + 1 if f == "class_xii_year" else this_year
+			# Class XII may be next year's: candidates still in Class XII apply ("Appearing"); likewise
+			# the LL.B. of an LL.M. candidate whose result is awaited (Annexure-I declaration)
+			next_year_ok = f == "class_xii_year" or (f == "llb_year" and llb_awaiting)
+			last = this_year + 1 if next_year_ok else this_year
 			if not re.match(r"^\d{4}$", str(v)) or not 1950 <= int(v) <= last:
 				bad(f, _("enter a 4-digit year, not later than {0}").format(last))
 			else:

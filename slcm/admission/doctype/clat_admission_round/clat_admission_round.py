@@ -94,15 +94,16 @@ class CLATAdmissionRound(Document):
 			if row.verifier:
 				from slcm.admission.clat import parse_verifiers
 
-				# the slot's verifiers must be in this round's Interview Verifiers (as being saved now)
+				# the slot's verifiers must be in the Interview Verifiers in force: this round's list (as
+				# being saved now), else the programme's
 				row.verifier = ", ".join(parse_verifiers(row.verifier)) or None
-				team = {r.user for r in self.get("interview_verifier_team") or []}
+				team = set(self.interview_team())
 				outside = [v for v in parse_verifiers(row.verifier) if team and v not in team]
 				if outside:
 					frappe.throw(
-						_("Interview slot row {0}: {1} is not in this round's Interview Verifiers.").format(
-							row.idx, ", ".join(outside)
-						)
+						_(
+							"Interview slot row {0}: {1} is not in the Interview Verifiers for this round."
+						).format(row.idx, ", ".join(outside))
 					)
 			if (row.capacity or 0) < 1:
 				row.capacity = 1
@@ -111,24 +112,19 @@ class CLATAdmissionRound(Document):
 		# fees come from CLAT Admission Settings (Fee Structure); its save recalculates unpaid fees
 		self.grant_reviewer_role()
 
-	def grant_reviewer_role(self):
-		"""The round's Correction Reviewers need the CLAT Correction Reviewer role to open and review
-		candidates: give it to those who lack it."""
-		from slcm.admission.clat.permissions import CORRECTION_REVIEWER_ROLE
+	def interview_team(self) -> list[str]:
+		"""Interview Verifiers in force for this round as it is being saved: its own list, else the
+		programme's (empty = any user)."""
+		from slcm.admission.clat import PROGRAMME, team_list
 
-		given = []
-		for user in sorted({r.user for r in self.get("correction_reviewer_team") or [] if r.user}):
-			if user in ("Administrator", "Guest") or CORRECTION_REVIEWER_ROLE in frappe.get_roles(user):
-				continue
-			u = frappe.get_doc("User", user)
-			# system action: the role follows the reviewer list kept on the round
-			u.flags.ignore_permissions = True
-			u.add_roles(CORRECTION_REVIEWER_ROLE)
-			given.append(user)
-		if given:
-			frappe.msgprint(
-				_("Gave the {0} role to: {1}").format(CORRECTION_REVIEWER_ROLE, ", ".join(given)), alert=True
-			)
+		own = [r.user for r in self.get("interview_verifier_team") or [] if r.user]
+		return own or team_list(PROGRAMME, self.clat_programme, "interview")
+
+	def grant_reviewer_role(self):
+		"""The round's own Correction Reviewers get the CLAT Correction Reviewer role they need."""
+		from slcm.admission.clat.permissions import grant_reviewer_role
+
+		grant_reviewer_role([r.user for r in self.get("correction_reviewer_team") or []])
 
 	# ------------------------------------------------------------------ summary
 	@frappe.whitelist()

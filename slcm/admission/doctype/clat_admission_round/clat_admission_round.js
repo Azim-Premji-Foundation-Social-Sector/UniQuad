@@ -724,11 +724,11 @@ function render_verifier_board(frm) {
 			</style>
 			<div class="cvb">
 				<div class="cvb-head"><div><b>${__("{0} verifier team", [esc(m.programme)])}</b>
-					<div class="text-muted small">${__("From this round's Verifiers tab (teams). Verifiers with only the AAD Staff role see just their own candidates.")}</div></div>
+					<div class="text-muted small">${__(m.team_source && m.team_source.interview === "round" ? "This round's own team (Verifiers tab). Verifiers with only the CLAT Document Verifier role see just their own candidates." : "The programme's team (CLAT Programme → Verifier teams). Verifiers with only the CLAT Document Verifier role see just their own candidates.")}</div></div>
 					${m.can_assign ? `<button class="btn btn-sm btn-primary" data-auto="1" ${m.waiting.length ? "" : "disabled"}>${__("Auto-assign {0} waiting", [m.waiting.length])}</button>` : ""}</div>
 				${rows ? `<table class="cvb-table"><thead><tr><th>${__("Verifier")}</th><th class="num">${__("Assigned")}</th>
 					<th class="num">${__("Still to verify")}</th><th class="num">${__("Verified")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
-					: `<p class="text-muted">${__("No verifier team yet. Add it on the Verifiers tab.")}</p>`}
+					: `<p class="text-muted">${__("No verifier team yet. Add it on the programme (CLAT Programme → Verifier teams), or on this tab for this round only.")}</p>`}
 				<div class="cvb-wait"><b>${__("Waiting for a verifier")} (${(m.waiting || []).length})</b>
 					${waiting ? `<ul>${waiting}</ul>` : `<div class="text-muted small">${__("Everyone who submitted the form has a verifier.")}</div>`}
 					${m.can_assign && waiting ? `<div class="text-muted small" style="margin-top:8px">${__("Or tick candidates in the Candidates list and use CLAT Bulk Actions → Assign Verifiers.")}</div>` : ""}</div>

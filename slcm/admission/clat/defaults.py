@@ -25,12 +25,21 @@ DOCUMENT_REQUIREMENTS = [
 	("Passport-size colour photograph", "Both", "Always", 1, "Recent, front-facing."),
 	("Class X Marksheet", "Both", "Always", 1, "DigiLocker copy accepted for counselling."),
 	(
-		"Class XII Marksheet",
+		"Birth Certificate",
 		"Both",
+		"DOB not on Class X Marksheet",
+		1,
+		"Only if your date of birth is not mentioned on your Class X marks card.",
+	),
+	(
+		"Class XII Marksheet",
+		"UG",
 		"Class XII Passed",
 		1,
 		"Candidates who took Class XII in the previous year or earlier must upload the marksheet. DigiLocker copy accepted.",
 	),
+	# LL.M. (2026-12-21): the BA LLB note on the Class XII marksheet does not apply, so no guidance
+	("Class XII Marksheet", "PG", "Class XII Passed", 1, ""),
 	(
 		"Class XII Declaration and Signed Undertaking (Annexure-I)",
 		"UG",
@@ -60,6 +69,15 @@ DOCUMENT_REQUIREMENTS = [
 		"LLB Completed",
 		1,
 		"Transcript or the marksheets of every year / semester of your law degree, as one file.",
+	),
+	(
+		"LLB Declaration and Signed Undertaking (Annexure-I)",
+		"PG",
+		"LLB Awaiting Result",
+		1,
+		"Only if your LL.B. result is awaited: the Annexure-I declaration with your signed undertaking, as one "
+		"file. Admission stays provisional until the LL.B. marksheet and certificate are submitted by the "
+		"marksheet deadline.",
 	),
 	(
 		"Caste Certificate (SC / ST / OBC-NCL)",
@@ -95,7 +113,8 @@ DOCUMENT_REQUIREMENTS = [
 		1,
 		"Required for a Karnataka Student seat (e.g. GC-KA, OBC-KA, SC-KA, ST-KA, EWS-KA, KA-Students). Study "
 		"certificate(s) from duly recognised and affiliated schools/colleges showing at least seven years of study "
-		"in Karnataka; one file may combine several certificates. A domicile certificate is not accepted.",
+		"in Karnataka. Combine all your study certificates into one PDF and upload that one file. A domicile "
+		"certificate is not accepted.",
 	),
 	(
 		"Government Photo ID",

@@ -37,7 +37,10 @@ from slcm.admission.clat import (
 )
 
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{30,64}$")
+# documents made of several certificates: the candidate combines them into one PDF (2026-12-21)
+PDF_ONLY = ("Karnataka Study Certificate",)
 XII_APPEARING = "Appearing (Declaration)"
+LLB_AWAITING = "Awaiting Result (Undertaking)"  # LL.M.: Annexure-I declaration (2026-12-21)
 
 # Fields the candidate may fill. Allotment data from the Consortium (name, admit card, rank,
 # category, email) and every office field stay read-only; so do the form fields the Consortium
@@ -45,6 +48,7 @@ XII_APPEARING = "Appearing (Declaration)"
 FORM_FIELDS = (
 	"gender",
 	"date_of_birth",
+	"dob_on_class_x_marksheet",
 	"mobile",
 	"alternate_mobile",
 	"nationality",
@@ -62,10 +66,12 @@ FORM_FIELDS = (
 	"father_mobile",
 	"father_email",
 	"father_occupation",
+	"father_deceased",
 	"mother_name",
 	"mother_mobile",
 	"mother_email",
 	"mother_occupation",
+	"mother_deceased",
 	"parents_unavailable",
 	"guardian_name",
 	"guardian_mobile",
@@ -79,6 +85,7 @@ FORM_FIELDS = (
 	"class_xii_board",
 	"class_xii_year",
 	"class_xii_percentage",
+	"llb_status",
 	"llb_degree",
 	"llb_college",
 	"llb_university",
@@ -97,6 +104,7 @@ FORM_FIELDS = (
 REQUIRED_ON_SUBMIT = (
 	"gender",
 	"date_of_birth",
+	"dob_on_class_x_marksheet",
 	"mobile",
 	"nationality",
 	"id_proof_type",
@@ -123,14 +131,15 @@ PARENT_FIELDS = (
 )
 GUARDIAN_FIELDS = ("guardian_name", "guardian_mobile", "guardian_email")
 REQUIRED_PG = (
+	"llb_status",
 	"llb_degree",
 	"llb_college",
 	"llb_university",
 	"llb_year",
-	"llb_percentage",
-	"llb_certificate_type",
 	*CONCENTRATION_FIELDS,
 )
+# only for a completed LL.B. (an awaited result has no marks or certificate yet)
+REQUIRED_PG_COMPLETED = ("llb_percentage", "llb_certificate_type")
 DECLARATIONS = (
 	"decl_information_accurate",
 	"decl_share_information",
@@ -514,6 +523,7 @@ def get_portal_data(token: str):
 				"document_type": d.document_type,
 				"is_mandatory": d.is_mandatory,
 				"guidance": d.guidance,
+				"pdf_only": d.document_type in PDF_ONLY,
 				"uploaded": bool(d.file),
 				"file_name": _file_name(d.file),
 				# a verifier's Not Verified is internal until the second check approves it
@@ -539,6 +549,7 @@ def get_portal_data(token: str):
 			"reporting_venue": r.reporting_venue,
 			"orientation_date": r.orientation_date,
 			"class_xii_deadline": r.class_xii_deadline,
+			"clat_year": r.clat_year,
 		},
 		"editable": _is_open(c, r),
 		"deficiency": c.deficiency_details if _sent_back(c) else None,
@@ -614,7 +625,6 @@ def get_portal_data(token: str):
 			"faq_url": s.faq_url,
 			"fee_details_url": (programme_of(c) or frappe._dict()).fee_details_url,
 			"pm_vidyalaxmi_url": s.pm_vidyalaxmi_url,
-			"admit_card_undertaking_url": s.admit_card_undertaking_url,
 		},
 		"upload": {
 			"max_mb": cint(s.max_upload_size_mb) or 5,
@@ -702,15 +712,25 @@ def _validate_submission(c):
 	missing = [c.meta.get_label(f) for f in REQUIRED_ON_SUBMIT if not c.get(f)]
 	if c.programme_level == "PG":
 		missing += [c.meta.get_label(f) for f in REQUIRED_PG if not c.get(f)]
-		if c.llb_year and cint(c.llb_year) > now_datetime().year:
+		if c.llb_status != LLB_AWAITING:
+			missing += [c.meta.get_label(f) for f in REQUIRED_PG_COMPLETED if not c.get(f)]
+		if c.llb_status != LLB_AWAITING and c.llb_year and cint(c.llb_year) > now_datetime().year:
 			frappe.throw(
 				_(
-					"{0} admission needs a completed law degree: the LLB year of completion cannot be in the future."
-				).format(_programme_name(c) or "LL.M.")
+					"The LLB year of completion cannot be in the future. If your LL.B. result is awaited, choose "
+					"{0} under LL.B. result and upload the Annexure-I declaration."
+				).format(_(LLB_AWAITING))
 			)
 	if c.class_xii_status == "Passed" and not c.class_xii_board:
 		missing.append(c.meta.get_label("class_xii_board"))
 	family = GUARDIAN_FIELDS if c.parents_unavailable == "Yes" else PARENT_FIELDS
+	if c.programme_level == "PG":
+		# LL.M.: a deceased parent's mobile and email are not asked, only the name (2026-12-21)
+		family = tuple(
+			f
+			for f in family
+			if not (f.endswith(("_mobile", "_email")) and c.get(f"{f.split('_')[0]}_deceased") == "Yes")
+		)
 	missing += [c.meta.get_label(f) for f in family if not c.get(f)]
 	if missing:
 		frappe.throw(_("Please fill: {0}").format(", ".join(missing)))
@@ -797,6 +817,8 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 			frappe.throw(_("Only the documents sent back for correction can be uploaded now."))
 
 	ext, content = _read_upload(s, filename, filedata)
+	if row and row.document_type in PDF_ONLY and ext != "pdf":
+		frappe.throw(_("Combine all your study certificates into one PDF and upload that one file."))
 
 	# file names only from safe characters: document names like "Caste Certificate (SC / ST / OBC-NCL)" carry "/"
 	label = (
@@ -1090,6 +1112,21 @@ def download_receipt(token: str, kind: str = "receipt", payment: str | None = No
 			frappe.throw(_("Download the receipt of each bank transfer."))
 		frappe.response.filename = receipt_file_name(c, kind)
 		frappe.response.filecontent = receipt_pdf(c, kind)
+	frappe.response.type = "download"
+	frappe.response.display_content_as = "attachment"
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
+@rate_limit(limit=20, seconds=60)
+def download_admit_card_undertaking(token: str):
+	"""The candidate's own undertaking for a CLAT Admit Card not signed by the invigilator, filled with
+	their name and admit card number, to sign and upload."""
+	c = _candidate(token)
+	from slcm.admission.clat.annexure import admit_card_undertaking_pdf
+
+	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "") or "clat"
+	frappe.response.filename = f"Admit-Card-Undertaking-{admit}.pdf"
+	frappe.response.filecontent = admit_card_undertaking_pdf(c)
 	frappe.response.type = "download"
 	frappe.response.display_content_as = "attachment"
 

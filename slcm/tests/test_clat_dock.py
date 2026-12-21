@@ -37,3 +37,25 @@ class TestClatDock(IntegrationTestCase):
 		# what the user arranged is kept: Master stays hidden
 		self.assertEqual(rows[0].hidden, 1)
 		self.assertEqual(rows[2].hidden, 0)
+
+	def test_desktop_icon_opens_clat_office_app(self):
+		"""The CLAT Admission desktop icon opens the Vue staff app, not the desk sidebar."""
+		from frappe.boot import get_bootinfo
+		from frappe.desk.doctype.desktop_icon.desktop_icon import (
+			clear_every_users_desktop_icons,
+			get_desktop_icons,
+		)
+		from frappe.modules.import_file import import_file_by_path
+
+		import_file_by_path(
+			frappe.get_app_path("slcm", "desktop_icon", "clat_admission.json"),
+			force=True,
+			ignore_version=True,
+		)
+		frappe.set_user("Administrator")
+		clear_every_users_desktop_icons()
+		icon = next(i for i in get_desktop_icons(bootinfo=get_bootinfo()) if i.label == SIDEBAR)
+		# the desk grid builds the route from `link` only for External icons
+		self.assertEqual(icon.link_type, "External")
+		self.assertEqual(icon.link, "/clat-office")
+		self.assertEqual(icon.parent_icon, "Admission")
