@@ -13,6 +13,7 @@ export const districtsOf = (state) => INDIA[state] || [];
 /** A note shown under a field (form and read-only view). */
 export const FIELD_HINTS = {
 	date_of_birth: "As given in your CLAT admit card.",
+	dob_on_class_x_marksheet: "If No, upload your Birth Certificate under Documents.",
 	hostel_required: "Housing fee once paid is non-refundable.",
 };
 
@@ -21,7 +22,7 @@ export const CONCENTRATIONS = ["Public Law", "Law and Technology", "Commercial L
 export const CONCENTRATION_FIELDS = [1, 2, 3, 4].map((i) => `concentration_preference_${i}`);
 
 /** Answers that decide the required documents: saved at once so the Documents list follows. */
-export const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];
+export const DOC_DRIVERS = ["dob_on_class_x_marksheet", "class_xii_status", "llb_certificate_type"];
 
 export function formSchema(profile) {
 	const pg = profile.programme_level === "PG";
@@ -31,6 +32,7 @@ export function formSchema(profile) {
 			fields: [
 				["gender", "Gender", "select", ["Male", "Female", "Transgender"], 1],
 				["date_of_birth", "Date of birth", "date", null, 1],
+				["dob_on_class_x_marksheet", "Is your date of birth mentioned on your Class X marks card?", "select", YN, 1],
 				["mobile", "Mobile number", "text", null, 1],
 				["alternate_mobile", "Alternate mobile number", "text"],
 				["nationality", "Nationality", "text", null, 1],

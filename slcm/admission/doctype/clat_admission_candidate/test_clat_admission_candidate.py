@@ -225,10 +225,12 @@ def _link_mails(cand_name):
 	return frappe.db.count("Email Queue", {"reference_doctype": CANDIDATE, "reference_name": cand_name})
 
 
-def fill_and_submit(cand):
-	form = {
+def full_form(**overrides) -> dict:
+	"""A complete, valid UG application form (the answers fill_and_submit gives)."""
+	return {
 		"gender": "Female",
 		"date_of_birth": "2008-01-01",
+		"dob_on_class_x_marksheet": "Yes",
 		"mobile": "9999999999",
 		"nationality": "Indian",
 		"id_proof_type": "Aadhaar Card",
@@ -254,7 +256,12 @@ def fill_and_submit(cand):
 		"decl_share_information": 1,
 		"decl_receive_communications": 1,
 		"decl_withdrawal_conditions": 1,
+		**overrides,
 	}
+
+
+def fill_and_submit(cand):
+	form = full_form()
 	portal.save_form(_tok(cand), form, 0)
 	cand.reload()
 	for d in cand.documents:
@@ -820,6 +827,64 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn("Class XII Marksheet", mandatory(data))
 		self.assertNotIn(undertaking, mandatory(data))
 
+	def test_birth_certificate_when_dob_not_on_class_x_marksheet(self):
+		"""2026-12-21: some state boards leave the date of birth off the Class X marks card. Every
+		candidate answers "Is your date of birth mentioned on your Class X marks card?" before submitting;
+		No makes the Birth Certificate mandatory (right after the Class X Marksheet), Yes drops it.
+		The patch adds the row to existing settings once."""
+		from slcm.patches.v2_0 import clat_birth_certificate as patch
+
+		row = patch.ROW
+		settings = frappe.get_single("CLAT Admission Settings")
+		settings.set(
+			"document_requirements", [r for r in settings.document_requirements if r.document_type != row]
+		)
+		settings.save()
+		patch.execute()
+		patch.execute()  # safe to run again
+		types = [r.document_type for r in frappe.get_single("CLAT Admission Settings").document_requirements]
+		self.assertEqual(types.count(row), 1)
+		self.assertEqual(types[types.index(row) - 1], "Class X Marksheet")
+
+		cand = make_candidate(self.round.name, "900000180")
+		cand.send_form()
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+
+		def mandatory(data):
+			return {d["document_type"] for d in data["documents"] if d["is_mandatory"]}
+
+		data = portal.get_portal_data(tok)
+		self.assertIn("dob_on_class_x_marksheet", data["candidate"])
+		self.assertNotIn(row, mandatory(data))  # not answered yet
+		data = portal.save_form(tok, {"dob_on_class_x_marksheet": "No"}, 0)
+		self.assertIn(row, mandatory(data))
+		docs = [d["document_type"] for d in data["documents"]]
+		self.assertEqual(docs[docs.index(row) - 1], "Class X Marksheet")
+		data = portal.save_form(tok, {"dob_on_class_x_marksheet": "Yes"}, 0)
+		self.assertNotIn(row, mandatory(data))
+
+		# the answer is required to submit, for every candidate
+		form = full_form(dob_on_class_x_marksheet="")
+		portal.save_form(tok, form, 0)
+		for d in portal.get_portal_data(tok)["documents"]:
+			if d["is_mandatory"]:
+				portal.upload_document(tok, d["document_type"], "doc.pdf", PDF)
+		with self.assertRaisesRegex(
+			frappe.ValidationError, "Is your date of birth mentioned on your Class X"
+		):
+			portal.save_form(tok, {}, 1)
+
+		# No: submitting needs the Birth Certificate
+		form["dob_on_class_x_marksheet"] = "No"
+		portal.save_form(tok, form, 0)
+		with self.assertRaisesRegex(frappe.ValidationError, row):
+			portal.save_form(tok, {}, 1)
+		portal.upload_document(tok, row, "birth.pdf", PDF)
+		portal.save_form(tok, {}, 1)
+		self.assertEqual(frappe.db.get_value(CANDIDATE, cand.name, "status"), "Form Submitted")
+
 	def test_portal_session_survives_clear_cache(self):
 		"""Logins live in the cache: migrate / clear-cache / "Reload" must not log candidates out."""
 		cand = make_candidate(self.round.name, "900000106")
@@ -835,6 +900,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		form = {
 			"gender": "Female",
 			"date_of_birth": "2008-01-01",
+			"dob_on_class_x_marksheet": "Yes",
 			"mobile": "9999999999",
 			"nationality": "Indian",
 			"id_proof_type": "Aadhaar Card",

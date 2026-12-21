@@ -189,6 +189,14 @@ see the Admission folder and the CLAT Admission sidebar.
   candidate uploads it under the optional row **Undertaking: CLAT Admit Card not signed by the
   invigilator**, placed right after the admit card. Patch `clat_admit_card_undertaking` adds that row
   to existing settings (once) and to candidates still filling the form (Allotted / Form Sent).
+- **Birth Certificate** (2026-12-21): some state boards leave the date of birth off the Class X marks
+  card. Every candidate (BA LLB and LL.M.) answers **"Is your date of birth mentioned on your Class X
+  marks card?"** (field `dob_on_class_x_marksheet`, Yes / No, under Personal details after the date of
+  birth; required to submit). **No** makes the **Birth Certificate** mandatory (Required When:
+  *DOB not on Class X Marksheet*, listed right after the Class X Marksheet); Yes or no answer leaves it
+  out. The answer is saved at once so the Documents tab follows. Patch `clat_birth_certificate` adds
+  the row to existing settings (once); existing candidates are not re-saved, since none has answered
+  yet. Browser test: `slcm/tests/clat/ui/clat_birth_certificate.spec.js`.
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
   (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
   (Annexure-I)** mandatory instead. That row has a **Download Annexure-I** button (`download_annexure`):

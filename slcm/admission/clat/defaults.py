@@ -25,6 +25,13 @@ DOCUMENT_REQUIREMENTS = [
 	("Passport-size colour photograph", "Both", "Always", 1, "Recent, front-facing."),
 	("Class X Marksheet", "Both", "Always", 1, "DigiLocker copy accepted for counselling."),
 	(
+		"Birth Certificate",
+		"Both",
+		"DOB not on Class X Marksheet",
+		1,
+		"Only if your date of birth is not mentioned on your Class X marks card.",
+	),
+	(
 		"Class XII Marksheet",
 		"Both",
 		"Class XII Passed",

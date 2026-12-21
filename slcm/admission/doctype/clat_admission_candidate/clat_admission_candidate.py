@@ -274,6 +274,8 @@ class CLATAdmissionCandidate(Document):
 		when = LEGACY_CONDITIONS.get(when, when)
 		return {
 			"Always": True,
+			# some state boards leave the date of birth off the Class X marks card: Birth Certificate
+			"DOB not on Class X Marksheet": self.dob_on_class_x_marksheet == "No",
 			"Class XII Passed": self.class_xii_status != XII_APPEARING,
 			"Class XII Appearing": self.class_xii_status == XII_APPEARING,
 			"LLB Completed": self.llb_status != LLB_AWAITING,

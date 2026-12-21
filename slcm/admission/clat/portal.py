@@ -45,6 +45,7 @@ XII_APPEARING = "Appearing (Declaration)"
 FORM_FIELDS = (
 	"gender",
 	"date_of_birth",
+	"dob_on_class_x_marksheet",
 	"mobile",
 	"alternate_mobile",
 	"nationality",
@@ -97,6 +98,7 @@ FORM_FIELDS = (
 REQUIRED_ON_SUBMIT = (
 	"gender",
 	"date_of_birth",
+	"dob_on_class_x_marksheet",
 	"mobile",
 	"nationality",
 	"id_proof_type",
