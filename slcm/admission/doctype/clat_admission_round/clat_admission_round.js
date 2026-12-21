@@ -724,7 +724,7 @@ function render_verifier_board(frm) {
 			</style>
 			<div class="cvb">
 				<div class="cvb-head"><div><b>${__("{0} verifier team", [esc(m.programme)])}</b>
-					<div class="text-muted small">${__("From this round's Verifiers tab (teams). Verifiers with only the AAD Staff role see just their own candidates.")}</div></div>
+					<div class="text-muted small">${__("From this round's Verifiers tab (teams). Verifiers with only the CLAT Document Verifier role see just their own candidates.")}</div></div>
 					${m.can_assign ? `<button class="btn btn-sm btn-primary" data-auto="1" ${m.waiting.length ? "" : "disabled"}>${__("Auto-assign {0} waiting", [m.waiting.length])}</button>` : ""}</div>
 				${rows ? `<table class="cvb-table"><thead><tr><th>${__("Verifier")}</th><th class="num">${__("Assigned")}</th>
 					<th class="num">${__("Still to verify")}</th><th class="num">${__("Verified")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`

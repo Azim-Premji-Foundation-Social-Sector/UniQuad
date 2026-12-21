@@ -356,7 +356,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-21 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",
@@ -421,7 +421,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "AAD Staff"
+   "role": "CLAT Document Verifier"
   },
   {
    "export": 1,

@@ -4,9 +4,9 @@
 
 A candidate has Interview Verifiers (the first is the Lead Verifier; they take the interview) and one
 Document Verifier (checks the uploads). Each must be in that team of the candidate's programme
-(CLAT Admission Settings). Every
+(the round's Verifiers tab). Every
 assignment is also a Frappe assignment (ToDo), so the verifier is notified and sees it under
-"Assigned to me"; a verifier who only has AAD Staff sees just these candidates (permissions.py).
+"Assigned to me"; a verifier whose only CLAT role is CLAT Document Verifier sees just these candidates (permissions.py).
 """
 
 import frappe
@@ -70,7 +70,7 @@ def sync_todos(doc, before: list[str]):
 
 
 def _office_only():
-	"""Verifiers (AAD Staff only) record verification but do not (re)assign candidates."""
+	"""Verifiers (CLAT Document Verifier only) record verification but do not (re)assign candidates."""
 	from slcm.admission.clat.permissions import is_verifier_scoped
 
 	if is_verifier_scoped():

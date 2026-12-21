@@ -466,7 +466,7 @@ function offline_payment_dialog(frm) {
 // Reporting Day: originals of every uploaded document, the parent / guardian who came, then
 // Confirm Admission (the round's Reporting Day tab opens this through "Report").
 // Assign Verifiers: who verifies this candidate (first = lead). Each gets a Frappe assignment
-// (notification + "Assigned to me"); a verifier with only AAD Staff sees just their candidates.
+// (notification + "Assigned to me"); a verifier with only CLAT Document Verifier sees just their candidates.
 function assign_verifiers_dialog(frm) {
 	const esc = frappe.utils.escape_html;
 	const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];

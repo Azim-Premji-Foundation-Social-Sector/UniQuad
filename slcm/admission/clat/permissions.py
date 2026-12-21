@@ -2,8 +2,9 @@
 # For license information, please see license.txt
 """CLAT verifiers see only the candidates assigned to them.
 
-A user is "verifier-scoped" when AAD Staff (the verifiers' role, see spec/admission/clat_admission.md)
-is their only CLAT role. Role names are used here on purpose: this is an "own records only"
+A user is "verifier-scoped" when CLAT Document Verifier (the verifiers' role, for interview and document
+verifiers alike, see spec/admission/clat_admission.md) is their only CLAT role. AAD Staff is the Academics
+staff role and gives no CLAT access. Role names are used here on purpose: this is an "own records only"
 boundary the permission table cannot express. Office roles (and System Manager) keep full access
 through the normal DocPerms. Assigned = Lead Verifier, an Interview Verifier or the Document Verifier.
 """
@@ -11,7 +12,7 @@ through the normal DocPerms. Assigned = Lead Verifier, an Interview Verifier or 
 import frappe
 
 CANDIDATE = "CLAT Admission Candidate"
-VERIFIER_ROLE = "AAD Staff"
+VERIFIER_ROLE = "CLAT Document Verifier"
 # Full access to everything CLAT. Named here because it must never be verifier-scoped and it acts as a
 # Correction Reviewer and change-request approver (approval chains defined around roles).
 CLAT_ADMIN_ROLE = "CLAT Admin"

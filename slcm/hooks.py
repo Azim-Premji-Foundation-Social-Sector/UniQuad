@@ -223,6 +223,8 @@ fixtures = [
                 "slcm_Notification Manager",
                 # --- Academic Affairs (Academics desktop) ---
                 "AAD", "AAD Staff",
+                # CLAT: interview and document verifiers (see only the candidates assigned to them)
+                "CLAT Document Verifier",
                 # CLAT: second check of a verifier's correction request
                 "CLAT Correction Reviewer",
                 # CLAT: full access to everything CLAT (office app, settings, reports, all candidates)
@@ -1047,7 +1049,7 @@ update_website_context = [
 #     "Entrance Test Seat Allocation": "slcm.permissions.seat_allocation_query_conditions",
 # }
 permission_query_conditions = {
-    # CLAT verifiers (AAD Staff only) see just the candidates assigned to them
+    # CLAT verifiers (CLAT Document Verifier only) see just the candidates assigned to them
     "CLAT Admission Candidate": "slcm.admission.clat.permissions.candidate_query",
 
     # Student Course Marks - faculty (slcm_Faculty only) see marks of the courses they teach

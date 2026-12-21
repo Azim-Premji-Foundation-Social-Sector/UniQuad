@@ -12,6 +12,7 @@ from slcm.admission.clat import portal
 from slcm.admission.clat.defaults import apply_defaults
 from slcm.admission.clat.importer import _import_rows, map_header, parse_row
 from slcm.admission.clat.payment import complete_from_gateway, payment_window
+from slcm.admission.clat.permissions import VERIFIER_ROLE
 from slcm.admission.clat.scheduler import handle_fee_default
 
 CANDIDATE = "CLAT Admission Candidate"
@@ -322,17 +323,22 @@ def _set_field_change_approvers(users):
 REVIEWER = "clat-reviewer@example.com"
 
 
-def _user(email, *roles):
+def _user(email, *roles, first_name=None):
+	"""A test user with (at least) these roles; an existing one gets the roles it lacks."""
 	if not frappe.db.exists("User", email):
 		frappe.get_doc(
 			{
 				"doctype": "User",
 				"email": email,
-				"first_name": email.split("@")[0],
+				"first_name": first_name or email.split("@")[0],
 				"send_welcome_email": 0,
 				"roles": [{"role": r} for r in roles],
 			}
 		).insert(ignore_permissions=True)
+	elif missing := set(roles) - set(frappe.get_roles(email)):
+		u = frappe.get_doc("User", email)
+		u.flags.ignore_permissions = True
+		u.add_roles(*missing)
 	return email
 
 
@@ -1464,17 +1470,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		users = []
 		for i in (1, 2):
 			email = f"clat_test_verifier{i}@example.com"
-			if not frappe.db.exists("User", email):
-				u = frappe.get_doc(
-					{
-						"doctype": "User",
-						"email": email,
-						"first_name": f"Test Verifier {i}",
-						"send_welcome_email": 0,
-					}
-				)
-				u.append("roles", {"role": "AAD Staff"})
-				u.insert(ignore_permissions=True)
+			_user(email, VERIFIER_ROLE, first_name=f"Test Verifier {i}")
 			users.append(email)
 		saved = [r.user for r in self.round.interview_verifier_team]
 		try:
@@ -1523,11 +1519,11 @@ class TestCLATAdmission(IntegrationTestCase):
 			set_team(self.round, "interview_verifier_team", [{"user": u} for u in saved])
 
 	def test_document_verifier_team_assignment_and_scoping(self):
-		"""Document Verifiers are their own master list; one per candidate, notified, and (AAD Staff
-		only) they see just their candidates."""
+		"""Document Verifiers are their own master list; one per candidate, notified, and (CLAT Document
+		Verifier only) they see just their candidates."""
 		from slcm.admission.clat.verifiers import assign_verifiers, auto_assign, get_verifier_board
 
-		docv = _user("clat_test_docverifier@example.com", "AAD Staff")
+		docv = _user("clat_test_docverifier@example.com", VERIFIER_ROLE)
 		saved = [r.user for r in self.round.get("document_verifier_team") or []]
 		try:
 			set_team(self.round, "document_verifier_team", [{"user": docv}])
@@ -3717,12 +3713,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		from slcm.admission.clat import office
 
 		email = "clat_test_office_verifier@example.com"
-		if not frappe.db.exists("User", email):
-			u = frappe.get_doc(
-				{"doctype": "User", "email": email, "first_name": "Office Verifier", "send_welcome_email": 0}
-			)
-			u.append("roles", {"role": "AAD Staff"})
-			u.insert(ignore_permissions=True)
+		_user(email, VERIFIER_ROLE, first_name="Office Verifier")
 		mine = make_candidate(self.round.name, "900000701", rank=1)
 		other = make_candidate(self.round.name, "900000702", rank=2)
 		fill_and_submit(mine)
@@ -3802,12 +3793,7 @@ class TestCLATAdmission(IntegrationTestCase):
 			office.bulk_delete("candidates", [])
 
 		email = "clat_test_office_verifier@example.com"
-		if not frappe.db.exists("User", email):
-			u = frappe.get_doc(
-				{"doctype": "User", "email": email, "first_name": "Office Verifier", "send_welcome_email": 0}
-			)
-			u.append("roles", {"role": "AAD Staff"})
-			u.insert(ignore_permissions=True)
+		_user(email, VERIFIER_ROLE, first_name="Office Verifier")
 		frappe.db.set_value(CANDIDATE, a.name, "verifier", email)
 		frappe.set_user(email)
 		try:

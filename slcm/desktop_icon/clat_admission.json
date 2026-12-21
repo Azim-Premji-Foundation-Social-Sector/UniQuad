@@ -11,7 +11,7 @@
  "label": "CLAT Admission",
  "link_to": "CLAT Admission",
  "link_type": "Workspace Sidebar",
- "modified": "2026-12-05 13:30:00.000000",
+ "modified": "2026-12-21 12:00:00.000000",
  "modified_by": "Administrator",
  "name": "CLAT Admission",
  "owner": "Administrator",
@@ -31,7 +31,7 @@
    "role": "AAD"
   },
   {
-   "role": "AAD Staff"
+   "role": "CLAT Document Verifier"
   },
   {
    "role": "slcm_FINO Officer"

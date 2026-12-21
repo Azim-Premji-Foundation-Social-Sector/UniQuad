@@ -72,7 +72,7 @@ const kinds = computed(() => [
 		icon: "lucide-video",
 		title: "interview verifiers",
 		one: "an interview verifier",
-		description: "Take the online verification interview. A candidate can have several (the first is the lead). Verifiers with only the AAD Staff role see just their own candidates.",
+		description: "Take the online verification interview. A candidate can have several (the first is the lead). Verifiers with only the CLAT Document Verifier role see just their own candidates.",
 		verifiers: board.data?.verifiers || [],
 		waiting: board.data?.waiting || [],
 	},

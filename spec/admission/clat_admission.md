@@ -112,7 +112,7 @@ Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission**
   Verifiers…*; Round → *Verifiers* tab → *Auto-assign* (rank order, each to the verifier with the
   least still to verify); or the verifiers picked in Schedule Interview. Every assignment is also a
   Frappe assignment (ToDo: notification + "Assigned to me"); unassigning closes it.
-  **Scoping:** a user whose only CLAT role is *AAD Staff* sees and edits only the candidates
+  **Scoping:** a user whose only CLAT role is *CLAT Document Verifier* sees and edits only the candidates
   assigned to them (list, form, reports, dashboard, API: `slcm/admission/clat/permissions.py`,
   `permission_query_conditions` + `has_permission` hooks) and cannot assign. Office roles see all.
 - **LL.M.** (2026-12-07): admission needs a **completed** law undergraduate degree (LLB status is
@@ -326,8 +326,8 @@ CLAT Admission Settings on 2026-12-13, patch `clat_round_verifier_teams` copied 
 
 Each person must be in the matching list; an empty list means any user. Assigning someone, on the form,
 in bulk (Edit field) or with **Auto-assign** on the round's Verifiers tab, opens a Frappe assignment
-(ToDo). A verifier with only AAD Staff sees the candidates where they are an interview verifier or
-the document verifier.
+(ToDo). A verifier with only the **CLAT Document Verifier** role sees the candidates where they are an
+interview verifier or the document verifier. Give that role to every interview and document verifier.
 
 ## Correction review (second check, 2026-12-13)
 
@@ -368,7 +368,7 @@ the document verifier.
 | **CLAT Admin** (2026-12-17) | full | full (all candidates) | edit |
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
-| AAD Staff (verifiers) | read | edit | — |
+| **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only) | — |
 | CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
 
@@ -396,6 +396,20 @@ candidate documents and earlier uploads, bank transfer proofs, round notificatio
 documents, and the three fee PDFs (Electronic Fee Receipt, Fee Receipt, Fee Structure). Tests:
 `test_clat_admin_full_access`, `test_clat_admin_opens_payment_proof_and_fee_pdfs`,
 `test_clat_admin_sees_every_clat_ticket`.
+
+**CLAT Document Verifier (2026-12-21).** The verifier role, for interview and document verifiers
+alike. It replaces AAD Staff, the Academics staff role (Timetable, Attendance, Course, ...), which gives
+no CLAT access any more. A user whose only CLAT role is CLAT Document Verifier is verifier-scoped
+(`permissions.VERIFIER_ROLE`): they see and edit only the candidates assigned to them, read rounds,
+programmes and undertakings, and open the CLAT dashboard and the *CLAT Interview Schedule*, *CLAT
+Outstanding Fee* and *CLAT Fee Components* reports. Shipped in the DocType, Report, Page and Desktop
+Icon JSON and `fixtures/role.json`. Patch `clat_document_verifier_role` creates the role, gives it to
+every AAD Staff user named as a verifier today (round Interview / Document Verifiers team, an interview
+slot, or a candidate's verifier / document verifier; they keep AAD Staff), and moves AAD Staff rules on
+CLAT DocTypes (Custom DocPerm) and CLAT reports / the dashboard page (Custom Role) to the new role.
+AAD Staff users who are not named as a verifier lose CLAT access: give them the role by hand if they
+still need it. Correction reviewers keep their own role. Tests: `TestCLATDocumentVerifierRole`
+(`test_clat_patches`).
 
 **Viewing uploaded files (2026-12-17).** Files are private: Frappe opens one only for users who can
 read the record it is attached to. A file uploaded from the staff app's form (or any API upload) into a
@@ -823,7 +837,7 @@ needs no code change: add the record, fill it in, start a round.
   Collection*: the *Programme* filter is a CLAT Programme link (an older `programme_level` filter
   still works).
 - Access: System Manager, Admission Admin and Admission Manager edit programmes; AAD, Admission
-  Officer, AAD Staff, slcm_FINO Officer and CLAT Correction Reviewer read them.
+  Officer, CLAT Document Verifier, slcm_FINO Officer and CLAT Correction Reviewer read them.
 
 **Removed from CLAT Admission Settings**: Fee Structure (BA LLB) / (LLM), Admission Form, Provisional
 Acceptance and University Fee Payment Mail (BA LLB) / (LLM), Fee Details URL (BA LLB) / (LLM),
