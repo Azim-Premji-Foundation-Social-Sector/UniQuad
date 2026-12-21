@@ -205,7 +205,8 @@ see the Admission folder and the CLAT Admission sidebar.
   (`father_deceased` / `mother_deceased`, No / Yes, shown as No until answered). Each is on a line of
   its own above that parent's details (`WIDE_FIELDS` in the portal schema). Yes makes that parent's
   mobile and email optional; the name is still required. BA LLB candidates are not asked, and the controller clears
-  the fields for them.
+  the fields for them. Browser test (with the LL.B. *Awaiting Result* path, the Class XII hint and the
+  accommodation disclaimer): `slcm/tests/clat/ui/clat_form_declarations.spec.js`.
   The "local guardian" fields are now just **Guardian** (`guardian_name`, `guardian_mobile`,
   `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
   (`guardian_address`) is collected later by the office: it is no longer on the portal form and
