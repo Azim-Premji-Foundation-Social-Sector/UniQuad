@@ -47,14 +47,15 @@ slcm.timetable.exclusion_values = (dialog) => ({
 });
 
 slcm.timetable.SlotEditor = class SlotEditor {
-	/** get_repeat / get_start_date / skip_weekly_off: read the host dialog.
-	 * on_change: any slot change. on_venue_change: a slot's venue changed. */
-	constructor({ $wrapper, get_repeat, get_start_date, skip_weekly_off, on_change, on_venue_change }) {
+	/** get_repeat / get_start_date / get_repeats_till / skip_weekly_off: read the
+	 * host dialog. on_change: any slot change. on_venue_change: a slot's venue changed. */
+	constructor({ $wrapper, get_repeat, get_start_date, get_repeats_till, skip_weekly_off, on_change, on_venue_change }) {
 		this.$wrapper = $wrapper;
-		this.opts = { get_repeat, get_start_date, skip_weekly_off, on_change, on_venue_change };
+		this.opts = { get_repeat, get_start_date, get_repeats_till, skip_weekly_off, on_change, on_venue_change };
 		this.days = {};
 		this.common_slots = [{ ...TTS_DEFAULT_SLOT }];
 		this.note = "";
+		this.availability = new slcm.timetable.VenueAvailability((slot, day) => this.availability_payload(slot, day));
 		tts_add_style();
 		this.bind();
 		this.set_default_day();
@@ -202,6 +203,25 @@ slcm.timetable.SlotEditor = class SlotEditor {
 		});
 		control.set_value(slot.venue || "");
 		control.$input && control.$input.attr("aria-label", __("Venue"));
+		this.availability.attach(control, slot, $el.attr("data-day") || null);
+	}
+
+	/** Availability args: one slot in the shape parse_schedule reads, or null
+	 * until its dates and times are complete (the server would refuse it). */
+	availability_payload(slot, day) {
+		const start_date = this.opts.get_start_date();
+		const repeat = this.opts.get_repeat() || "Never";
+		const repeats_till = repeat === "Never" ? null : this.opts.get_repeats_till();
+		if (!start_date || !slot.from_time || !slot.to_time || slot.to_time <= slot.from_time) return null;
+		if (repeat !== "Never" && !slcm.timetable.valid_repeat_range(start_date, repeats_till)) return null;
+		const schedule = {
+			start_date,
+			repeat,
+			repeats_till,
+			skip_holidays: cint(this.opts.skip_weekly_off()),
+			slots: [{ day, from_time: slot.from_time, to_time: slot.to_time }],
+		};
+		return { schedule };
 	}
 
 	/* ---------- Markup ---------- */

@@ -102,11 +102,12 @@ doctype_js = {
         "public/js/class_time_table.js",
         "public/js/class_student_picker.js",
         "public/js/slot_schedule_editor.js",
+        "public/js/slot_venue_availability.js",
         "public/js/timetable_week_preview.js",
         "public/js/timetable_session_list.js",
     ],
     # Edit Session / Cancel Session on a class's Time Table entry: the same dialogs
-    "Time Table": "public/js/class_time_table.js",
+    "Time Table": ["public/js/class_time_table.js", "public/js/slot_venue_availability.js"],
 }
 
 # Bulk-upload templates (Download / Upload buttons) on these lists
@@ -128,6 +129,7 @@ doctype_list_js = {
         "public/js/bulk_time_table_dialog.js",
         "public/js/combine_class_dialog.js",
         "public/js/slot_schedule_editor.js",
+        "public/js/slot_venue_availability.js",
         "public/js/timetable_week_preview.js",
     ],
 }

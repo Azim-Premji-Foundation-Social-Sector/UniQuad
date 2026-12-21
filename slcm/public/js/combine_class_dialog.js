@@ -230,6 +230,7 @@ slcm.classes.CombineClassDialog = class CombineClassDialog {
 			$wrapper: this.dialog.fields_dict.slots_html.$wrapper,
 			get_repeat: () => this.dialog.get_value("repeat_frequency"),
 			get_start_date: () => this.dialog.get_value("schedule_date"),
+			get_repeats_till: () => this.dialog.get_value("repeats_till"),
 			skip_weekly_off: () => cint(this.dialog.get_value("skip_holidays")),
 			on_change: () => this.update_footer_summary(),
 			on_venue_change: () => this.check_capacity(),

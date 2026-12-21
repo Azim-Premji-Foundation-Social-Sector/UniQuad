@@ -13,6 +13,7 @@
 	const TIMETABLE_API = "slcm.slcm.page.timetable.timetable";
 	const DESK_SCRIPTS = [
 		"/assets/slcm/js/slot_schedule_editor.js",
+		"/assets/slcm/js/slot_venue_availability.js",
 		"/assets/slcm/js/timetable_week_preview.js",
 		"/assets/slcm/js/class_student_picker.js",
 		"/assets/slcm/js/class_time_table.js",

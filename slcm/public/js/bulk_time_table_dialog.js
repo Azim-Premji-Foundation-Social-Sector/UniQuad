@@ -138,6 +138,7 @@ class BulkTimeTableDialog {
 			$wrapper: this.dialog.fields_dict.slots_html.$wrapper,
 			get_repeat: () => this.get_repeat(),
 			get_start_date: () => this.get_start_date(),
+			get_repeats_till: () => this.get_repeats_till(),
 			skip_weekly_off: () => cint(this.dialog.get_value("skip_holidays")),
 			on_change: () => this.update_footer_summary(),
 		});

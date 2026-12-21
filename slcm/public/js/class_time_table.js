@@ -7,6 +7,7 @@
 frappe.provide("slcm.class_time_table");
 
 const CTT_METHOD = "slcm.slcm.doctype.classes.class_time_table.";
+const CTT_WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 // Edit dialog, Apply Changes To: the server's scope (update / delete_class_time_table)
 const CTT_SCOPE_THIS = "this";
@@ -488,6 +489,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 		if (e) {
 			this.render_time_picker("from_time", __("From Time"));
 			this.render_time_picker("to_time", __("To Time"));
+			new slcm.timetable.VenueAvailability(() => this.venue_check_args()).attach(this.d.fields_dict.venue);
 		} else {
 			this.make_slot_editor();
 		}
@@ -539,6 +541,7 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 			$wrapper: this.d.fields_dict.slots_html.$wrapper,
 			get_repeat: () => this.d.get_value("repeat_frequency"),
 			get_start_date: () => this.d.get_value("schedule_date"),
+			get_repeats_till: () => this.d.get_value("repeats_till"),
 			skip_weekly_off: () => cint(this.d.get_value("skip_holidays")),
 			on_change: () => this.on_schedule_change(),
 		});
@@ -804,6 +807,27 @@ slcm.class_time_table.CreateWizard = class CreateWizard {
 
 	edit_future() {
 		return this.scope === CTT_SCOPE_FUTURE;
+	}
+
+	/** Edit: the dates and time the Venue badges check (slot_venue_availability.js),
+	 * leaving out the sessions being edited; null until they are complete. */
+	venue_check_args() {
+		const v = this.d.get_values(true) || {};
+		if (!v.schedule_date || !v.from_time || !v.to_time || v.to_time <= v.from_time) return null;
+		const future = this.edit_future();
+		const repeat = future ? v.repeat_frequency || "Never" : "Never";
+		if (repeat !== "Never" && !slcm.timetable.valid_repeat_range(v.schedule_date, v.repeats_till)) return null;
+		const weekday = CTT_WEEKDAYS[moment(v.schedule_date).isoWeekday() - 1];
+		return {
+			schedule: {
+				start_date: v.schedule_date,
+				repeat,
+				repeats_till: repeat === "Never" ? null : v.repeats_till,
+				slots: [{ day: weekday, from_time: v.from_time, to_time: v.to_time }],
+			},
+			time_table: this.edit.name,
+			scope: future ? "future" : "this",
+		};
 	}
 
 	/** Apply Changes To: two radio buttons side by side (both labels always in
