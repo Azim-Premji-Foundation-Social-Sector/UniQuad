@@ -108,6 +108,7 @@ frappe.ui.form.on('Time Table', {
                 }, __('Actions'));
             }
 
+            frm.events.add_rfid_sync_button(frm);
             frm.events.render_attendance_lock(frm);
         }
     },
@@ -127,6 +128,20 @@ frappe.ui.form.on('Time Table', {
         frm.add_custom_button(__('Cancel Session'), function () {
             slcm.class_time_table.cancel_from_form(frm);
         }, __('Actions'));
+    },
+
+    // Present / Absent from the RFID SQL Punch Log taps on the venue's readers
+    // (public/js/rfid_attendance_sync.js). Class sessions only, for AAD / System Manager.
+    add_rfid_sync_button: function (frm) {
+        const is_class = frm.doc.class_name || frm.doc.based_on === 'Combined Class';
+        if (!is_class || frm.doc.is_cancelled) return;
+        const name = frm.doc.name;
+        frappe.require('/assets/slcm/js/rfid_attendance_sync.js', function () {
+            if (frm.doc.name !== name || !slcm.rfid_attendance_sync.can_use()) return;
+            frm.add_custom_button(__('Sync Attendance from RFID'), function () {
+                slcm.rfid_attendance_sync.open(frm);
+            }, __('Actions'));
+        });
     },
 
     // Attendance lock: a headline with the linked session's lock state, and
