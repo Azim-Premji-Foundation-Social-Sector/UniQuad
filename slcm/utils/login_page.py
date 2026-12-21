@@ -38,6 +38,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 
 from slcm.security.access import safe_redirect_path
+from slcm.utils.portal_access import PORTALS, has_portal_access
 
 TAB_STAFF = "staff"
 TAB_FACULTY_STUDENT = "faculty-student"
@@ -48,6 +49,12 @@ TABS = (TAB_STAFF, TAB_FACULTY_STUDENT, TAB_PARENT)
 SWITCH_ACCOUNT_PARAM = "switch-account"
 
 STAFF_HOME = "/desk"
+# Staff whose only work is CLAT open the CLAT office app (slcm/www/clat_office.py) instead of the desk.
+CLAT_OFFICE_HOME = "/clat-office"
+# Roles Frappe or SLCM add by themselves, not a sign of other desk work: every System User has Desk
+# User; a CLAT Admin is made a Helpdesk agent for CLAT tickets (Agent, slcm.admission.clat.helpdesk);
+# HD Customer comes with Helpdesk.
+IMPLICIT_STAFF_ROLES = {"Desk User", "Agent", "HD Customer"}
 PORTAL_HOMES = {
 	"faculty": "/faculty-portal",
 	"student": "/student-portal",
@@ -295,15 +302,50 @@ def get_landing_page(user: str, tab: str, redirect_to: str = "") -> str | None:
 	if not kind:
 		return None
 
-	home = STAFF_HOME if kind == "staff" else PORTAL_HOMES[kind]
+	home = staff_home(user) if kind == "staff" else PORTAL_HOMES[kind]
 	redirect_to = safe_redirect_path(redirect_to, "")
 	if redirect_to and not redirect_to.startswith("/login"):
 		if kind == "staff":
+			# A portal link (e.g. the Parent sign-in's redirect-to=/parent-portal/) is followed only
+			# when this account may open that portal; otherwise the portal guard would refuse it.
+			portal = _portal_of(redirect_to)
+			if portal and not has_portal_access(portal, user):
+				return home
 			return redirect_to
 		# Portal users may only be sent somewhere inside their own portal.
 		if redirect_to == home or redirect_to.startswith(home + "/") or redirect_to.startswith(home + "?"):
 			return redirect_to
 	return home
+
+
+def staff_home(user: str) -> str:
+	"""Where a staff member lands with no redirect-to: the CLAT office app when their only roles are the
+	CLAT office roles (CLAT Admin, CLAT Document Verifier, CLAT Correction Reviewer) and they may read
+	CLAT candidates; the desk for everyone else (Administrator, Admission Admin, AAD, finance, …)."""
+	# Role names on purpose: the CLAT office roles are the CLAT process roles (clat/permissions.py),
+	# and this only picks the first page; what the user may see stays with the DocPerms.
+	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE, CORRECTION_REVIEWER_ROLE, VERIFIER_ROLE
+
+	if user == "Administrator":
+		return STAFF_HOME
+	roles = _explicit_roles(user) - IMPLICIT_STAFF_ROLES
+	if (
+		roles
+		and roles <= {CLAT_ADMIN_ROLE, VERIFIER_ROLE, CORRECTION_REVIEWER_ROLE}
+		and frappe.has_permission("CLAT Admission Candidate", "read", user=user)
+	):
+		return CLAT_OFFICE_HOME
+	return STAFF_HOME
+
+
+def _portal_of(path: str) -> str | None:
+	"""The portal ("student" / "faculty" / "parent") a path opens, or None. /parent-portal-sw.js and
+	the like are not portal pages."""
+	path = path.split("?", 1)[0].split("#", 1)[0]
+	return next(
+		(p["key"] for p in PORTALS if path == p["route"] or path.startswith(p["route"] + "/")),
+		None,
+	)
 
 
 def tab_for_redirect(redirect_to: str) -> str | None:

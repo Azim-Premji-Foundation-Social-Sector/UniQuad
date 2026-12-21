@@ -94,6 +94,8 @@ Overall Merit Report, Seat Availability Report, Scholarship Utilization Report, 
 
 Module dashboards (exam, attendance, fee, RFID agent) are covered in their module specs.
 
+**Overall Dashboard: Programme section (NLSAT / Regular).** Programme type = `Programme.entrance_test` (1 = NLSAT). Courses come from `Classes.course`. Faculty come from the **Class Faculty** child rows of those Classes, because `Classes.faculty` is a Table MultiSelect, not a column. Batches come from Student Enrollment. All are limited by the Programme and Academic Year filters. Regression test: `slcm/slcm/page/uniquad_overall_dashboard/test_uniquad_overall_dashboard.py`.
+
 **Security rule for the two Uniquad dashboards:** every number and row is read through `frappe.get_list`, so DocType permissions, User Permissions and the row rules in section 5 apply. The browser sends only card / drilldown keys; DocTypes, fields and sorts come from server-side registries. A card whose DocType the user cannot read is hidden. Placement and Hostel are not on either dashboard.
 
 ---
@@ -155,6 +157,7 @@ Buttons: **New Role** (name, Desk access tick), **New Staff User** (email, first
 | Item | Rule |
 |---|---|
 | `/login` tabs | **staff** (password, email link, Google if enabled) → desk; **faculty-student** (Google only, switched on per portal settings) ; **parent** (password, Google if allowed). Code: `slcm/utils/login_page.py`. |
+| After sign-in (`get_landing_page`) | Staff (System Users) go to `redirect-to` when there is one, else their home: `/clat-office` (the CLAT office app) when their only roles are CLAT Admin / CLAT Document Verifier / CLAT Correction Reviewer (Desk User and the Helpdesk roles Agent / HD Customer not counted) and they may read CLAT candidates, since 2026-12-21; `/desk` for every other staff member and Administrator (`staff_home`). A `redirect-to` into the Student / Faculty / Parent portal is followed only when the account may open that portal (*Roles & Permissions → Portals*); otherwise the desk (since 2026-12-21: a staff member signing in from a Parent Portal link no longer gets "does not have access to the Parent Portal"). Portal users go only to pages inside their own portal. |
 | `on_login` | Faculty and students cannot use a password (staff exempt). Accounts with no staff / faculty / student / parent record are refused on `/login`. NLSAT candidates sign in only on their own portal. |
 | `on_session_creation` | Google sign-ins checked against portal settings and allowed domain, and linked to the Faculty / Student Master record. |
 | Home page | `role_home_page`: slcm_Faculty → `/faculty-portal`, slcm_Student → `/student-portal`, slcm_parent → `/parent-portal`. Administrator always goes to the desk. |
