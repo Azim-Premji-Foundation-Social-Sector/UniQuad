@@ -94,6 +94,8 @@ Overall Merit Report, Seat Availability Report, Scholarship Utilization Report, 
 
 Module dashboards (exam, attendance, fee, RFID agent) are covered in their module specs.
 
+**Overall Dashboard: Programme section (NLSAT / Regular).** Programme type = `Programme.entrance_test` (1 = NLSAT). Courses come from `Classes.course`. Faculty come from the **Class Faculty** child rows of those Classes, because `Classes.faculty` is a Table MultiSelect, not a column. Batches come from Student Enrollment. All are limited by the Programme and Academic Year filters. Regression test: `slcm/slcm/page/uniquad_overall_dashboard/test_uniquad_overall_dashboard.py`.
+
 **Security rule for the two Uniquad dashboards:** every number and row is read through `frappe.get_list`, so DocType permissions, User Permissions and the row rules in section 5 apply. The browser sends only card / drilldown keys; DocTypes, fields and sorts come from server-side registries. A card whose DocType the user cannot read is hidden. Placement and Hostel are not on either dashboard.
 
 ---
