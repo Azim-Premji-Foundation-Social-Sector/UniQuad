@@ -17,6 +17,8 @@ after_install = [
     "slcm.utils.fonts.install_print_fonts",
     # Portal notifications: a fresh site needs its fields, categories and VAPID keys too
     "slcm.notifications.setup.after_migrate",
+    # System Settings > Send Security Alert Email on Password Change (else only after the first migrate)
+    "slcm.overrides.user.ensure_settings_field",
 ]
 after_migrate = [
     "slcm.install.after_migrate",

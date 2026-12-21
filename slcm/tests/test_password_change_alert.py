@@ -9,11 +9,13 @@ cannot undo it: the test user, its queued emails and the setting are restored (a
 Run: bench --site <site> run-tests --module slcm.tests.test_password_change_alert
 """
 
+from unittest.mock import MagicMock, patch
+
 import frappe
-from frappe.tests import IntegrationTestCase
+from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.password import check_password
 
-from slcm.overrides.user import ALERT_SETTING
+from slcm.overrides.user import ALERT_SETTING, security_alert_enabled
 
 SUBJECT = "Security Alert: Your password has been changed."
 EMAIL = "zz-pwd-alert@example.com"
@@ -84,10 +86,26 @@ class TestPasswordChangeAlert(IntegrationTestCase):
 		mine = frappe.get_all("Email Queue Recipient", {"recipient": EMAIL}, pluck="parent")
 		if not mine:
 			return []
-		return frappe.get_all("Email Queue", {"name": ["in", mine], "message": ["like", f"%{SUBJECT}%"]}, pluck="name")
+		return frappe.get_all(
+			"Email Queue", {"name": ["in", mine], "message": ["like", f"%{SUBJECT}%"]}, pluck="name"
+		)
 
 	def cleanup(self):
 		for name in self.alert_queue():
 			frappe.delete_doc("Email Queue", name, force=True, ignore_permissions=True)
 		frappe.delete_doc_if_exists("User", EMAIL, force=True)
 		commit()
+
+
+class TestAlertSettingMissing(UnitTestCase):
+	def test_site_without_the_field_counts_the_alert_as_off(self):
+		# a fresh install (CI) or a site not migrated since this update has no such field on System
+		# Settings; reading it threw "Field ... does not exist" on every User password save
+		meta = MagicMock()
+		meta.has_field.return_value = False
+		missing = frappe.ValidationError(f"Field {ALERT_SETTING} does not exist on System Settings")
+		with (
+			patch("slcm.overrides.user.frappe.get_meta", return_value=meta),
+			patch("slcm.overrides.user.frappe.db.get_single_value", side_effect=missing),
+		):
+			self.assertFalse(security_alert_enabled())
