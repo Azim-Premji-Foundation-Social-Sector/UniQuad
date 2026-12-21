@@ -107,8 +107,12 @@ test.describe("Candidates → Send mail", () => {
 			await route.fulfill({ json: { data: { done: sent.names.length, failed: [] } } });
 		});
 		// two real candidates to search for
-		const res = await page.request.get('/api/v2/document/CLAT Admission Candidate?limit=2&order_by=clat_rank asc&fields=["name","candidate_name","admit_card_number"]');
+		const res = await page.request.get('/api/v2/document/CLAT Admission Candidate?limit=2&order_by=clat_rank asc&fields=["name","candidate_name","admit_card_number","admission_round"]');
 		const [a, b] = (await res.json()).data;
+		// a's own round, as the round picker labels it (the status is added unless Active)
+		const r = await page.request.get(`/api/v2/document/CLAT Admission Round/${encodeURIComponent(a.admission_round)}`);
+		const { name: roundName, status: roundStatus } = (await r.json()).data;
+		const roundLabel = roundStatus === "Active" ? roundName : `${roundName} (${roundStatus})`;
 
 		await page.goto("/clat-office/candidates");
 		await page.getByRole("button", { name: "Send mail" }).click();
@@ -128,7 +132,7 @@ test.describe("Candidates → Send mail", () => {
 		await expect(page.getByRole("dialog", { name: "Send mail to 1 candidate" })).toBeVisible();
 
 		// a whole round; candidates already in the list are not added twice
-		await pick(page, dialog.getByRole("combobox", { name: "Or a whole round" }), 0);
+		await pick(page, dialog.getByRole("combobox", { name: "Or a whole round" }), roundLabel);
 		await dialog.getByRole("button", { name: "Add all" }).click();
 		await expect(dialog.getByRole("button", { name: `Remove ${a.candidate_name} (${a.admit_card_number})` })).toBeVisible();
 
