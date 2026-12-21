@@ -10,6 +10,7 @@ through the normal DocPerms. Assigned = Lead Verifier, an Interview Verifier or 
 """
 
 import frappe
+from frappe import _
 
 CANDIDATE = "CLAT Admission Candidate"
 VERIFIER_ROLE = "CLAT Document Verifier"
@@ -66,9 +67,9 @@ CORRECTION_REVIEWER_ROLE = "CLAT Correction Reviewer"
 
 
 def can_review_corrections(user: str | None = None, round_name: str | None = None) -> bool:
-	"""Reviewer of a correction request. With a round: when the round lists Correction Reviewers,
-	only those people (and System Manager); an empty list = anyone with the role. CLAT Admin counts as
-	having the role (the round's list still applies)."""
+	"""Reviewer of a correction request. With a round: when Correction Reviewers are set for it (on the
+	round, else on its programme), only those people (and System Manager); none = anyone with the role. CLAT Admin counts as having
+	the role (the list for the round still applies)."""
 	user = user or frappe.session.user
 	if user == "Administrator":
 		return True
@@ -85,6 +86,24 @@ def can_review_corrections(user: str | None = None, round_name: str | None = Non
 	return not team or user in team
 
 
+def grant_reviewer_role(users: list[str]):
+	"""Correction Reviewers on a round or programme list need the CLAT Correction Reviewer role to open
+	and review candidates: give it to those who lack it (the list is kept by the office on that record)."""
+	given = []
+	for user in sorted({u for u in users if u}):
+		if user in ("Administrator", "Guest") or CORRECTION_REVIEWER_ROLE in frappe.get_roles(user):
+			continue
+		u = frappe.get_doc("User", user)
+		# system action: the role follows the reviewer list kept on the round / programme
+		u.flags.ignore_permissions = True
+		u.add_roles(CORRECTION_REVIEWER_ROLE)
+		given.append(user)
+	if given:
+		frappe.msgprint(
+			_("Gave the {0} role to: {1}").format(CORRECTION_REVIEWER_ROLE, ", ".join(given)), alert=True
+		)
+
+
 def may_review_own_request(user: str | None = None) -> bool:
 	"""The second check is a different person, except for the site's administrators: Administrator and
 	System Manager may decide their own correction request (named on purpose: an admin override of the
@@ -94,7 +113,8 @@ def may_review_own_request(user: str | None = None) -> bool:
 
 
 def correction_reviewers(round_name: str | None) -> list[str]:
-	"""Who gets the review to-do: the round's Correction Reviewers, else everyone with the role."""
+	"""Who gets the review to-do: the Correction Reviewers for the round (its own, else its programme's),
+	else everyone with the role."""
 	from slcm.admission.clat import verifier_team
 
 	team = verifier_team(round_name, "review")

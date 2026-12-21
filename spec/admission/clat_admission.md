@@ -43,7 +43,10 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 | CLAT Candidate Document / Schooling | Candidate child tables |
 | CLAT Document Version | Candidate child table *Earlier Uploads (Audit Trail)*: every file a newer upload replaced |
 
-Page: **clat-admission-dashboard**. Sidebar and desktop icon: **CLAT Admission** (under Admission).
+Page: **clat-admission-dashboard**. Sidebar: **CLAT Admission**. Desktop icon **CLAT Admission**
+(Admission folder) is an External link to the Vue staff app **`/clat-office`** (2026-12-21); Frappe
+opens External icons in a new tab. It shows to the icon's roles, and only to users who can also
+see the Admission folder and the CLAT Admission sidebar.
 
 ## Rules built in
 
@@ -313,10 +316,30 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
   Fee Structure intro sentence and bank-transfer sentence (Settings → Fee Structure Intro / Bank
   Transfer Note; the current wording is used until they are filled).
 
-## Interview verifiers and document verifiers (2026-12-13)
+## Interview verifiers and document verifiers (2026-12-13, programme teams 2026-12-21)
 
-Three team lists on each **round → Verifiers tab** ("Teams for this round"; they moved there from
-CLAT Admission Settings on 2026-12-13, patch `clat_round_verifier_teams` copied the old per-programme lists):
+Three team lists, kept on the **CLAT Programme → Verifier teams** (office app: Programmes → the
+programme). Every round of the programme uses them. A round's **Verifiers tab → Teams for this round
+only (optional)** holds the same three lists: fill one only when that allotment list needs other
+people; it then replaces the programme's list **of that kind** for that round (the other kinds still
+come from the programme). The team in force for a round is: its own list, else its programme's, else
+none (any user). `clat.resolve_team(round, kind)` decides it (`verifier_team` returns the list); the
+assignment checks, Auto-assign, the verifier dropdowns, interview slot verifiers and the correction
+review all use it. The round's Verifiers tab says where each team comes from (`team_source` from
+`verifiers.get_verifier_board`) and links to the programme. A new round no longer copies the teams from
+the previous round. Saving a programme or round gives its Correction Reviewers the CLAT Correction
+Reviewer role (`permissions.grant_reviewer_role`). Editing a programme's teams needs write on CLAT
+Programme (System Manager, Admission Admin / Manager, CLAT Admin); a round's own lists need write on the round.
+Patch `clat_programme_verifier_teams`: a programme without a list of a kind gets its latest round's list
+of that kind; rounds whose list is exactly the programme's are emptied so they follow the programme
+(their team in force is unchanged); rounds with a different list keep it; a round that had no list
+now uses the programme's. Tests: `test_clat_programme_verifier_teams`, Playwright
+`slcm/tests/clat/ui/clat_programme_verifier_teams.spec.js`.
+
+History: the lists were per programme in CLAT Admission Settings, moved to each round on 2026-12-13
+(patch `clat_round_verifier_teams`), and back to the programme (as the default) on 2026-12-21.
+
+The three lists:
 - **Interview Verifiers**: they take the online interview. A candidate can have several, and the first
   is the Lead Verifier. An interview slot's **Verifiers** field also takes several (comma-separated,
   first = lead); everyone booked into the slot gets them.
@@ -324,7 +347,7 @@ CLAT Admission Settings on 2026-12-13, patch `clat_round_verifier_teams` copied 
   **Document Verifier** (Verification tab).
 - **Correction Reviewers**: the second check of a Return for correction (below).
 
-Each person must be in the matching list; an empty list means any user. Assigning someone, on the form,
+Each person must be in the matching list in force; no list means any user. Assigning someone, on the form,
 in bulk (Edit field) or with **Auto-assign** on the round's Verifiers tab, opens a Frappe assignment
 (ToDo). A verifier with only the **CLAT Document Verifier** role sees the candidates where they are an
 interview verifier or the document verifier. Give that role to every interview and document verifier.

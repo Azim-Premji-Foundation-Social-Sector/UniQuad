@@ -42,7 +42,7 @@ def current_verifiers() -> set[str]:
 			frappe.get_all(
 				"CLAT Verifier",
 				filters={
-					"parenttype": ["in", [ROUND, CANDIDATE]],
+					"parenttype": ["in", [ROUND, CANDIDATE, "CLAT Programme"]],
 					# correction reviewers have their own role (CLAT Correction Reviewer)
 					"parentfield": [
 						"in",

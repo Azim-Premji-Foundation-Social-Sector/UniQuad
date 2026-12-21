@@ -3,8 +3,8 @@
 """Verifier assignment: who verifies which CLAT candidate.
 
 A candidate has Interview Verifiers (the first is the Lead Verifier; they take the interview) and one
-Document Verifier (checks the uploads). Each must be in that team of the candidate's programme
-(the round's Verifiers tab). Every
+Document Verifier (checks the uploads). Each must be in that team for the candidate's round: the
+round's own list (Round → Verifiers tab), else its programme's (Programmes → Verifier teams). Every
 assignment is also a Frappe assignment (ToDo), so the verifier is notified and sees it under
 "Assigned to me"; a verifier whose only CLAT role is CLAT Document Verifier sees just these candidates (permissions.py).
 """
@@ -16,9 +16,11 @@ from frappe.utils import cint
 from slcm.admission.clat import (
 	CANDIDATE,
 	ROUND,
+	TEAM_FIELDS,
 	TEAM_LABELS,
 	check_verifier,
 	parse_verifiers,
+	resolve_team,
 	verifier_options,
 	verifier_team,
 )
@@ -152,7 +154,9 @@ def auto_assign(round_name: str, kind: str = "interview"):
 	team = verifier_team(round_name, kind)
 	if not team:
 		frappe.throw(
-			_("No {0} for this round. Add them on the round → Verifiers tab.").format(_(TEAM_LABELS[kind]))
+			_(
+				"No {0} for this round. Add them on the programme (Programmes → Verifier teams), or on the round's Verifiers tab for this round only."
+			).format(_(TEAM_LABELS[kind]))
 		)
 	board = _rows(round_name)
 	load = {u: 0 for u in team}
@@ -262,6 +266,8 @@ def get_verifier_board(round_name: str):
 	document, document_waiting = board("document", lambda c: [u for u in [c.document_verifier] if u])
 	return {
 		"programme": programme or "",
+		# where each team in force comes from: "round" (this round's own list), "programme", "" (none)
+		"team_source": {kind: resolve_team(round_name, kind)[1] for kind in TEAM_FIELDS},
 		"verifiers": interview,
 		"waiting": waiting,
 		"document_verifiers": document,

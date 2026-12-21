@@ -344,7 +344,7 @@ function schedule_interview_dialog(frm) {
 					return options.filter((o) => !q || o.text.toLowerCase().includes(q));
 				},
 				description: team.length ? __("Pick one or more. The first one is the lead verifier.")
-					: __("No verifier team for {0} yet: add it on the round → Verifiers tab.", [programme]) };
+					: __("No verifier team for {0} yet: add it on the programme (Verifier teams) or the round's Verifiers tab.", [programme]) };
 		}
 		const d = new frappe.ui.Dialog({
 			title: frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
@@ -472,7 +472,7 @@ function assign_verifiers_dialog(frm) {
 	const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
 	const programme = frm.doc.clat_programme || __("this programme");
 	if (!team.length) {
-		frappe.msgprint(__("No verifier team for {0}. Add it on the round → Verifiers tab.", [programme]));
+		frappe.msgprint(__("No verifier team for {0}. Add it on the programme (Verifier teams) or the round's Verifiers tab.", [programme]));
 		return;
 	}
 	const current = (frm.doc.interview_verifiers || []).map((r) => r.user);

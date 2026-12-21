@@ -10,6 +10,7 @@ Allow about 45 minutes. Module overview: [clat_admission.md](clat_admission.md).
 - [ ] Razorpay Settings has **test** keys (for the online payment step).
 - [ ] At least one **Programme** (e.g. BALLB) and one **Academic Year** exist.
 - [ ] Test users: one with **Admission Admin**, one with **CLAT Document Verifier** only, one with **AAD Staff** only (must get no CLAT access), and one with no CLAT role.
+- [ ] Programmes → the programme → **Verifier teams**: add the CLAT Document Verifier user as an Interview and Document Verifier. The round's Verifiers tab says "Team: from the programme" and lists them. Add someone else under the round's own Interview Verifiers: that list now applies to this round only; empty it again and the programme's team is back.
 - [ ] Sample file: `spec/admission/clat_sample_allotment_list.csv` (6 fake candidates).
       Replace the `example.com` emails with mailboxes you can open if you want to receive the mails.
 

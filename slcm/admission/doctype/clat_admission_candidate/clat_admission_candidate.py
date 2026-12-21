@@ -922,7 +922,7 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_(
 					"Only a Correction Reviewer of this round can approve or reject corrections "
-					"(Round → Verifiers tab → Correction Reviewers)."
+					"(Programmes → Verifier teams, or the round's Verifiers tab → Correction Reviewers)."
 				),
 				frappe.PermissionError,
 			)

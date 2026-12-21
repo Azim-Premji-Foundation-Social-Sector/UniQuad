@@ -1,11 +1,21 @@
 <template>
 	<!-- Round → Verifiers: interview verifiers and document verifiers, each with their workload and who
-	     still needs one (verifiers.get_verifier_board). The teams are set on the round, above this panel. -->
+	     still needs one (verifiers.get_verifier_board). The teams come from the programme (Programmes →
+	     Verifier teams) unless this round lists its own above (team_source says which). -->
 	<div class="space-y-4">
 		<ErrorMessage v-if="board.error" :message="board.error" />
 		<Skeleton v-if="!board.data" class="h-32 w-full" />
 		<template v-else>
 			<SectionCard v-for="k in kinds" :key="k.key" :icon="k.icon" :title="`${board.data.programme} ${k.title}`" :description="k.description">
+				<p class="mb-3 text-p-sm text-ink-gray-6">
+					<template v-if="k.source === 'round'">Team: <b>this round's own list</b> (set above). Empty it to use the programme's team again.</template>
+					<template v-else-if="k.source === 'programme'">
+						Team: <b>from the programme</b>
+						<RouterLink v-if="board.data.programme" :to="programmeLink" class="text-ink-gray-8 underline">{{ board.data.programme }}</RouterLink>.
+						Add people above only if this round needs other people.
+					</template>
+					<template v-else>No team set: any user can be picked.</template>
+				</p>
 				<template #header-right>
 					<Button
 						v-if="board.data.can_assign"
@@ -36,8 +46,9 @@
 						</tbody>
 					</table>
 					<p v-if="!k.verifiers.length" class="py-6 text-center text-p-sm text-ink-gray-4">
-						No {{ k.title }} yet.
-						Add them above under <b>Teams for this round</b>, then Save.
+						No {{ k.title }} yet. Add them on the programme
+						<RouterLink v-if="board.data.programme" :to="programmeLink" class="underline">{{ board.data.programme }}</RouterLink>
+						(Verifier teams), or above for this round only, then Save.
 					</p>
 				</div>
 				<div class="mt-4 rounded-5 bg-surface-gray-1 p-3">
@@ -66,6 +77,8 @@ const props = defineProps({ round: { type: String, required: true } });
 const emit = defineEmits(["changed"]);
 const board = useAsync(() => recordsApi.verifierBoard(props.round));
 
+const programmeLink = computed(() => ({ name: "record", params: { recordKey: "programmes", name: board.data?.programme || "" } }));
+
 const kinds = computed(() => [
 	{
 		key: "interview",
@@ -73,6 +86,7 @@ const kinds = computed(() => [
 		title: "interview verifiers",
 		one: "an interview verifier",
 		description: "Take the online verification interview. A candidate can have several (the first is the lead). Verifiers with only the CLAT Document Verifier role see just their own candidates.",
+		source: board.data?.team_source?.interview || "",
 		verifiers: board.data?.verifiers || [],
 		waiting: board.data?.waiting || [],
 	},
@@ -82,6 +96,7 @@ const kinds = computed(() => [
 		title: "document verifiers",
 		one: "a document verifier",
 		description: "Check the uploaded documents (Verified / Not verified). One per candidate: set it on the candidate's Verification tab, or auto-assign here.",
+		source: board.data?.team_source?.document || "",
 		verifiers: board.data?.document_verifiers || [],
 		waiting: board.data?.document_waiting || [],
 	},
