@@ -81,10 +81,12 @@ test.describe("Login page → Documents & notices", () => {
 		await expect(page.getByRole("textbox").first()).toBeVisible();
 		await page.waitForTimeout(500);
 		await expect(page.getByRole("heading", { name: "Documents & notices" })).toHaveCount(0);
-		// the login card then stands alone, centred, not in a half-empty two-column grid
-		const box = await page.getByRole("heading", { name: "Candidate login" }).boundingBox();
-		const width = page.viewportSize().width;
-		expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(width / 4);
+		// the login card keeps its place in the welcome band, beside the welcome text (redesign of
+		// 2026-12-15: the documents are below the band, so having none leaves no gap next to the card)
+		const card = await page.getByRole("heading", { name: "Candidate login" }).boundingBox();
+		const welcome = await page.getByRole("heading", { name: /Welcome to the/ }).boundingBox();
+		expect(card.x).toBeGreaterThan(welcome.x + welcome.width);
+		expect(card.y).toBeLessThan(welcome.y + welcome.height);
 		await expect(page.getByRole("heading", { name: "How admission works" })).toBeVisible();
 	});
 
