@@ -222,14 +222,25 @@ class SlotSchedule:
 			return SKIPPED, self.calendar_skip[day], None
 		clash = _first_clash(self.by_class.get(day), ft, tt)
 		if clash:
-			return SKIPPED, _("Class already scheduled {0} – {1} ({2})").format(  # noqa: RUF001
-				format_time_12h(clash.from_time), format_time_12h(clash.to_time), _booked_by(clash)
-			), _conflict(clash)
+			return (
+				SKIPPED,
+				_("Class already scheduled {0} – {1} ({2})").format(  # noqa: RUF001
+					format_time_12h(clash.from_time), format_time_12h(clash.to_time), _booked_by(clash)
+				),
+				_conflict(clash),
+			)
 		clash = slot.venue and _first_clash(self.by_venue.get((slot.venue, day)), ft, tt)
 		if clash:
-			return SKIPPED, _("{0} booked for {1} ({2} – {3})").format(  # noqa: RUF001
-				slot.venue, _booked_by(clash), format_time_12h(clash.from_time), format_time_12h(clash.to_time)
-			), _conflict(clash)
+			return (
+				SKIPPED,
+				_("{0} booked for {1} ({2} – {3})").format(  # noqa: RUF001
+					slot.venue,
+					_booked_by(clash),
+					format_time_12h(clash.from_time),
+					format_time_12h(clash.to_time),
+				),
+				_conflict(clash),
+			)
 		return OK, "", None
 
 	def _faculty_notes(self, slot, day):

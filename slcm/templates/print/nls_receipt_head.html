@@ -1,9 +1,13 @@
-{#- Shared institution header for NLS receipt / invoice print formats (table layout for wkhtmltopdf & browser parity). -#}
+{#- Shared institution header for NLS receipt / invoice print formats (table layout for wkhtmltopdf & browser parity).
+    The logo and the title block are centred together as one group. -#}
 <div class="nls-head nls-head-box">
   <table class="nls-head-tbl">
     <tr>
       <td class="nls-head-logo"><img src="{{ logo }}" alt="NLS Logo"></td>
-      <td class="nls-head-title"><div class="nls-inst">{{ org_name | default("NATIONAL LAW SCHOOL OF INDIA UNIVERSITY") }}</div></td>
+      <td class="nls-head-title">
+        <div class="nls-inst">{{ org_name | default("NATIONAL LAW SCHOOL OF INDIA UNIVERSITY") }}</div>
+        <div class="nls-addr">Gnana Bharathi Main Rd, Opp NAAC, Teachers Colony,<br>Nagarabhavi, Bengaluru, Karnataka &ndash; 560072</div>
+      </td>
     </tr>
   </table>
 </div>

@@ -28,7 +28,8 @@
   "transaction_date",
   "status",
   "section_demands",
-  "demands_paid"
+  "demands_paid",
+  "description"
  ],
  "fields": [
   {
@@ -175,6 +176,12 @@
    "fieldtype": "Table",
    "label": "Fee Particulars",
    "options": "Fee Receipt Demands Paid"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description",
+   "read_only": 1
   }
  ],
  "links": [],

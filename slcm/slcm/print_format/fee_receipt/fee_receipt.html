@@ -13,6 +13,7 @@
 {% set payment_date    = (fp.payment_date if fp and fp.payment_date else doc.receipt_date) %}
 {% set txn_date        = (fp.transaction_date if fp and fp.transaction_date else (doc.transaction_date or payment_date)) %}
 {% set amount_paid     = frappe.utils.flt(doc.amount or 0) %}
+{% set receipt_ctx     = get_fee_receipt_print_context(doc) %}
 
 {# Academic Year in progress on the payment date (latest year started on or before it), so a reprint never
    changes; falls back to the year marked current, then to what the receipt stored. #}
@@ -55,29 +56,29 @@
 
   <div class="nls-title">Receipt</div>
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Registration ID:</td>
+      <td class="lbl">Registration ID</td><td class="sep">:</td>
       <td class="val">{{ registration_id }}</td>
-      <td class="lbl">Student Name:</td>
+      <td class="lbl">Student Name</td><td class="sep">:</td>
       <td class="val">{{ student_full }}</td>
     </tr>
     <tr>
-      <td class="lbl">Receipt Number:</td>
-      <td class="val" style="font-weight:600;">{{ doc.name }}</td>
-      <td class="lbl">Payment Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(payment_date, "dd/MM/yyyy") if payment_date else "—" }}</td>
+      <td class="lbl">Academic Year</td><td class="sep">:</td>
+      <td class="val">{{ academic_yr }}</td>
+      <td class="lbl">Programme</td><td class="sep">:</td>
+      <td class="val">{{ programme }}</td>
     </tr>
   </table>
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Academic Year:</td>
-      <td class="val">{{ academic_yr }}</td>
-      <td class="lbl">Programme:</td>
-      <td class="val">{{ programme }}</td>
+      <td class="lbl">Receipt Number</td><td class="sep">:</td>
+      <td class="val" style="font-weight:600;">{{ doc.name }}</td>
+      <td class="lbl">Payment Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(payment_date, "dd/MM/yyyy") if payment_date else "—" }}</td>
     </tr>
   </table>
 
@@ -90,18 +91,18 @@
       </tr>
     </thead>
     <tbody>
-      {% if doc.demands_paid %}
-        {% for row in doc.demands_paid %}
+      {% if receipt_ctx.rows %}
+        {% for row in receipt_ctx.rows %}
         <tr>
           <td>{{ loop.index }}</td>
-          <td>{{ row.description or row.fee_demand or "—" }}</td>
-          <td>{{ "{:,.2f}".format(frappe.utils.flt(row.amount or 0)) }}</td>
+          <td>{{ row.particulars }}</td>
+          <td>{{ "{:,.2f}".format(row.amount) }}</td>
         </tr>
         {% endfor %}
       {% else %}
         <tr>
           <td>1</td>
-          <td>Fee Payment</td>
+          <td>{{ receipt_ctx.description or "-" }}</td>
           <td>{{ "{:,.2f}".format(amount_paid) }}</td>
         </tr>
       {% endif %}
@@ -120,18 +121,22 @@
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Payment Mode:</td>
+      <td class="lbl">Payment Mode</td><td class="sep">:</td>
       <td class="val">{{ (fp.payment_mode if fp else None) or doc.payment_mode or "—" }}</td>
-      <td class="lbl">Transaction ID:</td>
+      <td class="lbl">Transaction ID</td><td class="sep">:</td>
       <td class="val">{{ (fp.reference_number if fp else None) or doc.reference_number or "N/A" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Transaction Date:</td>
+      <td class="lbl">Transaction Date</td><td class="sep">:</td>
       <td class="val">{{ frappe.utils.formatdate(txn_date, "dd/MM/yyyy") if txn_date else "—" }}</td>
-      <td class="lbl">Amount Paid:</td>
+      <td class="lbl">Amount Paid</td><td class="sep">:</td>
       <td class="val">INR {{ "{:,.0f}".format(amount_paid) }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Remarks</td><td class="sep">:</td>
+      <td class="val" colspan="4">{{ receipt_ctx.description or "-" }}</td>
     </tr>
   </table>
 

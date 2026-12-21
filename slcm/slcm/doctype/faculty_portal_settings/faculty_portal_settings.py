@@ -341,7 +341,10 @@ def get_faculty_portal_settings():
 
 def _apply_user_preferences(raw):
     """Overlay per-user preferences onto the global settings where the admin allows it."""
-    user = frappe.session.user
+    from slcm.faculty_portal.view_as import portal_user
+
+    # View as Faculty: the faculty member's preferences, not the viewing desk user's
+    user = portal_user()
     if not user or user in ("Administrator", "Guest"):
         return
 

@@ -25,9 +25,6 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
-			<span class="hidden rounded-full border border-pp-accent-mid bg-pp-accent-soft px-2.5 py-0.5 text-xs text-pp-accent lg:inline">
-				Parent Portal
-			</span>
 			<button
 				type="button"
 				class="flex size-9 items-center justify-center rounded-4 text-pp-nav-text hover:bg-pp-accent-soft"
@@ -100,8 +97,8 @@ const accountOptions = computed(() => [
 		group: "actions",
 		hideLabel: true,
 		options: [
-			...(settings.value.show_install_app && installAvailable() && !session.isPreview ? [{ label: "Install app", icon: "lucide-download", onClick: openInstallGuide }] : []),
-			{ label: "Sign out", icon: "lucide-log-out", theme: "red", onClick: confirmSignOut },
+			...(settings.value.show_install_app && installAvailable() && !session.isPreview && !session.viewAs ? [{ label: "Install app", icon: "lucide-download", onClick: openInstallGuide }] : []),
+			{ label: session.viewAs ? "Exit parent view" : "Sign out", icon: "lucide-log-out", theme: "red", onClick: confirmSignOut },
 		],
 	},
 ]);

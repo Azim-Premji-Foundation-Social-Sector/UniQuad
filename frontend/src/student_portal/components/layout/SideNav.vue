@@ -92,11 +92,11 @@
 				type="button"
 				class="sp-nav-item flex w-full items-center gap-2.5 rounded-5 px-3 py-2.5 text-left text-sm-medium"
 				:class="mini ? 'md:justify-center md:px-0' : ''"
-				:title="mini ? 'Sign out' : undefined"
+				:title="mini ? signOutLabel : undefined"
 				@click="confirmSignOut"
 			>
 				<span class="lucide-log-out sp-nav-icon size-5 shrink-0" aria-hidden="true" />
-				<span :class="mini ? 'md:sr-only' : ''">Sign out</span>
+				<span :class="mini ? 'md:sr-only' : ''">{{ signOutLabel }}</span>
 			</button>
 			<button
 				v-if="canExpand"
@@ -120,6 +120,9 @@ import { useRoute } from "vue-router";
 import { NAV_GROUPS } from "../../config/nav";
 import { session } from "../../stores/session";
 import { confirmSignOut } from "../../composables/useSignOut";
+
+// View as Student: the desk user leaves the view, they don't sign out
+const signOutLabel = session.viewAs ? "Exit student view" : "Sign out";
 import { useNotificationFeed } from "../../../shared/notifications/feed";
 
 const props = defineProps({

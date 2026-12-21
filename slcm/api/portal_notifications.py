@@ -76,13 +76,41 @@ def _portal(portal: str) -> str:
 		frappe.throw(_("Please sign in again."), frappe.AuthenticationError)
 	if portal not in PORTAL_KEYS:
 		frappe.throw(_("Unknown portal."), frappe.ValidationError)
-	require_portal_access(portal)
+	if not _viewing(portal):
+		require_portal_access(portal)
 	return portal
+
+
+def _viewing(portal: str) -> bool:
+	"""View as Student / Parent / Faculty: a desk user is looking at someone's portal
+	(slcm.student_portal.view_as, slcm.parent_portal.view_as, slcm.faculty_portal.view_as). They
+	see that person's notifications but never change them (read, dismissed) or add push devices."""
+	from slcm.faculty_portal.view_as import viewed_faculty
+	from slcm.parent_portal.view_as import viewed_parent
+	from slcm.student_portal.view_as import viewed_student
+
+	viewed = {"student": viewed_student, "parent": viewed_parent, "faculty": viewed_faculty}.get(portal)
+	return bool(viewed and viewed())
+
+
+def _viewed_user(portal: str) -> str:
+	"""Whose notifications a view shows ("Guest", none, when the person has no login)."""
+	from slcm.faculty_portal.view_as import portal_user
+	from slcm.parent_portal.view_as import viewed_parent
+	from slcm.student_portal.view_as import student_user, viewed_student
+
+	if portal == "student":
+		return student_user(viewed_student()) or "Guest"
+	if portal == "faculty":
+		return portal_user()
+	return viewed_parent()
 
 
 def _require_member(portal: str):
 	"""Push devices belong to real portal members, not to an administrator previewing a portal."""
 	user = frappe.session.user
+	if _viewing(portal):
+		frappe.throw(_("Notifications can't be turned on in someone else's portal view."), frappe.PermissionError)
 	if portal == "faculty":
 		from slcm.faculty_portal.access import require_faculty
 
@@ -103,7 +131,8 @@ def _require_member(portal: str):
 
 
 def _own_logs(portal: str) -> dict:
-	return {"for_user": frappe.session.user, "slcm_portal": PORTAL_LABELS[portal], "slcm_dismissed": 0}
+	user = _viewed_user(portal) if _viewing(portal) else frappe.session.user
+	return {"for_user": user, "slcm_portal": PORTAL_LABELS[portal], "slcm_dismissed": 0}
 
 
 def _names(names) -> list[str]:
@@ -181,7 +210,9 @@ def get_feed(
 		like = "%" + re.sub(r"([%_\\])", r"\\\1", search) + "%"
 		or_filters = {"title": ["like", like], "description": ["like", like]}
 
-	rows = frappe.get_list(
+	# View as Student: Notification Log's own rule shows only the desk user's rows; the filters
+	# above already pin the student's
+	rows = (frappe.get_all if _viewing(portal) else frappe.get_list)(
 		"Notification Log",
 		filters=filters,
 		or_filters=or_filters,
@@ -211,6 +242,8 @@ def get_feed(
 def _set_read(portal: str, names: list[str] | None, read: int):
 	from slcm.notifications.service import publish_change
 
+	if _viewing(portal):
+		return 0
 	filters = {**_own_logs(portal), "read": 1 - read}
 	if names is not None:
 		filters["name"] = ["in", names]
@@ -267,6 +300,8 @@ def dismiss(portal: str, name: str, undo: int = 0) -> bool:
 	from slcm.notifications.service import publish_change
 
 	portal = _portal(portal)
+	if _viewing(portal):
+		return False
 	name = _names([name])[0]
 	owner = frappe.db.get_value("Notification Log", name, ["for_user", "slcm_portal"], as_dict=True)
 	if not owner or owner.for_user != frappe.session.user or owner.slcm_portal != PORTAL_LABELS[portal]:

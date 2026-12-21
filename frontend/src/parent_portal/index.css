@@ -113,6 +113,16 @@
 .slcm-fui .pp-body {
 	padding-top: var(--pp-nav-h);
 }
+/* View as Parent (shared/ViewAsBanner.vue, shared/view_as.css): the banner sits above the navbar */
+.slcm-fui.slcm-viewing .pp-nav {
+	top: var(--slcm-viewas-h);
+}
+.slcm-fui.slcm-viewing .pp-sidebar {
+	top: calc(var(--pp-nav-h) + var(--slcm-viewas-h));
+}
+.slcm-fui.slcm-viewing .pp-body {
+	padding-top: calc(var(--pp-nav-h) + var(--slcm-viewas-h));
+}
 @media (min-width: 768px) {
 	.slcm-fui .pp-main {
 		margin-left: var(--pp-sidebar-w);

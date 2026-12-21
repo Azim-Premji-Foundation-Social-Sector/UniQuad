@@ -4,6 +4,7 @@ import frappe
 from frappe.utils import formatdate
 
 from slcm.faculty_portal.access import viewable_file_url
+from slcm.faculty_portal.view_as import portal_user
 
 
 def get_profile(faculty_name):
@@ -27,7 +28,7 @@ def get_profile(faculty_name):
 			"name": f.name,
 			"faculty_id": f.faculty_id or f.name,
 			"full_name": " ".join(x.strip() for x in (f.first_name, f.last_name) if x and x.strip() not in ("", ".")) or f.name,
-			"email": f.official_email_id or f.email or frappe.session.user,
+			"email": f.official_email_id or f.email or _login(),
 			"personal_email": f.email if f.email and f.email != f.official_email_id else "",
 			"phone": f.phone or "",
 			"designation": f.designation or "",
@@ -53,3 +54,9 @@ def get_profile(faculty_name):
 		],
 		"institution_name": frappe.db.get_single_value("Website Settings", "app_name") or "",
 	}
+
+
+def _login():
+	"""The faculty member's login ("" when they have none; View as Faculty shows theirs)."""
+	user = portal_user()
+	return "" if user == "Guest" else user

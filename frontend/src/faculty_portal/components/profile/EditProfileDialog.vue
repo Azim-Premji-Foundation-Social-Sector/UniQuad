@@ -1,7 +1,8 @@
 <template>
 	<!-- Edit the fields a faculty member may change themselves, or their password -->
 	<Dialog :open="open" title="Edit profile" size="2xl" @update:open="$emit('update:open', $event)">
-		<TabButtons v-model="tab" class="mb-5" :options="[{ value: 'info', label: 'Profile info', icon: 'lucide-user-pen' }, { value: 'password', label: 'Change password', icon: 'lucide-key-round' }]" />
+		<!-- View as Faculty: the password is the faculty member's own, so the tab is left out -->
+		<TabButtons v-if="!session.viewAs" v-model="tab" class="mb-5" :options="[{ value: 'info', label: 'Profile info', icon: 'lucide-user-pen' }, { value: 'password', label: 'Change password', icon: 'lucide-key-round' }]" />
 		<form v-if="tab === 'info'" id="fp-edit-profile" class="space-y-4" novalidate @submit.prevent="save">
 			<!-- The academic fields (qualification, experience, …) are no longer shown on the profile, so they
 			     aren't edited here; their saved values are sent back unchanged. -->
@@ -43,7 +44,7 @@ watch(
 	() => props.open,
 	(isOpen) => {
 		if (!isOpen) return;
-		tab.value = props.startTab;
+		tab.value = session.viewAs ? "info" : props.startTab;
 		error.value = "";
 		const f = props.faculty || {};
 		Object.assign(form, {

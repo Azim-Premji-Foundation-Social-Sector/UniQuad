@@ -255,11 +255,19 @@ class FeePayment(Document):
 				frappe.log_error(frappe.get_traceback(), f"FeePayment: failed to reverse demand {row.fee_demand}")
 
 	def _create_fee_receipt(self):
+		from slcm.slcm.doctype.fee_receipt.fee_receipt import resolve_receipt_description
+
 		student = frappe.db.get_value(
 			"Student Master", self.student,
 			["registration_id", "first_name", "last_name", "programme_of_study", "academic_year", "year_of_study"],
 			as_dict=True
 		) or {}
+
+		demand_ids = [row.fee_demand for row in (self.payment_demands or []) if row.fee_demand]
+		if not demand_ids and self.fee_demand:
+			demand_ids = [self.fee_demand]
+		fallback_descs = [row.demand_description for row in (self.payment_demands or []) if row.demand_description]
+		receipt_description = resolve_receipt_description(demand_ids, fallback_descs)
 
 		receipt = frappe.get_doc({
 			"doctype": "Fee Receipt",
@@ -280,6 +288,7 @@ class FeePayment(Document):
 			"account_number": self.account_number,
 			"ifsc_code": self.ifsc_code,
 			"received_by": frappe.session.user,
+			"description": receipt_description,
 			"demands_paid": [
 				{
 					"fee_demand": row.fee_demand,

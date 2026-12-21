@@ -3,7 +3,8 @@
 	     admin unlocked in Faculty Portal Settings > Self-Service Permissions. Saved on the server, so
 	     they follow the faculty member to every device. -->
 	<SectionCard title="Display & dashboard" icon="lucide-sliders-horizontal" description="Personal settings; the admin decides which ones you can change.">
-		<div class="space-y-6">
+		<!-- View as Faculty shows the faculty member's preferences; they are theirs to change -->
+		<fieldset class="min-w-0 space-y-6" :disabled="!!session.viewAs">
 			<div v-if="gates.allow_font_size_override || gates.allow_density_override" class="grid gap-4 sm:grid-cols-2">
 				<FormControl v-if="gates.allow_font_size_override" v-model="form.font_size_pref" type="select" label="Text size" :options="sizeOptions" />
 				<FormControl v-if="gates.allow_density_override" v-model="form.layout_density_pref" type="select" label="Layout density" :options="densityOptions" />
@@ -12,11 +13,15 @@
 				<legend class="mb-2 text-sm-semibold text-ink-gray-9">Dashboard panels</legend>
 				<Switch v-for="p in panels" :key="p.field" v-model="shown[p.field]" :label="p.label" :description="p.description" />
 			</fieldset>
-			<div class="flex justify-end gap-2 border-t border-fp-border pt-4">
+			<p v-if="session.viewAs" class="flex items-center gap-2 border-t border-fp-border pt-4 text-sm text-ink-gray-6">
+				<span class="lucide-lock size-4 shrink-0" aria-hidden="true" />
+				These are {{ session.viewAs.faculty_name }}'s own settings. They can't be changed in faculty view.
+			</p>
+			<div v-else class="flex justify-end gap-2 border-t border-fp-border pt-4">
 				<Button label="Reset" :disabled="!dirty" @click="load" />
 				<Button variant="solid" class="fp-btn-brand" icon-left="lucide-save" label="Save preferences" :loading="saving" :disabled="!dirty || session.isPreview" @click="save" />
 			</div>
-		</div>
+		</fieldset>
 	</SectionCard>
 </template>
 

@@ -23,10 +23,14 @@
 
   .nls-head { display: -webkit-box; -webkit-box-align: center; display: flex; align-items: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 14px; }
   .nls-head.nls-head-box { display: block; }
-  .nls-head-tbl { width: 100%; border-collapse: collapse; }
+  /* Logo and title sit together as one group, centred on the page */
+  .nls-head-tbl { width: auto; margin: 0 auto !important; border-collapse: collapse; }
   .nls-head img { height: 72px; width: 72px; object-fit: contain; margin-right: 16px; flex-shrink: 0; }
   .nls-head-tbl td.nls-head-logo img { display: block; height: 72px; width: 72px; object-fit: contain; margin-right: 0; }
-  .nls-inst { font-size: 14pt; font-weight: bold; color: #920C24; letter-spacing: 0.3px; text-transform: uppercase; line-height: 1.25; }
+  .nls-inst { font-size: 17pt; font-weight: bold; color: #920C24; letter-spacing: 0.3px; text-transform: uppercase; line-height: 1.25; }
+  /* Title and address centred on the page; the address is two fixed lines in the title colour */
+  .nls-head-tbl td.nls-head-title { text-align: center; }
+  .nls-addr { margin-top: 4px; font-size: 11pt; font-weight: normal; color: #920C24; line-height: 1.4; white-space: nowrap; }
 
   .nls-title { text-align: center; font-size: 12.5pt; font-weight: bold; margin-bottom: 14px; }
 
@@ -34,14 +38,20 @@
   .nls-meta td { padding: 4px 6px; font-size: 11.5pt; vertical-align: top; color: #000; }
   .nls-meta td.lbl { width: 22%; }
   .nls-meta td.val { width: 28%; font-weight: 500; }
-  .nls-boxed { font-weight: 600; border: 1px solid #000; padding: 1px 8px; }
+  /* label : value blocks (class "nls-meta kv"): the same column widths in every block, so the colons line up
+     down the page and the second pair always starts at the middle; a rare longer label ("Scholarship Applied") wraps */
+  .nls-meta.kv { table-layout: fixed; }
+  .nls-meta.kv td.lbl { width: 17%; }
+  .nls-meta.kv td.sep { width: 2%; }
+  .nls-meta.kv td.val { width: 31%; word-wrap: break-word; }
+  .nls-boxed { font-weight: 600; }
 
   .nls-divider { border: none; border-top: 1px solid #000; margin: 10px 0; }
 
   .nls-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
   .nls-table th { padding: 6px 10px; text-align: left; font-size: 11.5pt; font-weight: bold; border-top: 1px solid #000; border-bottom: 1px solid #000; }
   .nls-table td { padding: 6px 10px; border-bottom: 1px solid #000; font-size: 11.5pt; }
-  .nls-table .r, .nls-table th.r { text-align: right; font-variant-numeric: tabular-nums; }
+  .nls-table .r, .nls-table th.r { text-align: left; font-variant-numeric: tabular-nums; }
   .nls-table tfoot td { font-weight: bold; font-size: 12pt; border-top: 2px solid #000; border-bottom: none; }
   .nls-table tfoot tr + tr td { border-top: none; }
   .nls-table .muted-row td { font-style: italic; }
@@ -51,7 +61,8 @@
   .nls-note { margin-top: 16px; font-size: 11pt; }
 </style>
 <style>
-  .nls-table th:last-child, .nls-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  /* Amounts read left-aligned like the other columns */
+  .nls-table th:last-child, .nls-table td:last-child { text-align: left; font-variant-numeric: tabular-nums; }
   .nls-table .scholarship-row td { font-style: italic; }
   .nls-table .net-row td { font-weight: 600; }
   .nls-cut { border-top: 1px dashed #000; margin: 8mm 0; position: relative; text-align: center; }
@@ -62,8 +73,15 @@
   .print-format .nls-doc th, .print-format .nls-doc td { color: #000 !important; background: transparent !important; vertical-align: top !important; }
   .print-format .nls-doc .nls-head-tbl td, .nls-head-tbl td { border: none !important; padding: 0 !important; vertical-align: middle !important; background: transparent !important; }
   .print-format .nls-doc .nls-head-tbl td.nls-head-logo, .nls-head-tbl td.nls-head-logo { width: 88px; padding-right: 16px !important; }
+  .print-format .nls-doc .nls-head-tbl td.nls-head-title, .nls-head-tbl td.nls-head-title { text-align: center !important; }
   .print-format .nls-doc .nls-meta td { padding: 4px 6px !important; }
+  .print-format .nls-doc .nls-meta.kv td.sep { padding: 4px 6px 4px 2px !important; }
   .print-format .nls-doc .nls-table th, .print-format .nls-doc .nls-table td { padding: 6px 10px !important; }
   .print-format .nls-doc .nls-copy { padding: 22px 30px 26px !important; }
-  .print-format .nls-doc .nls-inst { color: #920C24 !important; }
+  /* Fully ruled particulars table (class "nls-table nls-grid") */
+  .print-format .nls-doc .nls-table.nls-grid, .nls-table.nls-grid { border: 1px solid #000; }
+  .print-format .nls-doc .nls-table.nls-grid th, .print-format .nls-doc .nls-table.nls-grid td,
+  .nls-table.nls-grid th, .nls-table.nls-grid td { border: 1px solid #000 !important; }
+  .print-format .nls-doc .nls-table.nls-grid tfoot td, .nls-table.nls-grid tfoot td { border-top: 2px solid #000 !important; }
+  .print-format .nls-doc .nls-inst, .print-format .nls-doc .nls-addr { color: #920C24 !important; }
 </style>

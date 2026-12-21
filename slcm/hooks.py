@@ -27,6 +27,8 @@ after_migrate = [
     "slcm.setup.nlsiu_admin_role.sync",
     # Portal notifications: Notification Log fields and indexes, categories, VAPID keys
     "slcm.notifications.setup.after_migrate",
+    # System Settings check for the password-change Security Alert email
+    "slcm.overrides.user.ensure_settings_field",
 ]
 after_app_install = "slcm.erpnext_bridge.install.after_app_install"
 before_app_uninstall = "slcm.erpnext_bridge.install.before_app_uninstall"
@@ -81,6 +83,12 @@ app_include_js = [
     "/assets/slcm/js/slcm_dialog.js?v=2",
 ]
 app_include_css = ["/assets/slcm/css/sidebar_toggle.css?v=6"]
+
+# Mixins on core DocType controllers
+extend_doctype_class = {
+    # "Security Alert" email on password change is controlled by a System Settings check
+    "User": ["slcm.overrides.user.UserSecurityAlertMixin"],
+}
 
 doctype_js = {
     "Notification": "public/js/notification_override.js",
@@ -153,6 +161,7 @@ jinja = {
 		"slcm.admission.clat.receipt.clat_e_receipt_payment",
 		"slcm.admission.utils.jinja.get_merriweather_font_css",
 		"slcm.utils.print_logo.get_nls_logo",
+		"slcm.slcm.doctype.fee_receipt.fee_receipt.get_fee_receipt_print_context",
 		"slcm.slcm.doctype.student_transcript.student_transcript.get_transcript_context",
 		"slcm.slcm.doctype.student_transcript.student_transcript.get_year_based_transcript_context",
 		"slcm.slcm.doctype.student_portal_settings.student_portal_settings.get_student_portal_settings",

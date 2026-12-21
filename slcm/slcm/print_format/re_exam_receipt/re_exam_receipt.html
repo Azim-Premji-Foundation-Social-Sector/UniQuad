@@ -37,57 +37,57 @@
 
   <div class="nls-title">Re-Examination Fee Receipt</div>
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Registration ID:</td>
+      <td class="lbl">Registration ID</td><td class="sep">:</td>
       <td class="val">{{ student_id or "—" }}</td>
-      <td class="lbl">Student Name:</td>
+      <td class="lbl">Student Name</td><td class="sep">:</td>
       <td class="val">{{ student_full }}</td>
     </tr>
     <tr>
-      <td class="lbl">Receipt Number:</td>
+      <td class="lbl">Receipt Number</td><td class="sep">:</td>
       <td class="val"><span class="nls-boxed">{{ doc.name }}</span></td>
-      <td class="lbl">Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(log.transaction_date or frappe.utils.today(), "dd-MM-yyyy") }}</td>
+      <td class="lbl">Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(log.transaction_date or frappe.utils.today(), "dd/MM/yyyy") }}</td>
     </tr>
   </table>
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Examination:</td>
+      <td class="lbl">Examination</td><td class="sep">:</td>
       <td class="val">{{ exam_label }}{% if term_label %} – {{ term_label }}{% endif %}</td>
-      <td class="lbl">Course:</td>
+      <td class="lbl">Course</td><td class="sep">:</td>
       <td class="val">{{ course_name or "—" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Email:</td>
+      <td class="lbl">Email</td><td class="sep">:</td>
       <td class="val">{{ student_email or "—" }}</td>
-      <td class="lbl">Status:</td>
+      <td class="lbl">Status</td><td class="sep">:</td>
       <td class="val">{{ doc.payment_status or "—" }}</td>
     </tr>
   </table>
 
-  <table class="nls-table">
+  <table class="nls-table nls-grid">
     <thead>
       <tr>
         <th style="width:10%">Sl No.</th>
         <th>Particulars</th>
-        <th style="width:26%">Amount</th>
+        <th style="width:26%">Amount (INR)</th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td>1</td>
         <td>Re-Examination Fee – {{ course_name }}</td>
-        <td>INR {{ "{:,.2f}".format(fee) }}</td>
+        <td>{{ "{:,.2f}".format(fee) }}</td>
       </tr>
     </tbody>
     <tfoot>
       <tr>
         <td colspan="2">Total Paid</td>
-        <td>INR {{ "{:,.2f}".format(fee) }}</td>
+        <td>{{ "{:,.2f}".format(fee) }}</td>
       </tr>
     </tfoot>
   </table>
@@ -98,24 +98,24 @@
 
   <hr class="nls-divider">
 
-  <table class="nls-meta">
+  <table class="nls-meta kv">
     <tr>
-      <td class="lbl">Payment Mode:</td>
+      <td class="lbl">Payment Mode</td><td class="sep">:</td>
       <td class="val">{{ (log.payment_method or "—") | title }}</td>
-      <td class="lbl">Transaction Id:</td>
+      <td class="lbl">Transaction Id</td><td class="sep">:</td>
       <td class="val">{{ log.razorpay_payment_id or log.transaction_id or doc.payment_reference or "N/A" }}</td>
     </tr>
     <tr>
-      <td class="lbl">Transaction Date:</td>
-      <td class="val">{{ frappe.utils.formatdate(log.transaction_date, "yyyy-MM-dd") if log.transaction_date else "—" }}</td>
-      <td class="lbl">Amount Paid:</td>
+      <td class="lbl">Transaction Date</td><td class="sep">:</td>
+      <td class="val">{{ frappe.utils.formatdate(log.transaction_date, "dd/MM/yyyy") if log.transaction_date else "—" }}</td>
+      <td class="lbl">Amount Paid</td><td class="sep">:</td>
       <td class="val">INR {{ "{:,.0f}".format(fee) }}</td>
     </tr>
     {% if log.account_number_or_upi_id %}
     <tr>
-      <td class="lbl">Account / UPI:</td>
+      <td class="lbl">Account / UPI</td><td class="sep">:</td>
       <td class="val">{{ log.account_number_or_upi_id }}</td>
-      <td class="lbl"></td>
+      <td class="lbl"></td><td class="sep"></td>
       <td class="val"></td>
     </tr>
     {% endif %}

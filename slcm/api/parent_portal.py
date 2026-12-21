@@ -19,6 +19,7 @@ from slcm.parent_portal import attendance, dashboard, fees, results
 from slcm.parent_portal.common import class_course_names
 from slcm.slcm.doctype.parent_portal_settings.parent_portal_settings import get_parent_portal_settings
 from slcm.slcm.utils.parent_portal import get_parent_context
+from slcm.parent_portal.view_as import viewed_parent
 from slcm.utils.portal_access import require_portal_access
 
 # Section → its Menu Visibility check in Parent Portal Settings
@@ -61,8 +62,15 @@ def _menu(settings):
 	return {section: bool(settings.get(field, 1)) for section, field in SECTIONS.items()}
 
 
+def _require_access():
+	"""The Parent Portal role, except in View as Parent (slcm.parent_portal.view_as checks the
+	desk user's access instead)."""
+	if not viewed_parent():
+		require_portal_access("parent")
+
+
 def _require_section(section, settings):
-	require_portal_access("parent")
+	_require_access()
 	if not _menu(settings).get(section):
 		frappe.throw(_("This section of the Parent Portal is turned off."), frappe.PermissionError)
 
@@ -84,7 +92,7 @@ def _require_ward(ctx):
 @frappe.whitelist(methods=["GET"])
 def get_boot(ward: str | None = None) -> dict:
 	"""Who is signed in, their wards, the active ward and the portal's look (for a ward switch)."""
-	require_portal_access("parent")
+	_require_access()
 	return build_boot(ward)
 
 
@@ -93,7 +101,7 @@ def build_boot(ward=None):
 	settings = _settings()
 	ctx = frappe._dict()
 	student = get_parent_context(ctx, ward)
-	user = frappe.session.user
+	user = viewed_parent() or frappe.session.user
 
 	boot = {
 		"user": {
@@ -107,6 +115,7 @@ def build_boot(ward=None):
 		"is_preview": bool(ctx.get("is_preview")),
 		"preview_notice": ctx.get("preview_notice") or "",
 		"preview_students": [],
+		"view_as": _view_as(user),
 		"wards": [],
 		"active_ward": "",
 		"ward": None,
@@ -144,6 +153,22 @@ def build_boot(ward=None):
 	if boot["menu"]["attendance"]:
 		boot["alerts"]["attendance"] = _attendance_alerts(student.name, boot["alerts"]["threshold"])
 	return boot
+
+
+def _view_as(parent_email):
+	"""View as Parent: who is being viewed and by whom, for the portal's banner; else None."""
+	if not viewed_parent():
+		return None
+	row = frappe.db.get_value(
+		"Student Parent", {"parenttype": "Student Master", "email": parent_email}, ["first_name", "relation"], as_dict=True
+	) or {}
+	viewer = frappe.session.user
+	return {
+		"parent_name": (row.get("first_name") or "").strip() or parent_email,
+		"relation": row.get("relation") or "",
+		"email": parent_email,
+		"viewer": frappe.utils.get_fullname(viewer) or viewer,
+	}
 
 
 def _attendance_alerts(student_name, threshold):
