@@ -37,7 +37,10 @@ from slcm.admission.clat import (
 )
 
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{30,64}$")
+# documents made of several certificates: the candidate combines them into one PDF (2026-12-21)
+PDF_ONLY = ("Karnataka Study Certificate",)
 XII_APPEARING = "Appearing (Declaration)"
+LLB_AWAITING = "Awaiting Result (Undertaking)"  # LL.M.: Annexure-I declaration (2026-12-21)
 
 # Fields the candidate may fill. Allotment data from the Consortium (name, admit card, rank,
 # category, email) and every office field stay read-only; so do the form fields the Consortium
@@ -80,6 +83,7 @@ FORM_FIELDS = (
 	"class_xii_board",
 	"class_xii_year",
 	"class_xii_percentage",
+	"llb_status",
 	"llb_degree",
 	"llb_college",
 	"llb_university",
@@ -125,14 +129,15 @@ PARENT_FIELDS = (
 )
 GUARDIAN_FIELDS = ("guardian_name", "guardian_mobile", "guardian_email")
 REQUIRED_PG = (
+	"llb_status",
 	"llb_degree",
 	"llb_college",
 	"llb_university",
 	"llb_year",
-	"llb_percentage",
-	"llb_certificate_type",
 	*CONCENTRATION_FIELDS,
 )
+# only for a completed LL.B. (an awaited result has no marks or certificate yet)
+REQUIRED_PG_COMPLETED = ("llb_percentage", "llb_certificate_type")
 DECLARATIONS = (
 	"decl_information_accurate",
 	"decl_share_information",
@@ -516,6 +521,7 @@ def get_portal_data(token: str):
 				"document_type": d.document_type,
 				"is_mandatory": d.is_mandatory,
 				"guidance": d.guidance,
+				"pdf_only": d.document_type in PDF_ONLY,
 				"uploaded": bool(d.file),
 				"file_name": _file_name(d.file),
 				# a verifier's Not Verified is internal until the second check approves it
@@ -541,6 +547,7 @@ def get_portal_data(token: str):
 			"reporting_venue": r.reporting_venue,
 			"orientation_date": r.orientation_date,
 			"class_xii_deadline": r.class_xii_deadline,
+			"clat_year": r.clat_year,
 		},
 		"editable": _is_open(c, r),
 		"deficiency": c.deficiency_details if _sent_back(c) else None,
@@ -703,11 +710,14 @@ def _validate_submission(c):
 	missing = [c.meta.get_label(f) for f in REQUIRED_ON_SUBMIT if not c.get(f)]
 	if c.programme_level == "PG":
 		missing += [c.meta.get_label(f) for f in REQUIRED_PG if not c.get(f)]
-		if c.llb_year and cint(c.llb_year) > now_datetime().year:
+		if c.llb_status != LLB_AWAITING:
+			missing += [c.meta.get_label(f) for f in REQUIRED_PG_COMPLETED if not c.get(f)]
+		if c.llb_status != LLB_AWAITING and c.llb_year and cint(c.llb_year) > now_datetime().year:
 			frappe.throw(
 				_(
-					"{0} admission needs a completed law degree: the LLB year of completion cannot be in the future."
-				).format(_programme_name(c) or "LL.M.")
+					"The LLB year of completion cannot be in the future. If your LL.B. result is awaited, choose "
+					"{0} under LL.B. result and upload the Annexure-I declaration."
+				).format(_(LLB_AWAITING))
 			)
 	if c.class_xii_status == "Passed" and not c.class_xii_board:
 		missing.append(c.meta.get_label("class_xii_board"))
@@ -798,6 +808,8 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 			frappe.throw(_("Only the documents sent back for correction can be uploaded now."))
 
 	ext, content = _read_upload(s, filename, filedata)
+	if row and row.document_type in PDF_ONLY and ext != "pdf":
+		frappe.throw(_("Combine all your study certificates into one PDF and upload that one file."))
 
 	# file names only from safe characters: document names like "Caste Certificate (SC / ST / OBC-NCL)" carry "/"
 	label = (

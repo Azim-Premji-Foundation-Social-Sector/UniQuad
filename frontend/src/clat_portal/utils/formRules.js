@@ -1,6 +1,6 @@
 // Field formats and the submit check: the same rules as slcm/admission/clat/form_rules.py and
 // portal.py _validate_submission (the server checks them again). They read the draft object.
-import { CONCENTRATION_FIELDS, DECLARATIONS, formSchema } from "../config/schema";
+import { CONCENTRATION_FIELDS, DECLARATIONS, formSchema, LLB_AWAITING } from "../config/schema";
 
 const THIS_YEAR = new Date().getFullYear();
 const str = (v) => String(v ?? "").trim();
@@ -59,7 +59,8 @@ export const FIELD_RULES = {
 			return !isNaN(dt) && dt.getFullYear() >= 1950 && dt < new Date() ? "" : "Enter a valid date of birth";
 		},
 	},
-	class_x_year: year, llb_year: year,
+	// the LL.B. may be next year's while its result is awaited (validateSubmission checks a completed one)
+	class_x_year: year, llb_year: xiiYear,
 	class_xii_year: { ...xiiYear, check: (v, d) => xiiYear.check(v) || (+v <= +(d.class_x_year || 0) ? "Must be after the Class X year" : "") },
 	class_x_percentage: percent, class_xii_percentage: percent,
 	llb_percentage: { ...percent, check: (v) => (percent.check(v) ? "Enter the % (0-100) or CGPA (0-10)" : "") },
@@ -80,8 +81,14 @@ export function isRequired(req, draft) {
 	const unavailable = draft.parents_unavailable === "Yes";
 	if (req === "parents") return !unavailable;
 	if (req === "guardian") return unavailable;
+	// LL.M.: marks and the degree certificate only for a completed LL.B. (not an awaited result)
+	if (req === "llb_completed") return draft.llb_status !== LLB_AWAITING;
 	return !!req;
 }
+
+/** A field to show: guardian fields when asked for; the degree certificate choice for a completed LL.B. */
+export const fieldShown = (f, draft) =>
+	(f[4] !== "guardian" || guardianShown(draft)) && (f[0] !== "llb_certificate_type" || draft.llb_status !== LLB_AWAITING);
 
 /** The guardian fields are shown only when asked for (or already filled). */
 export const guardianShown = (draft) => draft.parents_unavailable === "Yes";
@@ -122,7 +129,9 @@ export function validateSubmission(state, draft, locked) {
 		const msg = fieldError(f, draft, locked);
 		if (msg && !errors[f]) errors[f] = msg;
 	}
-	if (p.programme_level === "PG" && Number(draft.llb_year) > THIS_YEAR) errors.llb_year = `${p.programme_name || "LL.M."} admission needs a completed law degree`;
+	if (p.programme_level === "PG" && draft.llb_status !== LLB_AWAITING && Number(draft.llb_year) > THIS_YEAR) {
+		errors.llb_year = `Cannot be in the future for a completed degree. If your LL.B. result is awaited, choose "${LLB_AWAITING}" under LL.B. result`;
+	}
 	if (draft.class_xii_status === "Passed" && !str(draft.class_xii_board)) errors.class_xii_board = "Required when Class XII is Passed";
 	if (draft.is_bengaluru_resident === "Yes" && draft.hostel_required === "Yes") {
 		errors.hostel_required = "Bengaluru residents are not given University accommodation: choose No";

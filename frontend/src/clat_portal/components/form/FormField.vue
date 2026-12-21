@@ -31,7 +31,7 @@
 <script setup>
 import { FormControl } from "frappe-ui";
 import { computed } from "vue";
-import { FIELD_HINTS } from "../../config/schema";
+import { fieldHint } from "../../config/schema";
 import DistrictField from "./DistrictField.vue";
 import { lockedFields, portal } from "../../stores/portal";
 import { cleanInput, FIELD_RULES, fieldError, ID_RULES } from "../../utils/formRules";
@@ -65,7 +65,7 @@ const change = computed(() => portal.state?.field_changes?.fields.find((f) => f.
 const canRequest = computed(() => !!portal.state?.field_changes?.can_request);
 const description = computed(() => {
 	if (props.locked) return "From your CLAT record";
-	return FIELD_HINTS[name.value];
+	return fieldHint(name.value, portal.state) || undefined;
 });
 
 function check() {

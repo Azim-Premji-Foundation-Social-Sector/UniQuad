@@ -199,8 +199,12 @@ class CLATAdmissionCandidate(Document):
 			max(cint(r.year_of_leaving) - cint(r.year_of_joining), 0) for r in self.schooling
 		)
 		if self.programme_level == "PG":
-			# LLM admission needs a completed law undergraduate degree
-			self.llb_status = "Completed"
+			# LL.M.: a completed law degree, or (2026-12-21) the Annexure-I declaration while the LL.B.
+			# result is awaited; the degree certificate choice applies only to a completed degree
+			if not self.llb_status:
+				self.llb_status = "Completed"
+			if self.llb_status == LLB_AWAITING:
+				self.llb_certificate_type = None
 		self._validate_concentration_preferences()
 		if self.get("interview_verifiers"):
 			self.verifier = self.interview_verifiers[0].user
@@ -280,9 +284,10 @@ class CLATAdmissionCandidate(Document):
 			"Class XII Appearing": self.class_xii_status == XII_APPEARING,
 			"LLB Completed": self.llb_status != LLB_AWAITING,
 			"LLB Awaiting Result": self.llb_status == LLB_AWAITING,
-			"LLB Degree Certificate": self.llb_certificate_type == "Degree Certificate",
-			"LLB Provisional Degree Certificate": self.llb_certificate_type
-			== "Provisional Degree Certificate",
+			"LLB Degree Certificate": self.llb_status != LLB_AWAITING
+			and self.llb_certificate_type == "Degree Certificate",
+			"LLB Provisional Degree Certificate": self.llb_status != LLB_AWAITING
+			and self.llb_certificate_type == "Provisional Degree Certificate",
 			"Allotted SC/ST/OBC": vertical in ("SC", "ST", "OBC"),
 			"Allotted SC/ST": vertical in ("SC", "ST"),
 			"Allotted OBC": vertical == "OBC",

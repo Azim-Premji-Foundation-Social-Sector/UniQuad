@@ -69,6 +69,15 @@ DOCUMENT_REQUIREMENTS = [
 		"Transcript or the marksheets of every year / semester of your law degree, as one file.",
 	),
 	(
+		"LLB Declaration and Signed Undertaking (Annexure-I)",
+		"PG",
+		"LLB Awaiting Result",
+		1,
+		"Only if your LL.B. result is awaited: the Annexure-I declaration with your signed undertaking, as one "
+		"file. Admission stays provisional until the LL.B. marksheet and certificate are submitted by the "
+		"marksheet deadline.",
+	),
+	(
 		"Caste Certificate (SC / ST / OBC-NCL)",
 		"Both",
 		"Allotted SC/ST/OBC",
@@ -102,7 +111,8 @@ DOCUMENT_REQUIREMENTS = [
 		1,
 		"Required for a Karnataka Student seat (e.g. GC-KA, OBC-KA, SC-KA, ST-KA, EWS-KA, KA-Students). Study "
 		"certificate(s) from duly recognised and affiliated schools/colleges showing at least seven years of study "
-		"in Karnataka; one file may combine several certificates. A domicile certificate is not accepted.",
+		"in Karnataka. Combine all your study certificates into one PDF and upload that one file. A domicile "
+		"certificate is not accepted.",
 	),
 	(
 		"Government Photo ID",

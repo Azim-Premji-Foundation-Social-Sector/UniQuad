@@ -118,11 +118,21 @@ see the Admission folder and the CLAT Admission sidebar.
   **Scoping:** a user whose only CLAT role is *CLAT Document Verifier* sees and edits only the candidates
   assigned to them (list, form, reports, dashboard, API: `slcm/admission/clat/permissions.py`,
   `permission_query_conditions` + `has_permission` hooks) and cannot assign. Office roles see all.
-- **LL.M.** (2026-12-07): admission needs a **completed** law undergraduate degree (LLB status is
-  always Completed; the old "Awaiting Result / LLB Undertaking" path and the combined "LLB Degree
-  Certificate and Marksheet" row are switched off). Mandatory on submit: law degree (LL.B. 3-year /
-  integrated 5-year), college, university, year of completion (not in the future), LLB % / CGPA and
-  *Which degree certificate will you upload?*. Documents: **LLB Transcript / Consolidated
+- **LL.M.** (2026-12-07; declaration path since 2026-12-21): the portal asks **LL.B. result**
+  (`llb_status`): *Completed* (default) or *Awaiting Result (Undertaking)*. Completed: mandatory on
+  submit are law degree (LL.B. 3-year / integrated 5-year), college, university, year of completion
+  (not in the future), LLB % / CGPA and *Which degree certificate will you upload?*. Awaiting Result:
+  the candidate is admitted provisionally on the **Annexure-I** declaration, as BA LLB candidates are
+  on Class XII. LLB % and the certificate choice are not asked (the choice is hidden and cleared), the
+  year may be next year, and **LLB Declaration and Signed Undertaking (Annexure-I)** (Required When:
+  *LLB Awaiting Result*, after the transcript; patch `clat_llm_annexure_declaration`) replaces the
+  transcript and degree certificate. Its **Download Annexure-I** gives the University's "LLM -
+  Undertaking for LLB Certificate/Marksheet", filled with name and admit card number. The field hint
+  is the admission notification's text, with the round's **Marksheet deadline (declaration cases)**
+  (`class_xii_deadline`, used for both programmes). The retired "LLB Undertaking" and combined "LLB
+  Degree Certificate and Marksheet" rows stay switched off. Not built yet for LL.M.: the
+  after-admission marksheet tracking that BA LLB has (*Class XII Marksheet* compliance, upload page,
+  reminders). Documents: **LLB Transcript / Consolidated
   Marksheets** always; **LLB Degree Certificate**, or **LLB Provisional Degree Certificate** when the
   degree certificate is not issued yet (conditions *LLB Degree Certificate* / *LLB Provisional Degree
   Certificate*).
@@ -166,6 +176,13 @@ see the Admission folder and the CLAT Admission sidebar.
 - **PwD / Karnataka** are taken from the Consortium's horizontal category (`PWD*`, `GC-KA*`, …)
   and from the allotted category `KA-Students`. Staff can tick them by hand.
 - **Karnataka Students**: submission needs at least *Karnataka min years* (default 7) of schooling.
+  The **Karnataka Study Certificate** is one file (2026-12-21): the candidate combines all the study
+  certificates into one PDF. The portal's Upload for that row picks only a PDF and `upload_document`
+  refuses anything else ("Combine all your study certificates into one PDF and upload that one
+  file."); other documents still take images (`portal.PDF_ONLY`). Patch
+  `clat_karnataka_study_one_pdf` puts the new guidance in Settings and on candidates' rows where the
+  old default text ("one file may combine several certificates") is still there. Browser test:
+  `slcm/tests/clat/ui/clat_karnataka_study_one_pdf.spec.js`.
 - **Fee**: the category group is SC/ST if the candidate's category or allotted category is
   SC/ST. It is OBC/BC/EWS/PwD for OBC, EWS or PwD, and General otherwise.
   **Net = Total − Counselling Registration Fee − Confirmation Fee.** The candidate's own *Counselling Fee
@@ -205,7 +222,10 @@ see the Admission folder and the CLAT Admission sidebar.
   yet. Browser test: `slcm/tests/clat/ui/clat_birth_certificate.spec.js`.
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
   (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
-  (Annexure-I)** mandatory instead. That row has a **Download Annexure-I** button (`download_annexure`):
+  (Annexure-I)** mandatory instead. The Class XII question's hint (2026-12-21) is the admission
+  notification's text: the declaration, the marksheet by the round's deadline, and "Candidates who have
+  written their Class XII examination in <CLAT year − 1> or earlier must submit their Class XII
+  Marksheet". That row has a **Download Annexure-I** button (`download_annexure`):
   a PDF to sign and upload. For BA LLB (2026-12-21) it follows the University's "BA LLB - Undertaking
   for 12th Marksheet/ Transfer/ Migration": *Undertaking for Class XII Marksheet / Certificate /
   Migration / Transfer Certificate*, filled with the candidate's name, admit card number, the round's
@@ -221,8 +241,10 @@ see the Admission folder and the CLAT Admission sidebar.
   `hostel_required`): the round's Total Fee includes the Housing Fee; it is charged only when the
   candidate opts in and is eligible. Bengaluru residents cannot opt in (forced to No). The
   candidate's *Housing Fee (included in Total)* shows the amount; a paid fee is never recalculated.
-  The portal shows the disclaimer "Housing fee once paid is non-refundable." under the question
-  (form and submitted view; 2026-12-11).
+  The portal shows the disclaimer "The applicable accommodation fee must be paid along with the
+  university fee. This amount will be refunded if the University is unable to allot accommodation."
+  under the question (form and submitted view; 2026-12-21, replacing "Housing fee once paid is
+  non-refundable." from 2026-12-11).
 
 - **Payment window**: only between *University Fee opens* and the *fee deadline*, and only while
   Fee Pending.

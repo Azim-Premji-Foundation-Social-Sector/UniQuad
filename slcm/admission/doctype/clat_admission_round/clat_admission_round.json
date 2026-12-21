@@ -273,7 +273,8 @@
   {
    "fieldname": "class_xii_deadline",
    "fieldtype": "Date",
-   "label": "Class XII marksheet deadline (declaration cases)"
+   "label": "Marksheet deadline (declaration cases)",
+   "description": "Annexure-I cases submit the qualifying marksheet by this date: Class XII for BA LLB, LL.B. for LL.M."
   },
   {
    "fieldname": "slots_tab",
@@ -356,7 +357,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-21 18:00:00.000000",
+ "modified": "2026-12-21 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Round",

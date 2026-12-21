@@ -19,7 +19,7 @@
 			<!-- the undertaking for an admit card not signed by the invigilator, filled the same way -->
 			<Button v-if="admitUndertaking" size="sm" icon-left="lucide-file-down" label="Download undertaking" :href="fileLinks.admitCardUndertaking(portal.token)" />
 			<Button v-if="doc.uploaded" size="sm" icon-left="lucide-eye" label="View" :href="viewUrl(false)" />
-			<UploadButton v-if="canUpload" :label="uploadLabel" :variant="doc.uploaded ? 'subtle' : 'solid'" :loading="busy" @file="upload" />
+			<UploadButton v-if="canUpload" :pdf-only="doc.pdf_only" :label="uploadLabel" :variant="doc.uploaded ? 'subtle' : 'solid'" :loading="busy" @file="upload" />
 		</div>
 	</li>
 </template>

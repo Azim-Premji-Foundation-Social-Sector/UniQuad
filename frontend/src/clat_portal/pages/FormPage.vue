@@ -50,7 +50,7 @@ import KarnatakaSchooling from "../components/form/KarnatakaSchooling.vue";
 import ReadOnlySection from "../components/form/ReadOnlySection.vue";
 import { DOC_DRIVERS, formSchema } from "../config/schema";
 import { lockedFields, portal, saveForm } from "../stores/portal";
-import { guardianShown } from "../utils/formRules";
+import { fieldShown } from "../utils/formRules";
 import { notify } from "../../shared/clat/notify";
 
 const s = computed(() => portal.state);
@@ -61,9 +61,8 @@ const sections = computed(() => formSchema(s.value.profile));
 const locked = computed(() => lockedFields());
 const saving = ref(false);
 
-const isGuardian = (f) => f[4] === "guardian";
-const visible = (fields) => fields.filter((f) => !isGuardian(f) || guardianShown(portal.draft));
-const shownReadOnly = (fields) => fields.filter((f) => !isGuardian(f) || s.value.candidate.parents_unavailable === "Yes" || s.value.candidate[f[0]]);
+const visible = (fields) => fields.filter((f) => fieldShown(f, portal.draft));
+const shownReadOnly = (fields) => fields.filter((f) => fieldShown(f, s.value.candidate) || s.value.candidate[f[0]]);
 
 // sent here by Submit with problems: bring the first one into view
 onMounted(async () => {

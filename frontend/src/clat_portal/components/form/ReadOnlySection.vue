@@ -6,7 +6,7 @@
 			<div v-for="row in filled" :key="row.name" class="min-w-0">
 				<dt class="text-xs text-ink-gray-5">{{ row.label }}</dt>
 				<dd class="break-words text-base text-ink-gray-8">{{ row.value }}</dd>
-				<dd v-if="FIELD_HINTS[row.name]" class="text-xs text-ink-gray-5">{{ FIELD_HINTS[row.name] }}</dd>
+				<dd v-if="fieldHint(row.name, portal.state)" class="text-xs text-ink-gray-5">{{ fieldHint(row.name, portal.state) }}</dd>
 			</div>
 		</dl>
 		<p v-if="empty.length" class="mt-2 text-p-sm text-ink-gray-5">
@@ -19,7 +19,8 @@
 
 <script setup>
 import { computed } from "vue";
-import { FIELD_HINTS } from "../../config/schema";
+import { fieldHint } from "../../config/schema";
+import { portal } from "../../stores/portal";
 import { fmtDate } from "../../../shared/clat/format";
 
 const props = defineProps({

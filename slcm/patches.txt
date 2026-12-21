@@ -179,3 +179,5 @@ slcm.patches.v2_0.clat_offline_payment_own_receipts
 slcm.patches.v2_0.clat_document_verifier_role
 slcm.patches.v2_0.clat_programme_verifier_teams
 slcm.patches.v2_0.clat_birth_certificate
+slcm.patches.v2_0.clat_karnataka_study_one_pdf
+slcm.patches.v2_0.clat_llm_annexure_declaration
