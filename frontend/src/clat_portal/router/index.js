@@ -29,7 +29,7 @@ export const router = createRouter({
 	routes: [
 		{ path: "/", name: "home", component: { render: () => null } },
 		...Object.entries(TAB_PATHS).map(([key, path]) =>
-			// /helpdesk/<ticket>: one ticket (the link in the office's reply mails)
+			// /helpdesk/new: raise a ticket; /helpdesk/<ticket>: one ticket (the link in the office's reply mails)
 			key === "helpdesk"
 				? { path: `/${path}/:ticket?`, name: key, component: pages[key], props: true }
 				: { path: `/${path}`, name: key, component: pages[key] },

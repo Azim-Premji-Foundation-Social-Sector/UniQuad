@@ -110,7 +110,9 @@ def _require_member(portal: str):
 	"""Push devices belong to real portal members, not to an administrator previewing a portal."""
 	user = frappe.session.user
 	if _viewing(portal):
-		frappe.throw(_("Notifications can't be turned on in someone else's portal view."), frappe.PermissionError)
+		frappe.throw(
+			_("Notifications can't be turned on in someone else's portal view."), frappe.PermissionError
+		)
 	if portal == "faculty":
 		from slcm.faculty_portal.access import require_faculty
 

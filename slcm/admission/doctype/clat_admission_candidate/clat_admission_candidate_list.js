@@ -45,6 +45,7 @@ frappe.listview_settings["CLAT Admission Candidate"] = {
 			{ action: "send_reporting_mail", label: __("Send Reporting Day Mail") },
 			{ action: "create_student", label: __("Create Student") },
 			{ action: "resend_mail", label: __("Resend a Mail…"), dialog: mail_fields },
+			{ label: __("Set Portal Password (no mail)…"), run: () => set_password_dialog(listview) },
 		];
 		actions.forEach((a) => {
 			listview.page.add_inner_button(a.label, () => (a.run ? a.run() : start_bulk(listview, a)), group);
@@ -83,6 +84,44 @@ function assign_verifiers_dialog(listview) {
 				frappe.msgprint({ title: __("Verifiers assigned"), indicator: failed ? "orange" : "green",
 					message: __("Assigned {0}.", [m.done || 0]) + (failed ? `<br>${__("Not done")}:<ul>${failed}</ul>` : "") });
 				listview.refresh();
+			});
+		},
+	});
+	d.show();
+}
+
+// Set Portal Password: one known password on the ticked candidates, no mail. Its own endpoint (not
+// bulk_action), so the password never goes to a background job; the server checks permlevel-1 write.
+function set_password_dialog(listview) {
+	const names = listview.get_checked_items(true);
+	if (!names.length) {
+		frappe.msgprint({ title: __("Select candidates"), indicator: "orange", message: __("Tick the candidates in the list first, then choose Set Portal Password.") });
+		return;
+	}
+	const d = new frappe.ui.Dialog({
+		title: __("Set Portal Password · {0} candidate(s)", [names.length]),
+		fields: [
+			{ fieldtype: "HTML", options: `<p class="text-muted">${__("Every ticked candidate gets this password. They log in at /clat-admission with their Admit Card Number and this password. No mail is sent: share it yourself. Older portal sessions end.")}</p>` },
+			{ fieldname: "new_password", fieldtype: "Password", label: __("New password"), reqd: 1,
+				description: __("8 to 128 characters, with letters and numbers, without the admit card number.") },
+			{ fieldname: "confirm_password", fieldtype: "Password", label: __("Confirm password"), reqd: 1 },
+		],
+		primary_action_label: __("Set for {0}", [names.length]),
+		primary_action(v) {
+			if (v.new_password !== v.confirm_password) {
+				frappe.msgprint({ title: __("Passwords do not match"), indicator: "orange", message: __("Enter the same password in both boxes.") });
+				return;
+			}
+			d.hide();
+			frappe.call({
+				method: "slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate.bulk_set_portal_password",
+				args: { names, new_password: v.new_password }, freeze: true, freeze_message: __("Setting passwords..."),
+			}).then((r) => {
+				const m = r.message || {};
+				const failed = (m.failed || []).map((f) => `<li><b>${frappe.utils.escape_html(f.name)}</b>: ${frappe.utils.escape_html(f.error)}</li>`).join("");
+				frappe.msgprint({ title: __("Set Portal Password"), indicator: failed ? "orange" : "green",
+					message: __("Password set for {0}. No mail was sent.", [m.done || 0]) + (failed ? `<br>${__("Not done")}:<ul>${failed}</ul>` : "") });
+				listview.clear_checked_items && listview.clear_checked_items();
 			});
 		},
 	});

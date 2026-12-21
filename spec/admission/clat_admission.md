@@ -38,7 +38,7 @@ Withdrawn (Exit / Float away), Cancelled (fee default, discrepancy) and Rejected
 | CLAT Admission Round | One Consortium list for one programme: CLAT year, list (First, Second, …), **CLAT Programme** (level and SLCM Programme follow it), Academic Year, all D-dates, Teams slots (fees come from the programme) |
 | CLAT Admission Candidate | One allotted candidate (one row of the old master sheet): allotment, form, documents, verification, fees, reporting, mail log |
 | CLAT Document Requirement | Settings rows: document, UG/PG/Both, *required when* (Always, Category SC/ST/OBC, EWS, PwD, Karnataka Student, Class XII Appearing, LLB Awaiting Result, …), mandatory, guidance |
-| CLAT Round Fee | Fee structure rows per category group (SC/ST, OBC/BC/EWS/PwD, General); the *Fee Structure* table of each CLAT Programme |
+| CLAT Round Fee | Fee structure rows per own category group on each allotted seat (see *Fee structure by allotted seat*); the *Fee Structure* table of each CLAT Programme |
 | CLAT Interview Slot | Date, time, capacity, Teams link, meeting ID, passcode, verifier |
 | CLAT Candidate Document / Schooling | Candidate child tables |
 | CLAT Document Version | Candidate child table *Earlier Uploads (Audit Trail)*: every file a newer upload replaced |
@@ -288,13 +288,13 @@ From the Admissions Office meeting notes and the Finance requirements sheet.
   accommodation is opted) now also stores the components on the candidate: Admission Fee, Tuition and
   Facilities Fee, Housing Fee, Refundable Deposit (Finance: one Zoho ledger each). SC/ST pay the
   lower Refundable Deposit (18,800 vs 23,700 in the 2027-28 certificates).
-- **Receipt No.**: given when the fee is recorded as paid, series `receipt_series` in Settings
+- **Receipt No.**: one per payment (each approved bank transfer, the online payment), series `receipt_series` in Settings
   (default `NLS-RPT-.#####`, the same counter as SLCM's Fee Receipt, so numbers never repeat).
 - **Print formats** (Finance's drafts): *CLAT Electronic Fee Receipt* (at payment, mailed with the
   Fee received mail; the fees paid to CLAT are adjusted against Tuition), *CLAT Fee Receipt*
   (gross, with the Confirmation and Counselling fees paid to CLAT), *CLAT Fee Certificate* (shown as **Fee Structure** since 2026-12-14; fee per
   academic year, 5 years BA LLB / 1 year LLM, with the University bank account from Settings; any
-  candidate whose fee is worked out). All three on the candidate (Fee menu); the portal Fee tab offers the Fee Receipt and Fee Structure only (2026-12-15).
+  candidate whose fee is worked out). All three on the candidate (Fee menu); the portal Fee tab offers the Fee Receipt, the Fee Structure and (since 2026-12-20) the Electronic Fee Receipt of each payment.
 - **Report CLAT Outstanding Fee**: Finance's student-wise format (components + total), unpaid only.
 - **Stage reminders**: Settings > Automation > Reminder Rules (CLAT Reminder Rule): stage, *days
   before a deadline* (form, correction, interview, Consortium fee, University Fee, reporting, Class
@@ -414,6 +414,11 @@ Parent portals. `slcm/www/clat-admission/index.py` renders the host page with pu
 `/clat-admission/<step>` to it. One route per step: `overview`, `form`, `documents`, `submit`,
 `interview`, `fee`, `reporting`, `class-xii`, `undertakings`, `helpdesk`; the steps shown and the one
 opened first follow the record (`composables/useTabs.js`), and old `#tab` links are moved to the path.
+**Layout** (`layouts/PortalLayout.vue`, 2026-12-18): on a desktop (≥ 1024 px) the open step's card runs
+down to the bottom of the left column (profile, tabs, admission progress), so both columns end on one
+line on every tab; a longer step simply makes the page longer. The card that grows is the step's last
+one (Submit has two). The Back / Next row (`components/common/StepFooter.vue`) sits below that line.
+Phones are unchanged.
 The backend (`slcm.admission.clat.portal`) is unchanged: `services/clat.js` is the only file naming
 its methods. The session token stays in the browser tab (`sessionStorage`, same key as before, so a
 signed-in tab stays signed in); a 403 outside login shows the login again and keeps the typed form.
@@ -465,6 +470,20 @@ link-only portal before). The mails link to this login page; the link alone open
 - **Forgot password:** a one-hour, one-use reset link goes to the email registered with CLAT.
   The office can also use **Portal → Reset Portal Password** on the candidate. That ends the
   candidate's sessions, and at the next visit they get a set-password link by mail.
+- **Set Portal Password (no mail)** (added 2026-12-17): the office sets a known password and gives
+  it to the candidate itself, e.g. for test candidates or a candidate who cannot get the mail.
+  - Desk form: **Portal → Set Portal Password**. Desk list: tick candidates →
+    **CLAT Bulk Actions → Set Portal Password (no mail)…** (one password for all, at most 500).
+    Staff app: candidate → **More actions → Set portal password**.
+  - Allowed only for users with **write on permlevel 1** of CLAT Admission Candidate (Role
+    Permissions; by default System Manager, Admission Admin, CLAT Admin), because a known password
+    lets staff sign in as the candidate. Write on the candidate alone (Admission Officer, AAD) is not
+    enough. The server checks every candidate before any password changes.
+  - Same password rules as the portal. It is set on every record of the admit card, ends older
+    portal sessions and lifts a login lock. No mail is sent. The timeline notes who set it (never
+    the password).
+  - The bulk call (`bulk_set_portal_password`) always runs in the request, never as a background
+    job, so the password is not stored with a queued job.
 - Passwords are hashed in `__Auth` (as Frappe's user passwords), on every record of the admit
   card, so a candidate allotted again in a later round keeps the same password.
 - A login gives a random 256-bit session token, kept in the browser tab's `sessionStorage`
@@ -539,7 +558,20 @@ From Finance's "CLAT - Frappe - Finance requirements":
   (Offline Payments in the office app, or the candidate's Fees tab) views the proof and **Accepts**:
   the fee is booked as Offline with the receipt and the fee received mail. **Reject** needs a reason;
   the candidate gets the "Offline Payment Not Accepted" mail and can send the details again.
-  Report: **CLAT Offline Payments**.
+  In *Office check* the office records the **Settlement Date** (date picker: when the money reached
+  the University's account) and the **University Bank Account** it was credited to (2026-12-18;
+  office-only). The account is a dropdown: HDFC Bank General 50100508244465 (default, filled in on
+  every new or saved payment left empty), ICICI Bank General 231701001061, UBI Bank General
+  520101045114133, UBI Bank PACE 520101045120011. Patch `clat_offline_payment_default_bank` fills the
+  default on existing payments (not Rejected ones).
+  **Receipt No.** (`receipt_number`, read-only): see *Electronic Fee Receipt for each payment* below
+  (each approved transfer has its own number since 2026-12-20; pending and rejected transfers have
+  none). It is a column in the office Offline Payments list. The office
+  record lists now show up to 6 "in list view" fields besides the title column (the title no longer
+  takes one of the slots), so the list shows Amount Paid and Receipt No. The Offline Payments list opens with
+  Receipt No., Candidate, then Candidate Name (with the payment ID under it) and the rest: a section in
+  `config/sections.js` can set `leadColumns` to show list columns before the title column.
+  Report: **CLAT Offline Payments** (shows the settlement and Receipt No., after the payment ID).
 - **Fee collection report:** **CLAT Fee Collection**, the NLSAT format (Student ID, CLAT Admit Card
   Number in place of the application number, payment / settlement dates and status), online
   (Razorpay Payment Requests) and offline (accepted bank transfers).
@@ -638,11 +670,24 @@ Public files on the candidate portal: FAQs, brochure, fee structure, Admission N
 
 ## Helpdesk on the candidate portal (2026-12-14)
 
-Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admission/helpdesk/<ticket>`).
+Portal → **Helpdesk** (`/clat-admission/helpdesk`, a new ticket at `/clat-admission/helpdesk/new`, one
+ticket at `/clat-admission/helpdesk/<ticket>`).
 
-- Candidates are not Frappe users, so the Helpdesk customer portal cannot serve them. The portal has
-  its own Helpdesk tab: list of the candidate's tickets, **New ticket** (topic, subject, question, up
-  to 3 files of the portal's allowed types and size), the conversation, and **Send reply**.
+- Candidates are not Frappe users, so the Helpdesk customer portal (which the NLSAT portal shows in an
+  iframe) cannot serve them. The portal has its own Helpdesk tab, laid out as that customer portal
+  (2026-12-18):
+  - **List:** a table (ID, Subject, Topic, Status, Last updated; cards on a phone), search by ID or
+    subject, a status filter (Open, Waiting for your reply, Resolved, Closed), Refresh, "n of m".
+  - **New ticket:** the candidate's details read only (name, admit card, programme, rank, email,
+    mobile), Topic, Subject, and the question in Helpdesk's message box (who is writing, the text, the
+    paperclip for up to 3 files of the portal's allowed types and size, Submit).
+  - **Ticket:** breadcrumb, **Activity** (avatars, "Admissions Office" for the office, times as
+    "2 hours ago"), the reply box, and a **Ticket details** panel (ID, status, topic, team, raised,
+    last updated).
+  - **Close ticket** (Helpdesk's customer "Close"): unanswered → a confirm; answered and HD Settings
+    *Feedback mandatory* on → **Rate this ticket** (1–5 stars, one of the HD Ticket Feedback Options
+    for that rating, an optional comment ≤ 1000 characters), saved on the ticket's feedback fields.
+    Endpoint `close_ticket` (token, own ticket only; the server re-checks the rating and the option).
 - There is no separate Help tab (2026-12-14): its links (Counselling FAQ, Fee details, PM Vidyalaxmi
   loan from CLAT Admission Settings) and the Admissions Office email show as **Useful links** under
   the ticket list (`components/helpdesk/HelpLinks.vue`). Old `/clat-admission/help` and `#help` links
@@ -658,6 +703,9 @@ Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admiss
   (never agents' internal comments) and gets the reply by email; the mail's ticket link opens the
   CLAT portal (`HDTicket.portal_uri` in the Helpdesk app, for tickets with `clat_candidate`).
   A reply from the candidate reopens a resolved ticket; a closed (or rated) ticket takes no replies.
+  The status **Closed** counts as closed even though Helpdesk files it under the category Resolved
+  (before 2026-12-18 such a ticket showed "Resolved" with a reply box, and the reply failed).
+  The "Raised by … from the CLAT Admission portal" note on the first message is for the office only.
 - Security: every endpoint is Guest + the portal session token, rate-limited, and reaches only tickets
   linked to the candidate's own records (all rounds of the admit card); another ticket is "not found".
   Files are checked as portal uploads (type, size, content) and served only from that ticket's messages.
@@ -667,11 +715,32 @@ Portal → **Helpdesk** (`/clat-admission/helpdesk`, one ticket at `/clat-admiss
   Raised By label and the HD Ticket field. It only adds what is missing and does nothing without the
   Helpdesk app.
 
+### Helpdesk in the CLAT office (2026-12-18)
+
+Office (`/clat-office`) → **Helpdesk** (`/clat-office/helpdesk`, in Setup just before Settings): the CLAT tickets for staff.
+
+- **Who sees it:** the menu shows when the user may read HD Tickets (`get_boot` → `can.helpdesk`,
+  `helpdesk.can_see_tickets`); no role names. A CLAT Admin gets it once made a Helpdesk agent of the
+  CLAT Admission Team (automatic, see above). The endpoint checks CLAT office access and Helpdesk access
+  again, and lists through `frappe.get_list`, so Helpdesk's own rules apply (with *Restrict tickets by
+  team* on, an agent sees their teams' tickets only).
+- **What it shows:** tickets of the ticket type *CLAT Admission* or raised from the portal; tabs Open,
+  Waiting on candidate (Helpdesk *Replied*), Resolved, Closed (the status Closed) and All, with counts;
+  search by ID, subject, candidate name, admit card or email; ID, subject (topic · team), candidate
+  (link to the candidate page), status, assignees, last updated; 50 a page. The tab stays in the URL.
+- **Replying** stays in the Helpdesk app (editor, assignment, SLA, canned replies): the ID / subject and
+  **Open Helpdesk** open `/helpdesk/tickets/<ticket>` in a new tab.
+- Code: `helpdesk.office_tickets` (GET), `frontend/src/clat_office/pages/HelpdeskPage.vue`, menu in
+  `config/sections.js`.
+
 ### Tests
 
 - `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_bulk_mail_helpdesk`
+  (`test_office_helpdesk_page`: menu and list for an agent CLAT Admin, a non-agent CLAT Admin and an
+  agent outside the CLAT office; another team's ticket hidden; search; tabs)
 - Browser: `cd slcm/tests/clat/ui && CLAT_OFFICE_SID=<sid> CLAT_PORTAL_TOKEN=<token> npx playwright test`
-  (6 tests; writes are canned, nothing is sent). Token: `slcm.tests.clat.session.make_portal_token`.
+  (9 tests: list filters, raise, reply, close with and without a rating; writes are canned, nothing
+  is sent). Token: `slcm.tests.clat.session.make_portal_token`.
 
 ### Deployment (bulk mail + Helpdesk)
 
@@ -870,10 +939,39 @@ From the Admissions Office's review of the portal Fee step.
 - **Portal Fee step once paid** (2026-12-15): the table ends with *Net Fee*, *Less: Amount Paid* and
   **Balance Payable** (₹0 in green; what is left, in red, if a payment was short) instead of *Net Fee
   Payable*, and the "Pay by …" deadline line is hidden. Unpaid: unchanged (*Net Fee Payable*).
-- **No Electronic Fee Receipt on the portal** (2026-12-15): the Fee step offers the **Fee Receipt** and
-  the **Fee Structure** only; `portal.download_receipt` refuses `kind=e_receipt` (default kind is now
-  `receipt`). The Electronic Fee Receipt is still attached to the *Fee received* mail and available to
-  staff (office Fees tab, desk Fee menu).
+- ~~No Electronic Fee Receipt on the portal~~ (2026-12-15, reversed 2026-12-20): see *Electronic Fee
+  Receipt for each payment* below.
+- **Electronic Fee Receipt for each payment** (2026-12-20; Finance: "available against each transaction
+  even if partial payment is captured", Vidya's mail of 2026-12-14 point 2):
+  - *Receipt numbers*: every bank transfer the office approves gets the next number of the receipt
+    series (`CLAT Offline Payment.receipt_number`, given in `validate` when it becomes Accepted, never
+    taken back). A fee booked from approved transfers alone takes the **first** transfer's number as the
+    candidate's Receipt No. (no extra number); online payments and a balance Finance records directly
+    get a number of their own (`receipt.next_receipt_number`, `_transfers_receipt`).
+  - *The receipt*: the same print format, *CLAT Electronic Fee Receipt*, printed for one transfer
+    (`receipt.payment_receipt_pdf`, Jinja `clat_e_receipt_payment`): its receipt number, approval date,
+    UTR, bank, payment date and amount. A part payment has one line, *University Fee, AY … (part
+    payment)*, and a line *Net Fee Payable · Received so far (with this payment) · Balance*; a single
+    transfer for the whole fee lists the components as before. Printed for a fee paid by transfers
+    without naming one (desk Fee menu), it shows the latest transfer.
+  - *Mail*: approving a part payment sends the new **Part Payment Received** mail (Settings →
+    `tpl_offline_payment_accepted`, template "CLAT - Part Payment Received", stamp
+    `offline_payment_accepted_mail_sent_on`) with that transfer's e-receipt; the transfer that completes
+    the fee sends the *Fee received* mail with its own e-receipt. The office Accept dialog offers the
+    mail tick-box for both.
+  - *Portal* (payment history): each approved transfer shows *Receipt No.* and an **E-Receipt** link
+    (`download_receipt(kind="e_receipt", payment=<transfer>)`, the candidate's own approved transfers
+    only); the paid online payment shows **E-Receipt** and **Fee Receipt**. A fee paid by transfers has
+    no e-receipt of its own (refused without `payment`).
+  - *Office*: Fees tab lists each approved transfer with its Receipt No. and **E-Receipt**; the offline
+    payment page has **E-Receipt <no.>**; staff download `receipt.download_payment_receipt(payment)`
+    (read permission on the transfer and the candidate). The fee-level *Electronic Fee Receipt* button is
+    hidden for a fee paid by transfers. The Fee Receipt's payment table shows each payment's own number.
+  - Patch `clat_offline_payment_own_receipts`: existing approved transfers get their own numbers (a fee
+    paid by transfers keeps its number on the first one; copies of the candidate's number get a new
+    one), pending / rejected lose any, and the new mail template is created. Safe to run again.
+    `clat_offline_payment_receipt_number` (2026-12-18, copied the candidate's number) is now a no-op.
+  - Not changed: Report *CLAT Fee Collection* still shows one row per candidate for offline fees.
 - **Pay button label** (2026-12-15): "Pay ₹… **again**" only when the newest online attempt *Failed* or
   was *Cancelled*. Clicking Pay creates a Payment Request at once, so a checkout opened and closed
   without paying leaves a *Pending* attempt; the next Pay reuses that request, so the button stays
@@ -893,7 +991,8 @@ From the Admissions Office's review of the portal Fee step.
     - Complete: the fee is booked once as *Offline* for the sum of the accepted transfers (UTRs and banks
       joined, latest payment date), with the receipt and, if ticked, the fee received mail.
     - Part: only the new field **Received by bank transfer** (`offline_received`, read-only) on the
-      candidate is updated and a comment is added; the fee stays Pending and no mail is sent.
+      candidate is updated and a comment is added; the fee stays Pending. Since 2026-12-20 the transfer
+      gets its own receipt number and the *Part Payment Received* mail with its e-receipt (if ticked).
   - Accepting a transfer for a candidate whose fee is already Paid is refused (reject it instead).
   - **Record Offline Payment** (desk/office direct action) counts the accepted transfers and refuses an
     amount that would leave a balance. Amount 0 is allowed when the accepted parts already cover the fee.
@@ -951,8 +1050,8 @@ the rest.
 - **Receipt in the payment history (A2)**: the Fee Receipt is offered with the payment it belongs to:
   under the *Paid …* notice, on the Paid row of *Online payments* (was *Payment attempts*), and on
   approved bank transfers. Bank transfers stay listed after the fee is paid (without the notes and
-  the form). It is still mailed with the Fee received mail. The Electronic Fee Receipt stays off the
-  portal (office decision of 2026-12-14; add `e_receipt` to `portal.PORTAL_FEE_DOCUMENTS` to offer it).
+  the form). It is still mailed with the Fee received mail. The Electronic Fee Receipt is offered per
+  payment since 2026-12-20 (see *Electronic Fee Receipt for each payment*).
 - **Paid fee display (C11, C12, C13)**: *Less: Amount Paid* is bold, larger and green; *Balance
   Payable* ₹0 when fully paid, else what is left. All deductions on the portal are in brackets
   (*(₹X)*), not with a minus sign.
@@ -1056,7 +1155,7 @@ by / on, note). Code: `slcm/admission/clat/field_changes.py`. The portal call
 |---|---|
 | Outstanding Fee | Candidates who still owe the University Fee, one column per component, with part payments received and the balance |
 | **Component-wise Fee** (new, `CLAT Fee Components`) | One row per component (Admission, Tuition and Facilities, Housing, Refundable Deposit): candidates, fee, less paid to CLAT, less Financial Aid waiver, net due, collected, outstanding, and a total. Summary: candidates, fee paid, fee not paid |
-| Offline Payments Report | Every bank transfer a candidate sent and the office's decision |
+| Offline Payments Report | Every bank transfer a candidate sent, the office's decision and the fee Receipt No. |
 
 Component-wise rules (same as Finance's receipt):
 - Fees paid to CLAT and the tuition waiver come off the Tuition and Facilities Fee; the housing waiver comes off the Housing Fee.
@@ -1072,3 +1171,84 @@ Component-wise rules (same as Finance's receipt):
 - "Approve from Excel" (the sheet flow) is still on the page.
 
 Deployment: `bench migrate` (new Script Report), `bench build --app slcm`, restart.
+
+## Fee structure by allotted seat (2026-12-18)
+
+Finance's CLAT fee sheet is the default **Fee Structure** of BA LLB and LLM (editable on each
+programme in the office app, *Programmes*). The table has the sheet's columns, in its order:
+Category Group, **Allotted Category** (new), Admission Fee, Tuition and Facilities Fee, Less:
+Counselling Registration Fee, Less: Confirmation Fee, **Net Tuition and Facilities Fee** (new, =
+Tuition - Counselling - Confirmation, fills in on save), Housing Fee, Student Refundable Deposit,
+Total Fee, Net Fee Payable to the University.
+
+| Category Group | Allotted Category | Counselling | Deposit | Net Fee Payable |
+|---|---|---|---|---|
+| General/OBC/BC/EWS/PwD/SC/ST (any) | General | 30,000 | 23,700 | 4,38,600 |
+| General | KA-Students | 30,000 | 23,700 | 4,38,600 |
+| OBC/BC/EWS/PwD | OBC/EWS | 20,000 | 23,700 | 4,48,600 |
+| OBC/BC/EWS/PwD | KA-Students | 20,000 | 23,700 | 4,48,600 |
+| SC/ST | SC/ST | 20,000 | 18,800 | 4,43,700 |
+| SC/ST | KA-Students | 20,000 | 18,800 | 4,43,700 |
+
+(All rows: Admission 13,900, Tuition and Facilities 3,18,200, Housing 1,32,800, Confirmation 20,000.)
+
+- **Which row a candidate gets** (`match_fee_row`): their own category (Category Group: SC/ST; OBC,
+  EWS or PwD; else General) on their allotted seat (General, KA-Students, OBC/EWS from OBC or EWS,
+  SC/ST; without an allotted category, the seat's vertical reservation), else the seat's
+  any-category row. So anyone on a General seat pays the General row (an SC candidate too, as in the
+  sheet). No matching row: "has no row for General on a SC/ST seat"; add it or set the fee by hand.
+- **Older rows** (no Allotted Category) still match as before, by the Category Group from the own and
+  allotted category. One row per Category Group + Allotted Category pair.
+- Patch `clat_default_fee_structure` sets the sheet on BA LLB and LLM when their table is empty or
+  still in the older shape; once set, the office's edits are kept. Saving recalculates the fee of
+  unpaid candidates in the programme's open rounds (as any fee edit does). New sites get the sheet
+  with the default programmes.
+- Office app: the fee table shows every column (the 10-unit desk-grid limit does not apply to
+  CLAT Round Fee), long text wraps, and the row actions stay pinned on the right.
+- Tests: `test_fee_structure_sheet_columns`, `test_fee_row_by_own_category_and_allotted_seat`,
+  `test_default_fee_structure_patch` (test_clat_fee_finance_items).
+
+Deployment: `bench migrate` (DocType change + patch), `bench build --app slcm`, restart.
+
+## Fee Structure and Fee Receipt: Finance's review (2026-12-18)
+
+Changes Finance asked for after UAT, and why the scholarship line and the signature had gone:
+
+- **University Scholarship always printed.** The Fee Structure and the Fee Receipt list *Less: University
+  Scholarship – Tuition and Facilities fee* (and *– Housing fee* when Housing is charged) even at 0. The
+  per-component waiver (2026-12-14) had made these rows appear only when non-zero.
+- **Signed, never "computer generated".** The Fee Structure and the Fee Receipt carry the CFO signature
+  (`clat_fee_signatory`): CLAT Admission Settings → *Signature and seal* when set, otherwise
+  **Fee Certificate Settings** → CFO signature (+ seal, + designation unless the image carries it). With
+  neither, the designation is printed with space to sign by hand. The signature showed only when the CLAT
+  Settings image was uploaded, so a site without it printed "computer generated". The Electronic Fee Receipt
+  keeps its computer-generated line (Finance's format).
+- **Note and bank account** on the Fee Structure: *Fee Structure Note* (new Settings field; default
+  "Note: The fees / charges are provisional and subject to ratification & revision by the governing
+  authorities of the University.", Finance's SLCM fee certificate wording), then the bank sentence and
+  the account (`clat_fee_bank_rows`): CLAT Settings → Bank when its account number is set, otherwise the
+  account in Fee Certificate Settings.
+- **"For Education Loan Purpose" removed**; no-break space before the candidate's name (wkhtmltopdf lost
+  the plain space in justified text: "thatMeera").
+- **One A4 sheet, footer at the foot of the page.** The page box was `min-height: 335mm`: Frappe Cloud's
+  patched wkhtmltopdf prints CSS at true size, so the footer ran onto page 2. The box is now sized for the
+  wkhtmltopdf in use (`clat_pdf_true_scale()`, the SLCM Fee Certificate's check for "patched qt"):
+  258mm at true size, 343mm on the unpatched build (e.g. Ubuntu's package), which prints CSS at 0.765.
+  It starts 20mm down (page margin + `.print-format` margin) and, with the 8mm margin after it, ends
+  within 289mm, so there is no blank second page. Measured: footer ends at 280mm (local, unpatched) and
+  276mm (true size). 11pt text and a tighter table; worst case (housing, both scholarship rows, long
+  name, signature and seal) is 231mm of content, inside the 258mm box.
+- **Fee Receipt: payment details as a table, one row per payment.** The one-line "Receipt No. · Payment
+  Date · Mode · Reference · Bank" summary (which joined part payments' UTRs and banks with commas) is
+  replaced by a table in Finance's format: Sl No, Receipt No, Payment Date, Payment mode, Payment
+  Reference No, Bank Name (no amount column). Every row carries the candidate's receipt number (one
+  receipt per fee). `clat_fee_payment_rows(doc)` (Jinja method, receipt.py) builds the rows: offline =
+  each accepted CLAT Offline Payment (oldest first), then the balance Finance recorded directly, if any
+  (its reference and bank are those not taken by a transfer; dated `fee_paid_on`); online = the single
+  gateway payment (gateway id, Razorpay / Easebuzz). The Electronic Fee Receipt is unchanged.
+- Tests: `test_fee_structure_and_receipt_finance_changes`, `test_fee_receipt_lists_each_payment`
+  (test_clat_fee_finance_items).
+
+Deployment: `bench migrate` (print formats, new Settings field), restart. Check that Fee Certificate
+Settings has the CFO signature and the bank account, or fill CLAT Admission Settings → Fee documents / Bank.
+

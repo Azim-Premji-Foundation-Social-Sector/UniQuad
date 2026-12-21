@@ -49,6 +49,9 @@ class CLATOfflinePayment(Document):
 		self.ifsc = (self.ifsc or "").strip().upper()
 		for f in ("account_holder_name", "bank_name"):
 			self.set(f, (self.get(f) or "").strip()[:140])
+		if not self.university_bank_account:
+			# records from before the field (or cleared) get the default account: HDFC Bank General
+			self.university_bank_account = self.meta.get_field("university_bank_account").default
 		if flt(self.amount) <= 0:
 			frappe.throw(_("Enter the amount paid."))
 		if not IFSC_RE.match(self.ifsc):
@@ -70,6 +73,12 @@ class CLATOfflinePayment(Document):
 			self.submitted_on = now_datetime()
 		self._guard_decided_details()
 		self._guard_accepted_amount()
+		if self.status == "Accepted" and not self.receipt_number:
+			# every accepted transfer is a payment with its own receipt (Electronic Fee Receipt), part
+			# payments included; the number is kept whatever happens to the fee later
+			from slcm.admission.clat.receipt import next_receipt_number
+
+			self.receipt_number = next_receipt_number()
 
 	def on_update(self):
 		# a new proof file is linked to this payment by Frappe (attach_files_to_document)

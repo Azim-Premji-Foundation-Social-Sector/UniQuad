@@ -1,5 +1,6 @@
 // CLAT end-to-end: the staff app's bulk mail (Candidates → tick → Send mail) and the candidate
-// portal's Helpdesk tab (list, raise a ticket, read the thread, reply).
+// portal's Helpdesk tab, laid out as the Helpdesk customer portal (list with filters, raise a ticket,
+// read the activity, reply, close with a rating).
 //
 // Run (bench running, site on CLAT_BASE_URL, default http://127.0.0.1:8001):
 //   cd apps/slcm/slcm/tests/clat/ui
@@ -190,7 +191,11 @@ const THREAD = {
 	status: "Replied",
 	category: "Paused",
 	label: "Waiting for your reply",
+	team: "CLAT Admission Team",
 	can_reply: true,
+	can_close: true,
+	feedback_required: false,
+	feedback_options: [],
 	messages: [
 		{ id: "m1", from_office: false, author: "You", at: "2026-12-14 10:00:00", text: "I paid on Monday.", files: [] },
 		{
@@ -232,12 +237,18 @@ test.describe("Portal → Helpdesk", () => {
 		await expect(page.getByRole("link", { name: /Helpdesk/ })).toHaveAttribute("aria-current", "page");
 		await expect(page.getByRole("heading", { name: "Helpdesk" })).toBeVisible();
 
-		await page.getByRole("button", { name: "New ticket" }).click();
-		await expect(page.getByRole("heading", { name: "Raise a ticket" })).toBeVisible();
-		await page.getByRole("button", { name: "Raise ticket" }).click();
-		expect(created).toBeNull(); // an empty form is not sent
+		await page.getByRole("link", { name: "New ticket" }).click();
+		await expect(page).toHaveURL(/\/clat-admission\/helpdesk\/new$/);
+		await expect(page.getByRole("heading", { name: /New ticket/ })).toBeVisible();
+		// the candidate's details are shown, read only, as on Helpdesk's New Ticket
+		await expect(page.getByRole("textbox", { name: "CLAT admit card" })).toBeDisabled();
+		await expect(page.getByRole("button", { name: "Submit" })).toBeDisabled(); // nothing to send yet
+		await page.getByRole("textbox", { name: /^Your question/ }).fill("x");
+		await page.getByRole("button", { name: "Submit" }).click();
+		await expect(page.getByText(/Please choose a topic/)).toBeVisible();
+		expect(created).toBeNull(); // an incomplete form is not sent
 
-		await pick(page, page.getByRole("combobox", { name: /What is your question about/ }), "Fee and Payment");
+		await pick(page, page.getByRole("combobox", { name: /Topic/ }), "Fee and Payment");
 		await page.getByRole("textbox", { name: /^Subject/ }).fill(THREAD.subject);
 		await page.getByRole("textbox", { name: /^Your question/ }).fill("I paid on Monday.");
 		await page.locator('input[type="file"]').setInputFiles({
@@ -245,7 +256,7 @@ test.describe("Portal → Helpdesk", () => {
 			mimeType: "application/pdf",
 			buffer: Buffer.from("%PDF-1.4\n%e2e\n"),
 		});
-		await page.getByRole("button", { name: "Raise ticket" }).click();
+		await page.getByRole("button", { name: "Submit" }).click();
 
 		await expect(page).toHaveURL(/\/clat-admission\/helpdesk\/999001$/);
 		expect(created.issue).toBe("Fee and Payment");
@@ -265,9 +276,96 @@ test.describe("Portal → Helpdesk", () => {
 		await expect(page.getByText("Your reply was sent.")).toBeVisible();
 		expect(replied).toMatchObject({ ticket: "999001", message: "UTR 1234567890", files: [] });
 
-		await page.getByRole("button", { name: "All tickets" }).click();
+		await page.getByRole("link", { name: "All tickets" }).click();
 		await expect(page).toHaveURL(/\/clat-admission\/helpdesk$/);
 		expect(problems).toEqual([]);
+	});
+
+	test("the list filters by ID, subject and status", async ({ page }) => {
+		const problems = watch(page);
+		const row = (name, subject, category, label) => ({
+			name, subject, issue: "Other", team: "CLAT Admission Team", created: "2026-12-14 10:00:00",
+			updated: "2026-12-14 10:00:00", status: label, category, label,
+		});
+		await page.route("**/api/method/slcm.admission.clat.portal.get_tickets?*", async (route) => {
+			const real = await (await route.fetch()).json();
+			real.message.tickets = [
+				row("999011", "Hostel opt out", "Open", "Open"),
+				row("999012", "Fee receipt", "Paused", "Waiting for your reply"),
+				row("999013", "Login issue", "Closed", "Closed"),
+			];
+			await route.fulfill({ json: real });
+		});
+		await page.goto("/clat-admission/helpdesk");
+		const rows = page.locator("tbody tr");
+		await expect(rows).toHaveCount(3);
+		await page.getByRole("searchbox", { name: "Search tickets" }).fill("fee");
+		await expect(rows).toHaveCount(1);
+		await page.getByRole("searchbox", { name: "Search tickets" }).fill("#999013");
+		await expect(rows).toHaveText([/Login issue/]);
+		await page.getByRole("searchbox", { name: "Search tickets" }).fill("");
+		await pick(page, page.getByRole("combobox", { name: "Filter by status" }), "Waiting for your reply");
+		await expect(rows).toHaveText([/Fee receipt/]);
+		await pick(page, page.getByRole("combobox", { name: "Filter by status" }), "Resolved");
+		await expect(page.getByText("No tickets match these filters.")).toBeVisible();
+		await page.getByRole("button", { name: "Clear filters" }).click();
+		await expect(rows).toHaveCount(3);
+		await rows.filter({ hasText: "Hostel opt out" }).click();
+		await expect(page).toHaveURL(/\/clat-admission\/helpdesk\/999011$/);
+		expect(problems.filter((p) => !p.includes("404"))).toEqual([]); // 999011 is canned: not found
+	});
+
+	test("closing an answered ticket asks for a rating", async ({ page }) => {
+		const problems = watch(page);
+		let closed = null;
+		const ticket = {
+			...THREAD,
+			feedback_required: true,
+			feedback_options: [
+				{ name: "Prompt, informative support", label: "Prompt, informative support", rating: 0.8 },
+				{ name: "Response did not help", label: "Response did not help", rating: 0.2 },
+			],
+		};
+		await page.route("**/api/method/slcm.admission.clat.portal.get_ticket?*", (route) =>
+			route.fulfill({ json: { message: closed ? { ...ticket, can_reply: false, can_close: false, feedback_required: false, category: "Closed", label: "Closed" } : ticket } }),
+		);
+		await page.route("**/api/method/slcm.admission.clat.portal.close_ticket", async (route) => {
+			closed = route.request().postDataJSON();
+			await route.fulfill({ json: { message: { ticket: THREAD.name } } });
+		});
+		await page.goto("/clat-admission/helpdesk/999001");
+		await page.getByRole("button", { name: "Close ticket" }).click();
+		const dlg = page.getByRole("dialog");
+		await expect(dlg.getByText("Rate this ticket")).toBeVisible();
+		await expect(dlg.getByRole("button", { name: "Close ticket" })).toBeDisabled();
+		await dlg.getByRole("radio", { name: "4 stars" }).click();
+		// only the options for four stars
+		await expect(dlg.getByRole("button", { name: "Response did not help" })).toHaveCount(0);
+		await dlg.getByRole("button", { name: "Prompt, informative support" }).click();
+		await dlg.getByRole("textbox", { name: /Anything else/ }).fill("Thank you");
+		await dlg.getByRole("button", { name: "Close ticket" }).click();
+		await expect(page.getByText(/This ticket is closed/)).toBeVisible();
+		expect(closed).toMatchObject({ ticket: "999001", feedback: "Prompt, informative support", feedback_extra: "Thank you" });
+		expect(problems).toEqual([]);
+	});
+
+	test("closing an unanswered ticket only asks to confirm", async ({ page }) => {
+		let closed = null;
+		const ticket = { ...THREAD, messages: [THREAD.messages[0]], category: "Open", label: "Open" };
+		await page.route("**/api/method/slcm.admission.clat.portal.get_ticket?*", (route) =>
+			route.fulfill({ json: { message: closed ? { ...ticket, can_reply: false, can_close: false, category: "Closed", label: "Closed" } : ticket } }),
+		);
+		await page.route("**/api/method/slcm.admission.clat.portal.close_ticket", async (route) => {
+			closed = route.request().postDataJSON();
+			await route.fulfill({ json: { message: { ticket: THREAD.name } } });
+		});
+		await page.goto("/clat-admission/helpdesk/999001");
+		await page.getByRole("button", { name: "Close ticket" }).click();
+		await expect(page.getByRole("dialog").getByText(/has not replied yet/)).toBeVisible();
+		await page.getByRole("dialog").getByRole("button", { name: "Close ticket" }).click();
+		await expect(page.getByText(/This ticket is closed/)).toBeVisible();
+		expect(closed).toMatchObject({ ticket: "999001" });
+		expect(closed.feedback).toBeUndefined();
 	});
 
 	test("a closed ticket has no reply box", async ({ page }) => {

@@ -1120,6 +1120,68 @@ class TestCLATAdmission(IntegrationTestCase):
 			portal.reset_password(reset, "Again1234x")
 		self.assertTrue(portal.login("900000104", "Reset1234x")["token"])
 
+	def test_office_sets_portal_password_without_mail(self):
+		cand = make_candidate(self.round.name, "900000260")
+		tok = _tok(cand)  # a live portal session with the old password
+		frappe.cache.set_value(portal._fail_key("900000260"), portal.LOCK_AFTER)  # locked out
+		mails = _link_mails(cand.name)
+		frappe.set_user("Administrator")
+		frappe.get_doc(CANDIDATE, cand.name).action_set_portal_password("Office2027x")
+		self.assertEqual(_link_mails(cand.name), mails)  # no mail
+		self.assertTrue(
+			frappe.db.exists(
+				"Comment",
+				{"reference_name": cand.name, "content": ["like", "Portal password set by%"]},
+			)
+		)
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			portal.get_portal_data(tok)  # older sessions end
+		self.assertEqual(portal.check_admit_card("900000260"), {"next": "password"})
+		self.assertTrue(portal.login("900000260", "Office2027x")["token"])  # lock lifted
+		with self.assertRaises(frappe.AuthenticationError):
+			portal.login("900000260", PORTAL_PWD)  # the old password is gone
+		frappe.set_user("Administrator")
+		doc = frappe.get_doc(CANDIDATE, cand.name)
+		for weak in ("Short1", "lettersonly", "12345678901", "Ab900000260"):
+			with self.assertRaises(frappe.ValidationError):
+				doc.action_set_portal_password(weak)
+		frappe.cache.delete_value(portal._fail_key("900000260"))
+
+	def test_set_portal_password_permissions_and_bulk(self):
+		from slcm.admission.doctype.clat_admission_candidate.clat_admission_candidate import (
+			PASSWORD_BULK_LIMIT,
+			bulk_set_portal_password,
+			can_set_portal_passwords,
+		)
+
+		a = make_candidate(self.round.name, "900000261")
+		b = make_candidate(self.round.name, "900000262")
+		# Admission Officer can write the candidate but not its permlevel-1 fields: refused, nothing set
+		frappe.set_user(_user("clat-pwtest-officer@example.com", "Admission Officer"))
+		self.assertTrue(frappe.has_permission(CANDIDATE, "write", doc=a.name))
+		self.assertFalse(can_set_portal_passwords())
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_doc(CANDIDATE, a.name).action_set_portal_password("Officer2027x")
+		with self.assertRaises(frappe.PermissionError):
+			bulk_set_portal_password([a.name, b.name], "Officer2027x")
+		frappe.set_user("Administrator")
+		self.assertFalse(frappe.db.get_value(CANDIDATE, a.name, "portal_password_set_on"))
+
+		frappe.set_user(_user("clat-admin-pwtest@example.com", "Admission Admin"))
+		self.assertTrue(can_set_portal_passwords())
+		res = bulk_set_portal_password(frappe.as_json([a.name, b.name, a.name]), "Bulk2027x")
+		self.assertEqual(res, {"done": 2, "failed": []})
+		# a password with one candidate's admit card number fails for that one only
+		res = bulk_set_portal_password([a.name, b.name], "Pw900000261")
+		self.assertEqual(res["done"], 1)
+		self.assertEqual([f["name"] for f in res["failed"]], [a.name])
+		with self.assertRaises(frappe.ValidationError):
+			bulk_set_portal_password(["x"] * (PASSWORD_BULK_LIMIT + 1), "Bulk2027x")
+		frappe.set_user("Guest")
+		self.assertTrue(portal.login("900000261", "Bulk2027x")["token"])
+		self.assertTrue(portal.login("900000262", "Pw900000261")["token"])
+
 	def test_portal_form_and_upload_flow(self):
 		cand = make_candidate(self.round.name, "900000030")
 		cand.send_form()
@@ -2468,6 +2530,156 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "already Rejected"):
 			rej.save()
 
+	def test_offline_payment_receipt_number(self):
+		"""Each approved bank transfer is a payment with its own receipt number and Electronic Fee Receipt,
+		part payments included: mailed when approved, downloadable from the portal history and the office;
+		the fee booked from transfers takes the first one's number; pending / rejected have none."""
+		from slcm.admission.clat import receipt
+		from slcm.admission.clat.office import get_record_meta
+		from slcm.admission.report.clat_offline_payments.clat_offline_payments import execute as report
+		from slcm.patches.v2_0.clat_offline_payment_own_receipts import execute as patch
+
+		def mails():
+			return frappe.get_all(
+				"Email Queue",
+				filters={"reference_doctype": CANDIDATE, "reference_name": cand.name},
+				fields=["message"],
+				order_by="creation desc",
+			)
+
+		def html(payment):
+			cand.flags.receipt_payment = receipt.payment_context(cand, payment)
+			try:
+				return frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand)
+			finally:
+				cand.flags.pop("receipt_payment")
+
+		def portal_pdf(kind, payment=None):
+			frappe.set_user("Guest")
+			try:
+				portal.download_receipt(_tok(cand), kind, payment)
+				return frappe.response.filecontent
+			finally:
+				frappe.set_user("Administrator")
+
+		cand = self._accepted("900000083")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "RCPTUTR%"]})
+		net = cand.net_fee_payable
+		self._send_transfer(cand, "RCPTUTR0001", 100000)
+		self._send_transfer(cand, "RCPTUTR0002", 500)
+		two = frappe.get_doc("CLAT Offline Payment", {"utr": "RCPTUTR0002"})
+		two.reject("Not in the statement", send_mail=0)
+		before = len(mails())
+		one = frappe.get_doc("CLAT Offline Payment", {"utr": "RCPTUTR0001"})
+		one.accept(send_mail=1)
+		one.reload()
+		two.reload()
+		cand.reload()
+
+		# a part payment: its own receipt and mail with the e-receipt; the fee is not paid yet
+		self.assertTrue((one.receipt_number or "").startswith("NLS-RPT-"))
+		self.assertFalse(two.receipt_number)
+		self.assertEqual((cand.university_fee_status, cand.receipt_number or ""), ("Pending", ""))
+		self.assertEqual(len(mails()), before + 1)
+		self.assertIn(f"Electronic-Fee-Receipt-{one.receipt_number}", mails()[0].message)
+		self.assertTrue(cand.offline_payment_accepted_mail_sent_on)
+		page = html(one)
+		for text in (one.receipt_number, "RCPTUTR0001", "(part payment)", "Received so far"):
+			self.assertIn(text, page)
+		self.assertIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)  # balance
+		self.assertTrue(receipt.payment_receipt_pdf(cand, one).startswith(b"%PDF"))
+
+		# portal: in the history, downloadable; not a rejected or another candidate's transfer
+		frappe.set_user("Guest")
+		fee = portal.get_portal_data(_tok(cand))["fee"]
+		frappe.set_user("Administrator")
+		rows = {r["utr"]: r["receipt_number"] for r in fee["offline_payments"]}
+		self.assertEqual(rows, {"RCPTUTR0001": one.receipt_number, "RCPTUTR0002": None})
+		self.assertFalse(fee["e_receipt"])
+		self.assertTrue(portal_pdf("e_receipt", one.name).startswith(b"%PDF"))
+		with self.assertRaises(frappe.DoesNotExistError):
+			portal_pdf("e_receipt", two.name)
+		other = self._accepted("900000084")
+		other.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "RCPTSOLO%"]})
+		self._send_transfer(other, "RCPTSOLO01", other.net_fee_payable)
+		solo = frappe.get_doc("CLAT Offline Payment", {"utr": "RCPTSOLO01"})
+		solo.accept(send_mail=0)
+		with self.assertRaises(frappe.DoesNotExistError):
+			portal_pdf("e_receipt", solo.name)
+		with self.assertRaisesRegex(frappe.ValidationError, "not been paid"):
+			portal_pdf("e_receipt")
+
+		# the balance completes the fee: own number; the fee takes the first transfer's
+		self._send_transfer(cand, "RCPTUTR0003", net - 100000)
+		three = frappe.get_doc("CLAT Offline Payment", {"utr": "RCPTUTR0003"})
+		three.accept(send_mail=1)
+		three.reload()
+		cand.reload()
+		self.assertEqual(cand.university_fee_status, "Paid")
+		self.assertEqual(cand.receipt_number, one.receipt_number)
+		self.assertTrue(three.receipt_number and three.receipt_number != one.receipt_number)
+		self.assertIn(f"Electronic-Fee-Receipt-{three.receipt_number}", mails()[0].message)  # fee received
+		ctx = receipt.payment_context(cand, three)
+		self.assertEqual((ctx["received"], ctx["balance"], ctx["whole"]), (net, 0, False))
+		self.assertEqual(receipt.clat_e_receipt_payment(cand)["name"], three.name)  # desk print
+		self.assertEqual(
+			[r["receipt"] for r in receipt.clat_fee_payment_rows(cand)],
+			[one.receipt_number, three.receipt_number],
+		)
+		frappe.set_user("Guest")
+		self.assertFalse(portal.get_portal_data(_tok(cand))["fee"]["e_receipt"])
+		frappe.set_user("Administrator")
+		with self.assertRaisesRegex(frappe.ValidationError, "each bank transfer"):
+			portal_pdf("e_receipt")
+
+		# one transfer for the whole fee: one receipt, listing the components as for an online payment
+		other.reload()
+		solo.reload()
+		self.assertEqual(other.receipt_number, solo.receipt_number)
+		self.assertTrue(receipt.payment_context(other, solo)["whole"])
+		cand, keep = other, cand
+		page = html(solo)
+		self.assertIn("Admission Fee", page)
+		self.assertNotIn("(part payment)", page)
+		cand = keep
+
+		# office: staff with read access download it; others are refused
+		receipt.download_payment_receipt(one.name)
+		self.assertTrue(frappe.response.filecontent.startswith(b"%PDF"))
+		frappe.set_user(_user("clat-no-fee-access@example.com"))
+		with self.assertRaises(frappe.PermissionError):
+			receipt.download_payment_receipt(one.name)
+		frappe.set_user("Administrator")
+		meta = get_record_meta("offline-payments")
+		self.assertIn("receipt_number", {f["fieldname"] for f in meta["fields"] if f.get("in_list_view")})
+		cols, data = report({})
+		self.assertIn("receipt_number", [c["fieldname"] for c in cols])
+		self.assertEqual(
+			{r.utr: r.receipt_number or "" for r in data if r.utr.startswith("RCPTUTR")},
+			{"RCPTUTR0001": one.receipt_number, "RCPTUTR0002": "", "RCPTUTR0003": three.receipt_number},
+		)
+
+		# the patch: a transfer holding a copy of the candidate's number (earlier patch) gets its own
+		frappe.db.set_value("CLAT Offline Payment", three.name, "receipt_number", cand.receipt_number)
+		frappe.db.set_value("CLAT Offline Payment", two.name, "receipt_number", cand.receipt_number)
+		patch()
+		got = dict(
+			frappe.get_all(
+				"CLAT Offline Payment", {"candidate": cand.name}, ["utr", "receipt_number"], as_list=True
+			)
+		)
+		self.assertEqual((got["RCPTUTR0001"], got["RCPTUTR0002"] or ""), (cand.receipt_number, ""))
+		self.assertTrue(got["RCPTUTR0003"] and got["RCPTUTR0003"] != cand.receipt_number)
+		patch()
+		again = dict(
+			frappe.get_all(
+				"CLAT Offline Payment", {"candidate": cand.name}, ["utr", "receipt_number"], as_list=True
+			)
+		)
+		self.assertEqual(again, got)
+
 	def test_admin_sets_fee_by_hand(self):
 		"""Admission Admin can edit the fee amounts (Edit fee by hand); other staff can't; a paid fee is locked."""
 		from slcm.admission.clat.office import get_record_meta
@@ -3185,9 +3397,9 @@ class TestCLATAdmission(IntegrationTestCase):
 			settings.save()
 
 	def test_fee_receipt_aid_total_layout_and_remarks(self):
-		"""Fee Receipt: rows only for charged fees, financial aid comes off so the rows add up to the
-		Total, Payment Date / Reference line, the computer-generated line at the bottom, and remarks from
-		Settings."""
+		"""Fee Receipt: rows only for charged fees, financial aid (University Scholarship) comes off so the
+		rows add up to the Total, a payment table (one row per payment), signed (no computer-generated line), and
+		remarks from Settings."""
 		saved = {
 			f: frappe.db.get_single_value("CLAT Admission Settings", f)
 			for f in ("fee_receipt_remarks", "fee_doc_signature")
@@ -3215,7 +3427,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertNotIn("Housing Fee", r)
 		# the waiver against its component, in brackets (Finance, 2026-12-15)
 		self.assertIn(
-			f'Less: University Financial Aid Fee Waiver \u2013 Tuition and Facilities fee</td><td class="n">({amt(50000)})',
+			f'Less: University Scholarship \u2013 Tuition and Facilities fee</td><td class="n">({amt(50000)})',
 			r,
 		)
 		# rows add up: admission + (tuition - CLAT fees) + deposit + CLAT fees - aid = total - aid
@@ -3224,11 +3436,9 @@ class TestCLATAdmission(IntegrationTestCase):
 			paid_total, cand.fee_paid_amount + cand.less_counselling_fee + cand.less_confirmation_fee
 		)
 		self.assertIn(f'<td>Total</td><td class="n">{amt(paid_total)}</td>', r)
-		self.assertIn("Payment Date: ", r)
-		self.assertIn("Payment Mode: Offline · Payment Reference: UTR900000072 · Bank: Canara", r)
-		self.assertIn(
-			"*** This is a computer generated receipt, hence it does not require signature/seal. ***", r
-		)
+		self.assertIn('<td class="c">Offline</td><td class="ref">UTR900000072</td><td>Canara</td></tr>', r)
+		self.assertNotIn("computer generated", r)  # signed by the CFO (Finance, 2026-12-18)
+		self.assertIn('class="nf-sign"', r)
 		self.assertIn("These amounts will be transferred to the University from CLAT", r)  # default remarks
 
 		frappe.db.set_single_value(
@@ -3275,15 +3485,21 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			portal.download_receipt(_tok(cand), kind="something")
 
-	def test_portal_offers_fee_receipt_and_structure_only(self):
-		"""The Electronic Fee Receipt is not offered on the portal (it goes with the fee received mail);
-		the Fee Receipt and the Fee Structure are, and the default document is the Fee Receipt."""
+	def test_portal_offers_fee_documents(self):
+		"""The portal offers the Fee Receipt, the Fee Structure and (2026-12-20, Finance: a receipt against
+		each transaction) the Electronic Fee Receipt of the online payment; the default is the Fee Receipt;
+		anything else is refused."""
 		cand = self._paid("900000073")
 		self.addCleanup(frappe.set_user, "Administrator")
 		frappe.set_user("Guest")
+		self.assertTrue(portal.get_portal_data(_tok(cand))["fee"]["e_receipt"])
 		with self.assertRaisesRegex(frappe.ValidationError, "Unknown fee document"):
-			portal.download_receipt(_tok(cand), kind="e_receipt")
-		for kind, name in (("receipt", "Fee-Receipt"), ("certificate", "Fee-Structure")):
+			portal.download_receipt(_tok(cand), kind="annexure")
+		for kind, name in (
+			("receipt", "Fee-Receipt"),
+			("certificate", "Fee-Structure"),
+			("e_receipt", "Electronic-Fee-Receipt"),
+		):
 			portal.download_receipt(_tok(cand), kind=kind)
 			self.assertTrue(frappe.response.filecontent.startswith(b"%PDF"))
 			self.assertTrue(frappe.response.filename.startswith(name))

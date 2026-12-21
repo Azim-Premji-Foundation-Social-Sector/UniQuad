@@ -528,6 +528,18 @@ TEMPLATES = {
 """
 		+ SIGN,
 	),
+	"tpl_offline_payment_accepted": (
+		"CLAT - Part Payment Received",
+		"CLAT {{ round.clat_year }}: University Fee part payment received",
+		"""
+<p>Dear {{ doc.candidate_name | e }},</p>
+<p>This is to acknowledge the receipt of {% if offline_payment %}<b>{{ fmt_money(offline_payment.amount) }}</b> (Transaction ID / UTR: {{ offline_payment.utr | e }}, receipt no. {{ offline_payment.receipt_number | e }}){% else %}your bank transfer{% endif %} towards the University Fee for the {{ programme_name }} Programme. The Electronic Fee Receipt is attached.</p>
+<p>Received so far: <b>{{ fmt_money(doc.offline_received) }}</b> of {{ fmt_money(doc.net_fee_payable) }}. Balance still to be paid: <b>{{ fmt_money((doc.net_fee_payable or 0) - (doc.offline_received or 0)) }}</b>{% if round.fee_deadline %}, by <b>{{ fmt_datetime(round.fee_deadline) }}</b>{% endif %}. After transferring the balance, please submit its details with the proof of payment on the admission portal.</p>
+"""
+		+ button("Open the admission portal")
+		+ HELP
+		+ SIGN,
+	),
 	"tpl_offline_payment_rejected": (
 		"CLAT - Offline Payment Not Accepted",
 		"CLAT {{ round.clat_year }}: University Fee payment details not accepted",
@@ -816,6 +828,35 @@ DEFAULT_PROGRAMMES = {
 	"BA LLB": {"programme_name": "B.A., LL.B. (Hons.)", "programme_level": "UG"},
 	"LLM": {"programme_name": "LL.M.", "programme_level": "PG"},
 }
+# Finance's CLAT fee sheet (2026-12-18): the default Fee Structure of BA LLB and LLM, editable on the
+# programme. (Category, Allotted Category, Admission, Tuition and Facilities, Housing, Student
+# Refundable Deposit, Less: Counselling Registration, Less: Confirmation); totals fill in on save.
+DEFAULT_FEE_STRUCTURE = [
+	("General/OBC/BC/EWS/PwD/SC/ST", "General", 13900, 318200, 132800, 23700, 30000, 20000),
+	("General", "KA-Students", 13900, 318200, 132800, 23700, 30000, 20000),
+	("OBC/BC/EWS/PwD", "OBC/EWS", 13900, 318200, 132800, 23700, 20000, 20000),
+	("OBC/BC/EWS/PwD", "KA-Students", 13900, 318200, 132800, 23700, 20000, 20000),
+	("SC/ST", "SC/ST", 13900, 318200, 132800, 18800, 20000, 20000),
+	("SC/ST", "KA-Students", 13900, 318200, 132800, 18800, 20000, 20000),
+]
+
+
+def default_fee_rows() -> list[dict]:
+	return [
+		{
+			"fee_category": cat,
+			"allotted_category": seat,
+			"admission_fee": admission,
+			"tuition_fee": tuition,
+			"housing_fee": housing,
+			"refundable_deposit": deposit,
+			"counselling_registration_fee": counselling,
+			"confirmation_fee": confirmation,
+		}
+		for cat, seat, admission, tuition, housing, deposit, counselling, confirmation in DEFAULT_FEE_STRUCTURE
+	]
+
+
 # TEMPLATES keys of the mails that differ per programme -> (default programme, CLAT Programme field)
 PROGRAMME_TEMPLATES = {
 	"tpl_form_ug": ("BA LLB", "tpl_form"),
@@ -834,9 +875,15 @@ def apply_programme_defaults():
 		return  # an older patch running before the DocType is synced
 	if not frappe.db.count("CLAT Programme"):
 		for name, values in DEFAULT_PROGRAMMES.items():
-			frappe.get_doc({"doctype": "CLAT Programme", "short_name": name, "enabled": 1, **values}).insert(
-				ignore_permissions=True  # setup: runs from a patch
-			)
+			frappe.get_doc(
+				{
+					"doctype": "CLAT Programme",
+					"short_name": name,
+					"enabled": 1,
+					"fee_structure": default_fee_rows(),
+					**values,
+				}
+			).insert(ignore_permissions=True)  # setup: runs from a patch
 	for key, (programme, field) in PROGRAMME_TEMPLATES.items():
 		template = TEMPLATES[key][0]
 		if (

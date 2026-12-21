@@ -21,6 +21,8 @@ export const officeApi = {
 	fieldChangeRequests: (status) => callMethod(FIELD_CHANGES + "list_requests", { status }),
 	decideFieldChange: (name, decision, note) =>
 		callMethod(FIELD_CHANGES + "decide_request", { name, decision, note: note || "" }, { post: true }),
+	// Helpdesk page: CLAT tickets the user may see (slcm/admission/clat/helpdesk.py office_tickets)
+	tickets: (tab, search, start) => callMethod("slcm.admission.clat.helpdesk.office_tickets", { tab, search: search || undefined, start: start || 0 }),
 	logout: () => callMethod("logout", {}, { post: true }),
 	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),
 
@@ -92,5 +94,7 @@ export const officeLinks = {
 	slotSheet: (round) => fileUrl(SLOTS + "download_slot_sheet", { round_name: round }),
 	pdf: (name, format) =>
 		fileUrl("frappe.utils.print_format.download_pdf", { doctype: CANDIDATE, name, format, no_letterhead: 1 }),
+	// an approved bank transfer's own Electronic Fee Receipt (part payments included)
+	paymentReceipt: (payment) => fileUrl("slcm.admission.clat.receipt.download_payment_receipt", { payment }),
 	file: (url) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : ""),
 };

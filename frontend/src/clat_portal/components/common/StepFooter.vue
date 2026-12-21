@@ -1,6 +1,8 @@
 <template>
 	<!-- Bottom of each step: back to the previous step, and the next step's button (if any) -->
-	<div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+	<!-- desktop: no height in the layout (16px gap + 28px row - 44px), so the card above ends level with the
+	     left column; PortalLayout keeps 44px below the grid for it -->
+	<div class="mt-4 flex flex-wrap items-center justify-between gap-2 lg:-mb-11 lg:h-7 lg:flex-nowrap">
 		<Button v-if="prev" icon-left="lucide-arrow-left" :route="tabRoute(prev.key)">
 			Back<span class="hidden sm:inline">: {{ prev.label }}</span>
 		</Button>

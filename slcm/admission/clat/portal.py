@@ -246,6 +246,18 @@ def _start_session(name: str) -> dict:
 	return {"token": token}
 
 
+def office_set_portal_password(admit: str, pwd: str):
+	"""Office: set a known password on every record of this admit card, with no mail. Same rules
+	as the candidate's own password; their older sessions end and a login lock is lifted.
+	Callers check who may do this (clat_admission_candidate.check_set_portal_password)."""
+	admit = str(admit or "").strip()
+	if not admit or not _records(admit):
+		frappe.throw(_("No CLAT candidate has the admit card number {0}.").format(admit))
+	_validate_new_password(pwd, admit)
+	_set_password(admit, pwd)
+	frappe.cache.delete_value(_fail_key(admit))
+
+
 def clear_portal_password(admit: str):
 	"""Office reset: at the next visit the candidate gets a link by mail to set a new password."""
 	for r in _records(admit):
@@ -576,6 +588,9 @@ def get_portal_data(token: str):
 			"offline": offline,
 			"can_submit_offline": _can_submit_offline(c, offline),
 			"receipt": c.university_fee_status == "Paid",
+			# the Electronic Fee Receipt of the fee as a whole (online, or recorded by Finance); a fee paid
+			# by bank transfers has one per transfer instead (offline_payments[].receipt_number)
+			"e_receipt": c.university_fee_status == "Paid" and not _paid_by_transfers(c),
 			"receipt_number": c.receipt_number,
 			"certificate": bool(c.total_fee),
 			"components": {
@@ -826,6 +841,8 @@ def _offline_payments(candidate_name) -> list[dict]:
 			"status": r.status,
 			"remarks": r.office_remarks if r.status == "Rejected" else None,
 			"submitted_on": r.submitted_on,
+			# an approved transfer's own receipt (its Electronic Fee Receipt), part payments included
+			"receipt_number": r.receipt_number if r.status == "Accepted" else None,
 		}
 		for r in frappe.get_all(
 			OFFLINE,
@@ -839,6 +856,7 @@ def _offline_payments(candidate_name) -> list[dict]:
 				"status",
 				"office_remarks",
 				"submitted_on",
+				"receipt_number",
 			],
 			order_by="creation desc",
 		)
@@ -1030,23 +1048,48 @@ def _payment_attempts(candidate_name) -> list[dict]:
 
 
 # fee PDFs a candidate can download from the portal (receipt.FORMATS keys)
-PORTAL_FEE_DOCUMENTS = ("receipt", "certificate")
+PORTAL_FEE_DOCUMENTS = ("receipt", "certificate", "e_receipt")
+
+
+def _paid_by_transfers(c) -> bool:
+	from slcm.admission.clat.receipt import paid_by_transfers
+
+	return paid_by_transfers(c)
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
 @rate_limit(limit=20, seconds=60)
-def download_receipt(token: str, kind: str = "receipt"):
-	"""The candidate's own fee PDF: the Fee Receipt once the fee is paid (kind receipt), the Fee
-	Structure (kind certificate) whenever their fee is worked out. The Electronic Fee Receipt is not
-	offered on the portal (the office decided candidates don't need it there; it goes with the fee
-	received mail)."""
+def download_receipt(token: str, kind: str = "receipt", payment: str | None = None):
+	"""The candidate's own fee PDF, offered with the payment it belongs to: the Fee Receipt once the fee
+	is paid (kind receipt), the Fee Structure (kind certificate) whenever their fee is worked out, and
+	the Electronic Fee Receipt of each payment (kind e_receipt): with `payment`, one of their own
+	approved bank transfers (part payments included); without, the online payment of a paid fee."""
 	c = _candidate(token)
-	from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
+	from slcm.admission.clat.receipt import (
+		payment_receipt_file_name,
+		payment_receipt_pdf,
+		receipt_file_name,
+		receipt_pdf,
+	)
 
 	if kind not in PORTAL_FEE_DOCUMENTS:
 		frappe.throw(_("Unknown fee document."))
-	frappe.response.filename = receipt_file_name(c, kind)
-	frappe.response.filecontent = receipt_pdf(c, kind)
+	if payment:
+		if kind != "e_receipt" or not isinstance(payment, str):
+			frappe.throw(_("Unknown fee document."))
+		# only the candidate's own approved transfers
+		name = frappe.db.get_value(OFFLINE, {"name": payment, "candidate": c.name, "status": "Accepted"})
+		if not name:
+			frappe.throw(_("This bank transfer has no receipt."), frappe.DoesNotExistError)
+		pay = frappe.get_doc(OFFLINE, name)
+		frappe.response.filename = payment_receipt_file_name(c, pay)
+		frappe.response.filecontent = payment_receipt_pdf(c, pay)
+	else:
+		if kind == "e_receipt" and _paid_by_transfers(c):
+			# each transfer has its own receipt: there is none for the fee as a whole
+			frappe.throw(_("Download the receipt of each bank transfer."))
+		frappe.response.filename = receipt_file_name(c, kind)
+		frappe.response.filecontent = receipt_pdf(c, kind)
 	frappe.response.type = "download"
 	frappe.response.display_content_as = "attachment"
 
@@ -1108,6 +1151,7 @@ from slcm.admission.clat.undertakings import (  # noqa: E402
 
 # Helpdesk tab (/clat-admission/helpdesk): the candidate's own Helpdesk tickets (helpdesk.py)
 from slcm.admission.clat.helpdesk import (  # noqa: E402
+	close_ticket,  # noqa: F401
 	create_ticket,  # noqa: F401
 	download_attachment,  # noqa: F401
 	get_ticket,  # noqa: F401

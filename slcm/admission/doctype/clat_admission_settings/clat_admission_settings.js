@@ -24,6 +24,8 @@ frappe.ui.form.on("CLAT Round Fee", {
 function calc_fee_row(frm, cdt, cdn) {
 	const r = locals[cdt][cdn];
 	const total = flt(r.admission_fee) + flt(r.tuition_fee) + flt(r.housing_fee) + flt(r.refundable_deposit);
+	const paid_to_clat = flt(r.counselling_registration_fee) + flt(r.confirmation_fee);
 	frappe.model.set_value(cdt, cdn, "total_fee", total);
-	frappe.model.set_value(cdt, cdn, "net_payable", Math.max(total - flt(r.counselling_registration_fee) - flt(r.confirmation_fee), 0));
+	frappe.model.set_value(cdt, cdn, "net_tuition_fee", Math.max(flt(r.tuition_fee) - paid_to_clat, 0));
+	frappe.model.set_value(cdt, cdn, "net_payable", Math.max(total - paid_to_clat, 0));
 }

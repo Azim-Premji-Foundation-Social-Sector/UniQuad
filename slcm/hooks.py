@@ -17,6 +17,8 @@ after_install = [
     "slcm.utils.fonts.install_print_fonts",
     # Portal notifications: a fresh site needs its fields, categories and VAPID keys too
     "slcm.notifications.setup.after_migrate",
+    # System Settings > Send Security Alert Email on Password Change (else only after the first migrate)
+    "slcm.overrides.user.ensure_settings_field",
 ]
 after_migrate = [
     "slcm.install.after_migrate",
@@ -154,6 +156,11 @@ jinja = {
 		"slcm.admission.utils.jinja.get_file_b64",
 		"slcm.admission.clat.receipt.clat_receipt_remarks",
 		"slcm.admission.clat.receipt.clat_e_receipt_remarks",  # old name, kept for cached / custom formats
+		"slcm.admission.clat.receipt.clat_fee_signatory",
+		"slcm.admission.clat.receipt.clat_fee_bank_rows",
+		"slcm.admission.clat.receipt.clat_pdf_true_scale",
+		"slcm.admission.clat.receipt.clat_fee_payment_rows",
+		"slcm.admission.clat.receipt.clat_e_receipt_payment",
 		"slcm.admission.utils.jinja.get_merriweather_font_css",
 		"slcm.utils.print_logo.get_nls_logo",
 		"slcm.slcm.doctype.fee_receipt.fee_receipt.get_fee_receipt_print_context",
