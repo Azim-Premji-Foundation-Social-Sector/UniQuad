@@ -42,26 +42,29 @@ class TestCLATDefaultTemplates(IntegrationTestCase):
 			self.assertLessEqual(len(subject), 140, name)
 
 
+def round_prerequisites():
+	"""What make_round needs. A fresh site (CI) has neither: the round links a Programme and defaults its
+	gateway to Razorpay. Each test class rolls back at its end, so every class that makes rounds calls this."""
+	apply_defaults()
+	if not frappe.db.exists("Payment Gateway", "Razorpay"):
+		frappe.get_doc({"doctype": "Payment Gateway", "gateway": "Razorpay"}).insert(ignore_permissions=True)
+	if not frappe.db.get_value("Programme", {}, "name"):
+		frappe.get_doc(
+			{
+				"doctype": "Programme",
+				"program_code": "_TCLATP",
+				"program_name": "_Test CLAT Programme",
+				"level_of_study": "Undergraduate",
+				"program_status": "Active",
+			}
+		).insert(ignore_permissions=True, ignore_mandatory=True)
+
+
 class TestCLATPatchOrder(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		apply_defaults()
-		# a fresh site (CI) has neither; the round links a Programme and defaults its gateway to Razorpay
-		if not frappe.db.exists("Payment Gateway", "Razorpay"):
-			frappe.get_doc({"doctype": "Payment Gateway", "gateway": "Razorpay"}).insert(
-				ignore_permissions=True
-			)
-		if not frappe.db.get_value("Programme", {}, "name"):
-			frappe.get_doc(
-				{
-					"doctype": "Programme",
-					"program_code": "_TCLATP",
-					"program_name": "_Test CLAT Programme",
-					"level_of_study": "Undergraduate",
-					"program_status": "Active",
-				}
-			).insert(ignore_permissions=True, ignore_mandatory=True)
+		round_prerequisites()
 
 	def setUp(self):
 		frappe.set_user("Administrator")
@@ -317,6 +320,11 @@ NEW_ROLE = "CLAT Document Verifier"
 class TestCLATDocumentVerifierRole(IntegrationTestCase):
 	"""CLAT Document Verifier replaces AAD Staff as the CLAT verifier role (names written out, so the
 	test checks the behaviour, not the constant in permissions.py)."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		round_prerequisites()
 
 	def setUp(self):
 		from slcm.patches.v2_0.clat_document_verifier_role import execute
