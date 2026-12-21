@@ -11,6 +11,11 @@
   "programme_level",
   "programme",
   "enabled",
+  "verifier_teams_section",
+  "interview_verifier_team",
+  "document_verifier_team",
+  "cb_verifier_teams",
+  "correction_reviewer_team",
   "fees_section",
   "fees_help",
   "fee_structure",
@@ -72,6 +77,37 @@
    "label": "Enabled",
    "in_list_view": 1,
    "description": "Only enabled programmes can be picked for a new round. Existing rounds keep working."
+  },
+  {
+   "fieldname": "verifier_teams_section",
+   "fieldtype": "Section Break",
+   "label": "Verifier teams",
+   "description": "Who may be picked as verifiers for every round of this programme. A round uses these unless its own Verifiers tab lists other people for that allotment list. Empty = any user."
+  },
+  {
+   "fieldname": "interview_verifier_team",
+   "fieldtype": "Table MultiSelect",
+   "label": "Interview Verifiers",
+   "options": "CLAT Verifier",
+   "description": "Take the online verification interviews. Give them the CLAT Document Verifier role."
+  },
+  {
+   "fieldname": "document_verifier_team",
+   "fieldtype": "Table MultiSelect",
+   "label": "Document Verifiers",
+   "options": "CLAT Verifier",
+   "description": "Check the uploaded documents (Verified / Not Verified). Give them the CLAT Document Verifier role."
+  },
+  {
+   "fieldname": "cb_verifier_teams",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "correction_reviewer_team",
+   "fieldtype": "Table MultiSelect",
+   "label": "Correction Reviewers",
+   "options": "CLAT Verifier",
+   "description": "The second check of a Return for correction: they approve (the candidate is mailed) or reject it. Saving gives them the CLAT Correction Reviewer role. Empty = anyone with that role."
   },
   {
    "fieldname": "fees_section",
@@ -141,7 +177,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-21 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Programme",
@@ -197,7 +233,7 @@
    "print": 1
   },
   {
-   "role": "AAD Staff",
+   "role": "CLAT Document Verifier",
    "read": 1,
    "report": 1,
    "print": 1

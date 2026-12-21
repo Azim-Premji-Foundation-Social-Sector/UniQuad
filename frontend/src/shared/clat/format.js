@@ -10,6 +10,22 @@ export const fmtDT = (d) =>
 		: "";
 export const fmtShort = (d) =>
 	d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "";
+/** "5 minutes ago", "3 days ago" (Helpdesk's activity times); the full date for anything older than a month */
+export function timeAgo(d) {
+	if (!d) return "";
+	const secs = Math.round((Date.now() - asDate(d).getTime()) / 1000);
+	if (secs < 45) return "just now";
+	const steps = [[60, "minute"], [24, "hour"], [30, "day"]];
+	let n = secs / 60;
+	for (const [size, unit] of steps) {
+		if (n < size) {
+			const v = Math.max(1, Math.round(n));
+			return `${v} ${unit}${v === 1 ? "" : "s"} ago`;
+		}
+		n /= size;
+	}
+	return fmtDate(d);
+}
 export const money = (v) => "₹ " + Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
 function to12(t) {

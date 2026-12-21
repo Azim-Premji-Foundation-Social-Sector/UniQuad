@@ -15,7 +15,7 @@ export const recordsApi = {
 	offlineFeePosition: (name) => docMethod("CLAT Offline Payment", name, "fee_position", {}, { post: false }),
 	candidateOfflinePayments: (candidate) =>
 		getList("CLAT Offline Payment", {
-			fields: ["name", "payment_date", "utr", "amount", "bank_name", "status", "submitted_on"],
+			fields: ["name", "payment_date", "utr", "amount", "bank_name", "status", "submitted_on", "receipt_number"],
 			filters: { candidate },
 			orderBy: "creation desc",
 			limit: 50,

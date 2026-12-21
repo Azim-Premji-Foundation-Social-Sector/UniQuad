@@ -74,6 +74,32 @@ test.describe("Portal → Fee", () => {
 		expect(problems).toEqual([]);
 	});
 
+	test("an approved part payment has its own E-Receipt; a pending one has none", async ({ page }) => {
+		const problems = watch(page);
+		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
+		await page.route(DATA, async (route) => {
+			const res = await route.fetch();
+			const body = await res.json();
+			body.message.fee = {
+				...FEE,
+				offline: { accepted: 100000, pending: 20000, balance: 110000, can_send: 90000 },
+				offline_payments: [
+					{ name: "OP-2", payment_date: "2026-12-12", utr: "UTR222", amount: 20000, bank_name: "SBI", status: "Pending Verification", receipt_number: null },
+					{ name: "OP-1", payment_date: "2026-12-10", utr: "UTR111", amount: 100000, bank_name: "SBI", status: "Accepted", receipt_number: "NLS-RPT-00901" },
+				],
+			};
+			route.fulfill({ response: res, json: body });
+		});
+		await page.goto("/clat-admission/fee");
+		const approved = page.locator("div.rounded-4", { hasText: "UTR111" }).last();
+		await expect(approved.getByText("Receipt No. NLS-RPT-00901")).toBeVisible();
+		const link = approved.getByRole("link", { name: "E-Receipt" });
+		await expect(link).toHaveAttribute("href", /download_receipt\?.*kind=e_receipt.*payment=OP-1/);
+		await expect(approved.getByRole("link", { name: "Fee Receipt" })).toHaveCount(0); // fee not paid yet
+		await expect(page.locator("div.rounded-4", { hasText: "UTR222" }).last().getByRole("link", { name: "E-Receipt" })).toHaveCount(0);
+		expect(problems).toEqual([]);
+	});
+
 	test("a paid fee shows the Fee Receipt note", async ({ page }) => {
 		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
 		await page.route(DATA, async (route) => {
@@ -84,7 +110,8 @@ test.describe("Portal → Fee", () => {
 		});
 		await page.goto("/clat-admission/fee");
 		await expect(page.getByRole("link", { name: "Fee Receipt (PDF)", exact: true })).toBeVisible();
-		await expect(page.getByText("Electronic Fee Receipt")).toHaveCount(0); // not offered on the portal
+		// no payment in this history: no E-Receipt (it is offered with each payment, see below)
+		await expect(page.getByRole("link", { name: "E-Receipt" })).toHaveCount(0);
 		await expect(page.getByText("This document may be submitted to the bank upon disbursement of the educational loan")).toBeVisible();
 		// paid: no "Net Fee Payable" / "Pay by"; the fee, what was paid and a nil balance
 		await expect(page.getByText("Net Fee Payable", { exact: true })).toHaveCount(0);

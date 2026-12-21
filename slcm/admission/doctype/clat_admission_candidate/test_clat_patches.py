@@ -42,26 +42,29 @@ class TestCLATDefaultTemplates(IntegrationTestCase):
 			self.assertLessEqual(len(subject), 140, name)
 
 
+def round_prerequisites():
+	"""What make_round needs. A fresh site (CI) has neither: the round links a Programme and defaults its
+	gateway to Razorpay. Each test class rolls back at its end, so every class that makes rounds calls this."""
+	apply_defaults()
+	if not frappe.db.exists("Payment Gateway", "Razorpay"):
+		frappe.get_doc({"doctype": "Payment Gateway", "gateway": "Razorpay"}).insert(ignore_permissions=True)
+	if not frappe.db.get_value("Programme", {}, "name"):
+		frappe.get_doc(
+			{
+				"doctype": "Programme",
+				"program_code": "_TCLATP",
+				"program_name": "_Test CLAT Programme",
+				"level_of_study": "Undergraduate",
+				"program_status": "Active",
+			}
+		).insert(ignore_permissions=True, ignore_mandatory=True)
+
+
 class TestCLATPatchOrder(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		apply_defaults()
-		# a fresh site (CI) has neither; the round links a Programme and defaults its gateway to Razorpay
-		if not frappe.db.exists("Payment Gateway", "Razorpay"):
-			frappe.get_doc({"doctype": "Payment Gateway", "gateway": "Razorpay"}).insert(
-				ignore_permissions=True
-			)
-		if not frappe.db.get_value("Programme", {}, "name"):
-			frappe.get_doc(
-				{
-					"doctype": "Programme",
-					"program_code": "_TCLATP",
-					"program_name": "_Test CLAT Programme",
-					"level_of_study": "Undergraduate",
-					"program_status": "Active",
-				}
-			).insert(ignore_permissions=True, ignore_mandatory=True)
+		round_prerequisites()
 
 	def setUp(self):
 		frappe.set_user("Administrator")
@@ -309,3 +312,111 @@ class TestCLATLoginWithoutDobPatch(IntegrationTestCase):
 		html = frappe.db.get_value("Email Template", old_tpl, "response_html")
 		self.assertEqual(html, f"<p>Hi</p>{box_new}<p>{hint_new}</p>")
 		self.assertEqual(frappe.db.get_value("Email Template", reworded_tpl, "response_html"), office_text)
+
+
+NEW_ROLE = "CLAT Document Verifier"
+
+
+class TestCLATDocumentVerifierRole(IntegrationTestCase):
+	"""CLAT Document Verifier replaces AAD Staff as the CLAT verifier role (names written out, so the
+	test checks the behaviour, not the constant in permissions.py)."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		round_prerequisites()
+
+	def setUp(self):
+		from slcm.patches.v2_0.clat_document_verifier_role import execute
+
+		execute()  # the role exists on a site that has not migrated yet
+		self.round = make_round(round_title=f"_Test CLAT {self._testMethodName}")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.clear_cache(doctype="CLAT Undertaking")
+
+	def _aad_staff_only(self, email):
+		"""An AAD Staff user without the CLAT verifier role (an earlier run may have given it)."""
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import _user
+
+		_user(email, "AAD Staff")
+		if NEW_ROLE in frappe.get_roles(email):
+			frappe.get_doc("User", email).remove_roles(NEW_ROLE)
+		return email
+
+	def test_aad_staff_alone_has_no_clat_access(self):
+		from slcm.admission.clat.permissions import is_verifier_scoped
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import _user
+
+		mine = make_candidate(self.round.name, "900000801", rank=1)
+		other = make_candidate(self.round.name, "900000802", rank=2)
+		aad = self._aad_staff_only("clat-test-aadstaff-only@example.com")
+		verifier = _user("clat-test-docverifier-only@example.com", NEW_ROLE)
+		frappe.db.set_value(CANDIDATE, mine.name, {"verifier": aad, "document_verifier": verifier})
+
+		# AAD Staff, even assigned on the candidate: no CLAT access at all
+		frappe.set_user(aad)
+		self.assertFalse(is_verifier_scoped(aad))
+		self.assertFalse(frappe.has_permission(CANDIDATE, "read"))
+		self.assertFalse(frappe.has_permission(CANDIDATE, "read", doc=mine.name))
+		self.assertFalse(frappe.has_permission("CLAT Admission Round", "read"))
+		with self.assertRaises(frappe.PermissionError):
+			frappe.get_list(CANDIDATE)
+		for report in frappe.get_all("Report", filters={"name": ["like", "CLAT %"]}, pluck="name"):
+			self.assertFalse(frappe.get_doc("Report", report).is_permitted(), report)
+
+		# CLAT Document Verifier: only the candidates assigned to them, rounds read-only
+		frappe.set_user(verifier)
+		self.assertTrue(is_verifier_scoped(verifier))
+		self.assertTrue(frappe.has_permission(CANDIDATE, "read", doc=mine.name))
+		self.assertFalse(frappe.has_permission(CANDIDATE, "read", doc=other.name))
+		names = frappe.get_list(CANDIDATE, pluck="name")
+		self.assertIn(mine.name, names)
+		self.assertNotIn(other.name, names)
+		self.assertTrue(frappe.has_permission("CLAT Admission Round", "read"))
+		self.assertFalse(frappe.has_permission("CLAT Admission Round", "write"))
+		self.assertTrue(frappe.get_doc("Report", "CLAT Interview Schedule").is_permitted())
+
+	def test_patch_gives_the_role_to_current_verifiers_only(self):
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import set_team
+		from slcm.patches.v2_0 import clat_document_verifier_role
+
+		in_team = self._aad_staff_only("clat-test-patch-team@example.com")
+		assigned = self._aad_staff_only("clat-test-patch-assigned@example.com")
+		on_slot = self._aad_staff_only("clat-test-patch-slot@example.com")
+		bystander = self._aad_staff_only("clat-test-patch-bystander@example.com")
+		set_team(self.round, "interview_verifier_team", [in_team])
+		# named only on a slot of a round with no team (no team = any user)
+		slot_round = make_round(round_title=f"_Test CLAT {self._testMethodName} slots")
+		slot_round.interview_slots[0].verifier = on_slot
+		slot_round.save()
+		cand = make_candidate(self.round.name, "900000811")
+		frappe.db.set_value(CANDIDATE, cand.name, "document_verifier", assigned)
+		# a site that customised CLAT Undertaking's permissions: the AAD Staff rule moves to the new role
+		for rule in frappe.get_all("DocPerm", filters={"parent": "CLAT Undertaking"}, fields=["*"]):
+			row = frappe.new_doc("Custom DocPerm")
+			for f in ("permlevel", "read", "write", "create", "delete", "report", "export", "print"):
+				row.set(f, rule.get(f))
+			role = "AAD Staff" if rule.role == NEW_ROLE else rule.role
+			row.update(
+				{
+					"parent": "CLAT Undertaking",
+					"parenttype": "DocType",
+					"parentfield": "permissions",
+					"role": role,
+				}
+			)
+			row.insert(ignore_permissions=True)
+
+		clat_document_verifier_role.execute()
+		clat_document_verifier_role.execute()  # second run changes nothing
+
+		for user in (in_team, assigned, on_slot):
+			roles = frappe.get_roles(user)
+			self.assertIn(NEW_ROLE, roles, user)
+			self.assertIn("AAD Staff", roles, user)  # their Academics role stays
+		self.assertNotIn(NEW_ROLE, frappe.get_roles(bystander))
+		custom = frappe.get_all("Custom DocPerm", filters={"parent": "CLAT Undertaking"}, pluck="role")
+		self.assertNotIn("AAD Staff", custom)
+		self.assertEqual(custom.count(NEW_ROLE), 1)

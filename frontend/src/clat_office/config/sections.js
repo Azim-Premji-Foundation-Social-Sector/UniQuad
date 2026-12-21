@@ -6,7 +6,8 @@ export const SECTIONS = [
 	{ group: "Admissions", key: "rounds", label: "Master", singular: "Round", icon: "lucide-calendar-range", route: { name: "rounds" }, detail: "round", match: ["rounds", "round"], description: "Allotment-list rounds" },
 	// approvers only (CLAT Settings → Rules → Who approves): boot.can.decide_field_changes
 	{ group: "Admissions", key: "change-requests", label: "Change Requests", icon: "lucide-file-pen-line", route: { name: "change-requests" }, can: "decide_field_changes" },
-	{ group: "Admissions", key: "offline-payments", label: "Offline Payments", singular: "Offline Payment", icon: "lucide-landmark", description: "Bank transfer details candidates sent with their proof: check them and accept or reject" },
+	// readers of HD Tickets (boot.can.helpdesk); Helpdesk shows an agent their teams' tickets
+	{ group: "Admissions", key: "offline-payments", label: "Offline Payments", singular: "Offline Payment", icon: "lucide-landmark", leadColumns: ["receipt_number", "candidate"], description: "Bank transfer details candidates sent with their proof: check them and accept or reject" },
 	// write access to offline payments: boot.can.approve_offline (the server checks each payment again)
 	{ group: "Admissions", key: "offline-approval", label: "Payment Approval", icon: "lucide-list-checks", route: { name: "offline-approval" }, can: "approve_offline", description: "Tick bank transfers awaiting approval and approve or reject them together" },
 	{ group: "Admissions", key: "payments", label: "Payments", singular: "Payment", icon: "lucide-indian-rupee", description: "Online and recorded fee payments of CLAT candidates (view only)" },
@@ -14,6 +15,7 @@ export const SECTIONS = [
 	{ group: "Setup", key: "undertakings", label: "Undertakings", singular: "Undertaking", icon: "lucide-file-signature", description: "Forms candidates sign and upload once you switch them on" },
 	{ group: "Setup", key: "mail-templates", label: "Mail Templates", singular: "Mail Template", icon: "lucide-mail", description: "The wording of every CLAT mail (names start with “CLAT - ”)", namePrefix: "CLAT - " },
 	{ group: "Setup", key: "reminder-log", label: "Reminder Log", singular: "Reminder", icon: "lucide-bell-ring", description: "Reminder mails sent by the daily job (view only)" },
+	{ group: "Setup", key: "helpdesk", label: "Helpdesk", icon: "lucide-life-buoy", route: { name: "helpdesk" }, can: "helpdesk", description: "Candidates' questions from the portal; reply in the Helpdesk app" },
 	{ group: "Setup", key: "settings", label: "Settings", icon: "lucide-settings", route: { name: "settings" }, match: ["settings"] },
 ];
 

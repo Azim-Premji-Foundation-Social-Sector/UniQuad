@@ -46,25 +46,28 @@ export function newDoc(fields) {
 
 const NOT_IN_LIST = new Set(["Table", "Table MultiSelect", "Text Editor", "Small Text", "Long Text", "Text", "Code", "Attach", "Section Break", "Column Break", "Tab Break", "HTML", "Button"]);
 
-/** List columns: the DocType's "in list view" fields (max 5), or its first few plain fields. */
-export function listColumns(fields) {
-	const usable = fields.filter((f) => f.fieldname && !f.hidden && !NOT_IN_LIST.has(f.fieldtype));
+/**
+ * List columns: the DocType's "in list view" fields (max 6), or its first few plain fields.
+ * The title field is left out before counting: the list shows it in its own first column.
+ */
+export function listColumns(fields, titleField = null) {
+	const usable = fields.filter((f) => f.fieldname && f.fieldname !== titleField && !f.hidden && !NOT_IN_LIST.has(f.fieldtype));
 	const marked = usable.filter((f) => f.in_list_view);
-	return (marked.length ? marked : usable.slice(0, 4)).slice(0, 5);
+	return (marked.length ? marked : usable.slice(0, 4)).slice(0, 6);
 }
 
 /**
  * Child-table columns, picked like the desk grid: the "in list view" fields in order while their
- * column widths (default 2) fit in 10, so the table shows what the desk form shows.
+ * column widths (default 2) fit in maxColumns (10, as the desk form), so the table shows what the desk form shows.
  */
-export function gridColumns(fields) {
+export function gridColumns(fields, maxColumns = 10) {
 	const marked = fields.filter((f) => f.fieldname && !f.hidden && !NOT_IN_LIST.has(f.fieldtype) && f.in_list_view);
 	if (!marked.length) return listColumns(fields).slice(0, 4);
 	const out = [];
 	let used = 0;
 	for (const f of marked) {
 		used += Number(f.columns) || 2;
-		if (used > 10) break;
+		if (used > maxColumns) break;
 		out.push(f);
 	}
 	return out.length ? out : marked.slice(0, 1);

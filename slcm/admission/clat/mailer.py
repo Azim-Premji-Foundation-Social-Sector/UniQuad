@@ -126,23 +126,42 @@ def send_mail(candidate, mail_type: str, extra: dict | None = None) -> None:
 		if notification:
 			attachments.append({"file_url": notification})
 
-	if mail_type == "fee_received" and candidate.university_fee_status == "Paid":
-		# the receipt goes with the mail (made here: the mail is often sent from a candidate's request)
-		from slcm.admission.clat.receipt import receipt_file_name, receipt_pdf
-
+	if mail_type in ("fee_received", "offline_payment_accepted"):
+		# Finance: the Electronic Fee Receipt of the payment goes with its mail (made here: the mail is
+		# often sent from a candidate's request); a PDF that fails never stops the mail
 		try:
-			# Finance: the Electronic Fee Receipt goes out soon after payment
-			attachments.append(
-				{
-					"fname": receipt_file_name(candidate, "e_receipt"),
-					"fcontent": receipt_pdf(candidate, "e_receipt"),
-				}
-			)
+			receipt = _e_receipt(candidate, mail_type, (extra or {}).get("offline_payment"))
+			if receipt:
+				attachments.append(receipt)
 		except Exception:
 			frappe.log_error(title="CLAT fee receipt PDF", message=frappe.get_traceback())
 
 	_deliver(candidate, subject, message, attachments)
 	candidate.db_set(MAIL_TYPES[mail_type]["stamp"], now_datetime(), update_modified=False)
+
+
+def _e_receipt(candidate, mail_type: str, payment=None) -> dict | None:
+	"""The Electronic Fee Receipt attachment for a payment mail: the bank transfer's own (part payment
+	mail, or a fee completed by accepted transfers: the latest one), else the fee's (online payment, or
+	one Finance recorded)."""
+	from slcm.admission.clat import receipt
+
+	if mail_type == "fee_received":
+		if candidate.university_fee_status != "Paid":
+			return None
+		if not payment and receipt.paid_by_transfers(candidate):
+			payment = frappe.get_doc(receipt.OFFLINE, receipt.accepted_transfers(candidate.name)[-1].name)
+	if payment:
+		return {
+			"fname": receipt.payment_receipt_file_name(candidate, payment),
+			"fcontent": receipt.payment_receipt_pdf(candidate, payment),
+		}
+	if mail_type == "fee_received":
+		return {
+			"fname": receipt.receipt_file_name(candidate, "e_receipt"),
+			"fcontent": receipt.receipt_pdf(candidate, "e_receipt"),
+		}
+	return None
 
 
 def send_template_mail(candidate, template: str, extra: dict | None = None) -> None:

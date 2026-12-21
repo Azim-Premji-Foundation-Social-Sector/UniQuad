@@ -17,8 +17,10 @@
 		</div>
 		<div v-for="p in payments" :key="p.name" class="rounded-4 border border-outline-gray-1 p-3 text-p-sm">
 			<div class="flex flex-wrap items-center justify-between gap-2">
-				<span class="text-ink-gray-8">{{ money(p.amount) }} · UTR {{ p.utr }} · {{ fmtDate(p.payment_date) }} · {{ p.bank_name }}</span>
+				<span class="text-ink-gray-8">{{ money(p.amount) }} · UTR {{ p.utr }} · {{ fmtDate(p.payment_date) }} · {{ p.bank_name }}<template v-if="p.receipt_number"> · Receipt No. {{ p.receipt_number }}</template></span>
 				<div class="flex items-center gap-3">
+					<!-- every approved transfer, part payments included, has its own Electronic Fee Receipt -->
+					<a v-if="p.status === 'Accepted' && p.receipt_number && eReceiptUrl" :href="eReceiptUrl(p.name)" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />E-Receipt</a>
 					<a v-if="paid && receiptUrl && p.status === 'Accepted'" :href="receiptUrl" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />Fee Receipt</a>
 					<span v-if="p.status === 'Pending Verification'" class="awaiting rounded-full px-3 py-1 text-base font-bold">Awaiting Approval</span>
 					<Badge v-else :theme="tone(p.status)" size="lg" :label="label(p.status)" />
@@ -67,12 +69,13 @@ import { errorMessage, notify } from "../../../shared/clat/notify";
 import { submitOfflinePayment } from "../../stores/portal";
 
 const props = defineProps({
-	payments: { type: Array, default: () => [] }, // [{ name, payment_date, utr, amount, bank_name, status, remarks }]
+	payments: { type: Array, default: () => [] }, // [{ name, payment_date, utr, amount, bank_name, status, remarks, receipt_number }]
 	canSubmit: { type: Boolean, default: false },
 	amount: { type: Number, default: 0 }, // what is still to be covered, as the default amount
 	position: { type: Object, default: null }, // { accepted, pending, balance, can_send }
 	paid: { type: Boolean, default: false }, // fee paid: only the history, no notes or form
 	receiptUrl: { type: String, default: "" }, // the Fee Receipt, once the fee is paid
+	eReceiptUrl: { type: Function, default: null }, // (payment name) => an approved transfer's Electronic Fee Receipt
 });
 const today = new Date().toISOString().slice(0, 10);
 const open = ref(false);

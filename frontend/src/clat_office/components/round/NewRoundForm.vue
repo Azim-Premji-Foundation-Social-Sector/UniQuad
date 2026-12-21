@@ -1,6 +1,7 @@
 <template>
-	<!-- A new allotment-list round, made from the import dialog: the rest is copied from the latest round
-	     of the same programme (officeApi.createRound); dates from D as "Fill dates from D" -->
+	<!-- A new allotment-list round, made from the import dialog: fixed dates copied from the latest round
+	     of the same programme (officeApi.createRound); dates from D as "Fill dates from D"; fees and
+	     verifier teams come from the programme -->
 	<div class="space-y-3 rounded-5 border border-outline-gray-2 p-3">
 		<div class="grid gap-3 sm:grid-cols-2">
 			<FormControl v-model="v.clat_programme" type="select" label="Programme *" :options="programmes" />
@@ -9,8 +10,8 @@
 			<FormControl v-model="v.list_published_on" type="datetime-local" label="List published on (D) *" />
 		</div>
 		<p class="text-p-sm text-ink-gray-6">
-			Round: <b>{{ title }}</b>. Programme, fee table, verifier teams and the reporting / Class XII dates are copied from the
-			latest {{ v.clat_programme || "" }} round; the form, verification and fee dates are filled from D.
+			Round: <b>{{ title }}</b>. The reporting / Class XII dates are copied from the latest {{ v.clat_programme || "" }} round; the
+			form, verification and fee dates are filled from D. Fees and verifier teams come from the programme.
 			Check them on the round afterwards.
 		</p>
 		<p v-if="!programmes.length" class="text-p-sm text-ink-red-4">No programme is enabled. Add one under Programmes first.</p>

@@ -10,18 +10,43 @@ export const STATES = [...Object.keys(INDIA), OUTSIDE_INDIA];
 /** The districts of a state, for the District dropdown (empty: not in India / no state yet). */
 export const districtsOf = (state) => INDIA[state] || [];
 
-/** A note shown under a field (form and read-only view). */
+/** LL.M. LLB result awaited: admitted provisionally on the Annexure-I declaration (2026-12-21). */
+export const LLB_AWAITING = "Awaiting Result (Undertaking)";
+
+// The round's marksheet deadline for declaration cases, as the admission notification writes it
+const declarationDeadline = (s) =>
+	s.round?.class_xii_deadline
+		? new Date(`${s.round.class_xii_deadline}T00:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+		: "the date notified by the University";
+
+/** A note shown under a field (form and read-only view): text, or a function of the portal state. */
 export const FIELD_HINTS = {
 	date_of_birth: "As given in your CLAT admit card.",
-	hostel_required: "Housing fee once paid is non-refundable.",
+	dob_on_class_x_marksheet: "If No, upload your Birth Certificate under Documents.",
+	class_xii_status: (s) =>
+		s.profile?.programme_level === "PG"
+			? ""
+			: `Candidates who are yet to write their Class XII Examination or have not received their marksheet are required to submit a Declaration to the effect that the Class XII Examination Marksheet shall be submitted on or before ${declarationDeadline(s)} and that the admission shall remain provisional until the submission of the certificate and the marksheet indicating that the candidate has met the eligibility criteria (see Annexure-I under Documents). Candidates who have written their Class XII examination in ${s.round?.clat_year ? s.round.clat_year - 1 : "the previous year"} or earlier must submit their Class XII Marksheet.`,
+	llb_status: (s) =>
+		`Candidates who are yet to receive their Degree Certificate or Marksheet shall submit a Declaration to the effect that the LLB Examination Marksheet and Certificate shall be submitted on or before ${declarationDeadline(s)}, and that admission will remain provisional until the submission of the certificate and the marksheet, indicating that the candidate has met the eligibility criteria (see Annexure-I under Documents).`,
+	hostel_required: "The applicable accommodation fee must be paid along with the university fee. This amount will be refunded if the University is unable to allot accommodation.",
 };
+
+/** Fields on a line of their own in the two-column form (each parent's "deceased?" question starts that parent's details). */
+export const WIDE_FIELDS = new Set(["father_deceased", "mother_deceased"]);
+
+/** The hint under a field, for this portal state ("" when none). */
+export function fieldHint(name, state) {
+	const hint = FIELD_HINTS[name];
+	return (typeof hint === "function" ? hint(state || {}) : hint) || "";
+}
 
 /** LLM concentrations, ranked 1-4 (the CLAT Admission Candidate options; each at most once). */
 export const CONCENTRATIONS = ["Public Law", "Law and Technology", "Commercial Law", "Criminal Law", "General Stream"];
 export const CONCENTRATION_FIELDS = [1, 2, 3, 4].map((i) => `concentration_preference_${i}`);
 
 /** Answers that decide the required documents: saved at once so the Documents list follows. */
-export const DOC_DRIVERS = ["class_xii_status", "llb_certificate_type"];
+export const DOC_DRIVERS = ["dob_on_class_x_marksheet", "class_xii_status", "llb_status", "llb_certificate_type"];
 
 export function formSchema(profile) {
 	const pg = profile.programme_level === "PG";
@@ -31,6 +56,7 @@ export function formSchema(profile) {
 			fields: [
 				["gender", "Gender", "select", ["Male", "Female", "Transgender"], 1],
 				["date_of_birth", "Date of birth", "date", null, 1],
+				["dob_on_class_x_marksheet", "Is your date of birth mentioned on your Class X marks card?", "select", YN, 1],
 				["mobile", "Mobile number", "text", null, 1],
 				["alternate_mobile", "Alternate mobile number", "text"],
 				["nationality", "Nationality", "text", null, 1],
@@ -55,21 +81,24 @@ export function formSchema(profile) {
 		},
 		{
 			title: "Parents and guardian",
-			note: "Give the name, mobile number and email of your father and mother. Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.",
+			note: `Give the name, mobile number and email of your father and mother.${pg ? " If a parent is deceased, choose Yes above their details: their mobile and email are then not needed." : ""} Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.`,
+			// LL.M. only (2026-12-21): a deceased parent's mobile and email are optional ("father" / "mother")
 			fields: [
+				pg ? ["father_deceased", "Is your father deceased?", "select", ["No", "Yes"]] : null,
 				["father_name", "Father's name", "text", null, "parents"],
-				["father_mobile", "Father's mobile", "text", null, "parents"],
-				["father_email", "Father's email", "email", null, "parents"],
+				["father_mobile", "Father's mobile", "text", null, "father"],
+				["father_email", "Father's email", "email", null, "father"],
 				["father_occupation", "Father's occupation", "text"],
+				pg ? ["mother_deceased", "Is your mother deceased?", "select", ["No", "Yes"]] : null,
 				["mother_name", "Mother's name", "text", null, "parents"],
-				["mother_mobile", "Mother's mobile", "text", null, "parents"],
-				["mother_email", "Mother's email", "email", null, "parents"],
+				["mother_mobile", "Mother's mobile", "text", null, "mother"],
+				["mother_email", "Mother's email", "email", null, "mother"],
 				["mother_occupation", "Mother's occupation", "text"],
 				["parents_unavailable", "Are the details of both your parents unavailable?", "select", ["No", "Yes"]],
 				["guardian_name", "Guardian's name", "text", null, "guardian"],
 				["guardian_mobile", "Guardian's mobile", "text", null, "guardian"],
 				["guardian_email", "Guardian's email", "email", null, "guardian"],
-			],
+			].filter(Boolean),
 		},
 		{
 			title: "Education",
@@ -88,17 +117,18 @@ export function formSchema(profile) {
 		pg
 			? {
 					title: "Law degree (LL.B.)",
-					note: `${profile.programme_name || "LL.M."} admission requires a completed law undergraduate degree. Upload the degree certificate, or the provisional degree certificate if the degree certificate is not issued yet, with your transcript.`,
+					note: `${profile.programme_name || "LL.M."} admission requires a law undergraduate degree. With a completed degree, upload the degree certificate (or the provisional degree certificate if it is not issued yet) with your transcript. Final-year students, and graduates who have not yet received the degree or provisional certificate, choose "${LLB_AWAITING}" and upload the signed Annexure-I undertaking instead.`,
 					fields: [
+						["llb_status", "LL.B. result", "select", ["Completed", LLB_AWAITING], 1],
 						["llb_degree", "Law undergraduate degree", "select",
 							["LL.B. (3-year)", "Integrated LL.B. (5-year, e.g. B.A., LL.B.)"], 1],
 						["llb_college", "College", "text", null, 1],
 						["llb_university", "University", "text", null, 1],
 						["llb_city", "City", "text"],
 						["llb_year", "Year of completion", "number", null, 1],
-						["llb_percentage", "LLB % / CGPA", "number", null, 1],
+						["llb_percentage", "LLB % / CGPA", "number", null, "llb_completed"],
 						["llb_certificate_type", "Which degree certificate will you upload?", "select",
-							["Degree Certificate", "Provisional Degree Certificate"], 1],
+							["Degree Certificate", "Provisional Degree Certificate"], "llb_completed"],
 					],
 				}
 			: null,

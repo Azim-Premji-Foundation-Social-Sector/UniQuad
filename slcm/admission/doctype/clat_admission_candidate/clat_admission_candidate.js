@@ -252,6 +252,34 @@ function add_link_buttons(frm) {
 			frappe.confirm(__("The candidate is logged out. At the next visit they enter the Admit Card Number and get a link at the email registered with CLAT to set a new password. Continue?"), () =>
 				run(frm, "action_reset_portal_password", {}, __("Portal password reset. The candidate sets a new password at the next visit."))), __("Portal"));
 	}
+	// a known password, no mail (needs write on permlevel 1; the server checks it again)
+	if (frm.perm && frm.perm[1] && frm.perm[1].write) {
+		frm.add_custom_button(__("Set Portal Password"), () => clat_set_password_dialog((pwd) =>
+			run(frm, "action_set_portal_password", { new_password: pwd }, __("Portal password set. No mail was sent."))), __("Portal"));
+	}
+}
+
+// Ask for a new portal password twice, then `apply(pwd)` (the list view has its own copy).
+function clat_set_password_dialog(apply) {
+	const d = new frappe.ui.Dialog({
+		title: __("Set Portal Password"),
+		fields: [
+			{ fieldtype: "HTML", options: `<p class="text-muted">${__("The candidate logs in at /clat-admission with the Admit Card Number and this password. No mail is sent: share it yourself. Older portal sessions end.")}</p>` },
+			{ fieldname: "new_password", fieldtype: "Password", label: __("New password"), reqd: 1,
+				description: __("8 to 128 characters, with letters and numbers, without the admit card number.") },
+			{ fieldname: "confirm_password", fieldtype: "Password", label: __("Confirm password"), reqd: 1 },
+		],
+		primary_action_label: __("Set Password"),
+		primary_action(v) {
+			if (v.new_password !== v.confirm_password) {
+				frappe.msgprint({ title: __("Passwords do not match"), indicator: "orange", message: __("Enter the same password in both boxes.") });
+				return;
+			}
+			d.hide();
+			apply(v.new_password);
+		},
+	});
+	d.show();
 }
 
 function confirm_mail(question, fn) {
@@ -316,7 +344,7 @@ function schedule_interview_dialog(frm) {
 					return options.filter((o) => !q || o.text.toLowerCase().includes(q));
 				},
 				description: team.length ? __("Pick one or more. The first one is the lead verifier.")
-					: __("No verifier team for {0} yet: add it on the round → Verifiers tab.", [programme]) };
+					: __("No verifier team for {0} yet: add it on the programme (Verifier teams) or the round's Verifiers tab.", [programme]) };
 		}
 		const d = new frappe.ui.Dialog({
 			title: frm.doc.interview_date ? __("Reschedule Interview") : __("Schedule Interview"),
@@ -438,13 +466,13 @@ function offline_payment_dialog(frm) {
 // Reporting Day: originals of every uploaded document, the parent / guardian who came, then
 // Confirm Admission (the round's Reporting Day tab opens this through "Report").
 // Assign Verifiers: who verifies this candidate (first = lead). Each gets a Frappe assignment
-// (notification + "Assigned to me"); a verifier with only AAD Staff sees just their candidates.
+// (notification + "Assigned to me"); a verifier with only CLAT Document Verifier sees just their candidates.
 function assign_verifiers_dialog(frm) {
 	const esc = frappe.utils.escape_html;
 	const team = (frm.doc.__onload && frm.doc.__onload.verifier_team) || [];
 	const programme = frm.doc.clat_programme || __("this programme");
 	if (!team.length) {
-		frappe.msgprint(__("No verifier team for {0}. Add it on the round → Verifiers tab.", [programme]));
+		frappe.msgprint(__("No verifier team for {0}. Add it on the programme (Verifier teams) or the round's Verifiers tab.", [programme]));
 		return;
 	}
 	const current = (frm.doc.interview_verifiers || []).map((r) => r.user);

@@ -22,7 +22,10 @@
 						</td>
 						<td class="px-3 py-2 tabular-nums text-ink-gray-6">{{ a.payment_id || "-" }}</td>
 						<td v-if="receiptUrl" class="px-3 py-2">
-							<a v-if="a.status === 'Paid'" :href="receiptUrl" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />Fee Receipt</a>
+							<span v-if="a.status === 'Paid'" class="flex flex-wrap gap-x-3 gap-y-1">
+								<a v-if="eReceiptUrl" :href="eReceiptUrl" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />E-Receipt</a>
+								<a :href="receiptUrl" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />Fee Receipt</a>
+							</span>
 						</td>
 					</tr>
 				</tbody>
@@ -39,6 +42,7 @@ import { fmtDT, money } from "../../../shared/clat/format";
 defineProps({
 	attempts: { type: Array, required: true }, // [{ on, amount, status, message, payment_id }]
 	receiptUrl: { type: String, default: "" }, // the Fee Receipt, once the fee is paid
+	eReceiptUrl: { type: String, default: "" }, // the Electronic Fee Receipt of the online payment
 });
 const THEME = { Paid: "green", Failed: "red", Pending: "amber", Cancelled: "gray" };
 </script>

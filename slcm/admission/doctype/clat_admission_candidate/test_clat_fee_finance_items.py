@@ -5,7 +5,8 @@
 - University Financial Aid as a fee waiver per component (Tuition and Facilities, Housing only), as
   SLCM's University Financial Aid: caps, net fee, portal, the three fee PDFs, Zoho, the Outstanding
   Fee report, the data patch and the hand-over to SLCM on conversion
-- Fee Structure: "For Education Loan Purpose" heading, intro and bank note from Settings
+- Fee Structure: intro, note and bank note from Settings; University Scholarship rows always, signature
+  and bank account (Fee Certificate Settings when Settings has none), one A4 sheet (2026-12-18)
 - Bulk Approve / Reject of bank transfers from an Excel sheet (preview, apply, permissions)
 """
 
@@ -29,6 +30,7 @@ from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candida
 
 OFFLINE = "CLAT Offline Payment"
 SETTINGS = "CLAT Admission Settings"
+ROUND_DT = "CLAT Admission Round"
 DASH = "\u2013"  # the en dash in Finance's row labels, e.g. Fee Waiver <dash> Housing fee
 
 
@@ -210,8 +212,8 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		)
 		self.assertIn("adjusted against the Housing fee", e)
 		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
-		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Tuition and Facilities fee", r)
-		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Housing Fee", r)
+		self.assertIn(f"Less: University Scholarship {DASH} Tuition and Facilities fee", r)
+		self.assertIn(f"Less: University Scholarship {DASH} Housing Fee", r)
 		self.assertIn(f"({amt(10000)})", r)
 		self.assertNotIn("- " + amt(50000), r)  # no minus sign: brackets
 
@@ -223,9 +225,9 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		# Fee Structure (printed last: a print in a test drops the writes that follow it): heading and
 		# the waiver against each component (first year)
 		cert = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
-		self.assertIn("For Education Loan Purpose", cert)
-		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Tuition and Facilities fee", cert)
-		self.assertIn(f"Less: University Financial Aid Fee Waiver {DASH} Housing fee", cert)
+		self.assertNotIn("For Education Loan Purpose", cert)  # Finance, 2026-12-18
+		self.assertIn(f"Less: University Scholarship {DASH} Tuition and Facilities fee", cert)
+		self.assertIn(f"Less: University Scholarship {DASH} Housing fee", cert)
 		self.assertIn(f"({amt(40000)})", cert)
 		self.assertIn(f"({amt(10000)})", cert)
 
@@ -241,7 +243,7 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 			return frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
 
 		default = html()
-		self.assertIn("For Education Loan Purpose", default)
+		self.assertNotIn("For Education Loan Purpose", default)
 		self.assertIn("is required to pay following fee", default)
 		frappe.db.set_single_value(
 			SETTINGS, "fee_structure_intro", "Finance intro for {{ candidate_name }}, AY {{ academic_year }}."
@@ -464,3 +466,290 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		)
 		self.assertEqual(rows["Part payments by bank transfer (not split by component)"]["collected"], 20000)
 		self.assertEqual([s["value"] for s in summary], [2, 1, 1])
+
+	# ------------------------------------------------------------------ settlement (office check)
+	def test_offline_payment_settlement_fields(self):
+		"""The portal's transfer gets the default University Bank Account (HDFC Bank General); the office
+		records the settlement date and can pick another listed account, not one off the list. A record
+		whose account was emptied gets the default again on save; the report shows both."""
+		from slcm.admission.report.clat_offline_payments.clat_offline_payments import execute
+
+		hdfc = "HDFC Bank General 50100508244465"
+		cand = self._accepted("900000231")
+		cand.send_fee_link()
+		frappe.db.delete(OFFLINE, {"utr": "SETTLEUTR0001"})
+		pay = self._transfer(cand, "SETTLEUTR0001", 1000)
+		self.assertEqual(pay.university_bank_account, hdfc)
+		self.assertFalse(pay.settlement_date)
+
+		pay.settlement_date, pay.university_bank_account = today(), "UBI Bank PACE 520101045120011"
+		pay.save()
+		pay.reload()
+		self.assertEqual(str(pay.settlement_date), today())
+		self.assertEqual(pay.university_bank_account, "UBI Bank PACE 520101045120011")
+
+		pay.university_bank_account = "SBI 123"
+		self.assertRaises(frappe.ValidationError, pay.save)
+		pay.reload()
+
+		pay.university_bank_account = ""
+		pay.save()
+		self.assertEqual(pay.university_bank_account, hdfc)
+
+		row = next(r for r in execute({})[1] if r.name == pay.name)
+		self.assertEqual((str(row.settlement_date), row.university_bank_account), (today(), hdfc))
+
+	# ------------------------------------------------------------------ fee structure by allotted seat
+	def _sheet_fees(self):
+		from slcm.admission.clat.defaults import default_fee_rows
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import (
+			set_test_fees,
+		)
+
+		set_test_fees("UG", default_fee_rows())
+		return frappe.get_doc("CLAT Programme", frappe.db.get_value(ROUND_DT, self.round.name, "clat_programme"))
+
+	def test_fee_structure_sheet_columns(self):
+		"""Finance's sheet: Net Tuition and Facilities Fee = Tuition - Counselling - Confirmation; Total and
+		Net Fee Payable as before. One row per own category on each allotted seat."""
+		programme = self._sheet_fees()
+		rows = {(r.fee_category, r.allotted_category): r for r in programme.fee_structure}
+		self.assertEqual(len(rows), 6)
+		general = rows[("General/OBC/BC/EWS/PwD/SC/ST", "General")]
+		self.assertEqual(
+			(general.net_tuition_fee, general.total_fee, general.net_payable), (268200, 488600, 438600)
+		)
+		obc_ka = rows[("OBC/BC/EWS/PwD", "KA-Students")]
+		self.assertEqual((obc_ka.net_tuition_fee, obc_ka.net_payable), (278200, 448600))
+		sc = rows[("SC/ST", "SC/ST")]
+		self.assertEqual((sc.net_tuition_fee, sc.total_fee, sc.net_payable), (278200, 483700, 443700))
+
+		# the same category may sit on two seats, but not twice on one
+		programme.append("fee_structure", {"fee_category": "SC/ST", "allotted_category": "SC/ST"})
+		self.assertRaises(frappe.ValidationError, programme.save)
+
+	def test_fee_row_by_own_category_and_allotted_seat(self):
+		"""The candidate's own category on the allotted seat picks the row: anyone on a General seat pays
+		the General row (an SC candidate too), KA-Students by own category, PwD with OBC/EWS."""
+		self._sheet_fees()
+		cases = [
+			# (category, allotted, pwd) -> (counselling, deposit, net payable)
+			("SC", "General", 0, (30000, 23700, 438600)),
+			("General", "KA-Students", 0, (30000, 23700, 438600)),
+			("OBC", "OBC", 0, (20000, 23700, 448600)),
+			("EWS", "EWS", 0, (20000, 23700, 448600)),
+			("OBC", "KA-Students", 0, (20000, 23700, 448600)),
+			("General", "KA-Students", 1, (20000, 23700, 448600)),
+			("SC", "SC", 0, (20000, 18800, 443700)),
+			("ST", "KA-Students", 0, (20000, 18800, 443700)),
+		]
+		for i, (category, allotted, pwd, want) in enumerate(cases):
+			cand = make_candidate(
+				self.round.name,
+				f"9000003{i:02d}",
+				category=category,
+				allotted_category=allotted,
+				is_pwd=pwd,
+			)
+			cand.compute_fee()
+			# the sheet's Net Fee Payable includes the Housing Fee, charged only on opting for housing
+			unopted_housing = 132800 - flt(cand.housing_fee)
+			got = (
+				flt(cand.less_counselling_fee),
+				flt(cand.refundable_deposit),
+				flt(cand.net_fee_payable) + unopted_housing,
+			)
+			self.assertEqual(got, want, f"{category} on {allotted} (PwD {pwd})")
+
+		# no row for a General candidate on an SC/ST seat: the office is told which row is missing
+		cand = make_candidate(self.round.name, "900000399", category="General", allotted_category="SC")
+		with self.assertRaisesRegex(frappe.ValidationError, "General on a SC/ST seat"):
+			cand.compute_fee()
+
+	def test_default_fee_structure_patch(self):
+		"""The patch sets the sheet on a programme still in the older shape, and keeps the office's edits
+		once it is by allotted seat (safe to run again)."""
+		from slcm.patches.v2_0 import clat_default_fee_structure
+
+		programme = frappe.get_doc("CLAT Programme", frappe.db.get_value(ROUND_DT, self.round.name, "clat_programme"))
+		self.assertFalse(any(r.allotted_category for r in programme.fee_structure))  # make_round's older rows
+		clat_default_fee_structure.execute()
+		programme.reload()
+		self.assertEqual(len(programme.fee_structure), 6)
+
+		programme.fee_structure[0].admission_fee = 15000
+		programme.save()
+		clat_default_fee_structure.execute()
+		programme.reload()
+		self.assertEqual(flt(programme.fee_structure[0].admission_fee), 15000)
+
+	# ------------------------------------------------------------------ Fee Structure / Fee Receipt (2026-12-18)
+	def _png_file(self) -> str:
+		from io import BytesIO
+
+		from PIL import Image
+
+		buf = BytesIO()
+		Image.new("RGB", (40, 20), (20, 20, 120)).save(buf, format="PNG")
+		f = frappe.get_doc(
+			{"doctype": "File", "file_name": "_test_cfo_sign.png", "is_private": 1, "content": buf.getvalue()}
+		).insert(ignore_permissions=True)
+		return f.file_url
+
+	def _keep_settings(self, doctype, fields):
+		saved = {f: frappe.db.get_single_value(doctype, f) for f in fields}
+
+		def restore():
+			for f, v in saved.items():
+				frappe.db.set_single_value(doctype, f, v)
+			frappe.clear_document_cache(doctype, doctype)
+
+		self.addCleanup(restore)
+
+	def _set(self, doctype, values):
+		for f, v in values.items():
+			frappe.db.set_single_value(doctype, f, v)
+		frappe.clear_document_cache(doctype, doctype)
+
+	def test_fee_structure_and_receipt_finance_changes(self):
+		"""Finance's review of the Fee Structure: no "For Education Loan Purpose", the note and the bank
+		account, signed (no computer-generated line), University Scholarship rows even at 0, the space before
+		the name, one A4 sheet. Signature and bank account come from Fee Certificate Settings when CLAT
+		Settings has none; CLAT Settings wins when set. The Fee Receipt is signed and lists the scholarship."""
+		fc = "Fee Certificate Settings"
+		self._keep_settings(
+			SETTINGS,
+			("fee_doc_signature", "bank_account_number", "bank_ifsc", "fee_structure_intro", "fee_structure_note"),
+		)
+		self._keep_settings(
+			fc,
+			("cfo_signature", "seal_image", "signature_includes_designation", "cfo_designation")
+			+ ("bank_account_name", "bank_account_no", "bank_ifsc_code", "bank_name", "bank_branch"),
+		)
+		self._set(
+			SETTINGS,
+			{"fee_doc_signature": "", "bank_account_number": "", "fee_structure_intro": "", "fee_structure_note": ""},
+		)
+		self._set(
+			fc,
+			{
+				"cfo_signature": self._png_file(),
+				"seal_image": "",
+				"signature_includes_designation": 1,
+				"bank_account_name": "NLSIU",
+				"bank_account_no": "50100508244465",
+				"bank_ifsc_code": "HDFC0000361",
+				"bank_name": "HDFC BANK",
+				"bank_branch": "Basaveshwaranagar Branch",
+			},
+		)
+		cand = self._accepted("900000241")  # opts for accommodation: Housing Fee charged, no aid
+		self.assertTrue(cand.housing_fee)
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+
+		def cert():
+			return frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
+
+		html = cert()
+		self.assertNotIn("For Education Loan Purpose", html)  # 1
+		self.assertIn("Note: The fees / charges are provisional and subject to ratification &amp; revision", html)  # 2
+		self.assertIn("<td>50100508244465</td>", html)
+		self.assertIn("<td>HDFC0000361</td>", html)
+		self.assertNotIn("computer generated", html)  # 3, 7
+		self.assertIn('<div class="nf-sign"><img src="data:image/png;base64,', html)
+		self.assertNotIn('class="nf-desig"', html)  # the signature image carries the designation
+		for label in ("Tuition and Facilities fee", "Housing fee"):  # 4: there even at 0
+			self.assertIn(f'Less: University Scholarship {DASH} {label}</td><td class="n">0</td>', html)
+		self.assertIn("This is to certify that&nbsp;<b>", html)  # 5
+		# 6: one A4 sheet (was 335mm), footer at the foot of the page, sized for this server's wkhtmltopdf
+		from slcm.admission.clat.receipt import clat_pdf_true_scale
+
+		self.assertIn(".nf{position:relative;min-height:258mm;", html)  # true size (Frappe Cloud)
+		self.assertIn(".nf.nf-shrunk{min-height:343mm}", html)  # unpatched build, CSS at 0.765
+		self.assertEqual('class="nf nf-shrunk"' in html, not clat_pdf_true_scale())
+		self.assertNotIn("min-height:335mm", html)
+
+		# CLAT Settings' own account and wording win; no signature anywhere: the designation, signed by hand
+		self._set(SETTINGS, {"bank_account_number": "50200000000000", "bank_ifsc": "ICIC0000001"})
+		self._set(SETTINGS, {"fee_structure_note": "Note: fees for {{ academic_year }} as ratified."})
+		self._set(fc, {"cfo_signature": "", "cfo_designation": "Chief Finance Officer"})
+		html = cert()
+		self.assertIn("<td>50200000000000</td>", html)
+		self.assertNotIn("50100508244465", html)
+		self.assertIn("Note: fees for 2027-28 as ratified.", html)
+		self.assertIn('<span class="nf-sign-space"></span><div class="nf-desig">Chief Finance Officer</div>', html)
+		self.assertNotIn("computer generated", html)
+
+		# Fee Receipt: signed, scholarship row at 0; the Electronic Fee Receipt keeps its own line
+		self._set(fc, {"cfo_signature": self._png_file()})
+		cand.send_fee_link()
+		cand.action_record_offline_payment(cand.net_fee_payable, "UTRSIGN0241", send_mail=0)
+		cand.reload()
+		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
+		self.assertNotIn("computer generated", r)
+		self.assertIn('<div class="nf-sign"><img src="data:image/png;base64,', r)
+		self.assertIn(f'Less: University Scholarship {DASH} Tuition and Facilities fee</td><td class="n">0</td>', r)
+		self.assertIn("This is to certify that&nbsp;<b>", r)
+		e = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1)
+		self.assertIn("computer generated receipt", e)
+		self.assertIn("min-height:258mm", e)
+
+	def test_fee_receipt_lists_each_payment(self):
+		"""Finance: the Fee Receipt shows the payment details as a table in Finance's format (Sl No, Receipt No,
+		Payment Date, Payment mode, Payment Reference No, Bank Name), one row per part payment (each accepted
+		bank transfer, then the balance recorded directly); the rows add up to the fee paid."""
+		from slcm.admission.clat.receipt import clat_fee_payment_rows
+
+		cand = self._accepted("900000242")
+		cand.send_fee_link()
+		self.assertEqual(clat_fee_payment_rows(cand), [])  # not paid yet: no rows
+		frappe.db.delete(OFFLINE, {"utr": ["like", "PAYROW%"]})
+		self._transfer(cand, "PAYROW0001", 60000).accept(send_mail=0)
+		self._transfer(cand, "PAYROW0002", 40000).accept(send_mail=0)
+		cand.reload()
+		rest = flt(cand.net_fee_payable) - 100000
+		cand.action_record_offline_payment(rest, "NEFT-PAYROW", send_mail=0, bank="Canara Bank")
+		cand.reload()
+		rows = clat_fee_payment_rows(cand)
+		self.assertEqual(
+			[(r["reference"], r["bank"], r["amount"], r["mode"]) for r in rows],
+			[
+				("PAYROW0001", "HDFC Bank", 60000, "Offline"),
+				("PAYROW0002", "HDFC Bank", 40000, "Offline"),
+				("NEFT-PAYROW", "Canara Bank", rest, "Offline"),
+			],
+		)
+		self.assertEqual(sum(r["amount"] for r in rows), flt(cand.fee_paid_amount))
+
+		frappe.flags.ignore_print_permissions = True
+		self.addCleanup(setattr, frappe.flags, "ignore_print_permissions", False)
+		html = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
+		self.assertIn('<table class="nf-t nf-pay">', html)
+		self.assertIn(
+			"<tr><th style=\"width:8%\">Sl No</th><th style=\"width:16%\">Receipt No</th>"
+			"<th style=\"width:14%\">Payment Date</th><th style=\"width:12%\">Payment mode</th>"
+			"<th>Payment Reference No</th><th style=\"width:20%\">Bank Name</th></tr>",
+			html,
+		)
+		# each transfer its own receipt (2026-12-20); the balance Finance recorded, the fee's own number
+		receipts = [r["receipt"] for r in rows]
+		self.assertEqual(len(set(receipts)), 3)
+		self.assertEqual(receipts[2], cand.receipt_number)
+		for i, r in enumerate(rows, 1):
+			self.assertIn(
+				f'<tr><td class="c">{i}</td><td class="c">{r["receipt"]}</td><td class="c">{r["date"]}</td>'
+				f'<td class="c">Offline</td><td class="ref">{r["reference"]}</td><td>{r["bank"]}</td></tr>',
+				html,
+			)
+		self.assertNotIn("Payment Reference:", html)  # the one-line summary is replaced by the table
+		self.assertNotIn("Receipt No.:", html)  # the receipt number is a column, not a line above
+
+		# online: the one gateway payment
+		cand.db_set(
+			{"payment_mode": "Online", "payment_reference": "pay_ONLINEROW1", "payment_request": None}
+		)
+		self.assertEqual(
+			[(r["mode"], r["reference"], r["bank"]) for r in clat_fee_payment_rows(cand)],
+			[("Online", "pay_ONLINEROW1", "Razorpay")],
+		)

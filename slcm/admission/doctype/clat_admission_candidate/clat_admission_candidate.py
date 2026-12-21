@@ -24,10 +24,13 @@ from slcm.admission.clat import (
 	XII_FINAL_LABEL,
 	check_verifier,
 	fee_category_group,
+	fee_seat,
 	fee_structure,
 	get_settings,
 	mailer,
 	mark_consortium_fields,
+	match_fee_row,
+	own_fee_group,
 	parse_verifiers,
 	portal_url,
 	programme_of,
@@ -196,8 +199,15 @@ class CLATAdmissionCandidate(Document):
 			max(cint(r.year_of_leaving) - cint(r.year_of_joining), 0) for r in self.schooling
 		)
 		if self.programme_level == "PG":
-			# LLM admission needs a completed law undergraduate degree
-			self.llb_status = "Completed"
+			# LL.M.: a completed law degree, or (2026-12-21) the Annexure-I declaration while the LL.B.
+			# result is awaited; the degree certificate choice applies only to a completed degree
+			if not self.llb_status:
+				self.llb_status = "Completed"
+			if self.llb_status == LLB_AWAITING:
+				self.llb_certificate_type = None
+		else:
+			# "Is your father / mother deceased?" is asked of LL.M. candidates only (2026-12-21)
+			self.father_deceased = self.mother_deceased = None
 		self._validate_concentration_preferences()
 		if self.get("interview_verifiers"):
 			self.verifier = self.interview_verifiers[0].user
@@ -271,13 +281,16 @@ class CLATAdmissionCandidate(Document):
 		when = LEGACY_CONDITIONS.get(when, when)
 		return {
 			"Always": True,
+			# some state boards leave the date of birth off the Class X marks card: Birth Certificate
+			"DOB not on Class X Marksheet": self.dob_on_class_x_marksheet == "No",
 			"Class XII Passed": self.class_xii_status != XII_APPEARING,
 			"Class XII Appearing": self.class_xii_status == XII_APPEARING,
 			"LLB Completed": self.llb_status != LLB_AWAITING,
 			"LLB Awaiting Result": self.llb_status == LLB_AWAITING,
-			"LLB Degree Certificate": self.llb_certificate_type == "Degree Certificate",
-			"LLB Provisional Degree Certificate": self.llb_certificate_type
-			== "Provisional Degree Certificate",
+			"LLB Degree Certificate": self.llb_status != LLB_AWAITING
+			and self.llb_certificate_type == "Degree Certificate",
+			"LLB Provisional Degree Certificate": self.llb_status != LLB_AWAITING
+			and self.llb_certificate_type == "Provisional Degree Certificate",
 			"Allotted SC/ST/OBC": vertical in ("SC", "ST", "OBC"),
 			"Allotted SC/ST": vertical in ("SC", "ST"),
 			"Allotted OBC": vertical == "OBC",
@@ -451,26 +464,31 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(_("The University Fee is already paid, so its amounts can't be changed."))
 
 	def compute_fee(self, silent: bool = False):
-		group = fee_category_group(self)
-		self.fee_category_group = group
+		rows = []
+		programme = None
+		if self.admission_round:
+			# one fee structure per programme, kept on the round's CLAT Programme
+			programme = programme_of(self)
+			rows = fee_structure(programme.name if programme else None)
+		has_seat_rows = any(r.allotted_category for r in rows)
+		# rows by Allotted Category look at the candidate's own category; older rows at both
+		self.fee_category_group = own_fee_group(self) if has_seat_rows else fee_category_group(self)
 		if self.fee_set_by_hand:
 			# set by hand by the Admissions Office (permlevel 1): keep the amounts, only add them up
 			self._total_manual_fee()
 			return
-		row = programme = None
-		if self.admission_round:
-			# one fee structure per programme, kept on the round's CLAT Programme
-			programme = programme_of(self)
-			row = next(
-				(r for r in fee_structure(programme.name if programme else None) if r.fee_category == group),
-				None,
-			)
+		row = match_fee_row(rows, self)
 		if not row:
 			if not silent:
 				frappe.throw(
 					_(
 						"The {0} fee structure has no row for {1}. Add it on the CLAT Programme → Fee Structure."
-					).format(programme.name if programme else _("programme's"), group)
+					).format(
+						programme.name if programme else _("programme's"),
+						_("{0} on a {1} seat").format(self.fee_category_group, fee_seat(self))
+						if has_seat_rows
+						else self.fee_category_group,
+					)
 				)
 			self.total_fee = self.housing_fee = 0
 			self.admission_fee = self.tuition_fee = self.refundable_deposit = 0
@@ -914,7 +932,7 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_(
 					"Only a Correction Reviewer of this round can approve or reject corrections "
-					"(Round → Verifiers tab → Correction Reviewers)."
+					"(Programmes → Verifier teams, or the round's Verifiers tab → Correction Reviewers)."
 				),
 				frappe.PermissionError,
 			)
@@ -1058,9 +1076,13 @@ class CLATAdmissionCandidate(Document):
 			self.status = "Fee Paid"
 		self.university_fee_status = "Paid"
 		if not self.receipt_number:
-			from frappe.model.naming import make_autoname
+			from slcm.admission.clat.receipt import next_receipt_number
 
-			self.receipt_number = make_autoname(get_settings().receipt_series or "NLS-RPT-.#####")
+			# booked from accepted bank transfers alone: the first transfer's receipt (each transfer has
+			# its own); otherwise (online, or a balance Finance recorded) a number of its own
+			self.receipt_number = (
+				mode == "Offline" and self._transfers_receipt(amount)
+			) or next_receipt_number()
 		self.fee_paid_amount = flt(amount)
 		self.fee_paid_on = get_datetime(paid_on) if paid_on else now_datetime()
 		self.payment_mode = mode
@@ -1313,6 +1335,15 @@ class CLATAdmissionCandidate(Document):
 			send_mail=cint(send_mail),
 		)
 
+	def _transfers_receipt(self, amount) -> str | None:
+		"""The first accepted transfer's receipt number when the accepted transfers alone make up `amount`."""
+		from slcm.admission.clat.receipt import TOLERANCE, accepted_transfers
+
+		parts = accepted_transfers(self.name)
+		if parts and sum(flt(r.amount) for r in parts) >= flt(amount) - TOLERANCE:
+			return parts[0].receipt_number
+		return None
+
 	def _accepted_transfers(self):
 		return frappe.get_all(
 			"CLAT Offline Payment",
@@ -1355,6 +1386,11 @@ class CLATAdmissionCandidate(Document):
 			}
 		self.db_set("offline_received", received)
 		balance = max(net - received, 0)
+		if accepted:
+			# a part payment is a payment too: the candidate gets its Electronic Fee Receipt by mail
+			mailer.maybe_send(
+				self, "offline_payment_accepted", send_mail, extra={"offline_payment": accepted}
+			)
 		return {
 			"complete": False,
 			"received": received,
@@ -1566,6 +1602,84 @@ class CLATAdmissionCandidate(Document):
 
 		clear_portal_password(self.admit_card_number)
 		return True
+
+	@frappe.whitelist(methods=["POST"])
+	def action_set_portal_password(self, new_password: str):
+		"""Set a known portal password for this candidate (every record of the admit card), with
+		no mail: the office gives it to the candidate itself. Older portal sessions end."""
+		check_set_portal_password(self)
+		from slcm.admission.clat.portal import office_set_portal_password
+
+		office_set_portal_password(self.admit_card_number, new_password)
+		_note_password_set(self)
+		return True
+
+
+def check_set_portal_password(doc):
+	"""A known password lets staff sign in to the portal as the candidate, so it needs write on
+	the candidate's admin (permlevel 1) fields as well, as granted in Role Permissions."""
+	doc.check_permission("write")
+	if 1 not in doc.get_permlevel_access("write"):
+		frappe.throw(
+			_("You are not permitted to set portal passwords for CLAT candidates."), frappe.PermissionError
+		)
+
+
+def can_set_portal_passwords() -> bool:
+	"""For showing the action: the user's roles have write on permlevel 1 of the candidate."""
+	if not frappe.has_permission("CLAT Admission Candidate", "write"):
+		return False
+	roles = set(frappe.get_roles())
+	return any(
+		p.permlevel == 1 and p.write and p.role in roles
+		for p in frappe.get_meta("CLAT Admission Candidate").permissions
+	)
+
+
+def _note_password_set(doc):
+	# audit trail on the timeline: who set it (never the password itself)
+	doc.add_comment(
+		"Info",
+		_("Portal password set by {0}. No mail was sent.").format(
+			frappe.utils.get_fullname(frappe.session.user)
+		),
+	)
+
+
+PASSWORD_BULK_LIMIT = 500
+
+
+@frappe.whitelist(methods=["POST"])
+def bulk_set_portal_password(names: list | str, new_password: str):
+	"""Set one portal password on many candidates, with no mail. Runs in the request, never as a
+	background job, so the password is not stored with the job."""
+	from slcm.admission.clat.portal import office_set_portal_password
+
+	names = frappe.parse_json(names) if isinstance(names, str) else names
+	if not isinstance(names, list) or not names:
+		frappe.throw(_("Select at least one candidate."))
+	if len(names) > PASSWORD_BULK_LIMIT:
+		frappe.throw(_("Select at most {0} candidates at a time.").format(PASSWORD_BULK_LIMIT))
+	if not isinstance(new_password, str) or not new_password:
+		frappe.throw(_("Enter the password."))
+	docs = [frappe.get_doc("CLAT Admission Candidate", str(n)) for n in dict.fromkeys(names)]
+	for doc in docs:  # every candidate is checked before any password changes
+		check_set_portal_password(doc)
+
+	done, failed, set_for = 0, [], set()
+	for doc in docs:
+		frappe.db.savepoint("clat_portal_pw")
+		try:
+			if doc.admit_card_number not in set_for:  # one admit card can have records in several rounds
+				office_set_portal_password(doc.admit_card_number, new_password)
+				set_for.add(doc.admit_card_number)
+			_note_password_set(doc)
+			done += 1
+		except Exception as e:
+			frappe.db.rollback(save_point="clat_portal_pw")
+			frappe.clear_last_message()
+			failed.append({"name": doc.name, "error": frappe.utils.strip_html(str(e))[:300]})
+	return {"done": done, "failed": failed}
 
 
 # ---------------------------------------------------------------------- bulk actions

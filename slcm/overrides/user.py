@@ -15,7 +15,7 @@ ALERT_FIELD = {
 	"label": "Send Security Alert Email on Password Change",
 	"insert_after": "logout_on_password_reset",
 	"default": "0",
-	"description": "Email users \"Security Alert: Your password has been changed\" whenever their "
+	"description": 'Email users "Security Alert: Your password has been changed" whenever their '
 	"password is changed. When unticked, only the password is updated.",
 }
 
@@ -52,6 +52,10 @@ class UserSecurityAlertMixin:
 
 
 def security_alert_enabled() -> bool:
+	# the field is added by after_migrate / after_install: a site that has not run them yet has no
+	# field, and reading it would throw on every password change, so the alert counts as off
+	if not frappe.get_meta("System Settings").has_field(ALERT_SETTING):
+		return False
 	return bool(cint(frappe.db.get_single_value("System Settings", ALERT_SETTING)))
 
 

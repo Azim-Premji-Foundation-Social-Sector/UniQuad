@@ -43,6 +43,7 @@
 								{{ d.document_type }}<span v-if="d.is_mandatory" class="text-ink-red-4" aria-label="required"> *</span>
 							</div>
 							<p v-if="d.remarks" class="mt-1 rounded-md bg-surface-red-1 px-2 py-1 text-xs text-ink-red-4">{{ d.remarks }}</p>
+							<p v-if="why(d)" class="mt-1 text-xs text-ink-gray-5">{{ why(d) }}</p>
 						</td>
 						<td class="whitespace-nowrap px-3 py-3">
 							<Badge :label="label(d)" :theme="theme(d)" />
@@ -61,6 +62,8 @@
 						</td>
 						<td class="px-4 py-3 sm:pr-5">
 							<div class="flex flex-wrap justify-end gap-1.5">
+								<!-- the filled form the candidate signs (as on the portal), e.g. to send it by mail -->
+								<Button v-if="formKind(d)" size="sm" variant="outline" icon-left="lucide-file-down" label="Download form" :title="`The ${d.document_type} form, filled with the candidate's name and admit card number`" :href="officeLinks.candidateForm(doc.name, formKind(d))" />
 								<Button v-if="d.reupload && d.original" size="sm" variant="outline" icon-left="lucide-columns-2" label="Compare" @click="view(d, [d.original, d.reupload])" />
 								<span v-if="frozen(d)" class="text-xs text-ink-gray-5">With the reviewer</span>
 								<template v-else-if="canWrite && d.file">
@@ -138,6 +141,14 @@ const rows = computed(() =>
 		return { ...d, original, reupload, between: history.slice(1), reuploaded: !!reupload && d.verification_status === "Pending" };
 	}),
 );
+// rows with a form the candidate downloads, signs and uploads
+const formKind = (d) =>
+	/Annexure-I/.test(d.document_type) ? "annexure" : /^Undertaking: CLAT Admit Card/.test(d.document_type) ? "admit_card_undertaking" : "";
+// why a conditional document is asked for, from the candidate's own answer
+const why = (d) =>
+	d.document_type === "Birth Certificate" && doc.value.dob_on_class_x_marksheet === "No"
+		? "Asked because the candidate said the Class X marks card does not show the date of birth."
+		: "";
 const counts = computed(() => ({
 	verified: rows.value.filter((d) => d.verification_status === "Verified").length,
 	pending: rows.value.filter((d) => d.file && d.verification_status === "Pending").length,

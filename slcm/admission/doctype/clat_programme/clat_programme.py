@@ -1,7 +1,8 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
-"""One programme offered through CLAT counselling (BA LLB, LLM, ...): its level, fee structure, the
-mails that differ per programme and their links. Every round belongs to one programme; a new
+"""One programme offered through CLAT counselling (BA LLB, LLM, ...): its level, fee structure, its
+verifier teams (used by every round of the programme unless a round lists its own), the mails that
+differ per programme and their links. Every round belongs to one programme; a new
 programme is a new record here, with no code change."""
 
 import frappe
@@ -22,24 +23,34 @@ class CLATProgramme(Document):
 	def _validate_fees(self):
 		seen = set()
 		for row in self.fee_structure:
-			if row.fee_category in seen:
+			# one row per own category on each allotted seat (an empty seat: an older row, any seat)
+			key = (row.fee_category, row.allotted_category or "")
+			if key in seen:
+				label = (
+					_("{0} on a {1} seat").format(row.fee_category, row.allotted_category)
+					if row.allotted_category
+					else row.fee_category
+				)
 				frappe.throw(
 					_("{0} row {1}: {2} appears twice.").format(
-						_(self.meta.get_label("fee_structure")), row.idx, row.fee_category
+						_(self.meta.get_label("fee_structure")), row.idx, label
 					)
 				)
-			seen.add(row.fee_category)
+			seen.add(key)
+			paid_to_clat = flt(row.counselling_registration_fee) + flt(row.confirmation_fee)
+			row.net_tuition_fee = max(flt(row.tuition_fee) - paid_to_clat, 0)
 			row.total_fee = (
 				flt(row.admission_fee)
 				+ flt(row.tuition_fee)
 				+ flt(row.housing_fee)
 				+ flt(row.refundable_deposit)
 			)
-			row.net_payable = max(
-				row.total_fee - flt(row.counselling_registration_fee) - flt(row.confirmation_fee), 0
-			)
+			row.net_payable = max(row.total_fee - paid_to_clat, 0)
 
 	def on_update(self):
+		from slcm.admission.clat.permissions import grant_reviewer_role
+
+		grant_reviewer_role([r.user for r in self.get("correction_reviewer_team") or []])
 		before = self.get_doc_before_save()
 		if before and before.programme_level != self.programme_level:
 			# rounds and candidates store the level (filters, document rules): keep them in step
@@ -53,6 +64,7 @@ def fee_fingerprint(doc) -> list:
 	return sorted(
 		(
 			r.fee_category,
+			r.allotted_category or "",
 			flt(r.admission_fee),
 			flt(r.tuition_fee),
 			flt(r.housing_fee),

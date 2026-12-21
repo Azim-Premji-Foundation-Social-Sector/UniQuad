@@ -75,6 +75,9 @@ which v16.61 no longer reads.
   from the CLAT sidebar reads the Admission sidebar's rows. Change the CLAT sidebar in its JSON.
 - Patch `slcm.patches.v2_0.add_clat_sidebar_to_saved_docks` adds the entry after Admission on
   every saved SLCM dock layer (site or user), the same way as the area patch below.
+- The desktop-grid icon `slcm/desktop_icon/clat_admission.json` (Admission folder) is an External
+  link to `/clat-office`, the Vue staff app, not the desk sidebar (2026-12-21). The dock entry still
+  opens the desk sidebar.
 - Test: `bench --site <site> run-tests --module slcm.tests.test_clat_dock`.
 
 ## Access

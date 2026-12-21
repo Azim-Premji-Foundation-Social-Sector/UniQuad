@@ -80,8 +80,9 @@
 			:position="f.offline || null"
 			:paid="paid"
 			:receipt-url="f.receipt ? doc('receipt') : ''"
+			:e-receipt-url="transferReceipt"
 		/>
-		<FeeAttempts v-if="attempts.length" class="mt-6" :attempts="attempts" :receipt-url="f.receipt ? doc('receipt') : ''" />
+		<FeeAttempts v-if="attempts.length" class="mt-6" :attempts="attempts" :receipt-url="f.receipt ? doc('receipt') : ''" :e-receipt-url="f.e_receipt ? doc('e_receipt') : ''" />
 	</SectionCard>
 	<StepFooter />
 </template>
@@ -112,6 +113,7 @@ const notice = computed(() => (portal.payNotice && f.value.status !== "Paid" ? p
 const paying = ref(false);
 const checking = ref(false);
 const doc = (kind) => fileLinks.receipt(portal.token, kind);
+const transferReceipt = (payment) => fileLinks.receipt(portal.token, "e_receipt", payment);
 
 // a deduction, as Finance writes it: the amount in brackets
 const less = (v) => `(${money(v)})`;

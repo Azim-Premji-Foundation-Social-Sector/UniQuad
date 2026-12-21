@@ -13,20 +13,22 @@ import { portal } from "../../stores/portal";
 import { fileProblem } from "../../../shared/clat/format";
 import { notify } from "../../../shared/clat/notify";
 
-defineProps({
+const props = defineProps({
 	label: { type: String, default: "Upload" },
 	variant: { type: String, default: "subtle" },
 	loading: { type: Boolean, default: false },
+	pdfOnly: { type: Boolean, default: false }, // a document combined into one PDF
 });
 const emit = defineEmits(["file"]);
 const input = ref(null);
-const accept = computed(() => portal.state.upload.types.map((t) => "." + t).join(","));
+const upload = computed(() => (props.pdfOnly ? { ...portal.state.upload, types: ["pdf"] } : portal.state.upload));
+const accept = computed(() => upload.value.types.map((t) => "." + t).join(","));
 
 function picked(event) {
 	const file = event.target.files[0];
 	event.target.value = ""; // the same file can be picked again after a refusal
 	if (!file) return;
-	const problem = fileProblem(file, portal.state.upload);
+	const problem = fileProblem(file, upload.value);
 	if (problem) return notify.error(problem);
 	emit("file", file);
 }

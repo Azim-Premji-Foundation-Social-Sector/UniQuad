@@ -3,6 +3,7 @@
 	     and fee received mail), Reject tells the candidate why (CLATOfflinePayment.accept / reject) -->
 	<div class="flex flex-wrap items-center gap-2">
 		<Button v-if="proof" :href="proof" target="_blank" icon-left="lucide-file-search" label="View proof" />
+		<Button v-if="doc.status === 'Accepted' && doc.receipt_number" :href="officeLinks.paymentReceipt(doc.name)" target="_blank" icon-left="lucide-file-down" :label="`E-Receipt ${doc.receipt_number}`" />
 		<Button v-if="doc.candidate" icon-left="lucide-user" label="Candidate" :route="{ name: 'candidate', params: { name: doc.candidate }, query: { tab: 'fees' } }" />
 		<template v-if="doc.status === 'Pending Verification' && canWrite">
 			<!-- Accept / Reject act on the saved details: save a correction first -->
@@ -71,13 +72,19 @@ const acceptMessage = computed(() => {
 	const so_far = p.accepted ? ` With the ${money(p.accepted)} already accepted, that makes ${money(p.after)} of ${money(p.net_fee_payable)}.` : "";
 	return p.completes
 		? `${head}${so_far} This completes the fee: it is booked as paid and the candidate gets the receipt.`
-		: `${head}${so_far} This is a part payment: ${money(p.balance_after)} stays due and the candidate can send the next transfer.`;
+		: `${head}${so_far} This is a part payment: it gets its own receipt, ${money(p.balance_after)} stays due and the candidate can send the next transfer.`;
 });
 
-// the fee received mail goes only when the fee is complete: a part payment has no mail to send
-const acceptFields = computed(() =>
-	position.value && !position.value.completes ? [] : [{ name: "send_mail", label: "Send the fee received mail with the receipt", type: "checkbox", default: true }],
-);
+// every accepted transfer is mailed with its Electronic Fee Receipt: the fee received mail when it
+// completes the fee, the part payment received mail otherwise
+const acceptFields = computed(() => [
+	{
+		name: "send_mail",
+		label: position.value && !position.value.completes ? "Send the part payment received mail with the e-receipt" : "Send the fee received mail with the receipt",
+		type: "checkbox",
+		default: true,
+	},
+]);
 
 async function run(method, params, done) {
 	const { result } = await recordsApi.offlinePaymentAction(props.doc.name, method, params); // a refusal stays in the dialog

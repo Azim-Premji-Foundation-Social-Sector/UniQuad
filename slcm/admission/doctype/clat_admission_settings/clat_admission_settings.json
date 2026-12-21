@@ -43,6 +43,7 @@
   "e_receipt_remarks",
   "fee_receipt_remarks",
   "fee_structure_intro",
+  "fee_structure_note",
   "fee_structure_bank_note",
   "rules_tab",
   "upload_section",
@@ -92,6 +93,7 @@
   "tpl_fee_reminder",
   "tpl_fee_received",
   "tpl_offline_payment_rejected",
+  "tpl_offline_payment_accepted",
   "tpl_cancellation",
   "tpl_stage3",
   "tpl_reporting",
@@ -214,8 +216,9 @@
   {
    "fieldname": "admit_card_undertaking_url",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Admit Card Undertaking Template URL",
-   "description": "For candidates whose CLAT Admit Card is not signed by the invigilator. Linked from the note under the admit card on the portal's Documents tab."
+   "description": "Not used since 2026-12-21: the portal gives each candidate the undertaking filled with their name and admit card number."
   },
   {
    "collapsible": 0,
@@ -250,7 +253,8 @@
   {
    "fieldname": "bank_account_number",
    "fieldtype": "Data",
-   "label": "Bank: Account Number"
+   "label": "Bank: Account Number",
+   "description": "The University account printed on the Fee Structure. Empty = the bank account in Fee Certificate Settings."
   },
   {
    "fieldname": "bank_account_type",
@@ -306,7 +310,7 @@
    "fieldname": "fee_doc_signature",
    "fieldtype": "Attach Image",
    "label": "Signature and seal (Chief Finance Officer)",
-   "description": "Printed on the Fee Certificate and the Fee Receipt. Upload it as a private file. Without it these show 'computer generated, does not require signature/seal'."
+   "description": "Printed on the Fee Structure and the Fee Receipt. Upload it as a private file. Empty = the CFO signature and seal in Fee Certificate Settings; with neither, the designation is printed to sign by hand."
   },
   {
    "fieldname": "receipts_help",
@@ -588,6 +592,13 @@
    "options": "Email Template"
   },
   {
+   "fieldname": "tpl_offline_payment_accepted",
+   "fieldtype": "Link",
+   "label": "Part Payment Received Mail",
+   "options": "Email Template",
+   "description": "Sent with the Electronic Fee Receipt when the office approves a bank transfer that does not yet complete the fee (the transfer that completes it sends the Fee Received mail)"
+  },
+  {
    "fieldname": "tpl_cancellation",
    "fieldtype": "Link",
    "label": "Admission Cancelled Mail",
@@ -618,7 +629,13 @@
    "fieldname": "fee_structure_intro",
    "fieldtype": "Small Text",
    "label": "Fee Structure Intro",
-   "description": "The paragraph under the heading \"For Education Loan Purpose\" on the Fee Structure, worked out for each candidate. Empty = the current wording (This is to certify that <name> … is required to pay following fee). Same placeholders as E-Receipt Remarks, plus {{ programme }} (e.g. five years B.A., LL.B (Hons.))."
+   "description": "The paragraph under the heading on the Fee Structure, worked out for each candidate. Empty = the current wording (This is to certify that <name> … is required to pay following fee). Same placeholders as E-Receipt Remarks, plus {{ programme }} (e.g. five years B.A., LL.B (Hons.))."
+  },
+  {
+   "fieldname": "fee_structure_note",
+   "fieldtype": "Small Text",
+   "label": "Fee Structure Note",
+   "description": "The note above the University's bank account on the Fee Structure. Empty = \"Note: The fees / charges are provisional and subject to ratification & revision by the governing authorities of the University.\" Same placeholders as Fee Structure Intro."
   },
   {
    "fieldname": "fee_structure_bank_note",
@@ -721,7 +738,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-21 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

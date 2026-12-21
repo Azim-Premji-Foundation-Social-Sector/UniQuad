@@ -11,14 +11,15 @@
 					<tr>
 						<th class="w-10 px-3 py-2">#</th>
 						<th v-for="c in columns" :key="c.fieldname" class="px-3 py-2 font-normal" :class="numeric(c) && 'text-right'">{{ c.label }}</th>
-						<th class="w-20 px-3 py-2"><span class="sr-only">Actions</span></th>
+						<!-- pinned right: a wide table (scrolling sideways) keeps its row actions in view -->
+						<th class="sticky right-0 w-20 bg-surface-gray-1 px-3 py-2"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="(row, i) in rows" :key="row.name || `new-${i}`" class="border-t border-outline-gray-1 hover:bg-surface-gray-1">
+					<tr v-for="(row, i) in rows" :key="row.name || `new-${i}`" class="group border-t border-outline-gray-1 hover:bg-surface-gray-1">
 						<td class="px-3 py-2 tabular-nums text-ink-gray-5">{{ i + 1 }}</td>
-						<td v-for="c in columns" :key="c.fieldname" class="max-w-[240px] truncate px-3 py-2 text-ink-gray-8" :class="numeric(c) && 'text-right tabular-nums'">{{ display(c, row[c.fieldname]) }}</td>
-						<td class="px-2 py-1 text-right whitespace-nowrap">
+						<td v-for="c in columns" :key="c.fieldname" class="px-3 py-2 text-ink-gray-8" :class="numeric(c) ? ['text-right tabular-nums', wide ? 'whitespace-nowrap' : 'max-w-[240px] truncate'] : wide ? 'min-w-[110px] max-w-[160px] break-words' : 'max-w-[240px] truncate'" :title="display(c, row[c.fieldname])">{{ display(c, row[c.fieldname]) }}</td>
+						<td class="sticky right-0 bg-surface-base px-2 py-1 text-right whitespace-nowrap group-hover:bg-surface-gray-1">
 							<Button size="sm" variant="ghost" :icon="readOnly ? 'lucide-eye' : 'lucide-pencil'" :aria-label="`Open row ${i + 1}`" @click="open(i)" />
 							<Button v-if="!readOnly" size="sm" variant="ghost" icon="lucide-trash-2" :aria-label="`Remove row ${i + 1}`" @click="remove(i)" />
 						</td>
@@ -56,7 +57,12 @@ const props = defineProps({
 });
 const model = defineModel({ type: Array, default: () => [] });
 const rows = computed(() => model.value || []);
-const columns = computed(() => gridColumns(props.fields));
+// child tables shown with every list column (the table scrolls sideways), not Frappe's 10-unit grid:
+// the CLAT fee structure follows Finance's fee sheet column for column
+const ALL_COLUMNS = new Set(["CLAT Round Fee"]);
+const wide = computed(() => ALL_COLUMNS.has(props.field.options));
+// a wide table wraps long text (e.g. General/OBC/BC/EWS/PwD/SC/ST) instead of cutting it off
+const columns = computed(() => gridColumns(props.fields, wide.value ? Infinity : 10));
 
 const NUMERIC = new Set(["Currency", "Float", "Int", "Percent"]);
 const numeric = (c) => NUMERIC.has(c.fieldtype);
