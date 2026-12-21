@@ -1348,3 +1348,43 @@ Changes Finance asked for after UAT, and why the scholarship line and the signat
 Deployment: `bench migrate` (print formats, new Settings field), restart. Check that Fee Certificate
 Settings has the CFO signature and the bank account, or fill CLAT Admission Settings → Fee documents / Bank.
 
+
+## Office list filters follow Desk; menu after a deploy (2026-12-21)
+
+- **Filters come from the DocType.** Every office list (Candidates and the generic record lists)
+  shows the fields ticked **In Standard Filter**, the same flag Desk's list uses. Tick or untick it in
+  Desk (DocType, or Customize Form for a Property Setter) and the app follows after a reload, no code
+  change. Only fields the user can read are offered (record meta, permlevels). Without any ticked
+  field a list falls back to its first 4 Select / Link / Check fields, as before.
+  Inputs by type: Select and Check → a select (Any, the values, *Not set* when the field may be
+  blank); Link → a search box on the linked DocType; Data → contains; Date → a date.
+  The first ones are in view (3 on Candidates, next to Search / Round / Status; 4 elsewhere), plus
+  any other one that has a value (e.g. from the address); there is no More filters button (removed
+  2026-12-21 on request): other fields are filtered with Custom filter. **Clear filters** resets them all.
+- **Custom filter** (as Desk's Filter button): any readable field, an operator for its type
+  (equals, not equals, contains, does not contain, >, <, ≥, ≤, is set, is not set) and a value; as many
+  rows as needed. Incomplete rows are dropped on Apply.
+- **Helpdesk page** (2026-12-21): **Custom filter** on any HD Ticket field the user can read (plus ID,
+  Created On, Last Updated). Its list comes from `helpdesk.office_ticket_filter_fields`;
+  `helpdesk.office_tickets(filters=…)` checks each row (readable field, one of = != like "not like" > <
+  >= <= or is set / not set, at most 20 rows) and applies them with `frappe.get_list`, so Helpdesk's
+  own rules still decide which tickets show. The tab counts follow the filters; Clear filters resets
+  search and custom rows. Tests: `test_office_helpdesk_page` in `test_clat_bulk_mail_helpdesk` and the
+  Helpdesk case in `clat_office_list_filters.spec.js`.
+- Candidates keeps the filters in the address (`?university_fee_status=Paid`, custom rows in
+  `?cf=`), so a filtered list can be bookmarked or sent; the dashboard's status links still work.
+- CLAT Admission Candidate now ticks In Standard Filter on Interview Status, Payment Mode,
+  University Financial Aid, Accommodation, Class XII Marksheet (compliance), LLB Result, Gender,
+  Karnataka Student, PwD and Open for corrections (Desk's list filters; in the app they show when
+  set from the address, otherwise through Custom filter).
+- Code: `frontend/src/clat_office/utils/listFilters.js`, `components/records/ListFilters.vue`,
+  `components/records/CustomFilterDialog.vue`. Lists read with `/api/v2` (permission-aware get_list).
+- **Menu after a deploy.** Pages are loaded on demand; `bench build` deletes the old page files, so a
+  tab opened before a deploy could not switch pages until a refresh (the click did nothing).
+  `frontend/src/shared/staleChunks.js` (in the CLAT office, CLAT portal, Student, Parent and Faculty
+  portal routers) loads the clicked address in full when a page file is missing, at most once per
+  address in 10 seconds (no reload loop).
+- Tests: `slcm/tests/clat/ui/clat_office_list_filters.spec.js` (standard filters in view, address,
+  Clear, Custom filter, other lists) and `clat_office_menu_after_deploy.spec.js` (a deleted
+  page file: the menu still opens the page; every menu item switches).
+- Deployment: `bench migrate` (the DocType's filter flags), `bench build --app slcm`, restart.

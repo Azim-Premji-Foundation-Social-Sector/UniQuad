@@ -1,6 +1,7 @@
 // Routes of /faculty-portal. Same URLs as the old server-rendered portal, so bookmarks, emails,
 // deep links (?mark=, ?class_name=, ?course=…) and the login landing page keep working.
 import { createRouter, createWebHistory } from "vue-router";
+import { reloadOnStaleChunks } from "../../shared/staleChunks";
 import { session } from "../stores/session";
 import { setTitle } from "../utils/theme";
 
@@ -39,6 +40,7 @@ export const router = createRouter({
 	routes,
 	scrollBehavior: (to, from, saved) => saved || (to.path === from.path ? undefined : { top: 0 }),
 });
+reloadOnStaleChunks(router); // a deploy deleted the page file: load it in full
 
 /** The first section switched on (the home page when the Dashboard is off). */
 export function firstSection() {

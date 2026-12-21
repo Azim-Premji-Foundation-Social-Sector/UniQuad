@@ -18,11 +18,7 @@
 				<FormControl v-model="search" class="w-full sm:w-64" type="search" placeholder="Search" :debounce="300">
 					<template #prefix><span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" /></template>
 				</FormControl>
-				<div v-for="f in filters" :key="f.fieldname" class="w-full sm:w-48">
-					<LinkInput v-if="f.fieldtype === 'Link'" v-model="filterValues[f.fieldname]" :doctype="f.options" :placeholder="f.label" />
-					<FormControl v-else :model-value="filterValues[f.fieldname] ?? ANY" type="select" :options="filterOptions(f)" @update:model-value="(v) => (filterValues[f.fieldname] = v)" />
-				</div>
-				<Button v-if="activeFilters" variant="ghost" icon-left="lucide-x" label="Clear" @click="clearFilters" />
+				<ListFilters v-model:custom="customRows" :fields="filters" :values="filterValues" :custom-fields="customFields" :active="activeFilters" @clear="clearFilters" />
 			</div>
 
 			<div v-if="selected.length" class="flex flex-wrap items-center justify-between gap-2 rounded-6 bg-surface-gray-2 px-3 py-2">
@@ -85,17 +81,17 @@ import { fmtDT } from "../../shared/clat/format";
 import { errorMessage } from "../../shared/clat/notify";
 import BulkBar from "../components/records/BulkBar.vue";
 import OfflineBulkReviewDialog from "../components/candidate/OfflineBulkReviewDialog.vue";
-import LinkInput from "../components/records/LinkInput.vue";
 import { sectionFor } from "../config/sections";
 import { recordsApi } from "../services/records";
 import { loadMeta } from "../stores/meta";
 import { downloadCsv } from "../utils/csv";
-import { display, filterFields, listColumns } from "../utils/fields";
+import { display, listColumns } from "../utils/fields";
+import ListFilters from "../components/records/ListFilters.vue";
+import { buildCustomFilters, buildFieldFilters, customFilterFields, emptyValue, filterFields, isEmpty } from "../utils/listFilters";
 
 const props = defineProps({ recordKey: { type: String, required: true } });
 const router = useRouter();
 const PAGE = 50;
-const ANY = "__any__"; // frappe-ui Select shows a placeholder for "", so "any" needs a real value
 const section = computed(() => sectionFor(props.recordKey));
 
 const meta = ref(null);
@@ -108,6 +104,7 @@ const loading = ref(false);
 const listError = ref("");
 const search = ref("");
 const filterValues = reactive({});
+const customRows = ref([]); // Custom filter rows (any field)
 const selected = ref([]);
 const exporting = ref(false);
 const bulkReview = ref(false);
@@ -116,24 +113,17 @@ const columns = computed(() => (meta.value ? listColumns(meta.value.fields, meta
 // section.leadColumns: list columns shown before the title column, in that order (the rest follow it)
 const leadColumns = computed(() => (section.value.leadColumns || []).map((fn) => columns.value.find((c) => c.fieldname === fn)).filter(Boolean));
 const restColumns = computed(() => columns.value.filter((c) => !leadColumns.value.includes(c)));
+// the DocType's "In Standard Filter" fields, as in Desk (utils/listFilters.js)
 const filters = computed(() => (meta.value ? filterFields(meta.value.fields) : []));
+const customFields = computed(() => (meta.value ? customFilterFields(meta.value.fields) : []));
 const titleLabel = computed(() => meta.value?.fields.find((f) => f.fieldname === meta.value.title_field)?.label || "Name");
 const canSelect = computed(() => !!(meta.value?.can.delete || meta.value?.can.bulk_edit));
-const activeFilters = computed(() => !!search.value || Object.values(filterValues).some((v) => v !== "" && v !== ANY && v !== null && v !== undefined));
+const activeFilters = computed(() => !!search.value || customRows.value.length > 0 || Object.values(filterValues).some((v) => !isEmpty(v)));
 const allSelected = computed(() => rows.value.length > 0 && rows.value.every((r) => selected.value.includes(r.name)));
-
-const filterOptions = (f) => {
-	const opts = f.fieldtype === "Check" ? ["Yes", "No"] : String(f.options || "").split("\n").filter(Boolean);
-	return [{ label: `${f.label}: any`, value: ANY }, ...opts.map((o) => ({ label: o, value: o }))];
-};
 
 function buildFilters() {
 	const out = [...(meta.value.filters || [])];
-	for (const f of filters.value) {
-		const v = filterValues[f.fieldname];
-		if (v === "" || v === ANY || v === null || v === undefined) continue;
-		out.push([f.fieldname, "=", f.fieldtype === "Check" ? (v === "Yes" ? 1 : 0) : v]);
-	}
+	out.push(...buildFieldFilters(filters.value, filterValues), ...buildCustomFilters(customFields.value, customRows.value));
 	if (search.value.trim()) out.push([meta.value.title_field || "name", "like", `%${search.value.trim()}%`]);
 	return out;
 }
@@ -169,7 +159,7 @@ loadMeta(props.recordKey)
 	})
 	.catch((err) => (metaError.value = errorMessage(err)));
 
-watch([search, filterValues], () => {
+watch([search, filterValues, customRows], () => {
 	start.value = 0;
 	selected.value = [];
 	load();
@@ -185,7 +175,8 @@ const toggle = (name, on) => (selected.value = on ? [...new Set([...selected.val
 const toggleAll = (on) => (selected.value = on ? rows.value.map((r) => r.name) : []);
 function clearFilters() {
 	search.value = "";
-	for (const k of Object.keys(filterValues)) filterValues[k] = filters.value.find((f) => f.fieldname === k)?.fieldtype === "Link" ? null : ANY;
+	for (const f of filters.value) filterValues[f.fieldname] = emptyValue(f);
+	customRows.value = [];
 }
 function afterBulk() {
 	selected.value = [];

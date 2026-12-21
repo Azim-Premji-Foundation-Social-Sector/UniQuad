@@ -2,6 +2,7 @@
 // notification links, deep links (?course=, ?ticket=, ?new=1) and the payment gateways' return
 // addresses (?payment_ref=) keep working.
 import { createRouter, createWebHistory } from "vue-router";
+import { reloadOnStaleChunks } from "../../shared/staleChunks";
 import { session } from "../stores/session";
 import { setTitle } from "../utils/theme";
 
@@ -60,6 +61,7 @@ export const router = createRouter({
 	routes,
 	scrollBehavior: (to, from, saved) => saved || (to.path === from.path ? undefined : { top: 0 }),
 });
+reloadOnStaleChunks(router); // a deploy deleted the page file: load it in full
 
 /** The first page switched on (the home page when the Dashboard is off). */
 export function firstSection() {

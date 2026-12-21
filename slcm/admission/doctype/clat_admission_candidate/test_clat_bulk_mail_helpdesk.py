@@ -3,6 +3,7 @@
 """CLAT staff app bulk mail (Candidates → Send mail) and the Helpdesk tab of the candidate portal."""
 
 import base64
+import json
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -413,6 +414,39 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 		self.assertEqual(helpdesk.office_tickets(tab="all", search="no-such-ticket-zz")["counts"]["all"], 0)
 		self.assertEqual(helpdesk.office_tickets(tab="all", search=other.name)["rows"], [])
 
+		# Custom filter: readable HD Ticket fields and known operators only, counts follow
+		def custom(filters, tab="all"):
+			return helpdesk.office_tickets(tab=tab, filters=filters)
+
+		fields = {f["fieldname"]: f for f in helpdesk.office_ticket_filter_fields()}
+		self.assertTrue({"name", "creation", "subject", "custom_student_id", "status"} <= set(fields))
+		self.assertFalse({"Table", "Password", "Section Break"} & {f["fieldtype"] for f in fields.values()})
+		by_admit = custom(json.dumps([["custom_student_id", "=", "900000771"]]))
+		self.assertEqual([r["name"] for r in by_admit["rows"]], [ticket])
+		self.assertEqual(by_admit["counts"]["all"], 1)
+		self.assertEqual(custom([["subject", "like", "%no-such-ticket-zz%"]])["counts"]["all"], 0)
+		self.assertIn(ticket, [r["name"] for r in custom([["creation", ">", "2000-01-01"]])["rows"]])
+		self.assertEqual(
+			[
+				r["name"]
+				for r in custom([["name", "is", "set"], ["custom_student_id", "=", "900000771"]])["rows"]
+			],
+			[ticket],
+		)
+		self.assertEqual(custom([["custom_student_id", "=", "900000771"]], tab="closed")["rows"], [])
+		self.assertEqual(custom([["name", "=", other.name]])["rows"], [])  # still Helpdesk's team rule
+		for bad in (
+			[["subject`; drop table x", "=", "x"]],  # not a field
+			[["subject", "in", "x"]],  # not an allowed operator
+			[["subject", "is", "maybe"]],
+			[["subject", "=", True]],
+			[["subject", "="]],
+			"not json",
+			[["subject", "like", "%a%"]] * 21,  # too many rows
+		):
+			with self.assertRaises(frappe.ValidationError, msg=bad):
+				custom(bad)
+
 		# tabs: "Replied" waits on the candidate; the status Closed is Closed, not Resolved
 		frappe.set_user("Administrator")
 		frappe.db.set_value("HD Ticket", ticket, {"status": "Replied", "status_category": "Paused"})
@@ -431,6 +465,8 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 		frappe.set_user(outsider)
 		with self.assertRaises(frappe.PermissionError):
 			helpdesk.office_tickets(tab="all")
+		with self.assertRaises(frappe.PermissionError):
+			helpdesk.office_ticket_filter_fields()
 
 	def test_clat_admin_sees_every_clat_ticket(self):
 		"""A CLAT Admin becomes a Helpdesk agent in the CLAT Admission Team: they see every CLAT ticket and

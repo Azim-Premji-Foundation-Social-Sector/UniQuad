@@ -12,6 +12,7 @@
 			<FormControl v-model="search" type="search" label="Search" placeholder="Name or admit card" class="w-full sm:w-64" />
 			<RoundSelect v-model="round" label="Round" />
 			<FormControl v-model="status" type="select" label="Status" :options="statusOptions" class="w-full sm:w-56" />
+			<ListFilters v-if="meta" v-model:custom="customRows" :fields="fieldFilters" :values="fieldValues" :custom-fields="customFields" :active="activeCount > 0" :shown="3" @clear="clearFilters" />
 		</div>
 
 		<SectionCard icon="lucide-users">
@@ -87,7 +88,9 @@
 <script setup>
 import { Button, ErrorMessage, FormControl, Skeleton, toast } from "frappe-ui";
 import { errorMessage } from "../../shared/clat/notify";
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
+import ListFilters from "../components/records/ListFilters.vue";
+import { buildCustomFilters, buildFieldFilters, customFilterFields, filterFields, isEmpty } from "../utils/listFilters";
 import { useRoute, useRouter } from "vue-router";
 import SectionCard from "../components/common/SectionCard.vue";
 import { fmtShort } from "../../shared/clat/format";
@@ -122,7 +125,38 @@ const downloadOpen = ref(false);
 const importOpen = ref(false);
 const total = ref(null);
 const meta = ref(null);
-loadMeta("candidates").then((m) => (meta.value = m)).catch(() => {});
+loadMeta("candidates")
+	.then((m) => {
+		meta.value = m;
+		// filters from the address need the meta: load again with them
+		if (Object.keys(fieldValues).length || customRows.value.length) reload();
+	})
+	.catch(() => {});
+
+// Filters from the DocType, as in Desk: its "In Standard Filter" fields (Round and Status have their
+// own pickers above), plus Custom filters on any field. Both kept in the address (?<field>=, ?cf=).
+const OWN = ["admission_round", "status"];
+const fieldFilters = computed(() => (meta.value ? filterFields(meta.value.fields, OWN) : []));
+const customFields = computed(() => (meta.value ? customFilterFields(meta.value.fields) : []));
+const fieldValues = reactive(Object.fromEntries(Object.entries(route.query).filter(([k]) => /^[a-z_]+$/.test(k) && !["round", "status", "q", "cf"].includes(k))));
+const customRows = ref(parseCustom(route.query.cf));
+function parseCustom(cf) {
+	try {
+		const rows = JSON.parse(cf || "[]");
+		return Array.isArray(rows) ? rows.filter((r) => r && typeof r.fieldname === "string" && typeof r.op === "string") : [];
+	} catch {
+		return [];
+	}
+}
+const activeCount = computed(() =>
+	Object.values(fieldValues).filter((v) => !isEmpty(v)).length + customRows.value.length + (round.value ? 1 : 0) + (status.value !== "__all__" ? 1 : 0) + (search.value.trim() ? 1 : 0));
+function clearFilters() {
+	for (const k of Object.keys(fieldValues)) delete fieldValues[k];
+	customRows.value = [];
+	round.value = "";
+	status.value = "__all__";
+	search.value = "";
+}
 
 const statusOptions = computed(() => {
 	const list = [{ label: "Every status", value: "__all__" }, ...session.boot.statuses.map((s) => ({ label: s, value: s }))];
@@ -132,13 +166,15 @@ const statusOptions = computed(() => {
 });
 
 function filters() {
-	const f = {};
-	if (round.value) f.admission_round = round.value;
-	if (status.value && status.value !== "__all__") f.status = status.value.includes(",") ? ["in", status.value.split(",")] : status.value;
+	const f = [];
+	if (round.value) f.push(["admission_round", "=", round.value]);
+	if (status.value && status.value !== "__all__") f.push(status.value.includes(",") ? ["status", "in", status.value.split(",")] : ["status", "=", status.value]);
+	// field filters wait for the meta (field types, and only fields this user can read)
+	if (meta.value) f.push(...buildFieldFilters(fieldFilters.value, fieldValues), ...buildCustomFilters(customFields.value, customRows.value));
 	const q = search.value.trim();
 	if (q) {
-		if (/^\d+$/.test(q)) f.admit_card_number = ["like", `${q}%`];
-		else f.candidate_name = ["like", `%${q}%`];
+		if (/^\d+$/.test(q)) f.push(["admit_card_number", "like", `${q}%`]);
+		else f.push(["candidate_name", "like", `%${q}%`]);
 	}
 	return f;
 }
@@ -159,12 +195,18 @@ watch(() => route.query.q, (q) => {
 });
 
 let timer = null;
-watch([round, status, search], () => {
+watch([round, status, search, fieldValues, customRows], () => {
 	clearTimeout(timer);
 	timer = setTimeout(() => {
 		start.value = 0;
 		selected.value = [];
-		router.replace({ query: { round: round.value || undefined, status: status.value !== "__all__" ? status.value : undefined, q: search.value || undefined } });
+		const more = Object.fromEntries(Object.entries(fieldValues).map(([k, v]) => [k, isEmpty(v) ? undefined : v]));
+		router.replace({
+			query: {
+				round: round.value || undefined, status: status.value !== "__all__" ? status.value : undefined, q: search.value || undefined, ...more,
+				cf: customRows.value.length ? JSON.stringify(customRows.value) : undefined,
+			},
+		});
 		reload();
 	}, 300);
 });
