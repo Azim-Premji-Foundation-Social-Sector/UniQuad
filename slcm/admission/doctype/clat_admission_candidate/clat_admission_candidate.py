@@ -205,6 +205,9 @@ class CLATAdmissionCandidate(Document):
 				self.llb_status = "Completed"
 			if self.llb_status == LLB_AWAITING:
 				self.llb_certificate_type = None
+		else:
+			# "Is your father / mother deceased?" is asked of LL.M. candidates only (2026-12-21)
+			self.father_deceased = self.mother_deceased = None
 		self._validate_concentration_preferences()
 		if self.get("interview_verifiers"):
 			self.verifier = self.interview_verifiers[0].user

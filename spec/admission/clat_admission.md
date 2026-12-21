@@ -135,7 +135,13 @@ see the Admission folder and the CLAT Admission sidebar.
   reminders). Documents: **LLB Transcript / Consolidated
   Marksheets** always; **LLB Degree Certificate**, or **LLB Provisional Degree Certificate** when the
   degree certificate is not issued yet (conditions *LLB Degree Certificate* / *LLB Provisional Degree
-  Certificate*).
+  Certificate*). Final-year students (LL.B. in 2027) and graduates without the degree or
+  provisional certificate yet use *Awaiting Result (Undertaking)* and upload the signed Annexure-I
+  undertaking (the LL.B. section note on the portal says so). **Class XII Marksheet** (2026-12-21) is
+  one row per programme: BA LLB keeps "Candidates who took Class XII in the previous year or earlier
+  must upload the marksheet. DigiLocker copy accepted."; the LL.M. row has no guidance. Patch
+  `clat_class_xii_marksheet_per_programme` splits a "Both" row still on the default text and clears
+  LL.M. candidates' copies.
 - **LL.M. concentration preferences** (2026-12-14): PG candidates rank four concentrations on the
   portal form (section *LLM concentration preferences*, Preference 1-4, all mandatory on submit).
   Options: Public Law, Law and Technology, Commercial Law, Criminal Law, General Stream. Each
@@ -195,6 +201,11 @@ see the Admission folder and the CLAT Admission sidebar.
   candidate answers *Are the details of both your parents unavailable?* (`parents_unavailable`,
   No / Yes, blank counts as No). With Yes, the guardian's name, mobile and email are required instead
   and the parents' fields become optional; the guardian fields are shown on the portal only then.
+  **LL.M. only** (2026-12-21): *Is your father deceased?* / *Is your mother deceased?*
+  (`father_deceased` / `mother_deceased`, No / Yes, shown as No until answered). Each is on a line of
+  its own above that parent's details (`WIDE_FIELDS` in the portal schema). Yes makes that parent's
+  mobile and email optional; the name is still required. BA LLB candidates are not asked, and the controller clears
+  the fields for them.
   The "local guardian" fields are now just **Guardian** (`guardian_name`, `guardian_mobile`,
   `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
   (`guardian_address`) is collected later by the office: it is no longer on the portal form and

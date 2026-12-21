@@ -33,11 +33,13 @@ DOCUMENT_REQUIREMENTS = [
 	),
 	(
 		"Class XII Marksheet",
-		"Both",
+		"UG",
 		"Class XII Passed",
 		1,
 		"Candidates who took Class XII in the previous year or earlier must upload the marksheet. DigiLocker copy accepted.",
 	),
+	# LL.M. (2026-12-21): the BA LLB note on the Class XII marksheet does not apply, so no guidance
+	("Class XII Marksheet", "PG", "Class XII Passed", 1, ""),
 	(
 		"Class XII Declaration and Signed Undertaking (Annexure-I)",
 		"UG",

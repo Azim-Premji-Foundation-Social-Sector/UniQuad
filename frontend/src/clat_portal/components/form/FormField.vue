@@ -1,7 +1,7 @@
 <template>
 	<!-- One form field. Locked fields come from the CLAT allotment list: shown, never sent back. -->
 	<DistrictField v-if="type === 'district'" :locked="locked" @changed="(f) => emit('changed', f)" />
-	<div v-else :class="type === 'textarea' ? 'sm:col-span-2' : ''" :data-error="portal.errors[name] ? 1 : undefined">
+	<div v-else :class="type === 'textarea' || WIDE_FIELDS.has(name) ? 'sm:col-span-2' : ''" :data-error="portal.errors[name] ? 1 : undefined">
 		<FormControl
 			:model-value="portal.draft[name]"
 			:type="controlType"
@@ -31,10 +31,10 @@
 <script setup>
 import { FormControl } from "frappe-ui";
 import { computed } from "vue";
-import { fieldHint } from "../../config/schema";
+import { fieldHint, WIDE_FIELDS } from "../../config/schema";
 import DistrictField from "./DistrictField.vue";
 import { lockedFields, portal } from "../../stores/portal";
-import { cleanInput, FIELD_RULES, fieldError, ID_RULES } from "../../utils/formRules";
+import { cleanInput, FIELD_RULES, fieldError, ID_RULES, isRequired } from "../../utils/formRules";
 
 const props = defineProps({
 	// one schema entry: [fieldname, label, type, options, required]
@@ -47,11 +47,8 @@ const name = computed(() => props.field[0]);
 const label = computed(() => props.field[1]);
 const type = computed(() => props.field[2]);
 const options = computed(() => props.field[3]);
-const required = computed(() => {
-	const req = props.field[4];
-	if (req === "parents") return portal.draft.parents_unavailable !== "Yes";
-	return !!req;
-});
+// the same rule as the submit check (parents / guardian / LL.M. answers decide some)
+const required = computed(() => isRequired(props.field[4], portal.draft));
 const controlType = computed(() => (type.value === "number" ? "text" : type.value));
 const rule = computed(() => {
 	const r = FIELD_RULES[name.value] || {};

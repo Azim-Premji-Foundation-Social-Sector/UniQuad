@@ -66,10 +66,12 @@ FORM_FIELDS = (
 	"father_mobile",
 	"father_email",
 	"father_occupation",
+	"father_deceased",
 	"mother_name",
 	"mother_mobile",
 	"mother_email",
 	"mother_occupation",
+	"mother_deceased",
 	"parents_unavailable",
 	"guardian_name",
 	"guardian_mobile",
@@ -722,6 +724,13 @@ def _validate_submission(c):
 	if c.class_xii_status == "Passed" and not c.class_xii_board:
 		missing.append(c.meta.get_label("class_xii_board"))
 	family = GUARDIAN_FIELDS if c.parents_unavailable == "Yes" else PARENT_FIELDS
+	if c.programme_level == "PG":
+		# LL.M.: a deceased parent's mobile and email are not asked, only the name (2026-12-21)
+		family = tuple(
+			f
+			for f in family
+			if not (f.endswith(("_mobile", "_email")) and c.get(f"{f.split('_')[0]}_deceased") == "Yes")
+		)
 	missing += [c.meta.get_label(f) for f in family if not c.get(f)]
 	if missing:
 		frappe.throw(_("Please fill: {0}").format(", ".join(missing)))

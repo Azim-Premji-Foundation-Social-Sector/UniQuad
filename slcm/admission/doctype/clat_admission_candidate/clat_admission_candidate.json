@@ -68,11 +68,13 @@
   "father_mobile",
   "father_email",
   "father_occupation",
+  "father_deceased",
   "cb_family1",
   "mother_name",
   "mother_mobile",
   "mother_email",
   "mother_occupation",
+  "mother_deceased",
   "cb_family2",
   "parents_unavailable",
   "guardian_name",
@@ -619,6 +621,13 @@
    "label": "Father's Occupation"
   },
   {
+   "description": "LL.M. only: Yes makes the father's mobile and email optional.",
+   "fieldname": "father_deceased",
+   "fieldtype": "Select",
+   "label": "Is your father deceased?",
+   "options": "\nNo\nYes"
+  },
+  {
    "fieldname": "cb_family1",
    "fieldtype": "Column Break"
   },
@@ -641,6 +650,13 @@
    "fieldname": "mother_occupation",
    "fieldtype": "Data",
    "label": "Mother's Occupation"
+  },
+  {
+   "description": "LL.M. only: Yes makes the mother's mobile and email optional.",
+   "fieldname": "mother_deceased",
+   "fieldtype": "Select",
+   "label": "Is your mother deceased?",
+   "options": "\nNo\nYes"
   },
   {
    "fieldname": "cb_family2",
@@ -1584,7 +1600,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-21 19:00:00.000000",
+ "modified": "2026-12-21 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

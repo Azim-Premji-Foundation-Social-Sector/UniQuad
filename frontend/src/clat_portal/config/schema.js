@@ -32,6 +32,9 @@ export const FIELD_HINTS = {
 	hostel_required: "The applicable accommodation fee must be paid along with the university fee. This amount will be refunded if the University is unable to allot accommodation.",
 };
 
+/** Fields on a line of their own in the two-column form (each parent's "deceased?" question starts that parent's details). */
+export const WIDE_FIELDS = new Set(["father_deceased", "mother_deceased"]);
+
 /** The hint under a field, for this portal state ("" when none). */
 export function fieldHint(name, state) {
 	const hint = FIELD_HINTS[name];
@@ -78,21 +81,24 @@ export function formSchema(profile) {
 		},
 		{
 			title: "Parents and guardian",
-			note: "Give the name, mobile number and email of your father and mother. Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.",
+			note: `Give the name, mobile number and email of your father and mother.${pg ? " If a parent is deceased, choose Yes above their details: their mobile and email are then not needed." : ""} Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.`,
+			// LL.M. only (2026-12-21): a deceased parent's mobile and email are optional ("father" / "mother")
 			fields: [
+				pg ? ["father_deceased", "Is your father deceased?", "select", ["No", "Yes"]] : null,
 				["father_name", "Father's name", "text", null, "parents"],
-				["father_mobile", "Father's mobile", "text", null, "parents"],
-				["father_email", "Father's email", "email", null, "parents"],
+				["father_mobile", "Father's mobile", "text", null, "father"],
+				["father_email", "Father's email", "email", null, "father"],
 				["father_occupation", "Father's occupation", "text"],
+				pg ? ["mother_deceased", "Is your mother deceased?", "select", ["No", "Yes"]] : null,
 				["mother_name", "Mother's name", "text", null, "parents"],
-				["mother_mobile", "Mother's mobile", "text", null, "parents"],
-				["mother_email", "Mother's email", "email", null, "parents"],
+				["mother_mobile", "Mother's mobile", "text", null, "mother"],
+				["mother_email", "Mother's email", "email", null, "mother"],
 				["mother_occupation", "Mother's occupation", "text"],
 				["parents_unavailable", "Are the details of both your parents unavailable?", "select", ["No", "Yes"]],
 				["guardian_name", "Guardian's name", "text", null, "guardian"],
 				["guardian_mobile", "Guardian's mobile", "text", null, "guardian"],
 				["guardian_email", "Guardian's email", "email", null, "guardian"],
-			],
+			].filter(Boolean),
 		},
 		{
 			title: "Education",
@@ -111,7 +117,7 @@ export function formSchema(profile) {
 		pg
 			? {
 					title: "Law degree (LL.B.)",
-					note: `${profile.programme_name || "LL.M."} admission requires a law undergraduate degree. With a completed degree, upload the degree certificate (or the provisional degree certificate if it is not issued yet) with your transcript. If your LL.B. result is awaited, choose "${LLB_AWAITING}" and upload the signed Annexure-I declaration instead.`,
+					note: `${profile.programme_name || "LL.M."} admission requires a law undergraduate degree. With a completed degree, upload the degree certificate (or the provisional degree certificate if it is not issued yet) with your transcript. Final-year students, and graduates who have not yet received the degree or provisional certificate, choose "${LLB_AWAITING}" and upload the signed Annexure-I undertaking instead.`,
 					fields: [
 						["llb_status", "LL.B. result", "select", ["Completed", LLB_AWAITING], 1],
 						["llb_degree", "Law undergraduate degree", "select",

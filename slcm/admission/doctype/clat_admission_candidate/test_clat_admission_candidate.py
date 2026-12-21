@@ -1220,6 +1220,71 @@ class TestCLATAdmission(IntegrationTestCase):
 			portal.save_form(tok2, {}, 1)
 		self.assertIn("LLB % / CGPA", str(e.exception))
 
+	def test_llm_deceased_parent_and_class_xii_guidance(self):
+		"""2026-12-21, LL.M. only: a deceased parent's mobile and email are optional (name still needed);
+		BA LLB candidates are not asked and their answer is ignored. The Class XII Marksheet guidance
+		about the Class XII year is for BA LLB only; the patch splits the old row for both programmes."""
+		from slcm.patches.v2_0 import clat_class_xii_marksheet_per_programme as patch
+
+		xii = patch.DOC
+		# patch: one "Both" row on the default text -> a UG row and a PG row right after it
+		settings = frappe.get_single("CLAT Admission Settings")
+		rows = [
+			r for r in settings.document_requirements if not (r.document_type == xii and r.applies_to == "PG")
+		]
+		ug_row = next(r for r in rows if r.document_type == xii)
+		ug_row.applies_to, ug_row.guidance = "Both", patch.OLD
+		settings.set("document_requirements", rows)
+		settings.save()
+		patch.execute()
+		patch.execute()  # safe to run again
+		reqs = [
+			(r.document_type, r.applies_to, r.guidance)
+			for r in frappe.get_single("CLAT Admission Settings").document_requirements
+		]
+		at = reqs.index((xii, "UG", patch.OLD))
+		self.assertEqual(reqs[at + 1][:2], (xii, "PG"))
+		self.assertFalse(reqs[at + 1][2])  # no guidance for LL.M.
+		self.assertEqual(sum(1 for r in reqs if r[0] == xii), 2)
+
+		pg_round = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		pg = make_candidate(pg_round.name, "900000185", programme_level="PG")
+		ug = make_candidate(self.round.name, "900000186")
+		guidance = {
+			c.programme_level: next(d.guidance for d in c.documents if d.document_type == xii)
+			for c in (pg, ug)
+		}
+		self.assertFalse(guidance["PG"])
+		self.assertIn("previous year or earlier", guidance["UG"])
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		pg.send_form()
+		ug.send_form()
+		frappe.set_user("Guest")
+		no_father_contact = {"father_mobile": "", "father_email": ""}
+		# LL.M.: father deceased -> his mobile / email not needed; the mother's still are
+		tok = _tok(pg)
+		portal.save_form(tok, {**no_father_contact, "father_deceased": "Yes", "mother_mobile": ""}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, {}, 1)
+		msg = str(e.exception)
+		self.assertIn("Mother's Mobile", msg)
+		self.assertNotIn("Father's Mobile", msg)
+		self.assertNotIn("Father's Email", msg)
+		portal.save_form(tok, {"father_deceased": "No"}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok, {}, 1)
+		self.assertIn("Father's Mobile", str(e.exception))
+		# BA LLB: not asked; a sent answer is dropped and the father's contact is still needed
+		tok_ug = _tok(ug)
+		form = full_form(**no_father_contact, father_deceased="Yes")
+		portal.save_form(tok_ug, form, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok_ug, {}, 1)
+		self.assertIn("Father's Mobile", str(e.exception))
+		frappe.set_user("Administrator")
+		self.assertIsNone(frappe.db.get_value(CANDIDATE, ug.name, "father_deceased"))
+
 	def test_staff_download_candidate_forms(self):
 		"""Office app (2026-12-21): staff with read access download the same filled Annexure-I / admit card
 		undertaking the candidate gets on the portal; others and unknown forms are refused."""
