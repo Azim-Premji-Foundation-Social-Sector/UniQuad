@@ -182,19 +182,25 @@ see the Admission folder and the CLAT Admission sidebar.
   `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
   (`guardian_address`) is collected later by the office: it is no longer on the portal form and
   `save_form` ignores it. Checked in the browser and again in `_validate_submission`.
-- **Admit card not signed by the invigilator** (2026-12-11): the Documents tab shows, under the
-  *CLAT Admit Card* row, "If your CLAT Admit Card is not signed by the invigilator, kindly sign and
-  upload this undertaking", with "this" linking to **CLAT Admission Settings → Admit Card Undertaking
-  Template URL** (until it is set, the note says the Admissions Office will share the template). The
-  candidate uploads it under the optional row **Undertaking: CLAT Admit Card not signed by the
-  invigilator**, placed right after the admit card. Patch `clat_admit_card_undertaking` adds that row
+- **Admit card not signed by the invigilator** (2026-12-11; download since 2026-12-21): the candidate
+  uploads the signed undertaking under the optional row **Undertaking: CLAT Admit Card not signed by
+  the invigilator**, placed right after the admit card. That row has a **Download undertaking** button
+  (`download_admit_card_undertaking`, the candidate's own session only), and the note under the *CLAT
+  Admit Card* row ("…kindly download this undertaking, sign it and upload it") links the same PDF. It
+  follows the University's "Admit Card Undertaking" and is filled with the candidate's name, admit
+  card number and the round's **CLAT Year**; the exam centre, signature and date stay blank. Staff get
+  the same PDF from the office app (see *Office: filled forms* below). The old
+  **Admit Card Undertaking Template URL** setting is hidden and no longer used. Browser test:
+  `slcm/tests/clat/ui/clat_admit_card_undertaking.spec.js`. Patch `clat_admit_card_undertaking` adds that row
   to existing settings (once) and to candidates still filling the form (Allotted / Form Sent).
 - **Birth Certificate** (2026-12-21): some state boards leave the date of birth off the Class X marks
   card. Every candidate (BA LLB and LL.M.) answers **"Is your date of birth mentioned on your Class X
   marks card?"** (field `dob_on_class_x_marksheet`, Yes / No, under Personal details after the date of
   birth; required to submit). **No** makes the **Birth Certificate** mandatory (Required When:
   *DOB not on Class X Marksheet*, listed right after the Class X Marksheet); Yes or no answer leaves it
-  out. The answer is saved at once so the Documents tab follows. Patch `clat_birth_certificate` adds
+  out. The answer is saved at once so the Documents tab follows. In the office app the answer is on
+  **Application Form → Personal details**, and the Birth Certificate row on the Documents tab says
+  why it is asked for. Patch `clat_birth_certificate` adds
   the row to existing settings (once); existing candidates are not re-saved, since none has answered
   yet. Browser test: `slcm/tests/clat/ui/clat_birth_certificate.spec.js`.
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
@@ -206,6 +212,11 @@ see the Admission folder and the CLAT Admission sidebar.
   **CLAT Year** ("CLAT 2027 Admit Card No") and **Class XII marksheet deadline** (set it to 30 Sept;
   if it is blank the PDF says "the date notified by the University"). Signature and date stay blank.
   LL.M. keeps its LL.B. undertaking text.
+- **Office: filled forms** (2026-12-21): on the office app's candidate → Documents tab, the
+  Annexure-I and admit card undertaking rows have **Download form**: the same filled PDF the
+  candidate gets (`slcm.admission.clat.annexure.download_for_candidate`, read permission on the
+  candidate), e.g. to mail it to a candidate who cannot open the portal. Browser test:
+  `slcm/tests/clat/ui/clat_office_candidate_forms.spec.js`.
 - **University accommodation** ("Do you want to opt for University arranged accommodation?", field
   `hostel_required`): the round's Total Fee includes the Housing Fee; it is charged only when the
   candidate opts in and is eligible. Bengaluru residents cannot opt in (forced to No). The

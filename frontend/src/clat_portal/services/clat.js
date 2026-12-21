@@ -52,6 +52,7 @@ export const fileLinks = {
 	// payment: an approved bank transfer, for its Electronic Fee Receipt (kind e_receipt)
 	receipt: (token, kind, payment) => fileUrl(P + "download_receipt", { token, kind, payment }),
 	annexure: (token) => fileUrl(P + "download_annexure", { token }),
+	admitCardUndertaking: (token) => fileUrl(P + "download_admit_card_undertaking", { token }),
 	ticketFile: (token, ticket, file) => fileUrl(P + "download_attachment", { token, ticket, file }),
 	undertakingForm: (token, undertaking) => fileUrl(P + "download_undertaking_template", { token, undertaking }),
 };

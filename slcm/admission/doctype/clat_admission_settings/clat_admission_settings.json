@@ -216,8 +216,9 @@
   {
    "fieldname": "admit_card_undertaking_url",
    "fieldtype": "Data",
+   "hidden": 1,
    "label": "Admit Card Undertaking Template URL",
-   "description": "For candidates whose CLAT Admit Card is not signed by the invigilator. Linked from the note under the admit card on the portal's Documents tab."
+   "description": "Not used since 2026-12-21: the portal gives each candidate the undertaking filled with their name and admit card number."
   },
   {
    "collapsible": 0,
@@ -737,7 +738,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-20 12:00:00.000000",
+ "modified": "2026-12-21 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

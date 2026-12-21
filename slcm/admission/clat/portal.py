@@ -616,7 +616,6 @@ def get_portal_data(token: str):
 			"faq_url": s.faq_url,
 			"fee_details_url": (programme_of(c) or frappe._dict()).fee_details_url,
 			"pm_vidyalaxmi_url": s.pm_vidyalaxmi_url,
-			"admit_card_undertaking_url": s.admit_card_undertaking_url,
 		},
 		"upload": {
 			"max_mb": cint(s.max_upload_size_mb) or 5,
@@ -1092,6 +1091,21 @@ def download_receipt(token: str, kind: str = "receipt", payment: str | None = No
 			frappe.throw(_("Download the receipt of each bank transfer."))
 		frappe.response.filename = receipt_file_name(c, kind)
 		frappe.response.filecontent = receipt_pdf(c, kind)
+	frappe.response.type = "download"
+	frappe.response.display_content_as = "attachment"
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep
+@rate_limit(limit=20, seconds=60)
+def download_admit_card_undertaking(token: str):
+	"""The candidate's own undertaking for a CLAT Admit Card not signed by the invigilator, filled with
+	their name and admit card number, to sign and upload."""
+	c = _candidate(token)
+	from slcm.admission.clat.annexure import admit_card_undertaking_pdf
+
+	admit = re.sub(r"[^A-Za-z0-9]+", "", c.admit_card_number or "") or "clat"
+	frappe.response.filename = f"Admit-Card-Undertaking-{admit}.pdf"
+	frappe.response.filecontent = admit_card_undertaking_pdf(c)
 	frappe.response.type = "download"
 	frappe.response.display_content_as = "attachment"
 

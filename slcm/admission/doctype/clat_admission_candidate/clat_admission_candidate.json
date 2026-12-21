@@ -35,7 +35,6 @@
   "candidate_name",
   "gender",
   "date_of_birth",
-  "dob_on_class_x_marksheet",
   "cb_cand",
   "email",
   "mobile",
@@ -55,6 +54,7 @@
   "religion",
   "id_proof_type",
   "id_proof_number",
+  "dob_on_class_x_marksheet",
   "cb_personal",
   "address",
   "city",
@@ -422,13 +422,6 @@
    "label": "Date of Birth"
   },
   {
-   "description": "No: the Birth Certificate becomes a required document.",
-   "fieldname": "dob_on_class_x_marksheet",
-   "fieldtype": "Select",
-   "label": "Is your date of birth mentioned on your Class X marks card?",
-   "options": "\nYes\nNo"
-  },
-  {
    "fieldname": "cb_cand",
    "fieldtype": "Column Break"
   },
@@ -550,6 +543,13 @@
    "fieldname": "id_proof_number",
    "fieldtype": "Data",
    "label": "Photo ID Number"
+  },
+  {
+   "description": "No: the Birth Certificate becomes a required document.",
+   "fieldname": "dob_on_class_x_marksheet",
+   "fieldtype": "Select",
+   "label": "Is your date of birth mentioned on your Class X marks card?",
+   "options": "\nYes\nNo"
   },
   {
    "fieldname": "cb_personal",
@@ -1584,7 +1584,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-21 15:00:00.000000",
+ "modified": "2026-12-21 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

@@ -1084,8 +1084,14 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertNotIn("mobile", portal.get_portal_data(tok)["locked_fields"])
 
 	def test_admit_card_undertaking(self):
-		"""Admit card not signed by the invigilator: an optional undertaking right after the admit card,
-		with the template link on the portal; the patch adds the row to existing settings once."""
+		"""Admit card not signed by the invigilator: an optional undertaking right after the admit card; the
+		portal gives the undertaking filled with the candidate's name, admit card number and CLAT year
+		(2026-12-21, the University's "Admit Card Undertaking"); the patch adds the row once."""
+		import io
+		import re
+
+		from pypdf import PdfReader
+
 		from slcm.patches.v2_0 import clat_admit_card_undertaking as patch
 
 		row = patch.ROW
@@ -1093,7 +1099,6 @@ class TestCLATAdmission(IntegrationTestCase):
 		settings.set(
 			"document_requirements", [r for r in settings.document_requirements if r.document_type != row]
 		)
-		settings.admit_card_undertaking_url = "https://example.com/undertaking.pdf"
 		settings.save()
 		waiting = make_candidate(self.round.name, "900000151")
 		waiting.send_form()
@@ -1109,15 +1114,51 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn(row, docs)
 		self.assertTrue(docs[docs.index(row) - 1].startswith("CLAT Admit Card"))
 
-		cand = make_candidate(self.round.name, "900000152")
+		cand = make_candidate(self.round.name, "900000152", candidate_name="Meera Iyer")
 		cand.send_form()
 		undertaking = next(d for d in cand.documents if d.document_type == row)
 		self.assertFalse(undertaking.is_mandatory)  # only for an unsigned admit card
 		frappe.set_user("Guest")
 		data = portal.get_portal_data(_tok(cand))
-		self.assertEqual(data["links"]["admit_card_undertaking_url"], "https://example.com/undertaking.pdf")
 		self.assertTrue(next(d for d in data["documents"] if d["document_type"] == row)["can_upload"])
+		portal.download_admit_card_undertaking(_tok(cand))
+		self.assertEqual(frappe.response.filename, "Admit-Card-Undertaking-900000152.pdf")
+		raw = "".join(p.extract_text() for p in PdfReader(io.BytesIO(frappe.response.filecontent)).pages)
+		text = re.sub(r" ([,.])", r"\1", re.sub(r"\s+", " ", raw))  # bold runs extract with a stray space
+		for phrase in (
+			"NATIONAL LAW SCHOOL OF INDIA UNIVERSITY BENGALURU",
+			"UNDERTAKING FOR CLAT 2027 ADMIT CARD NOT SIGNED BY THE INVIGILATOR",
+			"I, Meera Iyer, Admit Card No. 900000152 appeared for the CLAT 2027 Examination at",
+			"my CLAT 2027 Admit Card was not signed by the Invigilator during the examination.",
+			"as part of CLAT 2027 Counselling.",
+			"Kindly allow me to get myself admitted now provisionally.",
+			"Signature of the candidate",
+			"Name: Meera Iyer",
+		):
+			self.assertIn(phrase, text)
+		with self.assertRaises(frappe.PermissionError):  # only with the candidate's own session
+			portal.download_admit_card_undertaking("x" * 40)
 		frappe.set_user("Administrator")
+
+	def test_staff_download_candidate_forms(self):
+		"""Office app (2026-12-21): staff with read access download the same filled Annexure-I / admit card
+		undertaking the candidate gets on the portal; others and unknown forms are refused."""
+		from slcm.admission.clat import annexure
+
+		cand = make_candidate(self.round.name, "900000181")
+		self.addCleanup(frappe.set_user, "Administrator")
+		for kind, name in (
+			("annexure", "Annexure-I-Undertaking-900000181.pdf"),
+			("admit_card_undertaking", "Admit-Card-Undertaking-900000181.pdf"),
+		):
+			annexure.download_for_candidate(cand.name, kind)
+			self.assertEqual(frappe.response.filename, name)
+			self.assertTrue(frappe.response.filecontent.startswith(b"%PDF"))
+		with self.assertRaisesRegex(frappe.ValidationError, "Unknown form"):
+			annexure.download_for_candidate(cand.name, "receipt")
+		frappe.set_user(_user("clat-no-access@example.com"))  # no CLAT role: no read permission
+		with self.assertRaises(frappe.PermissionError):
+			annexure.download_for_candidate(cand.name, "annexure")
 
 	def test_patch_backfills_consortium_fields(self):
 		from slcm.patches.v2_0 import clat_lock_consortium_fields

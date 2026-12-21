@@ -93,5 +93,7 @@ export const officeLinks = {
 		fileUrl("frappe.utils.print_format.download_pdf", { doctype: CANDIDATE, name, format, no_letterhead: 1 }),
 	// an approved bank transfer's own Electronic Fee Receipt (part payments included)
 	paymentReceipt: (payment) => fileUrl("slcm.admission.clat.receipt.download_payment_receipt", { payment }),
+	// the filled form the candidate downloads on the portal (kind: annexure / admit_card_undertaking)
+	candidateForm: (candidate, kind) => fileUrl("slcm.admission.clat.annexure.download_for_candidate", { candidate, kind }),
 	file: (url) => (typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : ""),
 };
