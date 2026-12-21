@@ -1,4 +1,4 @@
-// Sessions from timetable.get_sessions -> frappe-ui Calendar events, and the
+// Sessions from timetable.get_sessions_in_range -> frappe-ui Calendar events, and the
 // actions a session allows. The rules match the class calendar in
 // class_time_table.js; the server checks them again on every action.
 
@@ -11,6 +11,13 @@ const CALENDAR_DAY_COLOR = "pink";
 
 /** Prefix of the ids of Institutional Calendar days (not sessions). */
 export const DAY_PREFIX = "day:";
+/** Prefix of the ids of hour blocks (several sessions shown as one). */
+export const GROUP_PREFIX = "group:";
+/** Timed sessions in view above which each hour's sessions are drawn as one
+ * block: the calendar draws one component per event, and a whole-institution
+ * week (hundreds of sessions) froze the page and read as slivers. */
+export const GROUP_THRESHOLD = 120;
+const GROUP_COLOR = "#6b7280"; // neutral, so a block never reads as a course
 
 export function toEvent(s) {
 	return {
@@ -18,6 +25,7 @@ export function toEvent(s) {
 		title: s.cancelled ? `Cancelled · ${s.title}` : s.title,
 		participant: s.faculty.join(", "),
 		venue: s.venue || "",
+		course: s.course_name || s.title,
 		fromDate: s.date,
 		toDate: s.date,
 		fromTime: s.from_time,
@@ -36,6 +44,50 @@ export function dayToEvent(d) {
 		color: CALENDAR_DAY_COLOR,
 		isFullDay: true,
 	};
+}
+
+/**
+ * Timed events grouped by day and starting hour. An hour with one session
+ * keeps it as is; an hour with more becomes one block spanning them.
+ * Returns { events, groups } where groups maps a block's id to its session ids.
+ */
+export function groupByHour(timed) {
+	const buckets = new Map();
+	for (const ev of timed) {
+		const key = `${ev.fromDate}T${String(ev.fromTime).slice(0, 2)}`;
+		if (!buckets.has(key)) buckets.set(key, []);
+		buckets.get(key).push(ev);
+	}
+	const events = [];
+	const groups = new Map();
+	for (const [key, list] of buckets) {
+		if (list.length === 1) {
+			events.push(list[0]);
+			continue;
+		}
+		const id = `${GROUP_PREFIX}${key}`;
+		groups.set(id, list.map((ev) => ev.id));
+		events.push({
+			id,
+			title: `${list.length} sessions`,
+			participant: summarise(list.map((ev) => ev.course || ev.title)),
+			venue: "",
+			fromDate: list[0].fromDate,
+			toDate: list[0].fromDate,
+			fromTime: list.reduce((t, ev) => (ev.fromTime < t ? ev.fromTime : t), list[0].fromTime),
+			toTime: list.reduce((t, ev) => (ev.toTime > t ? ev.toTime : t), list[0].toTime),
+			color: GROUP_COLOR,
+			isFullDay: false,
+		});
+	}
+	return { events, groups };
+}
+
+/** "Contract Law, Torts +3" */
+function summarise(names) {
+	const unique = [...new Set(names.filter(Boolean))];
+	const shown = unique.slice(0, 2).join(", ");
+	return unique.length > 2 ? `${shown} +${unique.length - 2}` : shown;
 }
 
 function courseColor(key) {

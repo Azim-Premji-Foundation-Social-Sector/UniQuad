@@ -40,8 +40,6 @@
 			@retry-options="options.reload()"
 		/>
 
-		<LoadProgress v-if="searching" :loading="searching" :percent="loadPercent" :message="loadMessage" label="Time Table loaded" />
-
 		<!-- Success feedback after actions -->
 		<div
 			v-if="statusMessage && !loadError"
@@ -106,12 +104,15 @@
 			<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg border border-outline-gray-1 bg-surface-white px-3.5 py-2.5 text-p-sm text-ink-gray-6">
 				<div class="flex flex-wrap items-center gap-3 tabular-nums">
 					<span>
-						<b class="font-semibold text-ink-gray-9">{{ sessionList.length }}</b>
-						{{ sessionList.length === 1 ? "session" : "sessions" }}
+						<template v-if="counts">
+							<b class="font-semibold text-ink-gray-9">{{ totalCount.toLocaleString() }}</b>
+							{{ totalCount === 1 ? "session" : "sessions" }} in the term
+						</template>
+						<span v-else class="text-ink-gray-5">Counting sessions…</span>
 					</span>
 					<template v-if="cancelledCount">
 						<span class="h-3.5 w-px bg-outline-gray-2" aria-hidden="true" />
-						<span>{{ cancelledCount }} cancelled</span>
+						<span>{{ cancelledCount.toLocaleString() }} cancelled</span>
 					</template>
 				</div>
 				<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -121,7 +122,12 @@
 					<span class="flex items-center gap-1.5">
 						<span class="size-2.5 rounded-sm bg-surface-pink-3" aria-hidden="true" />Holiday or event
 					</span>
-					<span class="text-ink-gray-5 max-lg:hidden">Click a session for details · right-click for actions</span>
+					<span v-if="grouped" class="flex items-center gap-1.5">
+						<span class="size-2.5 rounded-sm bg-surface-gray-4" aria-hidden="true" />Several sessions in the hour
+					</span>
+					<span class="text-ink-gray-5 max-lg:hidden">
+						{{ grouped ? "Busy view: click a block to list its sessions" : "Click a session for details · right-click for actions" }}
+					</span>
 				</div>
 			</div>
 
@@ -138,7 +144,7 @@
 			</div>
 
 			<div
-				v-if="!sessionList.length && !searching"
+				v-if="counts && !totalCount && !searching"
 				class="flex flex-col items-center gap-2.5 rounded-xl border border-dashed border-outline-gray-2 bg-surface-white px-6 py-10 text-center"
 				role="status"
 			>
@@ -162,15 +168,23 @@
 			<div
 				class="relative h-[clamp(540px,calc(100vh-220px),820px)] overflow-hidden rounded-xl border border-outline-gray-2 bg-surface-white px-3 pb-2 pt-3 shadow-sm sm:px-5 sm:pt-4"
 			>
-				<SessionCalendar ref="calendar" :events="events" :sessions="sessionMap" :can="boot.can" @action="onAction" />
+				<SessionCalendar
+					ref="calendar"
+					:events="events"
+					:sessions="sessionMap"
+					:can="boot.can"
+					@action="onAction"
+					@range="loader.show"
+					@grouped="(v) => (grouped = v)"
+				/>
 				<div
-					v-if="searching"
+					v-if="viewLoading"
 					class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-surface-white/70 backdrop-blur-[1px]"
 					aria-hidden="true"
 				>
 					<div class="flex items-center gap-2 rounded-lg border border-outline-gray-2 bg-surface-white px-3.5 py-2 text-p-sm font-medium text-ink-gray-8 shadow-sm">
 						<span class="lucide-rotate-cw size-4 animate-spin text-ink-gray-6" />
-						<span>Updating Time Table…</span>
+						<span>Loading sessions…</span>
 					</div>
 				</div>
 			</div>
@@ -179,11 +193,11 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
-import { Badge, Button, createResource, frappeRequest } from "frappe-ui";
-import LoadProgress from "@/admission_dashboard/components/LoadProgress.vue";
+import { computed, nextTick, onUnmounted, reactive, ref, watch } from "vue";
+import { Badge, Button, createResource } from "frappe-ui";
 import FilterBar from "./components/FilterBar.vue";
 import SessionCalendar from "./components/SessionCalendar.vue";
+import { errorText, useSessionLoader } from "./sessionLoader.js";
 import { dayToEvent, toEvent } from "./sessions.js";
 
 const props = defineProps({
@@ -228,18 +242,18 @@ function clearAndSearch() {
 	search();
 }
 
-// ---- Search: paginated sessions and Institutional Calendar days, with real progress
-const PAGE_SIZE = 500;
-const PAGE_CONCURRENCY = 3;
-const sessionList = shallowRef([]);
+// ---- Search: the term's counts, then only the weeks on screen (sessionLoader.js)
+const loader = useSessionLoader(props.api, (name) => termInfo(name));
+const { sessions: sessionMap, counts } = loader;
 const days = createResource({ url: `${props.api}.get_calendar_days`, method: "GET" });
 const searching = ref(false);
-const loadError = ref("");
+const grouped = ref(false); // the calendar shows hour blocks (a crowded view)
 const statusMessage = ref("");
-const loadPercent = ref(0);
-const loadMessage = ref("Loading sessions…");
-let loadSeq = 0;
 let statusTimer = null;
+let searchSeq = 0;
+
+const loadError = computed(() => loader.error.value || errorText(days.error));
+const viewLoading = computed(() => searching.value || loader.viewLoading.value);
 
 function notifySuccess(msg) {
 	statusMessage.value = msg;
@@ -255,131 +269,40 @@ onUnmounted(() => {
 function search() {
 	if (!term.value) return;
 	applied.value = { ...filters, academic_term: term.value, combined_only: filters.combined_only ? 1 : 0 };
-	load({ jump: true });
+	load({ jump: true, fresh: true });
 }
 
-function fetchSessionPage(filtersJson, offset) {
-	return frappeRequest({
-		url: `${props.api}.get_sessions_page`,
-		method: "GET",
-		params: { filters: filtersJson, offset, limit: PAGE_SIZE },
-	});
-}
-
-function updateLoadProgress(daysDone, loadedRows, totalRows) {
-	const daysShare = daysDone ? 10 : 0;
-	if (totalRows === null) {
-		loadPercent.value = daysShare;
-		loadMessage.value = daysDone ? "Loading sessions…" : "Loading holidays and events…";
-		return;
-	}
-	if (totalRows === 0) {
-		loadPercent.value = daysDone ? 100 : 90;
-		loadMessage.value = daysDone ? "Time Table loaded" : "Loading holidays and events…";
-		return;
-	}
-	const loaded = Math.min(loadedRows, totalRows);
-	loadPercent.value = daysShare + Math.round((loaded / totalRows) * 90);
-	loadMessage.value = `Loading sessions (${loaded.toLocaleString()} of ${totalRows.toLocaleString()})…`;
-}
-
-async function fetchRemainingPages(filtersJson, totalRows, onChunk) {
-	const offsets = [];
-	for (let offset = PAGE_SIZE; offset < totalRows; offset += PAGE_SIZE) {
-		offsets.push(offset);
-	}
-	if (!offsets.length) return [];
-
-	const results = new Array(offsets.length);
-	let cursor = 0;
-	const workers = Array.from({ length: Math.min(PAGE_CONCURRENCY, offsets.length) }, async () => {
-		while (cursor < offsets.length) {
-			const idx = cursor++;
-			const page = await fetchSessionPage(filtersJson, offsets[idx]);
-			results[idx] = page;
-			onChunk(page.count || 0);
-		}
-	});
-	await Promise.all(workers);
-	return results;
-}
-
-/** Fetch for the applied filters. jump: show the term on the calendar
- * (today when it falls in the term, else its first day). */
-async function load({ jump = false, successText = "" } = {}) {
+/** Read for the applied filters. jump: show the term on the calendar (today
+ * when it falls in the term, else its first day). fresh: new filters, so
+ * clear what is shown; otherwise it stays until the new data arrives. */
+async function load({ jump = false, fresh = false, successText = "" } = {}) {
 	if (!applied.value) return;
-	const seq = ++loadSeq;
+	const seq = ++searchSeq;
 	searching.value = true;
-	loadError.value = "";
-	loadPercent.value = 0;
-	loadMessage.value = "Loading sessions…";
-
-	const filtersJson = JSON.stringify(applied.value);
-	let daysDone = false;
-	let loadedRows = 0;
-	let totalRows = null;
-
-	try {
-		const daysPromise = days
-			.submit({ academic_term: applied.value.academic_term })
-			.then(() => {
-				daysDone = true;
-				if (seq === loadSeq) updateLoadProgress(daysDone, loadedRows, totalRows);
-			});
-
-		const firstPage = await fetchSessionPage(filtersJson, 0);
-		if (seq !== loadSeq) return;
-
-		totalRows = firstPage.total ?? firstPage.count ?? 0;
-		loadedRows = firstPage.count ?? 0;
-		updateLoadProgress(daysDone, loadedRows, totalRows);
-
-		const restPages = await fetchRemainingPages(filtersJson, totalRows, (count) => {
-			loadedRows += count;
-			if (seq === loadSeq) updateLoadProgress(daysDone, loadedRows, totalRows);
-		});
-		await daysPromise;
-		if (seq !== loadSeq) return;
-
-		if (days.error) {
-			loadError.value = errorText(days.error) || "Try again.";
-		} else {
-			const all = [...(firstPage.sessions || [])];
-			for (const p of restPages) {
-				if (p?.sessions?.length) all.push(...p.sessions);
-			}
-			sessionList.value = all;
-			if (successText) notifySuccess(successText);
-		}
-	} catch (e) {
-		if (seq !== loadSeq) return;
-		loadError.value = errorText(e) || "Try again.";
-	} finally {
-		if (seq === loadSeq) searching.value = false;
-	}
-	if (jump && !loadError.value && seq === loadSeq) {
+	days.submit({ academic_term: applied.value.academic_term }).catch(() => null); // shown through days.error
+	const done = loader.reload(applied.value, { fresh });
+	if (jump) {
 		await nextTick();
 		calendar.value?.goTo(startDate(applied.value.academic_term));
 	}
+	await done;
+	if (seq !== searchSeq) return;
+	searching.value = false;
+	if (successText && !loadError.value) notifySuccess(successText);
 }
 
-const sessionMap = computed(() => new Map(sessionList.value.map((s) => [s.name, s])));
-const events = computed(() => [...sessionList.value.map(toEvent), ...(days.data || []).map(dayToEvent)]);
-const cancelledCount = computed(() => sessionList.value.filter((s) => s.cancelled).length);
-const hasAppliedNarrowFilters = computed(() => {
-	if (!applied.value) return false;
-	return ["programme", "year_no", "section", "course", "faculty", "combined_only"].some((k) => Boolean(applied.value[k]));
+const dayEvents = computed(() => (days.data || []).map(dayToEvent));
+const eventOf = new WeakMap(); // session -> calendar event, so unchanged sessions keep theirs
+const events = computed(() => {
+	const out = [];
+	for (const s of sessionMap.value.values()) {
+		if (!eventOf.has(s)) eventOf.set(s, toEvent(s));
+		out.push(eventOf.get(s));
+	}
+	return out.concat(dayEvents.value);
 });
-const stale = computed(
-	() =>
-		applied.value &&
-		!searching.value &&
-		(term.value !== applied.value.academic_term ||
-			Object.keys(EMPTY_FILTERS).some(
-				(k) => String(filters[k] ? (k === "combined_only" ? 1 : filters[k]) : "") !== String(applied.value[k] || ""),
-			)),
-);
-
+const totalCount = computed(() => counts.value?.total ?? 0);
+const cancelledCount = computed(() => counts.value?.cancelled ?? 0);
 const ACTION_MESSAGES = {
 	edit: "Session updated.",
 	swap: "Sessions swapped.",
@@ -424,9 +347,4 @@ function startDate(name) {
 	return today >= t.start_date && today <= (t.end_date || today) ? today : t.start_date;
 }
 
-function errorText(e) {
-	if (!e) return "";
-	if (typeof e === "string") return e;
-	return (e.messages || []).join(" ") || e.message || "";
-}
 </script>

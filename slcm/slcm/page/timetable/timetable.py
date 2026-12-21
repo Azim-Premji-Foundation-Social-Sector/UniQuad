@@ -13,12 +13,16 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, getdate, nowdate
+from frappe.utils import add_days, cint, date_diff, getdate, nowdate
 
+from slcm.slcm.page.timetable.session_query import SessionQuery, matching_classes
 from slcm.utils.vite_assets import get_entry_assets
 
 BUNDLE_ENTRY = "src/timetable/main.js"  # key in slcm/public/frontend/manifest.json
 COMBINED = "Combined Class"
+# Longest date range one get_sessions_in_range call reads (the Agenda view
+# shows three months)
+MAX_RANGE_DAYS = 100
 SESSION_FIELDS = [
 	"name",
 	"title",
@@ -135,6 +139,53 @@ def get_sessions_page(filters: str | dict, offset: int = 0, limit: int = 500) ->
 	}
 
 
+@frappe.whitelist(methods=["GET"])
+def get_sessions_in_range(filters: str | dict, from_date: str, to_date: str) -> list[dict]:
+	"""The sessions matching the filters between two dates (at most
+	MAX_RANGE_DAYS), filtered in the database. The calendar asks for the
+	weeks it shows instead of the whole term."""
+	_check_access()
+	f = _parse_filters(filters)
+	start = getdate(from_date)
+	end = min(getdate(to_date), getdate(add_days(start, MAX_RANGE_DAYS - 1)))
+	if date_diff(end, start) < 0:
+		return []
+	list_filters = SessionQuery(f).list_filters(start, end)
+	if list_filters is None:
+		return []
+	rows = frappe.get_list(
+		"Time Table",
+		filters=list_filters,
+		fields=SESSION_FIELDS,
+		order_by="schedule_date asc, from_time asc",
+		limit_page_length=0,
+	)
+	return _session_events(rows)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_session_counts(filters: str | dict) -> dict:
+	"""How many sessions match the filters in the whole term, and how many of
+	them are cancelled, without reading the sessions themselves."""
+	_check_access()
+	f = _parse_filters(filters)
+	list_filters = SessionQuery(f).list_filters()
+	if list_filters is None:
+		return {"total": 0, "cancelled": 0}
+	rows = frappe.get_list(
+		"Time Table",
+		filters=list_filters,
+		fields=["is_cancelled", {"COUNT": "*", "as": "total"}],
+		group_by="is_cancelled",
+		order_by="is_cancelled asc",
+		limit_page_length=0,
+	)
+	return {
+		"total": sum(cint(r.total) for r in rows),
+		"cancelled": sum(cint(r.total) for r in rows if cint(r.is_cancelled)),
+	}
+
+
 def _parse_filters(filters: str | dict) -> frappe._dict:
 	f = frappe._dict(json.loads(filters) if isinstance(filters, str) else filters)
 	if not f.academic_term:
@@ -149,6 +200,15 @@ def _session_list_filters(f: frappe._dict) -> dict:
 	return list_filters
 
 
+def _session_events(rows: list[frappe._dict]) -> list[dict]:
+	if not rows:
+		return []
+	names = [r.name for r in rows]
+	combined = _child_values("Time Table Combined Class", names, "class_name")
+	faculty = _child_values("Class Faculty", names, "faculty")
+	return _events(rows, combined, faculty)
+
+
 def _build_filtered_events(f: frappe._dict, rows: list[frappe._dict]) -> list[dict]:
 	if not rows:
 		return []
@@ -156,7 +216,7 @@ def _build_filtered_events(f: frappe._dict, rows: list[frappe._dict]) -> list[di
 	combined = _child_values("Time Table Combined Class", names, "class_name")
 	faculty = _child_values("Class Faculty", names, "faculty")
 
-	wanted = _matching_classes(f)
+	wanted = matching_classes(f)
 	if wanted is not None:
 		rows = [r for r in rows if wanted & ({r.class_name} | set(combined.get(r.name, [])))]
 	if f.faculty:
@@ -256,16 +316,6 @@ def _term_classes(academic_term):
 		],
 		limit_page_length=0,
 	)
-
-
-def _matching_classes(f):
-	"""Names of the term's classes that match the class filters, or None when
-	no class filter is set (every session counts)."""
-	keys = ("programme", "year_no", "section", "course")
-	if not any(f.get(k) for k in keys):
-		return None
-	filters = {"academic_term": f.academic_term, **{k: f.get(k) for k in keys if f.get(k)}}
-	return set(frappe.get_all("Classes", filters=filters, pluck="name"))
 
 
 def _child_values(doctype, parents, field):

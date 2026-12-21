@@ -66,7 +66,8 @@
    "fieldname": "class_schedule",
    "fieldtype": "Link",
    "label": "Time Table",
-   "options": "Time Table"
+   "options": "Time Table",
+   "search_index": 1
   },
   {
    "description": "From the Time Table. Its students are this session's roster.",
@@ -303,7 +304,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-08 12:45:00.000000",
+ "modified": "2026-12-21 10:55:03.426565",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Attendance Session",

@@ -2,6 +2,15 @@
 	<!-- A session's card in the calendar's popover: what it is, then the same
 	     actions as the right-click menu, so they can be reached without one. -->
 	<div class="w-[21rem] max-w-[calc(100vw-24px)] p-4">
+		<Button
+			v-if="backLabel"
+			class="-ml-2 mb-2"
+			variant="ghost"
+			size="sm"
+			icon-left="lucide-chevron-left"
+			:label="backLabel"
+			@click="emit('back')"
+		/>
 		<div class="flex items-start justify-between gap-2.5">
 			<div class="min-w-0 flex-1">
 				<div class="flex flex-wrap items-center gap-1.5">
@@ -101,8 +110,9 @@ import { formatDate, formatTime, sessionActions } from "../sessions.js";
 const props = defineProps({
 	session: { type: Object, required: true },
 	can: { type: Object, required: true },
+	backLabel: { type: String, default: "" }, // set when opened from an hour block's list
 });
-const emit = defineEmits(["action", "close"]);
+const emit = defineEmits(["action", "close", "back"]);
 
 const buttons = [
 	{ key: "edit", label: "Edit", icon: "lucide-pencil" },
