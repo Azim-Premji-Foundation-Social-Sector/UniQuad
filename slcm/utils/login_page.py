@@ -49,6 +49,12 @@ TABS = (TAB_STAFF, TAB_FACULTY_STUDENT, TAB_PARENT)
 SWITCH_ACCOUNT_PARAM = "switch-account"
 
 STAFF_HOME = "/desk"
+# Staff whose only work is CLAT open the CLAT office app (slcm/www/clat_office.py) instead of the desk.
+CLAT_OFFICE_HOME = "/clat-office"
+# Roles Frappe or SLCM add by themselves, not a sign of other desk work: every System User has Desk
+# User; a CLAT Admin is made a Helpdesk agent for CLAT tickets (Agent, slcm.admission.clat.helpdesk);
+# HD Customer comes with Helpdesk.
+IMPLICIT_STAFF_ROLES = {"Desk User", "Agent", "HD Customer"}
 PORTAL_HOMES = {
 	"faculty": "/faculty-portal",
 	"student": "/student-portal",
@@ -296,7 +302,7 @@ def get_landing_page(user: str, tab: str, redirect_to: str = "") -> str | None:
 	if not kind:
 		return None
 
-	home = STAFF_HOME if kind == "staff" else PORTAL_HOMES[kind]
+	home = staff_home(user) if kind == "staff" else PORTAL_HOMES[kind]
 	redirect_to = safe_redirect_path(redirect_to, "")
 	if redirect_to and not redirect_to.startswith("/login"):
 		if kind == "staff":
@@ -310,6 +316,26 @@ def get_landing_page(user: str, tab: str, redirect_to: str = "") -> str | None:
 		if redirect_to == home or redirect_to.startswith(home + "/") or redirect_to.startswith(home + "?"):
 			return redirect_to
 	return home
+
+
+def staff_home(user: str) -> str:
+	"""Where a staff member lands with no redirect-to: the CLAT office app when their only roles are the
+	CLAT office roles (CLAT Admin, CLAT Document Verifier, CLAT Correction Reviewer) and they may read
+	CLAT candidates; the desk for everyone else (Administrator, Admission Admin, AAD, finance, …)."""
+	# Role names on purpose: the CLAT office roles are the CLAT process roles (clat/permissions.py),
+	# and this only picks the first page; what the user may see stays with the DocPerms.
+	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE, CORRECTION_REVIEWER_ROLE, VERIFIER_ROLE
+
+	if user == "Administrator":
+		return STAFF_HOME
+	roles = _explicit_roles(user) - IMPLICIT_STAFF_ROLES
+	if (
+		roles
+		and roles <= {CLAT_ADMIN_ROLE, VERIFIER_ROLE, CORRECTION_REVIEWER_ROLE}
+		and frappe.has_permission("CLAT Admission Candidate", "read", user=user)
+	):
+		return CLAT_OFFICE_HOME
+	return STAFF_HOME
 
 
 def _portal_of(path: str) -> str | None:

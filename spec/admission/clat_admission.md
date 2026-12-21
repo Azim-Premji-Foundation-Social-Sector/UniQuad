@@ -454,6 +454,12 @@ interview verifier or the document verifier. Give that role to every interview a
 | CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
 
+**Sign-in (2026-12-21):** staff whose only roles are CLAT Admin, CLAT Document Verifier and/or CLAT
+Correction Reviewer land on the CLAT office app (`/clat-office`) after signing in on `/login`, not on
+the desk's app tiles (`slcm.utils.login_page.staff_home`). Staff with any other role (Admission Admin,
+AAD, AAD Staff, slcm_FINO Officer, …) keep landing on the desk; a `redirect-to` link they signed in from
+still wins.
+
 Every form action and bulk action checks **write** permission on the candidate on the server.
 Create Student also needs Student Master create permission. The dashboard and the round summary
 use `frappe.get_list`, so they respect User Permissions.

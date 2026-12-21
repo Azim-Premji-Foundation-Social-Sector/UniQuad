@@ -454,6 +454,38 @@ class TestLandingPage(unittest.TestCase):
 			# a staff account given the portal's role (Roles & Permissions > Portals) still gets there
 			self.assertEqual(self.land(staff, lp.TAB_STAFF, "/parent-portal/"), "/parent-portal/")
 
+	def land_staff(self, roles, redirect_to="", can_read_clat=True):
+		with (
+			patch.object(lp, "_explicit_roles", return_value=set(roles)),
+			patch.object(lp.frappe, "has_permission", return_value=can_read_clat),
+		):
+			return self.land(kinds("staff"), lp.TAB_STAFF, redirect_to)
+
+	def test_clat_only_staff_land_on_clat_office(self):
+		"""A Document Verifier (or Correction Reviewer, CLAT Admin) signing in opens the CLAT office app,
+		not the desk's app tiles; Desk User / Helpdesk roles added by themselves do not count."""
+		self.assertEqual(self.land_staff({"CLAT Document Verifier", "Desk User"}), "/clat-office")
+		self.assertEqual(self.land_staff({"CLAT Correction Reviewer", "Desk User"}), "/clat-office")
+		self.assertEqual(self.land_staff({"CLAT Admin", "Desk User", "Agent"}), "/clat-office")
+		self.assertEqual(
+			self.land_staff({"CLAT Document Verifier", "CLAT Correction Reviewer", "Desk User", "HD Customer"}),
+			"/clat-office",
+		)
+		# a link they followed to sign in still wins; a portal link they cannot open does not
+		self.assertEqual(self.land_staff({"CLAT Document Verifier"}, "/desk/todo"), "/desk/todo")
+		with patch.object(lp, "has_portal_access", return_value=False):
+			self.assertEqual(self.land_staff({"CLAT Document Verifier"}, "/parent-portal/"), "/clat-office")
+
+	def test_other_staff_keep_the_desk(self):
+		self.assertEqual(self.land_staff({"CLAT Document Verifier", "AAD Staff", "Desk User"}), "/desk")
+		self.assertEqual(self.land_staff({"Admission Admin", "CLAT Admin", "Desk User"}), "/desk")
+		self.assertEqual(self.land_staff({"slcm_FINO Officer", "Desk User"}), "/desk")
+		self.assertEqual(self.land_staff({"AAD", "Desk User"}), "/desk")
+		self.assertEqual(self.land_staff({"Desk User"}), "/desk")
+		# CLAT role but no read on the candidates (e.g. a permission taken away): the desk
+		self.assertEqual(self.land_staff({"CLAT Document Verifier"}, can_read_clat=False), "/desk")
+		self.assertEqual(lp.staff_home("Administrator"), "/desk")
+
 	def test_redirect_to_login_or_offsite_is_ignored(self):
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "/login?tab=parent"), "/desk")
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "https://evil.example/x"), "/desk")
