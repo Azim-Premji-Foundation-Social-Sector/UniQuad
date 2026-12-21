@@ -191,7 +191,13 @@ see the Admission folder and the CLAT Admission sidebar.
   to existing settings (once) and to candidates still filling the form (Allotted / Form Sent).
 - **Class XII** defaults to *Passed*, which makes the **Class XII Marksheet** mandatory. *Appearing
   (Declaration)* (BA LLB only) makes the **Class XII Declaration and Signed Undertaking
-  (Annexure-I)** mandatory instead.
+  (Annexure-I)** mandatory instead. That row has a **Download Annexure-I** button (`download_annexure`):
+  a PDF to sign and upload. For BA LLB (2026-12-21) it follows the University's "BA LLB - Undertaking
+  for 12th Marksheet/ Transfer/ Migration": *Undertaking for Class XII Marksheet / Certificate /
+  Migration / Transfer Certificate*, filled with the candidate's name, admit card number, the round's
+  **CLAT Year** ("CLAT 2027 Admit Card No") and **Class XII marksheet deadline** (set it to 30 Sept;
+  if it is blank the PDF says "the date notified by the University"). Signature and date stay blank.
+  LL.M. keeps its LL.B. undertaking text.
 - **University accommodation** ("Do you want to opt for University arranged accommodation?", field
   `hostel_required`): the round's Total Fee includes the Housing Fee; it is charged only when the
   candidate opts in and is eligible. Bengaluru residents cannot opt in (forced to No). The

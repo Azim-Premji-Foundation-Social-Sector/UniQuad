@@ -3481,6 +3481,47 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			portal.download_receipt(_tok(cand), kind="something")
 
+	def test_annexure_i_follows_university_undertaking(self):
+		"""Annexure-I (2026-12-21, the University's "BA LLB - Undertaking for 12th Marksheet/ Transfer/ Migration"):
+		a BA LLB candidate's copy is the Class XII / Migration / Transfer undertaking filled with their name,
+		admit card number, the round's CLAT year and Class XII deadline; the LL.M. copy keeps the LL.B. text."""
+		import io
+		import re
+
+		from frappe.utils import format_date
+		from pypdf import PdfReader
+
+		def text(cand):
+			frappe.set_user("Guest")
+			portal.download_annexure(_tok(cand))
+			frappe.set_user("Administrator")
+			self.assertEqual(frappe.response.filename, f"Annexure-I-Undertaking-{cand.admit_card_number}.pdf")
+			raw = "".join(p.extract_text() for p in PdfReader(io.BytesIO(frappe.response.filecontent)).pages)
+			return re.sub(r" ([,.])", r"\1", re.sub(r"\s+", " ", raw))  # bold runs extract with a stray space
+
+		self.addCleanup(frappe.set_user, "Administrator")
+		ug_round = make_round(round_title=f"_Test CLAT {self._testMethodName} UG")
+		ug = text(make_candidate(ug_round.name, admit="900000081", candidate_name="Asha Rao"))
+		deadline = format_date(ug_round.class_xii_deadline, "MMMM d, yyyy")
+		for phrase in (
+			"Annexure-I",
+			"NATIONAL LAW SCHOOL OF INDIA UNIVERSITY, BENGALURU",
+			"UNDERTAKING FOR CLASS XII MARKSHEET / CERTIFICATE / MIGRATION / TRANSFER CERTIFICATE",
+			"I Asha Rao, CLAT Admit Card No. 900000081 have not appeared for my Class XII examination",
+			"I acknowledge that the Class XII examination is the qualifying examination",
+			f"fail to submit the Class XII marksheet and certificate by {deadline}.",
+			"Kindly allow me to get myself provisionally admitted now.",
+			"Signature of the candidate:",
+			"Name of the Candidate: Asha Rao",
+			"CLAT 2027 Admit Card No: 900000081",
+		):
+			self.assertIn(phrase, ug)
+
+		pg_round = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		pg = text(make_candidate(pg_round.name, admit="900000082", programme_level="PG"))
+		self.assertIn("UNDERTAKING FOR LL.B. MARKSHEET AND CERTIFICATE", pg)
+		self.assertNotIn("MIGRATION", pg)
+
 	def test_portal_offers_fee_documents(self):
 		"""The portal offers the Fee Receipt, the Fee Structure and (2026-12-20, Finance: a receipt against
 		each transaction) the Electronic Fee Receipt of the online payment; the default is the Fee Receipt;
