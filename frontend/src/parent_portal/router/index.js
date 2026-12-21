@@ -2,6 +2,7 @@
 // the login landing page and the payment gateway's return address (/parent-portal/fees?ward=…)
 // keep working. Every URL carries ?ward=<student> like before.
 import { createRouter, createWebHistory } from "vue-router";
+import { reloadOnStaleChunks } from "../../shared/staleChunks";
 import { firstSection, session } from "../stores/session";
 import { setTitle } from "../utils/theme";
 
@@ -35,6 +36,7 @@ export const router = createRouter({
 	routes,
 	scrollBehavior: () => ({ top: 0 }),
 });
+reloadOnStaleChunks(router); // a deploy deleted the page file: load it in full
 
 router.beforeEach((to) => {
 	if (session.notAParent) return true; // App.vue shows the "Not a Parent Account" screen

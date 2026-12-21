@@ -16,7 +16,8 @@
 				<FormControl v-model="search" class="w-full sm:w-80" type="search" placeholder="Search ID, subject, candidate…" aria-label="Search tickets" :debounce="300">
 					<template #prefix><span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" /></template>
 				</FormControl>
-				<Button v-if="search" variant="ghost" icon-left="lucide-x" label="Clear" @click="search = ''" />
+				<Button v-if="filterFields.length" icon-left="lucide-filter" :label="customRows.length ? `Custom filters (${customRows.length})` : 'Custom filter'" @click="customOpen = true" />
+				<Button v-if="search || customRows.length" variant="ghost" icon-left="lucide-x" label="Clear filters" @click="clearFilters" />
 			</div>
 
 			<ErrorMessage v-if="list.error" :message="list.error" />
@@ -52,7 +53,7 @@
 							<td class="whitespace-nowrap px-3 py-2.5 text-right text-xs text-ink-gray-5" :title="fmtDT(r.updated)">{{ timeAgo(r.updated) }}</td>
 						</tr>
 						<tr v-if="list.data && !rows.length">
-							<td colspan="6" class="px-3 py-12 text-center text-p-sm text-ink-gray-4">{{ search ? "No tickets match this search." : EMPTY[tab] }}</td>
+							<td colspan="6" class="px-3 py-12 text-center text-p-sm text-ink-gray-4">{{ search || customRows.length ? "No tickets match these filters." : EMPTY[tab] }}</td>
 						</tr>
 					</tbody>
 				</table>
@@ -65,6 +66,7 @@
 				</div>
 			</div>
 		</div>
+		<CustomFilterDialog v-model:open="customOpen" v-model:rows="customRows" :fields="filterFields" />
 	</div>
 </template>
 
@@ -73,6 +75,8 @@ import { Badge, Button, ErrorMessage, FormControl, Skeleton } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import UnderlineTabs from "../components/common/UnderlineTabs.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
+import CustomFilterDialog from "../components/records/CustomFilterDialog.vue";
+import { buildCustomFilters } from "../utils/listFilters";
 import { useAsync } from "../composables/useAsync";
 import { useTabQuery } from "../composables/useTabQuery";
 import { officeApi } from "../services/office";
@@ -92,7 +96,16 @@ const EMPTY = {
 const tab = useTabQuery(["open", "waiting", "resolved", "closed", "all"], "open");
 const search = ref("");
 const start = ref(0);
-const list = useAsync(() => officeApi.tickets(tab.value, search.value, start.value));
+// Custom filter (as Desk's Filter button): any HD Ticket field the user can read (server's list)
+const filterFields = ref([]);
+const customRows = ref([]);
+const customOpen = ref(false);
+officeApi.ticketFilterFields().then((f) => (filterFields.value = f || [])).catch(() => {});
+const list = useAsync(() => officeApi.tickets(tab.value, search.value, start.value, buildCustomFilters(filterFields.value, customRows.value)));
+function clearFilters() {
+	search.value = "";
+	customRows.value = [];
+}
 const rows = computed(() => list.data?.rows || []);
 
 const tabs = computed(() => {
@@ -107,7 +120,7 @@ const tabs = computed(() => {
 });
 
 // a new tab or search starts at the first page
-watch([tab, search], () => {
+watch([tab, search, customRows], () => {
 	start.value = 0;
 	list.reload();
 });

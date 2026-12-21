@@ -357,12 +357,14 @@
   {
    "fieldname": "is_pwd",
    "fieldtype": "Check",
-   "label": "PwD Candidate"
+   "label": "PwD Candidate",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "is_karnataka_student",
    "fieldtype": "Check",
-   "label": "Karnataka Student"
+   "label": "Karnataka Student",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "consortium_section",
@@ -416,7 +418,8 @@
    "fieldname": "gender",
    "fieldtype": "Select",
    "label": "Gender",
-   "options": "\nMale\nFemale\nTransgender"
+   "options": "\nMale\nFemale\nTransgender",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "date_of_birth",
@@ -512,7 +515,8 @@
    "fieldname": "portal_open_for_corrections",
    "fieldtype": "Check",
    "label": "Open for corrections",
-   "no_copy": 1
+   "no_copy": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "form_tab",
@@ -593,7 +597,8 @@
    "fieldtype": "Select",
    "label": "Do you want to opt for University arranged accommodation?",
    "options": "\nYes\nNo",
-   "description": "The Housing Fee is charged only if the candidate opts in and is eligible (not for Bengaluru residents)."
+   "description": "The Housing Fee is charged only if the candidate opts in and is eligible (not for Bengaluru residents).",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "family_section",
@@ -759,7 +764,8 @@
    "label": "LLB Result",
    "options": "\nCompleted\nAwaiting Result (Undertaking)",
    "default": "Completed",
-   "description": "Awaiting Result: the candidate submits the Annexure-I declaration now and the LL.B. marksheet and certificate by the marksheet deadline."
+   "description": "Awaiting Result: the candidate submits the Annexure-I declaration now and the LL.B. marksheet and certificate by the marksheet deadline.",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "llb_degree",
@@ -979,7 +985,8 @@
    "fieldname": "interview_status",
    "fieldtype": "Select",
    "label": "Interview Status",
-   "options": "\nScheduled\nCompleted\nNo Show\nRescheduled"
+   "options": "\nScheduled\nCompleted\nNo Show\nRescheduled",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "cb_interview",
@@ -1236,7 +1243,8 @@
    "fieldtype": "Select",
    "label": "Payment Mode",
    "options": "\nOnline\nOffline",
-   "read_only": 1
+   "read_only": 1,
+   "in_standard_filter": 1
   },
   {
    "fieldname": "payment_reference",
@@ -1281,7 +1289,8 @@
    "fieldname": "financial_aid_status",
    "fieldtype": "Select",
    "label": "University Financial Aid",
-   "options": "\nNot Applied\nApplied\nApproved\nRejected"
+   "options": "\nNot Applied\nApplied\nApproved\nRejected",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "cb_fa",
@@ -1376,7 +1385,8 @@
    "fieldname": "class_xii_compliance",
    "fieldtype": "Select",
    "label": "Class XII Marksheet",
-   "options": "\nNot Required\nPending\nReceived\nNot Met"
+   "options": "\nNot Required\nPending\nReceived\nNot Met",
+   "in_standard_filter": 1
   },
   {
    "fieldname": "class_xii_final_marksheet",
@@ -1600,7 +1610,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-21 20:00:00.000000",
+ "modified": "2026-12-21 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

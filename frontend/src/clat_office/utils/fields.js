@@ -74,12 +74,6 @@ export function gridColumns(fields, maxColumns = 10) {
 }
 
 /** Fields offered as list filters: the DocType's standard filters, else its Select / Link / Check fields. */
-export function filterFields(fields) {
-	const ok = (f) => f.fieldname && !f.hidden && ["Select", "Link", "Check", "Data"].includes(f.fieldtype);
-	const marked = fields.filter((f) => ok(f) && f.in_standard_filter);
-	return (marked.length ? marked : fields.filter((f) => ok(f) && f.fieldtype !== "Data")).slice(0, 4);
-}
-
 export function display(f, v) {
 	if (v === null || v === undefined || v === "") return "—";
 	switch (f.fieldtype) {
