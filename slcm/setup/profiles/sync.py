@@ -110,4 +110,4 @@ def export():
 	"""Write the shipped profiles back from this site (the names already in the JSON files)."""
 	for doctype in FILES:
 		names = [d["name"] for d in _load(doctype)]
-		export_json(doctype, _path(doctype), filters=[["name", "in", names]], order_by="name asc")
+		export_json(doctype, _path(doctype), filters=[["name", "in", names]], order_by="creation asc")
