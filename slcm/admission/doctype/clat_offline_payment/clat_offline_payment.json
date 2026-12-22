@@ -215,7 +215,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-20 12:00:00.000000",
+ "modified": "2026-12-22 12:00:00",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Offline Payment",
@@ -327,6 +327,24 @@
    "permlevel": 1,
    "read": 1,
    "role": "slcm_FINO Officer",
+   "write": 0
+  },
+  {
+   "role": "CLAT Finance",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "delete": 0,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "CLAT Finance",
    "write": 0
   },
   {

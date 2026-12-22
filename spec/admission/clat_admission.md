@@ -453,12 +453,46 @@ interview verifier or the document verifier. Give that role to every interview a
 | **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only) | — |
 | CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
+| **CLAT Finance** (2026-12-22) | read | edit (offline payments) | — |
 
-**Sign-in (2026-12-21):** staff whose only roles are CLAT Admin, CLAT Document Verifier and/or CLAT
-Correction Reviewer land on the CLAT office app (`/clat-office`) after signing in on `/login`, not on
-the desk's app tiles (`slcm.utils.login_page.staff_home`). Staff with any other role (Admission Admin,
-AAD, AAD Staff, slcm_FINO Officer, …) keep landing on the desk; a `redirect-to` link they signed in from
-still wins.
+**Sign-in (2026-12-21, Role Home Page 2026-12-22):** staff whose roles are all *CLAT office roles*
+land on the CLAT office app (`/clat-office`) after signing in on `/login`, not on the desk's app tiles
+(`slcm.utils.login_page.staff_home`). The CLAT office roles are:
+
+- CLAT Admin, CLAT Document Verifier and CLAT Correction Reviewer (fixed in code), and
+- any role whose **Role → Home Page** is `/clat-office`. CLAT Finance ships with it. A new CLAT-only
+  role needs no code change: set its Home Page to `/clat-office`.
+
+Desk User and the Helpdesk roles Agent / HD Customer are not counted, and the user must be able to
+read CLAT Admission Candidate. Staff with any other role (Admission Admin, AAD, AAD Staff,
+slcm_FINO Officer, CLAT Finance *and* slcm_FINO Officer, …) keep landing on the desk. A `redirect-to`
+link they signed in from still wins.
+
+| Roles | After sign-in |
+|---|---|
+| CLAT Finance only, or with another CLAT office role | `/clat-office` |
+| CLAT Finance + slcm_FINO Officer (all fees) | `/desk` (CLAT Office tile there) |
+| slcm_FINO Officer only | `/desk` |
+| CLAT Finance with its Home Page cleared, or no read on candidates | `/desk` |
+
+Frappe also uses a Role's Home Page for `/` and in its own sign-in response. So when a user with
+such a role opens `/`, the office page sends them where sign-in would: `/clat-office`, or `/desk` for
+mixed roles (`www/clat_office.py`). The office app only runs under `/clat-office`.
+
+**CLAT Office tile (2026-12-22):** the desk's apps screen (`/desk`) and its app switcher show a
+**CLAT Office** tile to every user who may read CLAT Admission Candidate (`clat/desk_tile.py`,
+`boot_session` hook). `add_to_apps_screen` gives SLCM one tile (the SLCM desk), so the office tile is
+added to the boot the way Frappe lists a Studio App. Staff who mix CLAT work with other desk work open
+the office from here.
+
+**CLAT Finance (2026-12-22):** the CLAT part of slcm_FINO Officer's job, for finance staff who work
+only on CLAT. It has the same DocPerms as slcm_FINO Officer on CLAT Admission Candidate (read / write,
+permlevel 1 read), CLAT Offline Payment (read / write, permlevel 1 read), CLAT Admission Round and
+CLAT Programme (read). It also has the same CLAT reports (Fee Collection, Fee Components, Offline
+Payments, Outstanding Fee, Interview Schedule) and the CLAT dashboard page. It is an office role in
+`clat/permissions.py`, so with CLAT Document Verifier as well it still sees every candidate. It has
+no settings, rounds editing or candidate creation. Shipped in `fixtures/role.json` with Home Page
+`/clat-office`; migrate resets the Home Page to that value.
 
 Every form action and bulk action checks **write** permission on the candidate on the server.
 Create Student also needs Student Master create permission. The dashboard and the round summary
@@ -637,7 +671,8 @@ link-only portal before). The mails link to this login page; the link alone open
    Email Template subject column is 140 wide until the 500-length property setter reaches the
    table, and `apply_defaults()` fails there otherwise (`test_subjects_fit_a_fresh_site`).
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
-   new scheduler job is picked up.
+   new scheduler job is picked up. (CLAT Finance, 2026-12-22: migrate creates the role and its
+   permissions; restart so the new `boot_session` hook shows the CLAT Office tile.)
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),
    and the FAQ / fee links (the financial aid links are kept for the office but not shown on the portal). Review the templates and the document list.
 4. Razorpay Settings must already be configured, as they are for the existing admission payments.

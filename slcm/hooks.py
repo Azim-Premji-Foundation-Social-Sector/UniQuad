@@ -229,6 +229,8 @@ fixtures = [
                 "CLAT Correction Reviewer",
                 # CLAT: full access to everything CLAT (office app, settings, reports, all candidates)
                 "CLAT Admin",
+                # CLAT: fee work only (offline payments, fee reports); Home Page /clat-office
+                "CLAT Finance",
                 # Additional roles
                 "PACE Admission Manager", "PACE Applicant"
             ]]
@@ -482,8 +484,12 @@ fixtures = [
 ]
 
 # Document Events
-# AAD / AAD Staff see only the desktop icons granted to their roles (Academics)
-boot_session = "slcm.slcm.utils.academics_desktop.filter_boot_icons"
+boot_session = [
+    # AAD / AAD Staff see only the desktop icons granted to their roles (Academics)
+    "slcm.slcm.utils.academics_desktop.filter_boot_icons",
+    # CLAT Office tile on the apps screen for users who may open /clat-office
+    "slcm.admission.clat.desk_tile.add_desk_tile",
+]
 
 doc_events = {
     # fee bulk upload: a Fee Payment sheet with blank mandatory cells is rejected when attached
