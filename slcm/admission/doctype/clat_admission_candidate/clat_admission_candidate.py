@@ -445,7 +445,13 @@ class CLATAdmissionCandidate(Document):
 			)
 		# settings order (an answer switched later must not push its document to the end);
 		# uploads that are no longer required go last
-		order = {d.document_type: i for i, d in enumerate(get_settings().document_requirements)}
+		# (a document can have a row per programme, e.g. Class X / XII Marksheet: the first row of
+		# this candidate's programme gives its place)
+		level = self.programme_level or "UG"
+		order = {}
+		for i, d in enumerate(get_settings().document_requirements):
+			if d.applies_to in ("Both", level):
+				order.setdefault(d.document_type, i)
 		self.documents = sorted(self.documents, key=lambda r: order.get(r.document_type, len(order)))
 		for idx, row in enumerate(self.documents, start=1):
 			row.idx = idx

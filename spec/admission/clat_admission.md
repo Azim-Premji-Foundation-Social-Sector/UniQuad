@@ -21,7 +21,7 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 | 4. Provisional acceptance (by D+8) | AAD | The team checks on the Consortium portal that the Confirmation Fee is paid, then **Mark Provisionally Accepted** (form, or list bulk action with the paid-on date); records the Consortium fee as paid. No mail. Only from Provisionally Verified; the fee link needs Provisionally Accepted | Provisionally Accepted |
 | 5. Confirmation Fee (Consortium) | Candidate | Not collected here. Record it with **Confirmation Fee paid to the Consortium** and **Consortium Status** (Freeze / Float / Exit), or re-import the Consortium list | — |
 | 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays online on the portal (Razorpay or Easebuzz, per Settings). Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
-| 6A. Financial aid | FA committee | Handled by the office only: the portal shows no financial aid question or links (2026-12-11). The office records the status and decision on the Fees tab. The portal still asks about the PM Vidyalaxmi loan | — |
+| 6A. Financial aid | FA committee | Handled by the office: the portal shows no financial aid question, status or application form (2026-12-11). Since 2026-12-22 the Helpdesk's Useful links include the public **Financial Aid for students** page (Settings: Financial Aid for Students URL). The office records the status and decision on the Fees tab. The portal still asks about the PM Vidyalaxmi loan | — |
 | 7. Reporting Day | AAD | **Send Reporting Day Mails**, then **Mark Reported on Campus** (originals verified, parent present) | Admission Confirmed |
 | Student record | AAD | **Create Student** (or automatically, see Settings) | Enrolled |
 | 9. Class XII compliance (by 30 Sept) | AAD | Annexure-I candidates upload the marksheet on the portal. Reminders are automatic. **Class XII Received / Not Met** | — |
@@ -825,9 +825,14 @@ ticket at `/clat-admission/helpdesk/<ticket>`).
     *Feedback mandatory* on → **Rate this ticket** (1–5 stars, one of the HD Ticket Feedback Options
     for that rating, an optional comment ≤ 1000 characters), saved on the ticket's feedback fields.
     Endpoint `close_ticket` (token, own ticket only; the server re-checks the rating and the option).
-- There is no separate Help tab (2026-12-14): its links (Counselling FAQ, Fee details, PM Vidyalaxmi
-  loan from CLAT Admission Settings) and the Admissions Office email show as **Useful links** under
-  the ticket list (`components/helpdesk/HelpLinks.vue`). Old `/clat-admission/help` and `#help` links
+- There is no separate Help tab (2026-12-14): its links and the Admissions Office email show as
+  **Useful links** under the ticket list (`components/helpdesk/HelpLinks.vue`). Since 2026-12-22 they
+  are **Admission Notifications and FAQs** (Settings `faq_url`, https://www.nls.ac.in/programme/ba-llb-hons/#admission),
+  **Financial Aid for students** (Settings `financial_aid_policy_url`,
+  https://www.nls.ac.in/information/students/financial-aid-for-students/) and **Fee details** (the
+  programme's URL, only when set). The PM Vidyalaxmi link is no longer shown there (the form still asks
+  about the loan). Patch `clat_helpdesk_useful_links` fills the two URLs where Settings has none;
+  an URL already set is kept. Both URLs are also used in mails (FAQ link; financial aid policy line). Old `/clat-admission/help` and `#help` links
   open Helpdesk.
 - Tickets are ordinary **HD Tickets**: ticket type **CLAT Admission**, Type of Issue (Application
   Form, Documents, Interview, Fee and Payment, Reporting and Hostel, Portal Login / Technical, Other),
@@ -1439,3 +1444,29 @@ Settings has the CFO signature and the bank account, or fill CLAT Admission Sett
 - Save draft sits in the step footer beside "Next: Documents" (`StepFooter` default slot, right-aligned with Next); the card's own actions row and its "Next: upload your documents, then submit." hint are gone.
 - Phones keep one column; there is no sideways scroll at 390px, 1280px or 1860px.
 - Deployment: `bench build --app slcm`.
+
+## Remove an upload; Class X note for BA LLB only (2026-12-22)
+
+- **Remove (Documents tab):** an uploaded document has a **Remove** button beside View / Replace. It
+  asks first ("Remove this document?"). The server (`portal.remove_document(token, document_type)`,
+  POST, 40/min) allows it only while the form can still change (`_can_change_form`: before the
+  deadline and before submission, or after it when *Allow edit after submit* is on). It is refused
+  for a document the office has **Verified**, and in correction mode (only a corrected copy can be
+  uploaded there). The portal data carries `can_remove` per document, and the button follows it.
+- Nothing is deleted. The row's file is cleared (status back to Pending), the file moves to
+  **Earlier Uploads** like a replaced one (`_keep_replaced_files`), and the File stays. A comment
+  "Candidate removed the upload of …" is added. A required document removed must be uploaded again
+  before submitting.
+- **Class X Marksheet:** "DigiLocker copy accepted for counselling." is for BA LLB only. Settings now
+  has a UG row (with the note) and a PG row (no note), like the Class XII Marksheet. Patch
+  `clat_class_x_marksheet_per_programme` splits the old "Both" row (only while it still has the
+  default text) and clears the note on LL.M. candidates' rows. It shares `split()` with
+  `clat_class_xii_marksheet_per_programme`.
+- **Document order fix:** a candidate's documents follow the Settings order using the first row of
+  *their* programme. Before, the last row of a document name gave its place, so with two Class X rows
+  the Birth Certificate could come before the Class X Marksheet. The Birth Certificate patch now
+  inserts after the last Class X row.
+- Tests: `test_portal_remove_document`, `test_class_x_guidance_ba_llb_only`,
+  `test_birth_certificate_when_dob_not_on_class_x_marksheet`; browser test
+  `slcm/tests/clat/ui/clat_portal_remove_document.spec.js` (LL.M. candidate).
+- Deployment: `bench migrate` (patch), `bench build --app slcm`, restart.
