@@ -319,9 +319,12 @@ def get_landing_page(user: str, tab: str, redirect_to: str = "") -> str | None:
 
 
 def staff_home(user: str) -> str:
-	"""Where a staff member lands with no redirect-to: the CLAT office app when their only roles are the
-	CLAT office roles (CLAT Admin, CLAT Document Verifier, CLAT Correction Reviewer) and they may read
-	CLAT candidates; the desk for everyone else (Administrator, Admission Admin, AAD, finance, …)."""
+	"""Where a staff member lands with no redirect-to: the CLAT office app when every role they hold is
+	a CLAT office role and they may read CLAT candidates; the desk for everyone else (Administrator,
+	Admission Admin, AAD, slcm_FINO Officer, anyone mixing a CLAT role with other desk work, …).
+
+	CLAT office roles: CLAT Admin, CLAT Document Verifier and CLAT Correction Reviewer, plus any role
+	whose Role → Home Page is /clat-office (CLAT Finance ships with it; a new CLAT role only needs it)."""
 	# Role names on purpose: the CLAT office roles are the CLAT process roles (clat/permissions.py),
 	# and this only picks the first page; what the user may see stays with the DocPerms.
 	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE, CORRECTION_REVIEWER_ROLE, VERIFIER_ROLE
@@ -329,13 +332,27 @@ def staff_home(user: str) -> str:
 	if user == "Administrator":
 		return STAFF_HOME
 	roles = _explicit_roles(user) - IMPLICIT_STAFF_ROLES
-	if (
-		roles
-		and roles <= {CLAT_ADMIN_ROLE, VERIFIER_ROLE, CORRECTION_REVIEWER_ROLE}
-		and frappe.has_permission("CLAT Admission Candidate", "read", user=user)
-	):
+	if not roles:
+		return STAFF_HOME
+	office_roles = {CLAT_ADMIN_ROLE, VERIFIER_ROLE, CORRECTION_REVIEWER_ROLE} | _roles_with_home(
+		roles - {CLAT_ADMIN_ROLE, VERIFIER_ROLE, CORRECTION_REVIEWER_ROLE}, CLAT_OFFICE_HOME
+	)
+	if roles <= office_roles and frappe.has_permission("CLAT Admission Candidate", "read", user=user):
 		return CLAT_OFFICE_HOME
 	return STAFF_HOME
+
+
+def _roles_with_home(roles: set[str], home: str) -> set[str]:
+	"""Those of `roles` whose Role → Home Page is `home` ("clat-office", "/clat-office/" count too)."""
+	if not roles:
+		return set()
+	rows = frappe.get_all("Role", filters={"name": ("in", sorted(roles))}, fields=["name", "home_page"])
+	return {r.name for r in rows if _norm_route(r.home_page) == _norm_route(home)}
+
+
+def _norm_route(route: str | None) -> str:
+	route = (route or "").strip().split("?", 1)[0].split("#", 1)[0].strip("/")
+	return "/" + route if route else ""
 
 
 def _portal_of(path: str) -> str | None:

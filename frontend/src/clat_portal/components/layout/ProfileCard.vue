@@ -10,7 +10,7 @@
 		<dl class="mt-4 grid grid-cols-3 gap-2 border-t border-outline-gray-1 pt-3 lg:grid-cols-1">
 			<div v-for="[label, value] in rows" :key="label" class="min-w-0 lg:flex lg:justify-between lg:gap-2">
 				<dt class="text-xs text-ink-gray-5">{{ label }}</dt>
-				<dd class="truncate text-sm-medium text-ink-gray-8 tabular-nums">{{ value }}</dd>
+				<dd class="break-words text-sm-medium text-ink-gray-8 tabular-nums lg:truncate">{{ value }}</dd>
 			</div>
 		</dl>
 	</section>

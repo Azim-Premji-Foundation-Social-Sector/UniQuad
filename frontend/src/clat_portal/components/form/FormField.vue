@@ -19,7 +19,7 @@
 			@blur="check"
 		/>
 		<!-- a locked field: ask the Admissions Office to open it (Change requests tab) -->
-		<p v-if="locked && change" class="mt-1 text-sm">
+		<p v-if="locked && change" class="mt-1 text-xs">
 			<span v-if="change.pending" class="text-ink-amber-4">Change requested: waiting for the Admissions Office</span>
 			<RouterLink v-else-if="canRequest" :to="{ name: 'requests', query: { field: name } }" class="font-medium text-clat-accent hover:underline">
 				Request a change

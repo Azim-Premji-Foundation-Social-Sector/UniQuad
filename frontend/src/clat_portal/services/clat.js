@@ -22,6 +22,7 @@ export const portalApi = {
 	saveForm: (token, data, submit) => callMethod(P + "save_form", { token, data, submit: submit ? 1 : 0 }),
 	uploadDocument: (token, documentType, filename, filedata) =>
 		callMethod(P + "upload_document", { token, document_type: documentType, filename, filedata }),
+	removeDocument: (token, documentType) => callMethod(P + "remove_document", { token, document_type: documentType }),
 	submitUndertaking: (token, undertaking, accept, filename, filedata) =>
 		callMethod(P + "submit_undertaking", { token, undertaking, accept, filename, filedata }),
 	createFeeOrder: (token) => callMethod(P + "create_fee_order", { token }),

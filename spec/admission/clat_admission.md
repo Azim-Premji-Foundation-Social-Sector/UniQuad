@@ -21,7 +21,7 @@ Mail Templates, Settings). Candidate portal: `/clat-admission` (login: Admit Car
 | 4. Provisional acceptance (by D+8) | AAD | The team checks on the Consortium portal that the Confirmation Fee is paid, then **Mark Provisionally Accepted** (form, or list bulk action with the paid-on date); records the Consortium fee as paid. No mail. Only from Provisionally Verified; the fee link needs Provisionally Accepted | Provisionally Accepted |
 | 5. Confirmation Fee (Consortium) | Candidate | Not collected here. Record it with **Confirmation Fee paid to the Consortium** and **Consortium Status** (Freeze / Float / Exit), or re-import the Consortium list | — |
 | 6. University Fee (D+9 to fee deadline) | Candidate / Finance | **Send Fee Payment Links**. The candidate pays online on the portal (Razorpay or Easebuzz, per Settings). Finance can **Record Offline Payment** | Fee Pending → Fee Paid |
-| 6A. Financial aid | FA committee | Handled by the office only: the portal shows no financial aid question or links (2026-12-11). The office records the status and decision on the Fees tab. The portal still asks about the PM Vidyalaxmi loan | — |
+| 6A. Financial aid | FA committee | Handled by the office: the portal shows no financial aid question, status or application form (2026-12-11). Since 2026-12-22 the Helpdesk's Useful links include the public **Financial Aid for students** page (Settings: Financial Aid for Students URL). The office records the status and decision on the Fees tab. The portal still asks about the PM Vidyalaxmi loan | — |
 | 7. Reporting Day | AAD | **Send Reporting Day Mails**, then **Mark Reported on Campus** (originals verified, parent present) | Admission Confirmed |
 | Student record | AAD | **Create Student** (or automatically, see Settings) | Enrolled |
 | 9. Class XII compliance (by 30 Sept) | AAD | Annexure-I candidates upload the marksheet on the portal. Reminders are automatic. **Class XII Received / Not Met** | — |
@@ -453,12 +453,46 @@ interview verifier or the document verifier. Give that role to every interview a
 | **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only) | — |
 | CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
+| **CLAT Finance** (2026-12-22) | read | edit (offline payments) | — |
 
-**Sign-in (2026-12-21):** staff whose only roles are CLAT Admin, CLAT Document Verifier and/or CLAT
-Correction Reviewer land on the CLAT office app (`/clat-office`) after signing in on `/login`, not on
-the desk's app tiles (`slcm.utils.login_page.staff_home`). Staff with any other role (Admission Admin,
-AAD, AAD Staff, slcm_FINO Officer, …) keep landing on the desk; a `redirect-to` link they signed in from
-still wins.
+**Sign-in (2026-12-21, Role Home Page 2026-12-22):** staff whose roles are all *CLAT office roles*
+land on the CLAT office app (`/clat-office`) after signing in on `/login`, not on the desk's app tiles
+(`slcm.utils.login_page.staff_home`). The CLAT office roles are:
+
+- CLAT Admin, CLAT Document Verifier and CLAT Correction Reviewer (fixed in code), and
+- any role whose **Role → Home Page** is `/clat-office`. CLAT Finance ships with it. A new CLAT-only
+  role needs no code change: set its Home Page to `/clat-office`.
+
+Desk User and the Helpdesk roles Agent / HD Customer are not counted, and the user must be able to
+read CLAT Admission Candidate. Staff with any other role (Admission Admin, AAD, AAD Staff,
+slcm_FINO Officer, CLAT Finance *and* slcm_FINO Officer, …) keep landing on the desk. A `redirect-to`
+link they signed in from still wins.
+
+| Roles | After sign-in |
+|---|---|
+| CLAT Finance only, or with another CLAT office role | `/clat-office` |
+| CLAT Finance + slcm_FINO Officer (all fees) | `/desk` (CLAT Office tile there) |
+| slcm_FINO Officer only | `/desk` |
+| CLAT Finance with its Home Page cleared, or no read on candidates | `/desk` |
+
+Frappe also uses a Role's Home Page for `/` and in its own sign-in response. So when a user with
+such a role opens `/`, the office page sends them where sign-in would: `/clat-office`, or `/desk` for
+mixed roles (`www/clat_office.py`). The office app only runs under `/clat-office`.
+
+**CLAT Office tile (2026-12-22):** the desk's apps screen (`/desk`) and its app switcher show a
+**CLAT Office** tile to every user who may read CLAT Admission Candidate (`clat/desk_tile.py`,
+`boot_session` hook). `add_to_apps_screen` gives SLCM one tile (the SLCM desk), so the office tile is
+added to the boot the way Frappe lists a Studio App. Staff who mix CLAT work with other desk work open
+the office from here.
+
+**CLAT Finance (2026-12-22):** the CLAT part of slcm_FINO Officer's job, for finance staff who work
+only on CLAT. It has the same DocPerms as slcm_FINO Officer on CLAT Admission Candidate (read / write,
+permlevel 1 read), CLAT Offline Payment (read / write, permlevel 1 read), CLAT Admission Round and
+CLAT Programme (read). It also has the same CLAT reports (Fee Collection, Fee Components, Offline
+Payments, Outstanding Fee, Interview Schedule) and the CLAT dashboard page. It is an office role in
+`clat/permissions.py`, so with CLAT Document Verifier as well it still sees every candidate. It has
+no settings, rounds editing or candidate creation. Shipped in `fixtures/role.json` with Home Page
+`/clat-office`; migrate resets the Home Page to that value.
 
 Every form action and bulk action checks **write** permission on the candidate on the server.
 Create Student also needs Student Master create permission. The dashboard and the round summary
@@ -637,7 +671,8 @@ link-only portal before). The mails link to this login page; the link alone open
    Email Template subject column is 140 wide until the 500-length property setter reaches the
    table, and `apply_defaults()` fails there otherwise (`test_subjects_fit_a_fresh_site`).
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
-   new scheduler job is picked up.
+   new scheduler job is picked up. (CLAT Finance, 2026-12-22: migrate creates the role and its
+   permissions; restart so the new `boot_session` hook shows the CLAT Office tile.)
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),
    and the FAQ / fee links (the financial aid links are kept for the office but not shown on the portal). Review the templates and the document list.
 4. Razorpay Settings must already be configured, as they are for the existing admission payments.
@@ -790,9 +825,14 @@ ticket at `/clat-admission/helpdesk/<ticket>`).
     *Feedback mandatory* on → **Rate this ticket** (1–5 stars, one of the HD Ticket Feedback Options
     for that rating, an optional comment ≤ 1000 characters), saved on the ticket's feedback fields.
     Endpoint `close_ticket` (token, own ticket only; the server re-checks the rating and the option).
-- There is no separate Help tab (2026-12-14): its links (Counselling FAQ, Fee details, PM Vidyalaxmi
-  loan from CLAT Admission Settings) and the Admissions Office email show as **Useful links** under
-  the ticket list (`components/helpdesk/HelpLinks.vue`). Old `/clat-admission/help` and `#help` links
+- There is no separate Help tab (2026-12-14): its links and the Admissions Office email show as
+  **Useful links** under the ticket list (`components/helpdesk/HelpLinks.vue`). Since 2026-12-22 they
+  are **Admission Notifications and FAQs** (Settings `faq_url`, https://www.nls.ac.in/programme/ba-llb-hons/#admission),
+  **Financial Aid for students** (Settings `financial_aid_policy_url`,
+  https://www.nls.ac.in/information/students/financial-aid-for-students/) and **Fee details** (the
+  programme's URL, only when set). The PM Vidyalaxmi link is no longer shown there (the form still asks
+  about the loan). Patch `clat_helpdesk_useful_links` fills the two URLs where Settings has none;
+  an URL already set is kept. Both URLs are also used in mails (FAQ link; financial aid policy line). Old `/clat-admission/help` and `#help` links
   open Helpdesk.
 - Tickets are ordinary **HD Tickets**: ticket type **CLAT Admission**, Type of Issue (Application
   Form, Documents, Interview, Fee and Payment, Reporting and Hostel, Portal Login / Technical, Other),
@@ -1394,3 +1434,61 @@ Settings has the CFO signature and the bank account, or fill CLAT Admission Sett
   Clear, Custom filter, other lists) and `clat_office_menu_after_deploy.spec.js` (a deleted
   page file: the menu still opens the page; every menu item switches).
 - Deployment: `bench migrate` (the DocType's filter flags), `bench build --app slcm`, restart.
+
+## Portal layout: wider page, column gap, smaller help text (2026-12-22)
+
+- The candidate portal (top bar, pages, login) is `max-w-7xl` (was `max-w-6xl`), so the form has room for long labels.
+- Two-column form grids (Application form, read-only sections, Change requests) have a wider gap between columns (`gap-x-10`) and between rows.
+- Help text under a field (frappe-ui `[data-slot="description"]`, e.g. "From your CLAT record") is 12px in the portal (`clat_portal/index.css`), and "Request a change" is `text-xs`, so they read as hints, not labels.
+- Field titles in the form grids (`.clat-form`: Application form, Change requests) are 14px semibold `ink-gray-8` (frappe-ui's label is 13px grey); section headings are 18px bold, so the form reads heading → title → input → hint. Checkbox / declaration labels are not touched. `www/clat-admission/index.html` loads Merriweather 600 for this.
+- Save draft sits in the step footer beside "Next: Documents" (`StepFooter` default slot, right-aligned with Next); the card's own actions row and its "Next: upload your documents, then submit." hint are gone.
+- Phones keep one column; there is no sideways scroll at 390px, 1280px or 1860px.
+- Deployment: `bench build --app slcm`.
+
+## Remove an upload; Class X note for BA LLB only (2026-12-22)
+
+- **Remove (Documents tab):** an uploaded document has a **Remove** button beside View / Replace. It
+  asks first ("Remove this document?"). The server (`portal.remove_document(token, document_type)`,
+  POST, 40/min) allows it only while the form can still change (`_can_change_form`: before the
+  deadline and before submission, or after it when *Allow edit after submit* is on). It is refused
+  for a document the office has **Verified**, and in correction mode (only a corrected copy can be
+  uploaded there). The portal data carries `can_remove` per document, and the button follows it.
+- Nothing is deleted. The row's file is cleared (status back to Pending), the file moves to
+  **Earlier Uploads** like a replaced one (`_keep_replaced_files`), and the File stays. A comment
+  "Candidate removed the upload of …" is added. A required document removed must be uploaded again
+  before submitting.
+- **Class X Marksheet:** "DigiLocker copy accepted for counselling." is for BA LLB only. Settings now
+  has a UG row (with the note) and a PG row (no note), like the Class XII Marksheet. Patch
+  `clat_class_x_marksheet_per_programme` splits the old "Both" row (only while it still has the
+  default text) and clears the note on LL.M. candidates' rows. It shares `split()` with
+  `clat_class_xii_marksheet_per_programme`.
+- **Document order fix:** a candidate's documents follow the Settings order using the first row of
+  *their* programme. Before, the last row of a document name gave its place, so with two Class X rows
+  the Birth Certificate could come before the Class X Marksheet. The Birth Certificate patch now
+  inserts after the last Class X row.
+- Tests: `test_portal_remove_document`, `test_class_x_guidance_ba_llb_only`,
+  `test_birth_certificate_when_dob_not_on_class_x_marksheet`; browser test
+  `slcm/tests/clat/ui/clat_portal_remove_document.spec.js` (LL.M. candidate).
+- Deployment: `bench migrate` (patch), `bench build --app slcm`, restart.
+
+## Portal on phones: bottom tab bar (2026-12-22)
+
+Below 1024px the candidate portal works like the Student, Faculty and Parent portals.
+
+- **Bottom tab bar** (`components/layout/MobileTabs.vue`): four steps plus **More**, pinned to the
+  bottom and clear of the home indicator. The open step is shown in maroon with a bar on top.
+  - While the application is open: Overview, Form, Documents, Submit.
+  - After that: the first four of Overview, Interview, Fee, Reporting, Class XII, Undertakings,
+    Helpdesk, Documents, Form that the candidate has.
+  - An amber dot marks a step that needs the candidate (fee due, documents to fix …); More gets the
+    dot when such a step is only under More.
+- **More** opens every step in a sheet from the bottom, with its badges. Change requests and
+  Helpdesk sit below a line. Close it by dragging down, tapping outside or pressing Esc; picking a
+  step closes it. When the open step has no tab, More is marked.
+- **Back / Save draft / Next** stay one row under the card. On phones Back is just its arrow
+  (its screen-reader name is "Back: <step>"); from 640px it shows the step's name.
+- **Feel on a phone:** no grey tap flash or double-tap delay, buttons press on touch, no
+  pull-to-refresh on the page, 16px fields so iOS does not zoom, the maroon bar under the notch,
+  the short site name in the top bar.
+- Desktop is unchanged: the sidebar lists the steps and the tab bar is hidden.
+- Playwright: `slcm/tests/clat/ui/clat_portal_mobile_tabs.spec.js` (iPhone 13 and desktop).

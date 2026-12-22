@@ -3,7 +3,7 @@
 		<p v-if="corrections" class="mb-4 text-p-sm text-ink-gray-6">
 			Your details are already submitted and cannot be changed now. Only the documents sent back are open in the Documents step.
 		</p>
-		<div class="space-y-6">
+		<div class="clat-form space-y-6">
 			<template v-for="section in sections" :key="section.title">
 				<div v-if="editable" class="border-t border-outline-gray-1 pt-4 first:border-t-0 first:pt-0">
 					<h3 class="text-lg-semibold text-ink-gray-9">{{ section.title }}</h3>
@@ -11,7 +11,7 @@
 					<p v-if="section.title === 'Personal details' && locked.size" class="mt-1 text-p-sm text-ink-gray-5">
 						Greyed-out details come from your CLAT record and cannot be changed here. If any of them is wrong, raise a helpdesk ticket.
 					</p>
-					<div class="mt-3 grid gap-4 sm:grid-cols-2">
+					<div class="mt-4 grid gap-x-10 gap-y-6 sm:grid-cols-2">
 						<FormField
 							v-for="field in visible(section.fields)"
 							:key="field[0]"
@@ -32,12 +32,10 @@
 			</template>
 			<KarnatakaSchooling v-if="s.profile.is_karnataka_student" :editable="editable" />
 		</div>
-		<template v-if="editable" #actions>
-			<Button label="Save draft" icon-left="lucide-save" :loading="saving" @click="saveDraft" />
-			<span class="text-p-sm text-ink-gray-5">Next: upload your documents, then submit.</span>
-		</template>
 	</SectionCard>
-	<StepFooter :next="editable ? 'documents' : ''" next-label="Next: Documents" />
+	<StepFooter :next="editable ? 'documents' : ''" next-label="Next: Documents">
+		<Button v-if="editable" label="Save draft" icon-left="lucide-save" :loading="saving" @click="saveDraft" />
+	</StepFooter>
 </template>
 
 <script setup>

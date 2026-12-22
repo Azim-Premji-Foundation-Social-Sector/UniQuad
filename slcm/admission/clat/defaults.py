@@ -23,7 +23,9 @@ DOCUMENT_REQUIREMENTS = [
 		"Only if your CLAT Admit Card is not signed by the invigilator: the undertaking, signed by you.",
 	),
 	("Passport-size colour photograph", "Both", "Always", 1, "Recent, front-facing."),
-	("Class X Marksheet", "Both", "Always", 1, "DigiLocker copy accepted for counselling."),
+	("Class X Marksheet", "UG", "Always", 1, "DigiLocker copy accepted for counselling."),
+	# LL.M. (2026-12-22): the DigiLocker note is for BA LLB, so no guidance
+	("Class X Marksheet", "PG", "Always", 1, ""),
 	(
 		"Birth Certificate",
 		"Both",
@@ -960,6 +962,8 @@ def apply_defaults():
 		"admissions_email": "admissions@nls.ac.in",
 		"signature": "Admissions Office\nNLSIU",
 		"pm_vidyalaxmi_url": "https://pmvidyalaxmi.co.in",
+		"faq_url": "https://www.nls.ac.in/programme/ba-llb-hons/#admission",
+		"financial_aid_policy_url": "https://www.nls.ac.in/information/students/financial-aid-for-students/",
 		"max_upload_size_mb": 5,
 		"allowed_file_types": "pdf, jpg, jpeg, png",
 		"ews_certificate_max_age_days": 365,

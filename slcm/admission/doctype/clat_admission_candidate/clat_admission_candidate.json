@@ -1610,7 +1610,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-21 21:00:00.000000",
+ "modified": "2026-12-22 12:00:00",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
@@ -1741,6 +1741,20 @@
    "permlevel": 1,
    "read": 1,
    "role": "slcm_FINO Officer",
+   "write": 0
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "CLAT Finance",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "CLAT Finance",
    "write": 0
   },
   {

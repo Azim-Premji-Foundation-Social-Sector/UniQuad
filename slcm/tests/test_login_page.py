@@ -486,6 +486,45 @@ class TestLandingPage(unittest.TestCase):
 		self.assertEqual(self.land_staff({"CLAT Document Verifier"}, can_read_clat=False), "/desk")
 		self.assertEqual(lp.staff_home("Administrator"), "/desk")
 
+	def land_with_role_homes(self, roles, homes, redirect_to=""):
+		"""Like land_staff, with each Role's Home Page from `homes` (role -> Home Page)."""
+		rows = [frappe._dict(name=r, home_page=h) for r, h in homes.items()]
+		with patch.object(lp.frappe, "get_all", return_value=rows) as get_all:
+			landing = self.land_staff(roles, redirect_to)
+		return landing, get_all
+
+	def test_role_home_page_adds_clat_office_roles(self):
+		"""A role is a CLAT office role when it is one of the three fixed in code or its Role → Home Page
+		is /clat-office (CLAT Finance, or any role added later), however the route is written."""
+		for home in ("/clat-office", "clat-office", "/clat-office/", " /clat-office?x=1 "):
+			landing, _ = self.land_with_role_homes({"CLAT Hostel Desk", "Desk User"}, {"CLAT Hostel Desk": home})
+			self.assertEqual(landing, "/clat-office", home)
+		landing, _ = self.land_with_role_homes(
+			{"CLAT Finance", "CLAT Document Verifier", "Desk User"}, {"CLAT Finance": "/clat-office"}
+		)
+		self.assertEqual(landing, "/clat-office")
+		# a link they followed to sign in still wins
+		landing, _ = self.land_with_role_homes({"CLAT Finance"}, {"CLAT Finance": "/clat-office"}, "/desk/todo")
+		self.assertEqual(landing, "/desk/todo")
+
+	def test_role_home_page_elsewhere_keeps_the_desk(self):
+		cases = [
+			# other desk work beside it (all fees): the desk, which has the CLAT Office tile
+			({"CLAT Finance", "slcm_FINO Officer"}, {"CLAT Finance": "/clat-office", "slcm_FINO Officer": None}),
+			# no Home Page, or one that is not the CLAT office
+			({"CLAT Finance"}, {"CLAT Finance": None}),
+			({"CLAT Finance"}, {"CLAT Finance": ""}),
+			({"HD Customer Manager"}, {"HD Customer Manager": "/helpdesk"}),
+			({"Clat Office Fan"}, {"Clat Office Fan": "/clat-office-old"}),
+		]
+		for roles, homes in cases:
+			landing, _ = self.land_with_role_homes(roles | {"Desk User"}, homes)
+			self.assertEqual(landing, "/desk", roles)
+
+	def test_fixed_clat_roles_need_no_role_lookup(self):
+		_, get_all = self.land_with_role_homes({"CLAT Document Verifier", "CLAT Admin", "Desk User"}, {})
+		get_all.assert_not_called()
+
 	def test_redirect_to_login_or_offsite_is_ignored(self):
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "/login?tab=parent"), "/desk")
 		self.assertEqual(self.land(kinds("staff"), lp.TAB_STAFF, "https://evil.example/x"), "/desk")
