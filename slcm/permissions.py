@@ -601,3 +601,55 @@ def venue_booking_query_conditions(user):
     # Everyone else (Faculty, Staff, Student, etc.) sees only their own bookings
     safe_user = frappe.db.escape(user)
     return f"`tabVenue Booking`.owner = {safe_user}"
+
+
+# ==========================================================
+# APPS SCREEN - SLCM TILE
+# ==========================================================
+#
+# The SLCM tile on /desk (add_to_apps_screen) shows only to users with an
+# actual SLCM role grant, read from the Role Permission table. Automatic
+# roles (All, Guest, Desk User, Administrator) are ignored because shared
+# SLCM masters (Gender, State, Building, Programme, ...) give them read
+# access, which would otherwise show SLCM to every desk user, e.g. the
+# Pathways staff.
+
+_SLCM_APP_MODULES = (
+    "SLCM",
+    "Programme Management",
+    "Attendance",
+    "Examinations",
+    "Faculty Management",
+    "Student Services",
+    "Fees Management",
+    "Campus Support",
+    "Master",
+)
+
+
+def has_slcm_app_permission(user=None):
+    """Gate for the SLCM tile on the /desk apps screen."""
+    from frappe.permissions import AUTOMATIC_ROLES, get_valid_perms, is_system_user
+
+    user = user or frappe.session.user
+    if user == "Administrator":
+        return True
+    if not is_system_user(user):
+        return False
+
+    roles = [r for r in frappe.get_roles(user) if r not in AUTOMATIC_ROLES]
+    if not roles:
+        return False
+
+    granted = {p["parent"] for p in get_valid_perms(roles=roles) if p.get("read")}
+    if not granted:
+        return False
+
+    return bool(
+        frappe.get_all(
+            "DocType",
+            filters={"name": ("in", list(granted)), "module": ("in", _SLCM_APP_MODULES)},
+            limit=1,
+            pluck="name",
+        )
+    )

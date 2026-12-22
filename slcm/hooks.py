@@ -47,7 +47,8 @@ add_to_apps_screen = [
 		"name": "slcm",
 		"logo": "/assets/slcm/icons/desktop_icons/subtle/slcm.svg",
 		"title": "SLCM",
-		"route": "/desk/dashboard-view/Admission"
+		"route": "/desk/dashboard-view/Admission",
+		"has_permission": "slcm.permissions.has_slcm_app_permission",
 	}
 ]
 
