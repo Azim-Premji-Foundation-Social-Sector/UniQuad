@@ -94,3 +94,141 @@
 	font-size: 18px;
 	font-weight: 700;
 }
+
+/* ------------------------------------------------------------------ phones: feel native
+   (frappe-ui's hover: styles already stay off touch screens: tailwind future.hoverOnlyWhenSupported) */
+
+/* page-level rules (tap highlight, text size, pull-to-refresh) live in www/clat-admission/index.html:
+   this file is scoped under .slcm-fui, so an `html` selector here never matches */
+/* taps fire at once (no double-tap-zoom wait); a long press on a control does not select its label
+   or open the link callout. Text that is content (names, numbers, messages) stays selectable. */
+.slcm-fui.clat-app :is(button, a, [role="button"], [role="tab"], label) {
+	touch-action: manipulation;
+}
+.slcm-fui.clat-app :is(button, [role="button"], .clat-press) {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+/* pressed: answers on touch-down, as a native button does */
+.slcm-fui.clat-app :is(button, a[href].clat-press, a[href][class*="rounded"]):not(:disabled) {
+	transition-property: transform, background-color, color, opacity;
+	transition-duration: 120ms;
+	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+.slcm-fui.clat-app :is(button, a[href].clat-press, a[href][class*="rounded"]):not(:disabled):active {
+	transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+	.slcm-fui.clat-app :is(button, a[href]):active {
+		transform: none;
+	}
+}
+/* iOS zooms into a field under 16px and stays zoomed: 16px on touch screens (desktop keeps 14px) */
+@media (pointer: coarse) {
+	.slcm-fui.clat-app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select) {
+		font-size: 16px;
+	}
+}
+
+/* safe areas (viewport-fit=cover in www/clat-admission/index.html): the maroon bar fills the status
+   bar / notch area, content keeps clear of the notch in landscape and of the home indicator */
+.slcm-fui.clat-app .clat-safe-top {
+	padding-top: env(safe-area-inset-top, 0px);
+}
+.slcm-fui.clat-app .clat-safe-x {
+	padding-left: calc(0.75rem + env(safe-area-inset-left, 0px));
+	padding-right: calc(0.75rem + env(safe-area-inset-right, 0px));
+}
+@media (min-width: 640px) {
+	.slcm-fui.clat-app .clat-safe-x {
+		padding-left: calc(1.5rem + env(safe-area-inset-left, 0px));
+		padding-right: calc(1.5rem + env(safe-area-inset-right, 0px));
+	}
+}
+.slcm-fui.clat-app .clat-safe-bottom {
+	padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* ------------------------------------------------------------------ phones: tab bar and steps sheet
+   (MobileTabs.vue). Motion after Apple's fluid interfaces: the sheet enters and leaves
+   along the same path, critically damped (no overshoot); reduced motion fades instead. */
+.slcm-fui.clat-app .clat-fade-enter-active,
+.slcm-fui.clat-app .clat-fade-leave-active {
+	transition: opacity 240ms ease;
+}
+.slcm-fui.clat-app .clat-fade-enter-from,
+.slcm-fui.clat-app .clat-fade-leave-to {
+	opacity: 0;
+}
+.slcm-fui.clat-app .clat-sheet-enter-active,
+.slcm-fui.clat-app .clat-sheet-leave-active {
+	transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.slcm-fui.clat-app .clat-sheet-enter-from,
+.slcm-fui.clat-app .clat-sheet-leave-to {
+	transform: translateY(100%);
+}
+.slcm-fui.clat-app .clat-sheet {
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* the grabber and title row take the drag (no page scroll, no text selection) */
+.slcm-fui.clat-app .clat-sheet-handle {
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	cursor: grab;
+}
+/* the list scrolls inside the sheet; its end does not pull the page behind */
+.slcm-fui.clat-app .clat-sheet-list {
+	overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+	.slcm-fui.clat-app .clat-sheet-enter-active,
+	.slcm-fui.clat-app .clat-sheet-leave-active {
+		transition: opacity 200ms ease;
+	}
+	.slcm-fui.clat-app .clat-sheet-enter-from,
+	.slcm-fui.clat-app .clat-sheet-leave-to {
+		transform: none;
+		opacity: 0;
+	}
+	.slcm-fui.clat-app .clat-press:active,
+	.slcm-fui.clat-app button:active {
+		transform: none;
+	}
+}
+
+/* the tab bar: clear of the home indicator; its labels are controls, not text to select */
+.slcm-fui.clat-app .clat-tabbar {
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.slcm-fui.clat-app .clat-tabbar :is(a, button) {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+@media (max-width: 1023px) {
+	/* the page's last line (the footer) ends above the tab bar, so nothing hides under it */
+	.slcm-fui.clat-app:has(.clat-tabbar) .clat-safe-bottom {
+		padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+	}
+	/* toasts sit above the tab bar, not over it */
+	.slcm-fui.clat-app:has(.clat-tabbar) [data-sonner-toaster][data-y-position="bottom"] {
+		bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)) !important;
+	}
+}
+@media (max-width: 600px) {
+	.slcm-fui.clat-app [data-sonner-toast] {
+		width: auto !important;
+		max-width: 100%;
+	}
+}
+/* less transparency asked for: the bars become solid */
+@media (prefers-reduced-transparency: reduce) {
+	.slcm-fui.clat-app .clat-tabbar {
+		background: var(--surface-base, #fff);
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+}

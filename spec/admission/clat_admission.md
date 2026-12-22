@@ -1470,3 +1470,25 @@ Settings has the CFO signature and the bank account, or fill CLAT Admission Sett
   `test_birth_certificate_when_dob_not_on_class_x_marksheet`; browser test
   `slcm/tests/clat/ui/clat_portal_remove_document.spec.js` (LL.M. candidate).
 - Deployment: `bench migrate` (patch), `bench build --app slcm`, restart.
+
+## Portal on phones: bottom tab bar (2026-12-22)
+
+Below 1024px the candidate portal works like the Student, Faculty and Parent portals.
+
+- **Bottom tab bar** (`components/layout/MobileTabs.vue`): four steps plus **More**, pinned to the
+  bottom and clear of the home indicator. The open step is shown in maroon with a bar on top.
+  - While the application is open: Overview, Form, Documents, Submit.
+  - After that: the first four of Overview, Interview, Fee, Reporting, Class XII, Undertakings,
+    Helpdesk, Documents, Form that the candidate has.
+  - An amber dot marks a step that needs the candidate (fee due, documents to fix …); More gets the
+    dot when such a step is only under More.
+- **More** opens every step in a sheet from the bottom, with its badges. Change requests and
+  Helpdesk sit below a line. Close it by dragging down, tapping outside or pressing Esc; picking a
+  step closes it. When the open step has no tab, More is marked.
+- **Back / Save draft / Next** stay one row under the card. On phones Back is just its arrow
+  (its screen-reader name is "Back: <step>"); from 640px it shows the step's name.
+- **Feel on a phone:** no grey tap flash or double-tap delay, buttons press on touch, no
+  pull-to-refresh on the page, 16px fields so iOS does not zoom, the maroon bar under the notch,
+  the short site name in the top bar.
+- Desktop is unchanged: the sidebar lists the steps and the tab bar is hidden.
+- Playwright: `slcm/tests/clat/ui/clat_portal_mobile_tabs.spec.js` (iPhone 13 and desktop).

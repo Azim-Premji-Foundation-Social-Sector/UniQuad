@@ -1,8 +1,11 @@
 <template>
-	<header class="bg-clat-accent text-clat-on-accent">
-		<div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-3 sm:px-6">
+	<!-- clat-safe-top: under the notch / status bar (viewport-fit=cover), the bar's colour fills it -->
+	<header class="clat-safe-top bg-clat-accent text-clat-on-accent">
+		<div class="clat-safe-x mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-3 sm:px-6">
 			<div class="min-w-0">
-				<div class="clat-serif truncate text-lg-semibold sm:text-xl-semibold">{{ boot.university_name }}</div>
+				<!-- phones: the short name (the full one was cut off); the full name from sm up -->
+				<div class="clat-serif truncate text-lg-semibold sm:hidden" :title="boot.university_name">{{ boot.short_name || boot.university_name }}</div>
+				<div class="clat-serif hidden truncate text-xl-semibold sm:block">{{ boot.university_name }}</div>
 				<div class="text-sm opacity-80">CLAT Admission · Online Verification</div>
 			</div>
 			<div class="flex shrink-0 items-center gap-3">
@@ -14,7 +17,7 @@
 				<button
 					v-if="portal.token"
 					type="button"
-					class="clat-topbtn flex items-center gap-1.5 rounded-4 px-3 py-1.5 text-sm-medium"
+					class="clat-topbtn clat-press flex min-h-9 items-center gap-1.5 rounded-4 px-3 py-1.5 text-sm-medium"
 					@click="confirmLogout"
 				>
 					<span class="lucide-log-out size-4" aria-hidden="true" />

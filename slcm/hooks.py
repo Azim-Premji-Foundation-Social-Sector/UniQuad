@@ -27,6 +27,8 @@ after_migrate = [
     "slcm.erpnext_bridge.install.after_migrate",
     "slcm.slcm.doctype.site_domain_settings.site_domain_settings.sync_after_migrate",
     "slcm.setup.nlsiu_admin_role.sync",
+    # Module / Role Profiles shipped by SLCM: saved only when the JSON differs (see the module)
+    "slcm.setup.profiles.sync.sync",
     # Portal notifications: Notification Log fields and indexes, categories, VAPID keys
     "slcm.notifications.setup.after_migrate",
     # System Settings check for the password-change Security Alert email
@@ -236,29 +238,10 @@ fixtures = [
             ]]
         ]
     },
-    {
-        "doctype": "Module Profile",
-        "filters": [
-            ["name", "in", ["Eligibility Admin", "Entrance Test Admin", "Entrance Test Provider", "PACE"]]
-        ]
-    },
-    {
-        "doctype": "Role Profile",
-        "filters": [
-            ["name", "in", [
-                # SLCM student-lifecycle profiles
-                "slcm_Student", "slcm_Faculty", "slcm_Registrar",
-                "slcm_Programme Chair", "slcm_Hostel Warden", "slcm_Hostel Admin",
-                "slcm_Placement Officer", "slcm_Registration Team",
-                "slcm_REGO Officer", "slcm_FINO Officer", "slcm_Registration Officer",
-                "slcm_Documentation Officer", "slcm_IT Admin", "slcm_Registration User",
-                # Admission module profiles (unchanged)
-                "Eligibility Admin", "Entrance Test Admin", "Entrance Test Provider",
-                "Applicant", "Interview Staff Member", "Interview Admin", "Campus Admin",
-                "PACE Admission Manager", "PACE Applicant"
-            ]]
-        ]
-    },
+    # Module Profiles and Role Profiles are not fixtures: Frappe re-saves every fixture on every
+    # migrate, and each profile save locks it until a worker runs "update all users", so a second
+    # migrate without a worker failed (DocumentLockedError). They live in slcm/setup/profiles/ and
+    # are synced from after_migrate only when changed (export: slcm.setup.profiles.sync.export).
     # --- Master data ---
     {"doctype": "Workflow State"},
 

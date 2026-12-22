@@ -15,6 +15,15 @@
 	<style>
 		html, body { margin: 0; min-height: 100%; }
 		body { background: #f7f4f2; }
+		/* phones: no grey/blue flash over a tapped control (each has its own pressed look); no font
+		   inflation in landscape; a pull past the top does not reload the page (a reload drops what was
+		   typed on the form since the last save). Here, not in the app CSS: that is scoped to .slcm-fui. */
+		html {
+			-webkit-tap-highlight-color: transparent;
+			-webkit-text-size-adjust: 100%;
+			text-size-adjust: 100%;
+		}
+		html, body { overscroll-behavior-y: none; }
 	</style>
 </head>
 {#- slcm-fui on <body>: frappe-ui's styles are scoped to it (frontend/postcss-scope.js), and
