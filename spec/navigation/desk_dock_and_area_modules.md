@@ -92,6 +92,24 @@ access the same after the split, every area module is blocked wherever SLCM was 
 
 Inside a sidebar, Frappe shows a link only if the user may open its target; that is unchanged.
 
+### SLCM tile on the apps screen (`/desk`), added 2026-12-22
+
+The SLCM entry in `add_to_apps_screen` (`hooks.py`) is gated by
+`slcm.permissions.has_slcm_app_permission`. Before this, the entry had no `has_permission`, so
+every desk user saw the tile, including Pathways-only staff. The tile now shows when:
+
+- the user is Administrator, or
+- the user is a System User and one of their **non-automatic** roles has read permission
+  (DocPerm / Custom DocPerm, via `frappe.permissions.get_valid_perms`) on a DocType in SLCM or
+  one of the eight area modules.
+
+Automatic roles (`All`, `Guest`, `Desk User`, `Administrator`) are ignored, because shared
+masters (Gender, State, District, Building, Venue Master, Programme, …) give `All` read access.
+Without that rule, every desk user would pass. No role names are hardcoded: to show or hide
+SLCM for a role, change that role's permissions on SLCM DocTypes. Website (portal) users never
+get the tile. A user with another app's role that can read an SLCM DocType still sees the tile,
+for example Helpdesk **Agent** through `HD Ticket Type Of Issue`.
+
 Known gap: the old desktop hid the non-Academics icons from **AAD / AAD Staff**
 (`slcm/slcm/utils/academics_desktop.py`, desktop icons only). The dock does not use desktop
 icons, so these users see every SLCM area they have module access to, with each sidebar
