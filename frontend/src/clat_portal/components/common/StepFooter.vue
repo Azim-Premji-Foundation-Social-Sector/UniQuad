@@ -7,7 +7,11 @@
 			Back<span class="hidden sm:inline">: {{ prev.label }}</span>
 		</Button>
 		<span v-else />
-		<Button v-if="next" variant="solid" icon-right="lucide-arrow-right" :label="nextLabel" :route="tabRoute(next)" />
+		<!-- the step's own action (Save draft on the form) sits right beside Next -->
+		<div v-if="next || $slots.default" class="flex flex-wrap items-center justify-end gap-2">
+			<slot />
+			<Button v-if="next" variant="solid" icon-right="lucide-arrow-right" :label="nextLabel" :route="tabRoute(next)" />
+		</div>
 	</div>
 </template>
 

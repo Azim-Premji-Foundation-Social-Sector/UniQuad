@@ -70,3 +70,27 @@
 	border-color: transparent;
 	box-shadow: 0 24px 48px -12px rgb(40 4 12 / 0.35), 0 4px 12px rgb(0 0 0 / 0.08);
 }
+
+/* Field help text under the inputs ("From your CLAT record", "As given in your CLAT admit card"):
+   smaller than the labels, so the form reads label → input → hint. Merriweather runs large, so
+   frappe-ui's text-p-sm looked the same size as a label. */
+.slcm-fui.clat-app [data-slot="description"] {
+	font-size: 12px;
+	line-height: 1.45;
+	margin-top: 0.25rem;
+}
+
+/* Field titles on the form: darker and semibold, a step above the input and the 12px hint below,
+   so each field reads title → input → hint (frappe-ui's label is 13px ink-gray-6). Only in the form
+   grids (.clat-form), so checkbox and declaration labels keep their normal weight. */
+.slcm-fui.clat-app .clat-form [data-slot="label"] {
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.4;
+	@apply text-ink-gray-8;
+}
+/* section headings (Personal details, Address…) stay a clear step above the field titles */
+.slcm-fui.clat-app .clat-form h3 {
+	font-size: 18px;
+	font-weight: 700;
+}

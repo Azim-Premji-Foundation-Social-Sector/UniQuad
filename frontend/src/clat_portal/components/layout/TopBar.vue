@@ -1,6 +1,6 @@
 <template>
 	<header class="bg-clat-accent text-clat-on-accent">
-		<div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-3 sm:px-5">
+		<div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-3 sm:px-6">
 			<div class="min-w-0">
 				<div class="clat-serif truncate text-lg-semibold sm:text-xl-semibold">{{ boot.university_name }}</div>
 				<div class="text-sm opacity-80">CLAT Admission · Online Verification</div>

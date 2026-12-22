@@ -1429,3 +1429,13 @@ Settings has the CFO signature and the bank account, or fill CLAT Admission Sett
   Clear, Custom filter, other lists) and `clat_office_menu_after_deploy.spec.js` (a deleted
   page file: the menu still opens the page; every menu item switches).
 - Deployment: `bench migrate` (the DocType's filter flags), `bench build --app slcm`, restart.
+
+## Portal layout: wider page, column gap, smaller help text (2026-12-22)
+
+- The candidate portal (top bar, pages, login) is `max-w-7xl` (was `max-w-6xl`), so the form has room for long labels.
+- Two-column form grids (Application form, read-only sections, Change requests) have a wider gap between columns (`gap-x-10`) and between rows.
+- Help text under a field (frappe-ui `[data-slot="description"]`, e.g. "From your CLAT record") is 12px in the portal (`clat_portal/index.css`), and "Request a change" is `text-xs`, so they read as hints, not labels.
+- Field titles in the form grids (`.clat-form`: Application form, Change requests) are 14px semibold `ink-gray-8` (frappe-ui's label is 13px grey); section headings are 18px bold, so the form reads heading → title → input → hint. Checkbox / declaration labels are not touched. `www/clat-admission/index.html` loads Merriweather 600 for this.
+- Save draft sits in the step footer beside "Next: Documents" (`StepFooter` default slot, right-aligned with Next); the card's own actions row and its "Next: upload your documents, then submit." hint are gone.
+- Phones keep one column; there is no sideways scroll at 390px, 1280px or 1860px.
+- Deployment: `bench build --app slcm`.
