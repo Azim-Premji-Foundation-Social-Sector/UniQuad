@@ -570,7 +570,7 @@ class ScholarshipApplication(Document):
 		update_scheme_usage(self.scholarship_scheme, benefit, reverse=True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_scholarship_application(
 	scheme,
 	family_income,

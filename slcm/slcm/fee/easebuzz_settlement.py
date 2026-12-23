@@ -222,7 +222,7 @@ def daily_sync():
 		frappe.log_error(frappe.get_traceback(), "Easebuzz daily settlement sync failed")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_for_request(pr_name):
 	"""Desk button on an Easebuzz SLCM Payment Request: look for its payout."""
 	frappe.has_permission(PR, "write", pr_name, throw=True)
@@ -243,7 +243,7 @@ def sync_for_request(pr_name):
 	return {"status": "info", "message": _("This payment has not been included in an Easebuzz settlement yet.")}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_dates(from_date, to_date):
 	"""Desk: re-read Easebuzz payouts for a date range (e.g. after a long outage)."""
 	frappe.only_for(("System Manager", "Accounts Manager"))

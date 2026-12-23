@@ -6,7 +6,7 @@ from slcm.slcm.doctype.attendance_log.process_attendance_logs import get_student
 # test the git ruleset
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_attendance_log():
 	"""
 	Secure API to receive RFID attendance data and store it in Attendance Log
@@ -57,6 +57,16 @@ def create_attendance_log():
 			message=f"Device {device_id} attempted to submit attendance but is not registered or is inactive."
 		)
 		frappe.throw(_("Device is not registered or is inactive"), frappe.PermissionError)
+
+	# A device with no linked api_user has no identity to match against, so it
+	# only accepts callers who may create Attendance Logs (System Manager / AAD
+	# roles via DocPerm) — otherwise any logged-in user could post swipes.
+	if not device.get("api_user") and not frappe.has_permission("Attendance Log", "create"):
+		frappe.log_error(
+			title=f"Device has no API user: {device_id}",
+			message=f"Device {device_id} has no api_user and {frappe.session.user} may not create Attendance Logs.",
+		)
+		frappe.throw(_("Device is not authorized to submit attendance"), frappe.PermissionError)
 
 	if device.get("api_user") and frappe.session.user != device.get("api_user"):
 		frappe.log_error(

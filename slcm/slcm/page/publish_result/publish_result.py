@@ -12,8 +12,8 @@ PUBLISH_RESULT_ROLES = {"System Manager", "Academics User", "AAD"}
 
 def _check_access():
 	"""This page is restricted at the desk UI level, but the whitelisted RPCs
-	are directly callable via /api/method/, so mutating actions must enforce
-	the same role themselves."""
+	are directly callable via /api/method/, so every RPC (reads return student
+	results and PII) must enforce the same role themselves."""
 	if not PUBLISH_RESULT_ROLES & set(frappe.get_roles()):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 	# the exam plan the call names must be one the user may see (Exam Planner Access)
@@ -37,6 +37,7 @@ def get_exam_plans(search=None):
 @frappe.whitelist()
 def get_programmes_for_exam_plan(exam_plan):
 	"""Return distinct programmes (with display names) for students in this exam plan."""
+	_check_access()
 	if not exam_plan:
 		return []
 	rows = frappe.db.sql(
@@ -57,6 +58,7 @@ def get_programmes_for_exam_plan(exam_plan):
 @frappe.whitelist()
 def get_courses_for_exam_plan(exam_plan, programme=""):
 	"""Return distinct courses in this exam plan, optionally scoped to a programme."""
+	_check_access()
 	if not exam_plan:
 		return []
 	extra_join = ""
@@ -84,6 +86,7 @@ def get_courses_for_exam_plan(exam_plan, programme=""):
 @frappe.whitelist()
 def get_publish_stats(exam_plan, course="", programme=""):
 	"""Return publish summary stats, optionally filtered by programme and/or course."""
+	_check_access()
 	if not exam_plan:
 		return {}
 
@@ -138,6 +141,7 @@ def get_publish_stats(exam_plan, course="", programme=""):
 @frappe.whitelist()
 def get_publish_inst_filter_options(exam_plan):
 	"""Return distinct programmes and batches for students in this exam plan."""
+	_check_access()
 	if not exam_plan:
 		return {"programmes": [], "batches": []}
 
@@ -208,6 +212,7 @@ def get_publish_students(exam_plan, search="", page=1, page_length=20,
                          status_filter="all", sort_by="registration_id", sort_order="asc",
                          inst_programmes="", inst_batches="", course="", programme=""):
 	"""Return paginated students with their publish status for the given exam plan."""
+	_check_access()
 	if not exam_plan:
 		return {"students": [], "total": 0}
 
@@ -280,7 +285,7 @@ def get_publish_students(exam_plan, search="", page=1, page_length=20,
 	return {"students": students, "total": total}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def toggle_publish(exam_plan, student, publish):
 	"""Toggle publish status for a single student."""
 	_check_access()
@@ -330,7 +335,7 @@ def toggle_publish(exam_plan, student, publish):
 		        "unpublished_by_name": full_name, "unpublished_on": str(now)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_publish(exam_plan, students, publish):
 	"""Bulk publish or unpublish a list of students."""
 	_check_access()
@@ -349,7 +354,7 @@ def bulk_publish(exam_plan, students, publish):
 	return count
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def send_bulk_publish_email(exam_plan, email_template, search="", status_filter="all",
                             inst_programmes="", inst_batches="", course="", programme=""):
 	"""Enqueue a background job emailing every student currently matching the

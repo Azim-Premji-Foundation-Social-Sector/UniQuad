@@ -16,7 +16,7 @@ def check_exam_cell_permission():
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def upload_entrance_test_result():
 	"""
 	POST API endpoint to upload/store entrance test results.

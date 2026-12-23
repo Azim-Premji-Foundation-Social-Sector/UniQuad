@@ -250,7 +250,7 @@ def get_courses_for_result(exam_plan, search=""):
 	return courses
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_access_settings(exam_plan, courses, settings):
 	"""
 	Bulk-update access settings for the selected courses.
@@ -291,7 +291,7 @@ def save_access_settings(exam_plan, courses, settings):
 	return True
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def assign_evaluator(exam_plan, courses, evaluators):
 	"""
 	Add one or more evaluators to the selected courses (append, do not replace).
@@ -355,7 +355,7 @@ def assign_evaluator(exam_plan, courses, evaluators):
 	return True
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def remove_evaluator(exam_plan, course, evaluator_name):
 	"""
 	Remove a specific evaluator by Faculty name (Link value) from a course.
@@ -396,7 +396,7 @@ def remove_evaluator(exam_plan, course, evaluator_name):
 	return True
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_exam_visibility(exam_plan, courses, exam_types):
 	"""
 	Set the visible exam types for the selected courses (replaces existing).
@@ -1030,7 +1030,7 @@ def apply_attendance_eligibility(exam_plan, course=None):
 	return result
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def update_attendance_eligibility(exam_plan, course=None):
 	"""Course Results / Exam Plan page button: refresh Detained from attendance."""
 	_check_access()
@@ -1240,7 +1240,7 @@ def add_course_students_to_plans(course, academic_term, exam_plan=None):
 	return added
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_students_from_enrollment(course, exam_plan=None):
 	"""Create Student Course Marks records, in the given exam plan, for every
 	Enrolled student of the Classes teaching this course in the plan's term."""
@@ -1255,7 +1255,7 @@ def sync_students_from_enrollment(course, exam_plan=None):
 	return result
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_students_from_class(course, class_name, course_type, exam_plan=None):
 	"""Create Student Course Marks records, in the given exam plan, for all
 	Enrolled students of the given Class."""
@@ -1505,7 +1505,7 @@ def get_marks_for_students(course, exam_plan, student_ids):
 	return result
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_improvement_marks(course, exam_plan, student, improvement_marks):
 	"""Save improvement marks for a student and auto-compute improvement grade."""
 	_check_access()
@@ -1623,7 +1623,7 @@ def get_calc_settings(evaluation_schema):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_calc_settings(evaluation_schema, calc_higher_revaluation, calc_higher_makeup, calc_higher_reexam):
 	"""Save calculation settings to the evaluation schema."""
 	_check_access()
@@ -1731,7 +1731,7 @@ def get_result_summary(exam_plan):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def download_grade_sample(course, exam_plan, include_students=1):
 	"""Generate a sample Excel file for bulk grade upload."""
 	_check_access()
@@ -1798,7 +1798,7 @@ def download_grade_sample(course, exam_plan, include_students=1):
 	return {"file_url": file_doc.file_url}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_upload_grades(course, exam_plan, file_url):
 	"""Process uploaded Excel file and update grades in Student Course Marks."""
 	_check_access()
@@ -1932,7 +1932,7 @@ def _get_or_create_scm(course, exam_plan, student):
 	return doc.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_student_remark(course, exam_plan, student, remark):
 	"""Save a remark on a Student Course Marks record."""
 	_check_access()
@@ -1946,7 +1946,7 @@ def save_student_remark(course, exam_plan, student, remark):
 
 # ── Marks Entry & Grade Calculation ───────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_status(course, exam_plan, student, field, value):
 	"""Save/update a status field on a Student Course Marks record."""
 	_check_access()
@@ -1969,7 +1969,7 @@ def save_status(course, exam_plan, student, field, value):
 	frappe.db.commit()
 	return True
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_marks(course, exam_plan, student, component, assessment_type, marks_field, value):
 	"""Save/update a single marks entry for a student assessment. Returns updated total and grade."""
 	_check_access()
@@ -2411,7 +2411,7 @@ def _lookup_grade(grade_schema_name, total_marks, use_reexam=False):
 
 # ── Grade Auto-Generation ──────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def auto_generate_grades(course, exam_plan, student_ids):
 	"""Recalculate and persist grades for one or more students in a course.
 
@@ -2468,7 +2468,7 @@ def auto_generate_grades(course, exam_plan, student_ids):
 
 # ── Lock / Unlock ─────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def toggle_lock(course, exam_plan):
 	"""Toggle LOCKED / UNLOCKED status on the Access Result Settings record."""
 	_check_access()
@@ -2479,7 +2479,7 @@ def toggle_lock(course, exam_plan):
 	return {"status": new_status}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_marks_status(course, exam_plan, status, students=None, select_all=0):
 	"""Manage Status: set Student Course Marks.status (Draft / Submitted /
 	Locked) for the selected students, or every student of the course when
@@ -2508,7 +2508,7 @@ def set_marks_status(course, exam_plan, status, students=None, select_all=0):
 
 # ── Excel Import / Export ─────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def export_marks_excel(course, exam_plan):
 	"""Export component-wise marks to Excel. Returns file_url for download."""
 	_check_access()
@@ -2872,7 +2872,7 @@ def export_marks_excel(course, exam_plan):
 	return {"file_url": fdoc.file_url}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def import_marks_excel(course, exam_plan, file_url):
 	"""Import component-wise marks from Excel. Returns {updated, errors}."""
 	_check_access()
@@ -3060,7 +3060,7 @@ def import_marks_excel(course, exam_plan, file_url):
 	return {"updated": len(pending), "errors": []}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def export_reexam_template(course, exam_plan):
 	"""Generate an Excel template for re-exam marks with student details (Registration ID, Name, Email)."""
 	_check_access()
@@ -3154,7 +3154,7 @@ def export_reexam_template(course, exam_plan):
 	return {"file_url": file_doc.file_url}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def import_reexam_marks_excel(course, exam_plan, file_url):
 	"""Import re-exam marks from Excel. Updates the updated_final_marks field in Student Course Marks."""
 	_check_access()
@@ -3402,7 +3402,7 @@ def get_course_statistics(course, exam_plan):
 
 # ── Repeat / Next Arrear Exam ──────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def setup_repeat_exam_marks(student, course, source_exam_plan, target_exam_plan):
 	"""The student's next re-exam attempt in target_exam_plan: a Student Course
 	Marks record there with the regular marks of their latest record carried
@@ -3480,7 +3480,7 @@ def get_arrear_students_for_course(exam_plan, course):
 
 # ── Email Results ─────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def send_results_email(course, exam_plan):
 	"""Queue result emails to all students in the course/exam_plan."""
 	_check_access()
@@ -3591,7 +3591,7 @@ def search_students_for_add(course, exam_plan, search="", programme="", batch=""
 	return rows
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def add_students_to_course(course, exam_plan, students):
 	"""Create Student Course Marks records for the given list of student names."""
 	_check_access()
@@ -3637,7 +3637,7 @@ def add_students_to_course(course, exam_plan, students):
 	return {"added": added, "skipped": skipped}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def add_students_by_registration_ids(course, exam_plan, registration_ids):
 	"""Create Student Course Marks for students looked up by registration_id (CSV upload flow)."""
 	_check_access()
@@ -3690,7 +3690,7 @@ def add_students_by_registration_ids(course, exam_plan, registration_ids):
 	return results
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def remove_student_from_course(course, exam_plan, student):
 	"""Delete the Student Course Marks record for a manually-added student."""
 	_check_access()

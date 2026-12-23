@@ -111,7 +111,7 @@ class ShortlistingMeritList(Document):
 		self.status = "Allocated"
 		self.save()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def execute_shortlisting_logic(self):
 		self.clear_category_lists()
 		from slcm.admission.doctype.merit_generation.merit_service import (

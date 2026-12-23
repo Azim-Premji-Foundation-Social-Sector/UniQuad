@@ -103,6 +103,12 @@ For a call that names a plan:
 
 Calls that name no plan (shared lookups and setup) keep their own checks.
 
+**Writes are POST-only, with their own check (2026-12-23):**
+- Every Exam Planner write, and the `exam_plan_api` writes, accept POST only.
+- The `exam_plan_api` writes are `save_component`, `save_assessment_type`, `save_schema`, `save_course_schema`, `unmap_course_schema`, `sync_course_schedule_from_assignments` and `purge_old_change_logs`. They also run the Examination pages' `_check_access()`, because they save with `ignore_permissions`.
+- The `download_*` methods stay GET; they are opened as links.
+- See [Security hardening, December 2026](../platform/security_hardening_2026_12.md).
+
 **Desk:** the Exam Plan list, form and Link fields follow the team through the `permission_query_conditions` and `has_permission` hooks. Only full Read & write members may write the Exam Plan document itself, because it holds the whole timetable.
 
 **Plan pickers and the Exam Dashboard** show only the user's plans.

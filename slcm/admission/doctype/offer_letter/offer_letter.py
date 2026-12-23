@@ -236,8 +236,9 @@ class OfferLetter(Document):
 			self.on_update()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_bulk_offers_zip(filters):
+	frappe.has_permission("Offer Letter", "read", throw=True)
 	if isinstance(filters, str):
 		filters = json.loads(filters)
 
@@ -421,8 +422,10 @@ def _get_offer_pdf_content(offer):
 	# 1. Try to get existing PDF from offer_letter_pdf field
 	if offer.offer_letter_pdf:
 		try:
-			file_path = frappe.get_site_path("public", offer.offer_letter_pdf.lstrip("/"))
-			if os.path.exists(file_path):
+			from slcm.admission.utils.safe_paths import site_file_path
+
+			file_path = site_file_path(offer.offer_letter_pdf)
+			if file_path and os.path.exists(file_path):
 				with open(file_path, "rb") as f:
 					pdf_content = f.read()
 		except Exception:

@@ -23,7 +23,7 @@ class StudentResultPublish(Document):
 			self.unpublished_by = frappe.session.user
 			self.unpublished_on = now()
 
-	def after_save(self):
+	def on_update(self):
 		if self.is_published:
 			_update_student_master_cgpa(self.student, self.cumulative_gpa, self.cumulative_percentage)
 
@@ -190,7 +190,7 @@ def _update_student_master_cgpa(student, cgpa, cumulative_pct):
 
 # ── Whitelisted APIs ──────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_publish_results(exam_plan):
 	"""Create/update StudentResultPublish for every student who has marks in exam_plan."""
 	if not frappe.has_permission("Student Result Publish", "create"):
@@ -233,7 +233,7 @@ def bulk_publish_results(exam_plan):
 	return {"published": published, "total": len(students), "errors": errors}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def unpublish_results(exam_plan):
 	"""Set is_published=0 for all StudentResultPublish records in exam_plan."""
 	if not frappe.has_permission("Student Result Publish", "write"):
@@ -260,7 +260,7 @@ def unpublish_results(exam_plan):
 	return {"unpublished": count}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def recalculate_cgpa(student):
 	"""Recalculate and update CGPA for a student from all their published results."""
 	if not frappe.has_permission("Student Master", "write", doc=student):

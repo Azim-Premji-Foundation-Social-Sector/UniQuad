@@ -1,5 +1,7 @@
 frappe.listview_settings['Student Course Marks'] = {
     onload: function (listview) {
+        // The import runs through a Marks Import Log; the server requires create on it (Role Permissions).
+        if (!frappe.model.can_create('Marks Import Log')) return;
         listview.page.add_inner_button(__('Bulk Import Marks'), function () {
             open_marks_import_dialog();
         });

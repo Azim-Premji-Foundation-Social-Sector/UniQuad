@@ -102,7 +102,7 @@ def get_re_exam_setting(exam_plan, course):
 	return row or {}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_re_exam_setting(exam_plan, course, re_exam_fee=None, deadline_from=None, deadline_to=None, payment_gateway=None):
 	_check_access()
 	if not exam_plan or not course:
@@ -374,7 +374,7 @@ def get_student_overrides(exam_plan, course):
 	return {r["student"]: bool(r["is_allowed"]) for r in rows}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_student_re_exam_allowed(exam_plan, course, student, is_allowed, override_reason=""):
 	"""Upsert an override record for a single student."""
 	_check_access()
@@ -450,7 +450,7 @@ def get_re_exam_registrations(exam_plan, course=""):
 	return rows
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def mark_re_exam_paid(registration_name, payment_reference=""):
 	"""Mark a Re Exam Registration as Paid."""
 	_check_access()
@@ -465,7 +465,7 @@ def mark_re_exam_paid(registration_name, payment_reference=""):
 	return {"ok": True}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_save_re_exam_setting(exam_plan, re_exam_fee=None, deadline_from=None, deadline_to=None, courses=None, payment_gateway=None):
 	"""Apply the same fee + deadline (+ payment gateway) to selected (or all) courses under an exam plan."""
 	_check_access()
@@ -562,7 +562,7 @@ def preview_upload(exam_plan, course, rows):
 	        "demand_total": sum(x["fee"] for x in lines if x.get("demand"))}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def enroll_upload(exam_plan, course, rows):
 	"""Enrol every valid uploaded student for the re-exam; a Fee gives a Fee Demand
 	(created by the Re Exam Registration hook), no Fee enrols without one."""

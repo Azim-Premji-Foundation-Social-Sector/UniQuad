@@ -1,6 +1,7 @@
 import frappe
 import json
 from frappe.utils import now, add_days, getdate, today, get_datetime, cint
+from frappe.rate_limiter import rate_limit
 from slcm.admission.utils.institution import is_multi_campus_enabled
 
 # Admission Cycle.application_form_type — DocType option is "Custom From"; accept "Custom Form" if relabelled.
@@ -1360,10 +1361,11 @@ def api_get_announcement_detail(ann_name):
 	return doc.as_dict()
 
 
-@frappe.whitelist(allow_guest=True)
-def api_increment_view_count(ann_name):
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=60, seconds=60)
+def api_increment_view_count(ann_name: str | None = None):
 	"""Increments the view count for an announcement."""
-	if not ann_name:
+	if not ann_name or not isinstance(ann_name, str):
 		return
 	frappe.db.sql(
 		"""
@@ -1376,7 +1378,7 @@ def api_increment_view_count(ann_name):
 	frappe.db.commit()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def api_mark_notification_read(notification_id):
 	"""Alias for web.mark_notifications_read for single ID."""
 	from slcm.admission.utils.web import mark_notifications_read

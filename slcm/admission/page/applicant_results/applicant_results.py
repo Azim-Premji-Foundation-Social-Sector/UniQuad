@@ -143,7 +143,7 @@ def get_my_results():
 	return result
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def apply_for_scholarship(scheme, family_income=None, income_certificate=None, supporting_documents=None):
 	"""
 	Creates a Scholarship Application directly from the applicant results page.

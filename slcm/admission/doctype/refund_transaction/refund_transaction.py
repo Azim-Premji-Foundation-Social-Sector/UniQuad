@@ -20,13 +20,14 @@ class RefundTransaction(Document):
 			self.refund_amount = flt(request.refund_amount)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_download_receipts_by_filter(admission_cycle, status=None):
 	"""
 	Called from the frontend.
 	Runs a quick SQL query to find matching records, then enqueues the
 	heavy PDF-generation work so the HTTP response returns immediately.
 	"""
+	frappe.has_permission("Refund Transaction", "read", throw=True)
 	sql_query = """
 		SELECT
 			rt.name

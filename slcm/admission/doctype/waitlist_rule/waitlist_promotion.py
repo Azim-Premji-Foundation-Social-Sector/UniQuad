@@ -307,10 +307,12 @@ def _process_single_program_waitlist(seat_alloc, program: str, rule_doc) -> list
 	return []
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def run_manual_waitlist(rule: str):
 	require_desk_user()
 	rule_doc = frappe.get_doc("Waitlist Rule", rule)
+	# Promotion rewrites applicant/allocation statuses directly, so require edit rights on the rule.
+	rule_doc.check_permission("write")
 	process_waitlist(rule_doc, ignore_cutoff=True)
 	frappe.db.commit()
 

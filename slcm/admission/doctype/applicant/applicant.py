@@ -1029,12 +1029,10 @@ class Applicant(Document):
 						full_path = None
 
 				if not full_path or not os.path.exists(full_path):
-					if file_url.startswith("/private/files/"):
-						full_path = frappe.get_site_path(
-							"private", "files", file_url.replace("/private/files/", "")
-						)
-					elif file_url.startswith("/files/"):
-						full_path = frappe.get_site_path("public", "files", file_url.replace("/files/", ""))
+					# The img src can carry applicant-entered values; keep it inside the files folders.
+					from slcm.admission.utils.safe_paths import site_file_path
+
+					full_path = site_file_path(file_url)
 
 				if full_path and os.path.exists(full_path):
 					mime_type = mimetypes.guess_type(full_path)[0] or "image/jpeg"
@@ -3821,7 +3819,7 @@ def waive_fee(name):
 	return {"status": "success", "application_fee_status": doc.application_fee_status}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_bulk_applications_zip(
 	campus=None,
 	program=None,

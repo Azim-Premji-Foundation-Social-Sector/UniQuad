@@ -40,16 +40,19 @@ def execute(filters=None):
 		filters = {}
 		
 	conditions = ""
+	values = {}
 	if filters.get("date"):
-		conditions += f" AND attendance_date = '{filters.get('date')}'"
+		# bound parameter: the filter value never reaches the SQL text
+		conditions += " AND attendance_date = %(date)s"
+		values["date"] = filters.get("date")
 	else:
 		conditions += " AND attendance_date = CURDATE()"
-		
+
 	data = frappe.db.sql(f"""
 		SELECT student, student_name, course, status, attendance_date
 		FROM `tabStudent Attendance`
 		WHERE status = 'Absent' {conditions}
 		ORDER BY student
-	""", as_dict=True)
+	""", values, as_dict=True)
 	
 	return columns, data

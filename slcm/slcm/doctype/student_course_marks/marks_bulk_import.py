@@ -5,7 +5,12 @@ import io
 import openpyxl
 import traceback
 
-@frappe.whitelist()
+def _check_import_log(import_log, ptype="read"):
+    """The detail rows hold raw marks: only users with access to the import log may read or change it."""
+    frappe.get_doc("Marks Import Log", import_log).check_permission(ptype)
+
+
+@frappe.whitelist(methods=["POST"])
 def parse_import_file(file_url, exam_plan, evaluation_schema, exam_component=None,
                       assessment_type=None, re_exam_component=None, re_exam_assessment_type=None):
     """
@@ -13,6 +18,8 @@ def parse_import_file(file_url, exam_plan, evaluation_schema, exam_component=Non
     Returns immediately with {import_log, status:"parsing"} so large files never timeout.
     Emits marks_parsing_progress and marks_parsing_complete realtime events.
     """
+    # The import log is the record this call creates; Registrar/AAD hold create on it.
+    frappe.has_permission("Marks Import Log", "create", throw=True)
     try:
         if not exam_plan or not evaluation_schema:
             frappe.throw("Exam Plan and Evaluation Schema are mandatory.")
@@ -162,13 +169,14 @@ def _run_parse_job_impl(import_log_name, file_url, triggering_user=None):
         "status": "Staging"
     }, user=triggering_user)
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def delete_import_log(import_log):
     if not import_log: return
+    _check_import_log(import_log, "write")
     frappe.db.delete("Marks Import Log Detail", {"import_log": import_log})
     frappe.delete_doc("Marks Import Log", import_log, ignore_permissions=True)
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def discard_import_draft(import_log):
     if not import_log:
         return
@@ -176,6 +184,7 @@ def discard_import_draft(import_log):
         ["status", "import_file"], as_dict=True)
     if not log:
         return
+    _check_import_log(import_log, "write")
 
     active_job_statuses = ["Queued", "In Progress"]
     if log.status in active_job_statuses:
@@ -191,6 +200,7 @@ def discard_import_draft(import_log):
 
 @frappe.whitelist()
 def get_preview_page(import_log, page=1, page_size=50):
+    _check_import_log(import_log)
     page = int(page)
     page_size = int(page_size)
     details = frappe.get_all("Marks Import Log Detail", 
@@ -217,6 +227,7 @@ def get_preview_page(import_log, page=1, page_size=50):
 
 @frappe.whitelist()
 def get_errors_page(import_log, page=1, page_size=20, status_filter=None):
+    _check_import_log(import_log)
     page = int(page)
     page_size = int(page_size)
     
@@ -241,8 +252,9 @@ def get_errors_page(import_log, page=1, page_size=20, status_filter=None):
         "page_size": page_size
     }
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def start_validation(import_log, retry_mode=None, triggering_user=None):
+    frappe.get_doc("Marks Import Log", import_log).check_permission("write")
     # Normalize retry_mode — JS boolean `false` arrives as the string "false" (truthy!)
     # Accepted values: None / "" / "false" / False  → first validate (Pending rows only)
     #                  "revalidate"                  → re-validate all rows
@@ -492,6 +504,7 @@ def _publish_validation_complete(import_log, triggering_user, extra_missing_grou
 
 @frappe.whitelist()
 def get_validation_summary(import_log):
+    _check_import_log(import_log)
     valid_count = frappe.db.count("Marks Import Log Detail", {"import_log": import_log, "status": "Valid"})
     error_count = frappe.db.count("Marks Import Log Detail", {"import_log": import_log, "status": "Failed"})
     skip_count = frappe.db.count("Marks Import Log Detail", {"import_log": import_log, "status": "Duplicate (Skip)"})
@@ -522,9 +535,10 @@ def get_validation_summary(import_log):
         "missing_class_groups": missing_groups_list
     }
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def start_bulk_import(import_log, skip_blocked=True):
     log = frappe.get_doc("Marks Import Log", import_log)
+    log.check_permission("write")
     log.db_set("status", "Queued")
     
     frappe.enqueue(
@@ -537,9 +551,10 @@ def start_bulk_import(import_log, skip_blocked=True):
     
     return {"import_log": log.name}
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def retry_failed_rows(import_log):
     """Re-validate then re-import only failed/missing rows."""
+    frappe.get_doc("Marks Import Log", import_log).check_permission("write")
     try:
         retry_statuses = ["Failed", "Missing Student", "Missing Course", "Missing Class"]
         detail_names = frappe.get_all("Marks Import Log Detail",
@@ -874,6 +889,7 @@ def _download_csv(headers, data, filename):
 
 @frappe.whitelist()
 def download_missing_classes(import_log):
+    _check_import_log(import_log)
     rows = frappe.db.sql("""
         SELECT course_code, term_name, count(*) as affected_row_count
         FROM `tabMarks Import Log Detail`
@@ -884,6 +900,7 @@ def download_missing_classes(import_log):
 
 @frappe.whitelist()
 def download_missing_courses(import_log):
+    _check_import_log(import_log)
     rows = frappe.db.sql("""
         SELECT course_code, count(*) as affected_row_count
         FROM `tabMarks Import Log Detail`
@@ -894,6 +911,7 @@ def download_missing_courses(import_log):
 
 @frappe.whitelist()
 def download_missing_students(import_log):
+    _check_import_log(import_log)
     rows = frappe.db.sql("""
         SELECT registration_id, count(*) as affected_row_count
         FROM `tabMarks Import Log Detail`
@@ -903,6 +921,7 @@ def download_missing_students(import_log):
     _download_csv(["Registration ID", "Affected Row Count"], rows, "Missing_Students.csv")
 @frappe.whitelist()
 def download_missing_courses_template(import_log):
+    _check_import_log(import_log)
     rows = frappe.db.sql("""
         SELECT DISTINCT course_code, raw_row_json
         FROM `tabMarks Import Log Detail`
@@ -924,6 +943,7 @@ def download_missing_courses_template(import_log):
 
 @frappe.whitelist()
 def download_missing_classes_template(import_log):
+    _check_import_log(import_log)
     rows = frappe.db.sql("""
         SELECT DISTINCT course_code, term_name, raw_row_json
         FROM `tabMarks Import Log Detail`

@@ -6,6 +6,14 @@ import frappe
 from slcm.slcm.utils.exam_plan_access import check_plan_access, scope_plan_filters
 
 
+def _require_exam_access():
+	"""Same gate the Examination pages use. These writes save with ignore_permissions,
+	so without it any desk user could edit components, schemas and course mappings."""
+	from slcm.slcm.page.examination_result.examination_result import _check_access
+
+	_check_access()
+
+
 # ── Settings helper ────────────────────────────────────────────────────────────
 
 def _get_settings():
@@ -124,8 +132,9 @@ def get_exam_plans(search=None):
 	)
 
 
-@frappe.whitelist()
-def create_exam_plan(exam_name, term):
+@frappe.whitelist(methods=["POST"])
+def create_exam_plan(exam_name: str, term: str):
+	frappe.has_permission("Exam Plan", "create", throw=True)
 	if frappe.db.exists("Exam Plan", exam_name):
 		frappe.throw(f"Exam Plan '{exam_name}' already exists.")
 	doc = frappe.new_doc("Exam Plan")
@@ -149,8 +158,9 @@ def get_components(search=None):
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_component(component_name, component_type, name=None):
+	_require_exam_access()
 	if name and frappe.db.exists("Exam Component", name):
 		doc = frappe.get_doc("Exam Component", name)
 		doc.component_name = component_name
@@ -185,8 +195,9 @@ def get_assessment_types(search=None):
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_assessment_type(type_name, assessment_type, name=None):
+	_require_exam_access()
 	if name and frappe.db.exists("Exam Assessment Type", name):
 		doc = frappe.get_doc("Exam Assessment Type", name)
 		doc.type_name = type_name
@@ -290,8 +301,9 @@ def get_schema_detail(name):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_schema(data):
+	_require_exam_access()
 	import json
 	if isinstance(data, str):
 		data = json.loads(data)
@@ -467,9 +479,10 @@ def get_courses_for_plan(exam_plan, search=""):
 	return rows
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_course_schema(exam_plan, assignments, reason=None):
 	"""Create or update Course Schema Assignment records."""
+	_require_exam_access()
 	import json
 
 	check_plan_access(exam_plan)
@@ -632,9 +645,10 @@ def _add_class_students(exam_plan, academic_term, courses):
 			title="Students not added", indicator="orange")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def unmap_course_schema(exam_plan, courses):
 	"""Delete Course Schema Assignment records for the given courses."""
+	_require_exam_access()
 	import json
 
 	check_plan_access(exam_plan)
@@ -675,9 +689,10 @@ def unmap_course_schema(exam_plan, courses):
 	return True
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_course_schedule_from_assignments(exam_plan):
 	"""Backfill course_schedules from all existing Course Schema Assignments for this exam plan."""
+	_require_exam_access()
 	check_plan_access(exam_plan)
 	assignments = frappe.db.sql(
 		"SELECT DISTINCT course FROM `tabCourse Schema Assignment` WHERE exam_plan=%s",
@@ -690,9 +705,10 @@ def sync_course_schedule_from_assignments(exam_plan):
 	return len(courses)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def purge_old_change_logs():
 	"""Delete Schema Change Log entries older than the configured retention period."""
+	_require_exam_access()
 	settings = _get_settings()
 	months = settings.get("log_retention_months") or 12
 	cutoff = frappe.utils.add_months(frappe.utils.now_datetime(), -months)

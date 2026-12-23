@@ -132,13 +132,15 @@ def _update_invoices_for_student(student_name, fs_doc):
 
 # ── Whitelisted API ───────────────────────────────────────────────────────────
 
-@frappe.whitelist()
-def preview_bulk_fee_update(doc_name):
+@frappe.whitelist(methods=["POST"])
+def preview_bulk_fee_update(doc_name: str):
     """Populate the affected_students child table with a read-only impact preview.
 
     Returns a summary dict used by the JS alert.
     """
     doc = frappe.get_doc("Bulk Fee Structure Update", doc_name)
+    # The preview is saved into the document's child table, so it needs write access.
+    doc.check_permission("write")
 
     if doc.status == "Applied":
         frappe.throw(_("This update has already been applied."))
@@ -229,7 +231,7 @@ def preview_bulk_fee_update(doc_name):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def apply_bulk_fee_update(doc_name):
     """Apply the fee structure change to all students in the preview.
 

@@ -1662,13 +1662,15 @@ def update_event(args, field_map):
     return doc.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def update_attendance_session_realtime(time_table_name, from_time, to_time, schedule_date, duration_hours):
 	"""
 	Update Attendance Session in real-time when Time Table entry times change.
 	Called from client-side JavaScript without requiring a full save.
 	Also triggers recalculation of Attendance Summary for all affected students.
 	"""
+	# Moves the linked Attendance Session, so the caller must be able to edit the Time Table entry.
+	frappe.get_doc("Time Table", time_table_name).check_permission("write")
 	try:
 		# Find the Attendance Session linked to this Time Table entry
 		session_name = frappe.db.get_value("Attendance Session", {
@@ -1731,3 +1733,12 @@ def update_attendance_session_realtime(time_table_name, from_time, to_time, sche
 	except Exception as e:
 		frappe.log_error(message=str(e), title="Real-time Attendance Session Update Error")
 		return {"success": False, "message": str(e)}
+
+
+def has_permission(doc, ptype=None, user=None, debug=False):
+	"""hooks.py has_permission: open / save a record only when the list rule
+	(slcm.permissions.class_schedule_query_conditions) would show it to the user."""
+	from slcm.permissions import class_schedule_query_conditions
+	from slcm.slcm.doctype.attendance_session.row_permission import row_allowed
+
+	return row_allowed(doc, user, class_schedule_query_conditions)

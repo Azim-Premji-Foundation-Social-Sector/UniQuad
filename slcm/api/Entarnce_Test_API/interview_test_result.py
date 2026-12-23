@@ -16,7 +16,7 @@ def check_interview_staff_permission():
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def upload_interview_result():
 	"""
 	POST API endpoint to upload/store a single interview result.

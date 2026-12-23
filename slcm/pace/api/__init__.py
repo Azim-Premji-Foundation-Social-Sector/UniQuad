@@ -1,5 +1,8 @@
 import frappe
 import math
+from frappe import _
+from frappe.rate_limiter import rate_limit
+from frappe.utils import validate_email_address
 
 @frappe.whitelist(allow_guest=True)
 def get_pace_programmes():
@@ -65,8 +68,14 @@ def get_pace_page_data():
     
     return data
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+# Public enquiry form: each call stores a record, so cap it per IP.
+@rate_limit(limit=10, seconds=60 * 60)
 def submit_pace_enquiry(full_name, email, phone, programme_of_interest):
+    if not isinstance(email, str) or not validate_email_address((email or "").strip()):
+        return {"success": False, "message": _("Please enter a valid email address.")}
+    if not isinstance(full_name, str) or not full_name.strip() or len(full_name) > 140:
+        return {"success": False, "message": _("Please enter your name.")}
     try:
         enquiry = frappe.get_doc({
             'doctype': 'PACE Enquiry',

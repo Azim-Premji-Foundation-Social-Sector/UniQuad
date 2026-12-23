@@ -17,15 +17,11 @@ def _photo_as_data_uri(photo_url):
     if not photo_url:
         return None
     try:
-        if photo_url.startswith("/private/files/"):
-            rel = photo_url[len("/private/files/"):]
-            file_path = os.path.abspath(frappe.get_site_path("private", "files", rel))
-        elif photo_url.startswith("/files/"):
-            rel = photo_url[len("/files/"):]
-            file_path = os.path.abspath(frappe.get_site_path("public", "files", rel))
-        else:
-            return None
-        if not os.path.exists(file_path):
+        from slcm.admission.utils.safe_paths import site_file_path
+
+        # candidate_photo is applicant-set; refuse paths that leave the site's files folders.
+        file_path = site_file_path(photo_url)
+        if not file_path or not os.path.exists(file_path):
             return None
         with open(file_path, "rb") as f:
             data = f.read()
@@ -80,10 +76,17 @@ def send_welcome_or_custom_signup_email(
     )
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+# Per IP; each call creates a User and sends an email, as custom_sign_up.
+@rate_limit(limit=20, seconds=60 * 60)
 def register_fle_user(email, mobile_number=None):
+    from frappe.utils import validate_email_address
+
+    email = (email or "").strip().lower() if isinstance(email, str) else ""
     if not email:
         frappe.throw(_("Email is mandatory"))
+    if not validate_email_address(email):
+        frappe.throw(_("Please enter a valid email address."))
 
     if frappe.db.exists("User", email):
         frappe.throw(_("User with this email already exists."))
@@ -205,7 +208,15 @@ def update_password_fle(new_password, key, confirm_password=None):
         return f"/foundations-for-a-legal-education/{existing_doc}"
     return "/foundations-for-a-legal-education/new"
 
+def _password_reset_limit():
+    from frappe.utils.password import get_password_reset_limit
+
+    return get_password_reset_limit()
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+# Same limit as Frappe's reset_password: each call emails the account.
+@rate_limit(key="user", limit=_password_reset_limit, seconds=60 * 60)
 def reset_password_fle(user: str):
     """FLE forgot-password: same response shape as reset_password for consistent UI handling."""
     try:
@@ -260,26 +271,49 @@ def reset_password_fle(user: str):
             "message": _("No account found for this email address."),
         }
 
-@frappe.whitelist(allow_guest=True)
-def login_fle_user(usr, pwd):
+_BAD_LOGIN_MESSAGE = "Incorrect email or password. If you are new here, please register first."
+
+
+def _portal_password_login(usr, pwd):
+    """Password login for the FLE / PACE pages, with the checks Frappe's /login runs.
+
+    LoginManager.login() reads the password from form_dict/cache, so these pages call
+    authenticate() + post_login() themselves; this keeps the parts of login() that skipping it
+    would lose (before_login hooks, "disable password login", two-factor auth).
+    Returns None when logged in, else the message to show.
+    """
     from frappe.auth import LoginManager
+    from frappe.twofactor import should_run_2fa, two_factor_is_enabled_for_
 
-    # Check if the user exists before attempting authentication
-    if not frappe.db.exists("User", usr):
-        frappe.clear_messages()
-        frappe.local.response["message"] = (
-            "No account found for this email. "
-            "Please register to create an account."
-        )
-        return
+    if not usr or not pwd or not isinstance(usr, str) or not isinstance(pwd, str):
+        return _BAD_LOGIN_MESSAGE
+    if frappe.get_system_settings("disable_user_pass_login"):
+        return _("Login with username and password is not allowed.")
 
+    login_manager = LoginManager()
     try:
-        login_manager = LoginManager()
+        login_manager.run_trigger("before_login")
         login_manager.authenticate(user=usr, pwd=pwd)
-        login_manager.post_login()
     except frappe.exceptions.AuthenticationError:
         frappe.clear_messages()
-        frappe.local.response["message"] = "Incorrect password"
+        # Same answer for "no such account" and "wrong password", so emails can't be probed.
+        return _BAD_LOGIN_MESSAGE
+
+    if should_run_2fa(login_manager.user) and two_factor_is_enabled_for_(login_manager.user):
+        # These pages have no OTP step; never start a session without the second factor.
+        frappe.clear_messages()
+        return _("Two-factor authentication is enabled for this account. Please sign in at /login.")
+
+    login_manager.post_login()
+    return None
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=30, seconds=60 * 10)
+def login_fle_user(usr, pwd):
+    error = _portal_password_login(usr, pwd)
+    if error:
+        frappe.local.response["message"] = error
         return
 
     frappe.local.response["message"] = "Logged In"
@@ -290,7 +324,7 @@ def login_fle_user(usr, pwd):
         return
 
     # Get the user to fetch email and mobile
-    user_doc = frappe.get_doc("User", usr)
+    user_doc = frappe.get_doc("User", frappe.session.user)
     email = user_doc.email or ""
     mobile = user_doc.mobile_no or ""
 
@@ -1058,7 +1092,8 @@ def reset_password(user: str, redirect_to: str = None, portal: str = None):
             "message": _("No account found for this email address. Please check the spelling or register."),
         }
 
-@frappe.whitelist(allow_guest=True)
+# Overrides frappe.core...user.update_password, which is POST-only; keep it so (it changes passwords).
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 def custom_update_password(new_password, logout_all_sessions=0, key=None, old_password=None, redirect_to=None):
     from frappe.core.doctype.user.user import update_password as core_update_password
     from frappe.core.doctype.user.user import User
@@ -1242,21 +1277,12 @@ def register_pace_user(
             return {"status": "error", "message": "An account with this email already exists. Please log in or use 'Forgot Password'."}
         return {"status": "error", "message": "Registration failed due to an unexpected error. Please try again or contact support."}
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=30, seconds=60 * 10)
 def login_pace_user(usr, pwd):
-    from frappe.auth import LoginManager
-    if not frappe.db.exists("User", usr):
-        frappe.clear_messages()
-        frappe.local.response["message"] = "No account found for this email. Please register to create an account."
-        return
-
-    try:
-        login_manager = LoginManager()
-        login_manager.authenticate(user=usr, pwd=pwd)
-        login_manager.post_login()
-    except frappe.exceptions.AuthenticationError:
-        frappe.clear_messages()
-        frappe.local.response["message"] = "Incorrect password"
+    error = _portal_password_login(usr, pwd)
+    if error:
+        frappe.local.response["message"] = error
         return
 
     frappe.local.response["message"] = "Logged In"

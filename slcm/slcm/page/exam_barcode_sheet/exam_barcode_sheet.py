@@ -99,7 +99,7 @@ def get_exam_courses(exam_plan):
 	return schedules
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_barcodes(exam_plan, courses=None, copies=1):
 	"""
 	Generate 6-digit unique barcodes for all students enrolled in the given

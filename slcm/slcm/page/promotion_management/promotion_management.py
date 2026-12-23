@@ -694,7 +694,7 @@ def fetch_students(program, academic_year, from_year, policy_name=None):
 	return {"students": results, "counts": _count_statuses(results)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_promotion(program, academic_year, from_year, to_year, policy_name=None):
 	"""
 	Run Promotion: evaluate the students currently in `from_year` and save the
@@ -829,7 +829,7 @@ def _stage_counts(records):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def publish_promotion(policy_name, from_year, to_year, notify=0):
 	"""Publish this step's Draft decisions:
 	  - Promoted students move to the next year and are enrolled into next
@@ -923,7 +923,7 @@ def publish_promotion(policy_name, from_year, to_year, notify=0):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def discard_draft(policy_name, from_year, to_year):
 	"""Delete this step's Draft decisions (nothing was applied, so nothing to undo)."""
 	frappe.has_permission("Student Promotion", "delete", throw=True)
@@ -1056,7 +1056,7 @@ def get_promotion_history(program, academic_year):
 	return out
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_override(record_name, new_status, reason, notify=0):
 	"""Manual override from the log.
 
@@ -1150,7 +1150,7 @@ def _recheck_record(doc, policy):
 	return _evaluate_year_promotion(row, pd, fee_due)["promotion_status"]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def retry_enrollment(record_names, notify=0):
 	"""Retry creating the next-year enrollment for promoted students whose
 	enrollment failed (e.g. after the target Batch has been created).

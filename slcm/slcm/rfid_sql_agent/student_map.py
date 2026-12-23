@@ -660,7 +660,7 @@ def _finish(log_name, failed=False):
 
 # ── Manual mapping from the log ───────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def manual_map(log_name, mappings):
 	"""mappings: [{"row": <log item name>, "student": <Student Master name>}]. Links each card by hand."""
 	_check_access()
@@ -783,7 +783,7 @@ def export_card_changes(log_name, student=None, txt=None, filters=None):
 	return {"rows": rows, "total": total, "limit": EXPORT_LIMIT}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def unmap_rows(log_name, rows, reason):
 	"""rows: log item names. Takes each row's card off its student (see rfid_cards.unmap_card for the reasons).
 	A row is only undone while the student still has that row's card; a student who has since got another

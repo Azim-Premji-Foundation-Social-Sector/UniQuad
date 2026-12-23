@@ -83,7 +83,7 @@ def get_publish_setting(exam_plan):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_publish_setting(exam_plan, components, show_total_marks, show_sgpa,
                          hide_sgpa_for_failed, show_egradesheet,
                          no_publish_unpaid, no_publish_no_feedback):
@@ -206,7 +206,7 @@ def get_access_settings(exam_plan):
 	return result
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_access_setting(exam_plan, course, status, view_access, view_deadline,
                         edit_access, edit_deadline, auto_generate_grade_access,
                         edit_grade_access, relative_grading_access,

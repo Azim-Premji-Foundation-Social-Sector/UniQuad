@@ -370,7 +370,7 @@ def validate_new_application_access(programme=None):
 #  SAVE DRAFT — PACE Application
 # ───────────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_pace_draft(data, ignore_mandatory=True, retain_draft_status=False):
     """
     Save a PACE Application record as Draft.
@@ -792,7 +792,7 @@ def _pace_parse_gateway_error_data(error_data):
     return {}, str(error_data)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def log_pace_payment_gateway_closed(
     application_name,
     assignment_name,
@@ -883,7 +883,7 @@ def log_pace_payment_gateway_closed(
     return {"status": "ok"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def submit_pace_application(application_name):
     """
     Explicitly mark the application as Submitted (without payment).
@@ -1126,7 +1126,7 @@ def complete_pace_payment(assignment, gateway, razorpay_order_id, razorpay_payme
     _pace_ensure_document_verification(app)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def verify_pace_payment_signature(
     razorpay_payment_id, razorpay_order_id, razorpay_signature, assignment_name
 ):

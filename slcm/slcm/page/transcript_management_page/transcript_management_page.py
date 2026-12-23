@@ -2,7 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
-
+from frappe import _
 
 # ── Helpers ─────────────────────────────────────────────────────────────────────
 
@@ -122,6 +122,24 @@ def _sync_standard_print_format_template():
     frappe.db.commit()
 
 
+def _require(doctype, ptype="read", doc=None):
+    """Every RPC on this page is reachable at /api/method/, so it checks the DocType
+    permission itself (Role Permissions decide who may read / write)."""
+    frappe.has_permission(doctype, ptype, doc=doc, throw=True)
+
+
+def _require_page():
+    """The admin request list covers every student's requests. Students hold an own-records read on
+    Transcript Request, which a DocType-level check would let through, so gate on this page's roles
+    (editable under Role Permission for Page and Report)."""
+    if not _page_permitted():
+        frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+
+def _page_permitted():
+    return frappe.get_doc("Page", "transcript-management-page").is_permitted()
+
+
 def _build_filters(search="", programme="", course="", academic_year="", batch="",
                    student_status="", department=""):
     """Build WHERE clause and params for student list queries."""
@@ -195,6 +213,7 @@ def get_students(
       cgpa,
       interim_transcript, final_transcript
     """
+    _require("Student Transcript")
     page        = int(page)
     page_length = int(page_length)
     offset      = (page - 1) * page_length
@@ -377,6 +396,7 @@ def get_students(
 def get_transcript_stats(search="", programme="", course="", academic_year="",
                          batch="", student_status="", department=""):
     """Return aggregate transcript counts for the current filter set."""
+    _require("Student Transcript")
     where, params = _build_filters(
         search=search, programme=programme, course=course,
         academic_year=academic_year, batch=batch,
@@ -407,6 +427,7 @@ def get_transcript_stats(search="", programme="", course="", academic_year="",
 @frappe.whitelist()
 def get_filter_options():
     """Return filter dropdown options: programmes, departments, academic_years, batches, courses, student_statuses."""
+    _require("Student Transcript")
     programmes = frappe.db.sql(
         "SELECT name, program_name FROM `tabProgramme` ORDER BY program_name ASC LIMIT 500",
         as_dict=True,
@@ -445,13 +466,15 @@ def get_filter_options():
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_transcript(students, transcript_type="Interim"):
     """
     Create or update Student Transcript records for the given students.
     students – JSON list of student names (document IDs from tabStudent Master).
     transcript_type – "Interim" or "Final"
     """
+    _require("Student Transcript", "create")
+    _require("Student Transcript", "write")
     import json
     if isinstance(students, str):
         students = json.loads(students)
@@ -496,6 +519,7 @@ def download_transcript(student, transcript_type="Final"):
     Return transcript record details and a print URL for the given student.
     Uses Frappe's built-in PDF print endpoint so the browser downloads a PDF.
     """
+    _require("Student Transcript")
     record = frappe.db.get_value(
         "Student Transcript",
         {"student": student, "transcript_type": transcript_type},
@@ -528,13 +552,14 @@ def download_transcript(student, transcript_type="Final"):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def download_year_based_transcript(student):
     """
     Return a print URL for the Year Based Transcript print format.
     The print format only needs a Student Transcript document as its anchor and
     builds the actual transcript from the linked student.
     """
+    _require("Student Transcript", "create")
     if not student:
         frappe.throw("Student is required.")
 
@@ -589,6 +614,7 @@ def download_year_based_transcript(student):
 @frappe.whitelist()
 def download_year_based_transcript_pdf(student):
     """Render and download the year-based transcript PDF without the print sandbox."""
+    _require("Student Transcript")
     if not student:
         frappe.throw("Student is required.")
 
@@ -647,7 +673,7 @@ def _get_compact_template_html():
         )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def download_compact_transcript(student):
     """
     Return a URL for the compact transcript PDF.
@@ -656,6 +682,7 @@ def download_compact_transcript(student):
     Reuses an existing Student Transcript (Final, then Interim) if present,
     otherwise creates one on the fly.
     """
+    _require("Student Transcript", "create")
     if not student:
         frappe.throw("Student is required.")
 
@@ -715,6 +742,7 @@ def download_compact_transcript(student):
 @frappe.whitelist()
 def download_compact_transcript_pdf(student):
     """Render and stream the compact transcript as a PDF."""
+    _require("Student Transcript")
     if not student:
         frappe.throw("Student is required.")
 
@@ -756,7 +784,7 @@ def download_compact_transcript_pdf(student):
     frappe.local.response.type = "download"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_and_download(students, transcript_type="Interim"):
     """
     Generate transcripts for given students then return download info for each.
@@ -792,6 +820,7 @@ def get_requests(
     page=1, page_length=50,
 ):
     """Return paginated list of Transcript Requests for the admin view."""
+    _require_page()
     page        = int(page)
     page_length = int(page_length)
     offset      = (page - 1) * page_length
@@ -904,6 +933,7 @@ def get_requests(
 @frappe.whitelist()
 def get_request_stats():
     """Return aggregate counts for the requests dashboard."""
+    _require_page()
     try:
         rows = frappe.db.sql(
             """
@@ -929,11 +959,13 @@ def get_request_stats():
 APPROVABLE_PAYMENT_STATUSES = ("Not Required", "Paid")
 
 
-@frappe.whitelist()
-def approve_request(request_name):
+@frappe.whitelist(methods=["POST"])
+def approve_request(request_name: str):
     """Approve a Transcript Request and generate the Student Transcript."""
+    _require("Transcript Request", "write")
     if not frappe.db.exists("Transcript Request", request_name):
         frappe.throw("Transcript Request not found.")
+    _require("Transcript Request", "write", doc=request_name)
 
     doc = frappe.get_doc("Transcript Request", request_name)
     if doc.status in ("Generated", "Delivered", "Rejected", "Cancelled"):
@@ -967,11 +999,13 @@ def approve_request(request_name):
     return {"success": True, "status": new_status, "transcript_doc": tr_name}
 
 
-@frappe.whitelist()
-def reject_request(request_name, rejection_reason=""):
+@frappe.whitelist(methods=["POST"])
+def reject_request(request_name: str, rejection_reason: str = ""):
     """Reject a Transcript Request."""
+    _require("Transcript Request", "write")
     if not frappe.db.exists("Transcript Request", request_name):
         frappe.throw("Transcript Request not found.")
+    _require("Transcript Request", "write", doc=request_name)
 
     rejection_reason = (rejection_reason or "").strip()
     if not rejection_reason:
@@ -1006,11 +1040,15 @@ def reject_request(request_name, rejection_reason=""):
     return {"success": True}
 
 
-@frappe.whitelist()
-def assign_request(request_name, assignee):
+@frappe.whitelist(methods=["POST"])
+def assign_request(request_name: str, assignee: str):
     """Assign a Transcript Request to a user and mark it Under Review."""
+    _require("Transcript Request", "write")
     if not frappe.db.exists("Transcript Request", request_name):
         frappe.throw("Transcript Request not found.")
+    _require("Transcript Request", "write", doc=request_name)
+    if not assignee or not frappe.db.exists("User", assignee):
+        frappe.throw(_("Assignee must be an existing user."))
 
     frappe.db.set_value("Transcript Request", request_name, {
         "assigned_to": assignee,
@@ -1064,9 +1102,10 @@ def _notify_student(doc, event, transcript_doc=None):
         return {}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_approve_requests(request_names):
     """Approve & generate transcripts for multiple requests. Returns per-row results."""
+    _require("Transcript Request", "write")
     import json
     if isinstance(request_names, str):
         request_names = json.loads(request_names)
@@ -1087,9 +1126,10 @@ def bulk_approve_requests(request_names):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_reject_requests(request_names, rejection_reason=""):
     """Reject multiple requests at once. Returns per-row results."""
+    _require("Transcript Request", "write")
     import json
     if isinstance(request_names, str):
         request_names = json.loads(request_names)
@@ -1113,8 +1153,14 @@ def bulk_reject_requests(request_names, rejection_reason=""):
 @frappe.whitelist()
 def get_payment_details(request_name):
     """Return a parsed, human-readable payment summary for one Transcript Request."""
+    # Page users (the requests tab) may read any request; anyone else only one they may read.
+    page_user = _page_permitted()
+    if not page_user:
+        _require("Transcript Request", "read")
     if not frappe.db.exists("Transcript Request", request_name):
         frappe.throw("Transcript Request not found.")
+    if not page_user:
+        _require("Transcript Request", "read", doc=request_name)
 
     doc = frappe.get_doc("Transcript Request", request_name)
 

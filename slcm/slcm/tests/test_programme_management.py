@@ -1391,6 +1391,48 @@ class TestCombinedClass(ProgrammeManagementTestCase):
 		details = get_session_details(tt_name)
 		self.assertEqual({s["student"] for s in details["attendance"]["students"]}, {self.e1.student, self.e2.student})
 
+	def test_faculty_can_remark_student_dropped_from_roster(self):
+		"""Security pass regression: re-marking an existing record went through the Student
+		Attendance has_permission hook, which scopes faculty to Enrolled roster students only."""
+		from slcm.api.bulk_attendance import mark_attendance
+		from slcm.slcm.doctype.time_table.combined_class import create_combine_class
+
+		created = create_combine_class({
+			"combined_classes": [self.c1.name, self.c2.name],
+			"faculty": [self.faculty, self.faculty2],
+			"title": f"{self.p} Re-mark Session",
+			"schedule_date": str(MONDAY),
+			"from_time": "16:00:00",
+			"to_time": "17:00:00",
+			"venue": self.venue2,
+			"repeat_frequency": "Never",
+		})
+		tt_name = created["name"]
+		past_day = date(2025, 1, 6)
+		marks = {"class_schedule": tt_name, "date": str(MONDAY), "based_on": "Combined Class"}
+		with patch("slcm.api.bulk_attendance.get_datetime", side_effect=[past_day, MONDAY]):
+			mark_attendance(students_present=[self.e1.student], students_absent=[], **marks)
+
+		user = f"{frappe.generate_hash(length=8)}@pm-test.example.com"
+		frappe.get_doc({
+			"doctype": "User", "email": user, "first_name": "PM Faculty", "send_welcome_email": 0,
+			"roles": [{"role": "slcm_Faculty"}],
+		}).insert(ignore_permissions=True)
+		frappe.db.set_value("Faculty", self.faculty, "user_id", user)
+		frappe.db.set_value("Class Enrolled Student", {"parent": self.c1.name, "student_enrollment": self.e1.name}, "status", "Dropped")
+		record = frappe.db.get_value("Student Attendance", {"class_schedule": tt_name, "student": self.e1.student}, "name")
+		# The record-level hook alone would refuse this faculty now.
+		self.assertFalse(frappe.has_permission("Student Attendance", "write", doc=record, user=user))
+
+		frappe.set_user(user)
+		try:
+			with patch("slcm.api.bulk_attendance.get_datetime", side_effect=[past_day, MONDAY]):
+				res = mark_attendance(students_present=[], students_absent=[self.e1.student], **marks)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(res["status"], "success")
+		self.assertEqual(frappe.db.get_value("Student Attendance", record, "status"), "Absent")
+
 	def test_faculty_portal_save_and_edit_cancel(self):
 		"""Faculty Portal get_session_students + save_attendance and Desk Edit/Cancel
 		must work cleanly on Combined Class sessions."""

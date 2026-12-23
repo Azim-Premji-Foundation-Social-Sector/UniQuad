@@ -416,7 +416,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-17 12:00:00.000000",
+ "modified": "2026-12-23 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "SLCM Payment Request",
@@ -492,7 +492,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "All",
+   "role": "Desk User",
    "share": 1
   },
   {

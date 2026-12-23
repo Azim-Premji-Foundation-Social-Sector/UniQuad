@@ -546,7 +546,7 @@ def _portal_missing_applicant_type(doc):
 	]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_applicant_draft(data, ignore_mandatory=True):
 	"""
 	Save Applicant record as Draft.
@@ -1480,7 +1480,7 @@ def get_program_portal_derivatives(program, admission_cycle=None):
 	return _portal_program_row(program or "", admission_cycle or "")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def switch_applicant_program(applicant_name, program):
 	"""
 	Switch draft applicant to another same-level eligible program (from evaluation modal).

@@ -204,6 +204,47 @@ def _require_student():
     frappe.throw(_("No student record found for your account."), frappe.PermissionError)
 
 
+def _ir_student(integration_request):
+    """The student an Integration Request pays for, or None when it cannot be told.
+
+    Razorpay orders carry it in the stored intent (razorpay_reconcile.attach_intent),
+    Easebuzz checkouts in the IR data; older orders fall back to the reference document.
+    """
+    row = frappe.db.get_value(
+        "Integration Request", integration_request,
+        ["data", "reference_doctype", "reference_docname"], as_dict=True,
+    )
+    if not row:
+        return None
+    try:
+        data = _json.loads(row.data or "{}")
+    except Exception:
+        data = {}
+    if isinstance(data, dict):
+        from slcm.api.razorpay_reconcile import INTENT_KEY
+        student = (data.get(INTENT_KEY) or {}).get("student") or data.get("student")
+        if student:
+            return student
+    if row.reference_doctype and row.reference_docname and frappe.db.exists("DocType", row.reference_doctype):
+        if frappe.get_meta(row.reference_doctype).has_field("student"):
+            return frappe.db.get_value(row.reference_doctype, row.reference_docname, "student")
+    return None
+
+
+def _require_owned_ir(integration_request, student_name):
+    """IDOR guard: the browser-supplied Integration Request must belong to *student_name*.
+
+    Without it a caller could cancel / fail / re-sync any other payer's checkout.
+    """
+    if not integration_request:
+        return
+    if _ir_student(integration_request) != student_name:
+        frappe.throw(
+            _("This payment does not belong to the selected student."),
+            frappe.PermissionError,
+        )
+
+
 def _get_owned_invoice(invoice_name, student_name):
     """Fetch a Fee Invoice that belongs to *student_name*.
     Raises PermissionError if the invoice does not exist or is owned by
@@ -805,13 +846,14 @@ def cancel_demand_payment(fee_demand_name, integration_request=None):
         return {"status": "noop"}
 
     if integration_request:
-        try:
-            frappe.db.set_value(
-                "Integration Request", integration_request, "status", "Cancelled",
-                update_modified=False,
-            )
-        except Exception:
-            pass
+        _require_owned_ir(integration_request, student_name)
+        # Never cancel a Completed IR: that would hide a real payment
+        if frappe.db.get_value("Integration Request", integration_request, "status") == "Completed":
+            return {"status": "noop", "reason": "already_completed"}
+        frappe.db.set_value(
+            "Integration Request", integration_request, "status", "Cancelled",
+            update_modified=False,
+        )
 
     from slcm.slcm.doctype.student_master.student_master import _append_payment_log
     _append_payment_log(
@@ -1229,6 +1271,7 @@ def cancel_bulk_demand_payment(fee_demand_names, integration_request=None, re_ex
     """
     import json as _j
     student_name = _require_student()
+    _require_owned_ir(integration_request, student_name)
     try:
         names = _j.loads(fee_demand_names) if isinstance(fee_demand_names, str) else list(fee_demand_names or [])
     except Exception:
@@ -1238,14 +1281,14 @@ def cancel_bulk_demand_payment(fee_demand_names, integration_request=None, re_ex
     except Exception:
         frappe.log_error(frappe.get_traceback(), "cancel_bulk_demand_payment: re-exam reset (non-fatal)")
 
-    if integration_request:
-        try:
-            frappe.db.set_value(
-                "Integration Request", integration_request, "status", "Cancelled",
-                update_modified=False,
-            )
-        except Exception:
-            pass
+    # Never cancel a Completed IR: that would hide a real payment
+    if integration_request and frappe.db.get_value(
+        "Integration Request", integration_request, "status"
+    ) != "Completed":
+        frappe.db.set_value(
+            "Integration Request", integration_request, "status", "Cancelled",
+            update_modified=False,
+        )
 
     from slcm.slcm.doctype.student_master.student_master import _append_payment_log
     for dem_name in names:
@@ -2268,6 +2311,7 @@ def cancel_fee_payment(invoice_name, integration_request=None):
     """
     student_name = _require_student()
     inv          = _get_owned_invoice(invoice_name, student_name)
+    _require_owned_ir(integration_request, student_name)
 
     # Never touch a settled or refunded invoice
     if inv.status in ("Paid", "Cancelled"):
@@ -2373,6 +2417,7 @@ def mark_payment_failed(invoice_name, integration_request=None,
     """
     student_name = _require_student()
     inv          = _get_owned_invoice(invoice_name, student_name)
+    _require_owned_ir(integration_request, student_name)
 
     # Never touch a terminal-success record
     _TERMINAL_OK = {"Paid", "Partially Paid"}
@@ -2489,6 +2534,7 @@ def sync_payment_status(invoice_name, integration_request=None, payment_id=None)
     """
     student_name = _require_student()
     _get_owned_invoice(invoice_name, student_name)   # IDOR guard
+    _require_owned_ir(integration_request, student_name)
 
     # Resolve payment_id — prefer caller-supplied, fall back to what's stored on the IR
     pid = payment_id or ""
@@ -2761,6 +2807,7 @@ def mark_demand_payment_failed(fee_demand_names, integration_request=None,
     """
     import json as _j
     student_name = _require_student()
+    _require_owned_ir(integration_request, student_name)
 
     try:
         names = _j.loads(fee_demand_names) if isinstance(fee_demand_names, str) else list(fee_demand_names)
@@ -2831,20 +2878,21 @@ def parent_cancel_bulk_demand_payment(fee_demand_names, student_name, integratio
     """
     import json as _j
     _require_parent_for_student(student_name)
+    _require_owned_ir(integration_request, student_name)
 
     try:
         names = _j.loads(fee_demand_names) if isinstance(fee_demand_names, str) else list(fee_demand_names)
     except Exception:
         return {"status": "noop"}
 
-    if integration_request:
-        try:
-            frappe.db.set_value(
-                "Integration Request", integration_request, "status", "Cancelled",
-                update_modified=False,
-            )
-        except Exception:
-            pass
+    # Never cancel a Completed IR: that would hide a real payment
+    if integration_request and frappe.db.get_value(
+        "Integration Request", integration_request, "status"
+    ) != "Completed":
+        frappe.db.set_value(
+            "Integration Request", integration_request, "status", "Cancelled",
+            update_modified=False,
+        )
 
     _parent_full_name = (
         frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user
@@ -2879,6 +2927,7 @@ def parent_mark_demand_payment_failed(fee_demand_names, student_name,
     """
     import json as _j
     _require_parent_for_student(student_name)
+    _require_owned_ir(integration_request, student_name)
 
     try:
         names = _j.loads(fee_demand_names) if isinstance(fee_demand_names, str) else list(fee_demand_names)
@@ -3215,6 +3264,7 @@ def parent_sync_payment_status(invoice_name, student_name,
     """Sync payment status from Razorpay after a failure or modal dismissal."""
     _require_parent_for_student(student_name)
     _get_owned_invoice(invoice_name, student_name)  # IDOR guard
+    _require_owned_ir(integration_request, student_name)
 
     pid = payment_id or ""
     if not pid and integration_request:

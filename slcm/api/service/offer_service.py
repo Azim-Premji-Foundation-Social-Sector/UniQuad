@@ -1,6 +1,7 @@
 import frappe
 import json
 from frappe import _, throw
+from frappe.rate_limiter import rate_limit
 from frappe.utils import add_days, getdate, now_datetime, get_datetime, flt
 from frappe.utils.pdf import get_pdf
 from slcm.admission.doctype.offer_configuration.offer_configuration import (
@@ -1271,7 +1272,9 @@ def create_offer_razorpay_order(offer_name):
     from slcm.api.service.fee_service import FeeService
     return FeeService.create_offer_razorpay_order(offer_name)
 
-@frappe.whitelist(allow_guest=True)
+# Guest-allowed: the Razorpay signature binds the payment to the offer's order. Writes, so POST only.
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=30, seconds=60 * 60)
 def verify_offer_payment(razorpay_payment_id, razorpay_order_id, razorpay_signature, offer_name):
     from slcm.api.service.fee_service import FeeService
     return FeeService.verify_offer_payment(razorpay_payment_id, razorpay_order_id, razorpay_signature, offer_name)

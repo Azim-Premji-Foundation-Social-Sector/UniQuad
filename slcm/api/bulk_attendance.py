@@ -7,8 +7,8 @@ import frappe
 from frappe import _
 from frappe.utils import time_diff_in_hours, get_datetime
 
-from slcm.permissions import AAD_ROLES
-from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, first_class_faculty
+from slcm.permissions import _FULL_ACCESS_ROLES, AAD_ROLES
+from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, first_class_faculty, is_class_faculty
 from slcm.slcm.utils.attendance_lock import assert_session_editable
 
 
@@ -106,10 +106,39 @@ def _find_class(course, program, academic_year=None, academic_term=None, section
 	return None
 
 
+def _assert_can_mark(class_sched, class_name, combined_classes):
+	"""Refuse callers who may not mark attendance for this session.
+
+	DocPerm decides who may create Student Attendance at all. Faculty are then
+	scoped to the sessions / classes they teach - the same rule as
+	slcm.permissions.attendance_session_query_conditions (role-based row
+	scoping, which DocPerm cannot express). Checked before the Attendance
+	Session is created, which happens with ignore_permissions.
+	"""
+	frappe.has_permission("Student Attendance", "create", throw=True)
+
+	user = frappe.session.user
+	roles = set(frappe.get_roles(user))
+	if user == "Administrator" or roles & (_FULL_ACCESS_ROLES | AAD_ROLES | {"slcm_Programme Chair"}):
+		return
+
+	faculty = frappe.db.get_value("Faculty", {"user_id": user}, "name")
+	allowed = False
+	if faculty:
+		if class_sched:
+			from slcm.slcm.doctype.time_table.session_faculty import faculty_ids
+
+			allowed = str(faculty) in [str(class_sched.instructor or ""), *faculty_ids(class_sched.get("faculty"))]
+		allowed = allowed or any(is_class_faculty(c, faculty) for c in [class_name, *combined_classes] if c)
+
+	if not allowed:
+		frappe.throw(_("You can only mark attendance for classes you teach."), frappe.PermissionError)
+
+
 # ------------------------------------------------------------
 # MAIN STUDENT ATTENDANCE TOOL API
 # ------------------------------------------------------------
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def mark_attendance(
 	students_present=None,
 	students_absent=None,
@@ -199,6 +228,8 @@ def mark_attendance(
 				title="Class Lookup Failed",
 				message=f"Could not find the Class.\nCourse: {course}\nProgram: {program}\nOffice Group: {office_hours_group}"
 			)
+
+	_assert_can_mark(class_sched, class_name, combined_classes)
 
 	office_instructor = None
 	if office_group and class_name:
@@ -317,6 +348,11 @@ def mark_attendance(
 			doc.status = status
 			doc.source = "Manual"  # Upgrade from Auto placeholder to explicitly marked
 			doc.hours_counted = session_hours
+			# _assert_can_mark already limited the caller to this session, and this record was found by
+			# that session. Check DocType write, then skip the per-record hook: it scopes faculty by
+			# enrolment status, which would refuse re-marking a dropped or office-hours-only student.
+			frappe.has_permission("Student Attendance", "write", throw=True)
+			doc.flags.ignore_permissions = True
 			doc.save()
 			return "updated"
 

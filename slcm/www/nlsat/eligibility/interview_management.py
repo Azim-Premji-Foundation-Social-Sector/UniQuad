@@ -119,7 +119,7 @@ def get_context(context):
     return context
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_attendance_confirmation(allocation_name, confirmation, is_rescheduled=False):
     """
     Saves the applicant's attendance confirmation for the interview.
@@ -172,7 +172,7 @@ def save_attendance_confirmation(allocation_name, confirmation, is_rescheduled=F
     return {"success": True, "confirmation": confirmation}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_feedback(allocation_name, feedback_text):
     """
     Saves the applicant's feedback after result is published.

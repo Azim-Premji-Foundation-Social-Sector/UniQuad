@@ -48,6 +48,7 @@ def _sanitise_data(data, attach_fields):
 @frappe.whitelist()
 def get_templates(search=""):
     """Return all Transcript Templates for the list view."""
+    frappe.has_permission("Transcript Template", "read", throw=True)
     or_filters = None
     if search:
         or_filters = {
@@ -77,10 +78,11 @@ def get_template(name):
         frappe.throw(frappe._("Template '{0}' not found.").format(name))
 
     doc = frappe.get_doc("Transcript Template", name)
+    doc.check_permission("read")
     return doc.as_dict()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_template(data):
     """
     Create or update a Transcript Template document.
@@ -119,7 +121,7 @@ def save_template(data):
     return doc.as_dict()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def delete_template(name):
     """Delete a Custom Transcript Template. System templates cannot be deleted."""
     if not frappe.db.exists("Transcript Template", name):
@@ -134,11 +136,12 @@ def delete_template(name):
     return {"success": True}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_default(name):
     """Mark one template as the default; removes the flag from all others."""
     if not frappe.db.exists("Transcript Template", name):
         frappe.throw(frappe._("Template '{0}' not found.").format(name))
+    frappe.has_permission("Transcript Template", "write", doc=name, throw=True)
 
     # Clear existing default across all records
     frappe.db.sql(
@@ -149,12 +152,13 @@ def set_default(name):
     return {"success": True, "default": name}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def seed_default_templates():
     """
     Insert the built-in System template on first run.
     Safe to call multiple times (idempotent — only inserts when missing).
     """
+    frappe.has_permission("Transcript Template", "create", throw=True)
     defaults = [
         {
             "template_name":          "Default Transcript Template",

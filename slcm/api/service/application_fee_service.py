@@ -543,7 +543,7 @@ def repair_application_fee_records(applicant_name):
 		sync_application_fee_assignment_for_applicant(applicant_name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def desk_resync_application_fee_assignment(afa_name):
 	"""Desk: rebuild Application Fee grid from Applicant + policy; then commit."""
 	afa_name = (afa_name or "").strip()

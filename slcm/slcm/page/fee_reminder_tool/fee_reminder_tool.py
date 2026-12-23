@@ -1,5 +1,15 @@
 import frappe
+from frappe import _
 from frappe.utils import add_days, today
+
+PAGE_NAME = "fee-reminder-tool"
+
+
+def _check_access():
+	"""The RPCs are reachable at /api/method/ by any logged-in user, so they apply the
+	page's own role list (Page "Has Role" + Custom Role) on the server too."""
+	if not frappe.get_cached_doc("Page", PAGE_NAME).is_permitted():
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
 @frappe.whitelist()
@@ -9,6 +19,7 @@ def get_pending_demands(program=None, academic_year=None, demand_type=None, remi
 	For manual sends, already-sent flags are ignored — admin can resend to anyone with outstanding dues.
 	reminder_type: '7day' | '1day' | 'overdue'
 	"""
+	_check_access()
 	flag_map = {
 		"7day":    "reminder_1_sent",
 		"1day":    "reminder_2_sent",
@@ -53,13 +64,14 @@ def get_pending_demands(program=None, academic_year=None, demand_type=None, remi
 	return demands
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def send_manual_reminders(demand_names, reminder_type):
 	"""
 	Enqueue bulk fee reminder emails as a background job and return immediately.
 	demand_names: JSON list of Fee Demand names
 	reminder_type: '7day' | '1day' | 'overdue'
 	"""
+	_check_access()
 	import json
 
 	if isinstance(demand_names, str):
@@ -128,6 +140,7 @@ def _bulk_send_job(demand_names, reminder_type):
 @frappe.whitelist()
 def get_filter_options():
 	"""Return distinct programs and academic years that have unpaid Fee Demands."""
+	_check_access()
 	programs = frappe.db.sql(
 		"SELECT DISTINCT program FROM `tabFee Demand` WHERE program IS NOT NULL AND program != '' ORDER BY program",
 		as_dict=True,

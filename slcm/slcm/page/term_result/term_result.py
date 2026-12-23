@@ -239,7 +239,7 @@ def _compute_cumulative_stats(student_id):
 
 	return cgpa, cpct
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_term_results(exam_plan, student_names, action, select_all=0,
                            exclude_students="[]", search="", inst_programmes="", inst_batches=""):
 	_check_access()

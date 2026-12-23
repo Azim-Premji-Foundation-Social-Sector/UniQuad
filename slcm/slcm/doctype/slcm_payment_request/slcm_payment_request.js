@@ -30,7 +30,9 @@ frappe.ui.form.on("SLCM Payment Request", {
         }
 
         // Razorpay settlements only (Easebuzz requests carry gateway status "success")
-        if (!frm.is_new() && frm.doc.payment_gateway !== "Easebuzz" && frm.doc.gateway_status === "captured" && frm.doc.settlement_status != "processed") {
+        // Same rule as the server (sync_single_payment_settlement): write on the request, or a sync role.
+        const can_sync = frm.perm[0]?.write || frappe.user.has_role(["System Manager", "Accounts Manager", "Accounts User"]);
+        if (can_sync && !frm.is_new() && frm.doc.payment_gateway !== "Easebuzz" && frm.doc.gateway_status === "captured" && frm.doc.settlement_status != "processed") {
             frm.add_custom_button(__("Sync Settlement"), function() {
                 frappe.call({
                     method: "slcm.api.sync_settlements.sync_single_payment_settlement",

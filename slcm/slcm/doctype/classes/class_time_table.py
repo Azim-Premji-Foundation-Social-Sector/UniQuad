@@ -602,7 +602,7 @@ def get_session_for_edit(time_table):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def update_class_time_table(time_table, data, scope):
 	"""Save the Edit dialog (scope "this" or "future", see _plan_update). The
 	same checks as check_class_time_table_update run again; any problem stops

@@ -116,9 +116,11 @@ def get_draft():
 	return _get_draft()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def activate_system():
 	require_desk_user()
+	# Settings and exam types below are saved with ignore_permissions.
+	frappe.has_permission("Institution Settings", "write", throw=True)
 	draft = _get_draft()
 	errors = _validate_draft(draft)
 	if errors:

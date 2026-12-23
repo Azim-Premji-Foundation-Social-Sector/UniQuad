@@ -112,8 +112,7 @@ class EntranceTestList(Document):
 		else:
 			self.allocation_status = "Partially Completed"
 
-	@frappe.whitelist()
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def allocate_seats(
 		self,
 		providers,
@@ -136,6 +135,8 @@ class EntranceTestList(Document):
 		      - Sends email notifying applicant to select preference on portal.
 		      - Admit card generated later when applicant confirms preference on portal.
 		"""
+		# run_doc_method only checks read; allocations below are saved with ignore_permissions.
+		self.check_permission("write")
 		frappe.reload_doc("admission", "doctype", "entrance_test_preference_assigned")
 		frappe.reload_doc("admission", "doctype", "entrance_test_seat_allocation")
 		frappe.clear_cache(doctype="Entrance Test Seat Allocation")
@@ -679,8 +680,9 @@ class EntranceTestList(Document):
 			)
 		return applicants
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def generate_next_preference_lists(self, selected_applicants):
+		self.check_permission("write")
 		if isinstance(selected_applicants, str):
 			selected_applicants = json.loads(selected_applicants)
 
@@ -939,9 +941,18 @@ def get_applicant_preferences(applicant_id, entrance_test_list):
 	return preferences
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_applicant_preference(allocation_name, selected_provider):
+	"""Desk path: staff need write on the allocation (the save below ignores permissions).
+	The applicant portal goes through www/nlsat/eligibility/entrance_test_seat_allocation.save_provider,
+	which checks that the allocation is the applicant's own and calls _confirm_applicant_preference."""
 	allocation = frappe.get_doc("Entrance Test Seat Allocation", allocation_name)
+	allocation.check_permission("write")
+	return _confirm_applicant_preference(allocation, selected_provider)
+
+
+def _confirm_applicant_preference(allocation, selected_provider):
+	"""Reserve the chosen centre for this allocation. Callers check access first."""
 
 	if allocation.allocation_status == "Allocated":
 		frappe.throw("You have already been allocated a seat.")
@@ -995,9 +1006,18 @@ def confirm_applicant_preference(allocation_name, selected_provider):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_rescheduled_preference(allocation_name, selected_provider):
+	"""Desk path: staff need write on the allocation (the save below ignores permissions).
+	The applicant portal goes through www/nlsat/eligibility/entrance_test_seat_allocation.save_provider,
+	which checks that the allocation is the applicant's own and calls _confirm_rescheduled_preference."""
 	allocation = frappe.get_doc("Entrance Test Seat Allocation", allocation_name)
+	allocation.check_permission("write")
+	return _confirm_rescheduled_preference(allocation, selected_provider)
+
+
+def _confirm_rescheduled_preference(allocation, selected_provider):
+	"""Reserve the chosen centre for this allocation. Callers check access first."""
 
 	if allocation.re_allocation_status == "Allocated":
 		frappe.throw("You have already been allocated a seat for the rescheduled test.")
@@ -1471,7 +1491,7 @@ def get_unpublished_applicants_for_test_list(entrance_test_list, return_summary=
 	return allocations
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def publish_seat_allocations_for_test_list(
 	entrance_test_list, selected_names=None, send_email=1, email_format="Default", custom_email_content=None
 ):
@@ -1483,6 +1503,7 @@ def publish_seat_allocations_for_test_list(
 	"""
 	if not entrance_test_list:
 		frappe.throw(_("Entrance Test List is required."))
+	frappe.get_doc("Entrance Test List", entrance_test_list).check_permission("write")
 
 	if isinstance(selected_names, str):
 		selected_names = json.loads(selected_names)

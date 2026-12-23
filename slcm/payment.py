@@ -24,8 +24,8 @@ GATEWAY_TO_SYSTEM_STATUS = {
 }
 
 
-@frappe.whitelist()
-def create_payment_order(payment_request_name):
+@frappe.whitelist(methods=["POST"])
+def create_payment_order(payment_request_name: str):
 	"""
 	Create a Razorpay order for the given Payment Request.
 	Stores razorpay_order_id, sets status=Requested, gateway_status=created.
@@ -35,6 +35,8 @@ def create_payment_order(payment_request_name):
 		pr = frappe.get_doc("SLCM Payment Request", payment_request_name)
 	except Exception:
 		frappe.throw(_("Payment Request not found: {0}").format(payment_request_name))
+	# get_doc does not check permissions: the caller must be allowed to change this request
+	pr.check_permission("write")
 
 	if pr.docstatus != 1:
 		frappe.throw(_("Payment Request must be submitted before creating an order."))
@@ -84,7 +86,7 @@ def create_payment_order(payment_request_name):
 	}
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 def razorpay_webhook():
 	"""
 	Razorpay webhook endpoint. Must be called with POST; no auth (Razorpay signs payload).

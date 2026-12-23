@@ -712,8 +712,10 @@ class SeatAllocation(Document):
 				},
 			)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def allocate_seats(self):
+		# run_doc_method only checks read; applicant statuses are written directly during allocation.
+		self.check_permission("write")
 		from slcm.admission.doctype.merit_generation.merit_service import (
 			execute_advanced_allocation_logic,
 			clear_category_cache,
@@ -1085,13 +1087,15 @@ class SeatAllocation(Document):
 
 			return promote_waitlist_without_rule(self.campus, self.admission_cycle, self.program_level)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def publish_allocation(self):
 		"""
 		Marks the allocation as Published, records the timestamp,
 		advances candidate application statuses, and sends notifications.
 		Sets status to 'Publishing' during execution and 'Published' once completed.
 		"""
+		# run_doc_method only checks read; applicant statuses are written with db.set_value below.
+		self.check_permission("write")
 		if self.status == "Published":
 			frappe.throw(f"Seat Allocation '{self.name}' is already published.")
 		if self.status in ["Publishing", "In Progress"]:
@@ -1264,7 +1268,7 @@ class SeatAllocation(Document):
 				}
 			).insert(ignore_permissions=True)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def unpublish_allocation(self):
 		"""
 		Reverts the allocation status to Allocated and reverts applicant status.
@@ -1922,7 +1926,7 @@ def pull_from_merit_list(docname=None):
 	return doc.pull_from_merit_list()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def allocate_seats(docname=None):
 	if not docname:
 		return
@@ -1930,7 +1934,7 @@ def allocate_seats(docname=None):
 	return doc.allocate_seats()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def publish_allocation(docname=None):
 	require_desk_user()
 	if not docname:
@@ -1939,7 +1943,7 @@ def publish_allocation(docname=None):
 	return doc.publish_allocation()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def unpublish_allocation(docname=None):
 	if not docname:
 		return

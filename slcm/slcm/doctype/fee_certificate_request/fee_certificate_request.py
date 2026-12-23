@@ -31,6 +31,17 @@ ORDINALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"]
 DURATION_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 
 
+def _render_stored_text(text, context):
+	"""Render template text stored in Fee Certificate Settings (editable by NLSIU Admin).
+
+	The stored lines use Jinja logic ({% if is_paid %}), so they still run as Jinja, but in a
+	bare sandbox: only the given context, none of frappe.render_template's globals
+	(frappe.db, frappe.get_doc, ...)."""
+	from jinja2.sandbox import SandboxedEnvironment
+
+	return SandboxedEnvironment().from_string(text).render(context)
+
+
 def _amt(amount):
 	"""Format like the source templates: '3,18,200' (no currency symbol); '-' for nothing."""
 	if not flt(amount):
@@ -838,7 +849,7 @@ def get_fee_certificate_context(request_name):
 	placeholders["paid_summary"] = Markup(
 		"".join(
 			"<p>{}</p>".format(
-				frappe.render_template(
+				_render_stored_text(
 					paid_line,
 					{
 						"academic_year": label,
@@ -853,7 +864,7 @@ def get_fee_certificate_context(request_name):
 	)
 
 	def render(text):
-		return frappe.render_template(text, placeholders) if text else ""
+		return _render_stored_text(text, placeholders) if text else ""
 
 	return {
 		"request": request.as_dict(),

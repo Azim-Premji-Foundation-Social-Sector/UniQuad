@@ -78,7 +78,7 @@ class MeritList(Document):
 			)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_seat_allocation(merit_list_name, selected_applicants):
 	"""
 	Creates a Seat Allocation from selected applicant names.
@@ -171,7 +171,7 @@ def create_seat_allocation(merit_list_name, selected_applicants):
 	return alloc.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def publish_merit_list(merit_list_name):
 	"""
 	Publishes the Merit List so students can view their scores
@@ -181,6 +181,7 @@ def publish_merit_list(merit_list_name):
 	"""
 	require_desk_user()
 	doc = frappe.get_doc("Merit List", merit_list_name)
+	doc.check_permission("write")
 
 	if doc.status == "Published":
 		frappe.throw(f"Merit List '{merit_list_name}' is already published.")
@@ -386,13 +387,14 @@ def _send_merit_system_notification_local(doc, row, email):
 		).insert(ignore_permissions=True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def unpublish_merit_list(merit_list_name):
 	"""
 	Reverts the Merit List status to 'Generated', hiding scores from students.
 	Also reverts the Application Status of all applicants in the list to 'Submitted'.
 	"""
 	doc = frappe.get_doc("Merit List", merit_list_name)
+	doc.check_permission("write")
 
 	if doc.status != "Published":
 		frappe.throw("Merit List is not currently published.")

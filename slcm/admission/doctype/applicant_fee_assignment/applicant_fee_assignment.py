@@ -257,10 +257,12 @@ def _map_applicant_to_student(student, applicant, program, admission_cycle, offe
 	return _real_map(student, applicant, program, admission_cycle, offer_letter_name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_invoice(docname):
 	require_desk_user()
 	doc = frappe.get_doc("Applicant Fee Assignment", docname)
+	# Student Master / invoice rows below are inserted with ignore_permissions.
+	doc.check_permission("write")
 
 	if doc.fee_type not in ["Admission Fee", "Course Fee"]:
 		frappe.throw(frappe._("Conversion to Student is only allowed for the Course / Admission Fee."))
@@ -447,7 +449,7 @@ def create_invoice(docname):
 # ── Bulk Convert to Student ───────────────────────────────────────────────────
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_convert_to_student(assignments):
 	"""
 	Convert multiple Applicant Fee Assignments to Student.

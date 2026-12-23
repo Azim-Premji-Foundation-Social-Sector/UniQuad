@@ -26,9 +26,11 @@ def get_unpublished_seat_allocations(interview_list=None):
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def publish_seat_allocations(records, send_email=1, email_format="Default", custom_email_content=""):
 	require_desk_user()
+	# Applicant status and allocations are written with db.set_value below.
+	frappe.has_permission("Interview Seat Allocation", "write", throw=True)
 	if isinstance(records, str):
 		records = json.loads(records)
 	if not records:
@@ -476,11 +478,12 @@ def _send_result_notification_email(doc, email):
 		frappe.log_error(message=traceback.format_exc(), title=f"Interview Result Email Failed: {doc.name}")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reschedule_applicants(
 	applicants, interview_staff=None, interview_date=None, interview_time=None, reschedule_reason=None
 ):
 	"""Reschedule one or more Interview Seat Allocation records."""
+	frappe.has_permission("Interview Seat Allocation", "write", throw=True)
 	if isinstance(applicants, str):
 		applicants = json.loads(applicants)
 

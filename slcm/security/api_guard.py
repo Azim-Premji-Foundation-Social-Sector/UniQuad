@@ -28,7 +28,6 @@ STAFF_PREFIXES = (
 	"slcm.api.service.application_fee_service.",
 	"slcm.api.service.applicant_to_student.",
 	"slcm.api.refund_dashboard.",
-	"slcm.api.test_admission_emails.",
 	"slcm.payment.",
 	"slcm.www.",
 	"slcm.slcm.api.",

@@ -298,7 +298,7 @@ def process_bulk_pace_receipts_zip(receipts, user=None, output_format="ZIP Archi
 	return bulk_file_url, summary, errors
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_bulk_pace_receipts_zip(filters):
 	from slcm.pace.doctype.pace_application.pace_application import check_bulk_export_access
 

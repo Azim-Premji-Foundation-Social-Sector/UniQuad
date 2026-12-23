@@ -99,7 +99,7 @@ def get_improvement_setting(exam_plan, course):
     return row or {}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_improvement_setting(exam_plan, course, improvement_fee=None, registration_limit=None, deadline_from=None, deadline_to=None, payment_gateway=None):
     _check_access()
     if not exam_plan or not course:
@@ -130,7 +130,7 @@ def save_improvement_setting(exam_plan, course, improvement_fee=None, registrati
     return {"name": doc.name}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_save_improvement_setting(exam_plan, improvement_fee=None, registration_limit=None, deadline_from=None, deadline_to=None, courses=None, payment_gateway=None):
     _check_access()
     if not exam_plan:
@@ -293,7 +293,7 @@ def get_improvement_stats(exam_plan, course):
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def mark_improvement_paid(registration_name, payment_reference=""):
     _check_access()
     if not registration_name:

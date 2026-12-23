@@ -54,7 +54,7 @@ def get_condonation_reasons():
 #  FA / MFA Application
 # ─────────────────────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def submit_fa_mfa_application(
     course,
     examination_date,
@@ -2275,7 +2275,7 @@ def _insert_swap_log(booking_name, from_room, to_room, swap_status,
     })
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def backfill_swap_log(booking_name):
     """Backfill a log entry for a booking that has a swap_requested flag but no log row yet.
     Safe to call multiple times — skips if a log row already exists."""
@@ -2288,6 +2288,12 @@ def backfill_swap_log(booking_name):
          "swap_request_reason", "venue", "owner", "requester_name"],
         as_dict=True
     )
+    # Only the booking's owner or a venue admin. Hardcoded roles: Venue Booking DocPerm gives students
+    # write on every booking (row scoping lives only in permission_query_conditions), so it cannot decide this.
+    if bk and bk.owner != frappe.session.user and not {"System Manager", "Administrator", "slcm_Registrar"} & set(
+        frappe.get_roles()
+    ):
+        frappe.throw(_("You can only update your own venue bookings."), frappe.PermissionError)
     if not bk or not bk.swap_requested:
         return {"skipped": "no active swap request"}
 
@@ -2436,7 +2442,7 @@ def cancel_venue_booking(booking_name: str):
     return {"status": "Cancelled"}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_update_venue_booking_status(booking_names, status, admin_remarks=""):
     """Bulk update venue booking status — admin only."""
     allowed_roles = {"System Manager", "Administrator", "slcm_Registrar"}

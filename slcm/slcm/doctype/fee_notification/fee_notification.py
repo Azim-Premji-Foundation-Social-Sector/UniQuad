@@ -50,7 +50,7 @@ class FeeNotification(Document):
 			indicator="green",
 		)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def generate_demands(self):
 		"""Enqueue the annual demand generation as a background job."""
 		self.check_permission("write")

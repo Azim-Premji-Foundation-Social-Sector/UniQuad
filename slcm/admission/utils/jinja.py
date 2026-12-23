@@ -35,8 +35,11 @@ def get_file_b64(file_url):
 				ext_dot = alt_path.rfind(".")
 				candidates.append(alt_path[:ext_dot] + " (Copy)" + alt_path[ext_dot:])
 
+			from slcm.admission.utils.safe_paths import is_site_file_path
+
 			for p in candidates:
-				if os.path.exists(p) and os.path.isfile(p):
+				# file_url comes from record fields; never read outside the site's files folders.
+				if is_site_file_path(p) and os.path.isfile(p):
 					with open(p, "rb") as f:
 						return base64.b64encode(f.read()).decode()
 

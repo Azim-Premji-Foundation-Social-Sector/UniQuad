@@ -418,8 +418,8 @@ class PaymentTestBase(unittest.TestCase):
 	def setup_gateways(self):
 		# Ensure Razorpay settings doc exists and set dummy credentials
 		settings = frappe.get_doc("Razorpay Settings")
-		settings.api_key = "rzp_test_t2c16e5FQHvi6D"
-		settings.api_secret = "NSVlhjaeUvoeweYNhaygaXat"
+		settings.api_key = "rzp_test_dummykey"
+		settings.api_secret = "dummy_api_secret"
 		settings.webhook_secret = "dummy_secret"
 		settings.flags.ignore_mandatory = True
 		settings.save(ignore_permissions=True)

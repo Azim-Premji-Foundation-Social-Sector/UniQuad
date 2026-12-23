@@ -141,7 +141,7 @@ def get_live_feed(since_swipe_time=None):
 	return {"stats": stats, "new_logs": new_logs}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def pull_now():
 	"""'Pull now' button — run the SQL Server poller immediately.
 	Same as rfid_sql_agent.poller.poll_now, but allowed for this page's roles
@@ -254,7 +254,7 @@ def _card_owner_by_uid():
 
 # ── Linking APIs ──────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def link_rfid_to_student(rfid_uid, student):
 	"""Make rfid_uid the student's active card (Student Master + Student RFID Card) and backfill swipes.
 	`student` is the Student Master name chosen in the picker."""
@@ -284,7 +284,7 @@ def link_rfid_to_student(rfid_uid, student):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def unlink_rfid_from_student(student):
 	"""Undo a wrong link: clear the card from the student, drop its history record and unlink its swipes."""
 	_check_access()
@@ -354,7 +354,7 @@ def students_with_cards(txt="", filters=None):
 	return {"rows": rows, "total": total, "limit": PICK_LIMIT}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def unmap_cards(students, reason):
 	"""Take the current card off one or many students (see rfid_cards.unmap_card for what each reason does).
 	Each student is done on its own: one failure never undoes the others. Returns one result per student."""
@@ -441,6 +441,8 @@ def _cell(value):
 
 def _read_file_rows(file_url):
 	file_doc = frappe.get_doc("File", {"file_url": file_url})
+	# only a file the user may read (e.g. their own upload), not any private file on the site
+	file_doc.check_permission("read")
 	path = file_doc.get_full_path()
 	if not os.path.exists(path):
 		frappe.throw(_("Uploaded file not found on the server. Please upload it again."))
@@ -489,7 +491,7 @@ def _parse(csv_data=None, file_url=None):
 	return parsed
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_import_rfid(csv_data=None, file_url=None, dry_run=1):
 	"""Import student_id,rfid_uid pairs (student_id = Student ID such as L26001).
 

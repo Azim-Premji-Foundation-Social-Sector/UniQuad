@@ -48,6 +48,15 @@ This endpoint allows hardware devices (RFID Readers) to push swipe logs directly
 }
 ```
 
+## Implemented endpoint and access (2026-12-23)
+
+The live endpoint is `/api/method/slcm.api.attendance.create_attendance_log`. It is **POST only**.
+
+- If the RFID Device has an `api_user`, only that user may post for the device.
+- If `api_user` is empty, the caller must be able to create Attendance Log (System Manager, AAD or AAD Staff). Before this change, any logged-in user, including a student, could post swipes.
+
+See [Security hardening, December 2026](../platform/security_hardening_2026_12.md).
+
 ## Implementation Notes
 1. **Raw Storage**: Data is stored AS-IS in `Attendance Log` with `processed=0`.
 2. **No Synchronous Calculation**: The API does NOT calculate attendance. It only accepts data.

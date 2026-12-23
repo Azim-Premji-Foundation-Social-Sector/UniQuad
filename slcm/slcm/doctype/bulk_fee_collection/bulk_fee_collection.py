@@ -67,9 +67,11 @@ class BulkFeeCollection(Document):
 		self.total_students = len(self.students)
 		return len(self.students)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def process_bulk_payment(self):
 		"""Create one Fee Payment + Receipt per student row. Runs synchronously."""
+		# frm.call only checks read on the document; collecting fees is a write.
+		self.check_permission("write")
 		if not self.students:
 			frappe.throw("No students to process. Please fetch students first.")
 

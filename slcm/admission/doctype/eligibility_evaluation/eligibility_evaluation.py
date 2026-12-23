@@ -48,7 +48,7 @@ def _status_from_exemption_flags(exempts_entrance_test, exempts_interview):
 	return None
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def update_applicant_status_from_evaluations(campus, academic_year, admission_cycle, program_level):
 	"""
 	From Eligibility Evaluation list: update Applicant status ONLY for
@@ -58,6 +58,8 @@ def update_applicant_status_from_evaluations(campus, academic_year, admission_cy
 	Filters: campus, academic_year, admission_cycle, program_level.
 	Returns the number of applicants updated.
 	"""
+	# Applicant status is written with db.set_value below, which skips permission checks.
+	frappe.has_permission("Applicant", "write", throw=True)
 	if not all([campus, academic_year, admission_cycle, program_level]):
 		frappe.throw("Campus, Academic Year, Admission Cycle, and Program Level are required.")
 

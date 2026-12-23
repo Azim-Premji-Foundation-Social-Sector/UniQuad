@@ -414,7 +414,7 @@ def fetch_students_for_session(session_name):
 	return f"Fetched {fetched} student(s) — total {after_count} in session"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def update_attendance_summary_realtime(session_name, class_name, duration_hours):
 	"""
 	Update Attendance Summary in real-time when Attendance Session times change.
@@ -468,3 +468,11 @@ def update_attendance_summary_realtime(session_name, class_name, duration_hours)
 		frappe.log_error(message=str(e), title="Real-time Attendance Summary Update Error")
 		return {"success": False, "message": str(e)}
 
+
+def has_permission(doc, ptype=None, user=None, debug=False):
+	"""hooks.py has_permission: open / save a record only when the list rule
+	(slcm.permissions.attendance_session_query_conditions) would show it to the user."""
+	from slcm.permissions import attendance_session_query_conditions
+	from slcm.slcm.doctype.attendance_session.row_permission import row_allowed
+
+	return row_allowed(doc, user, attendance_session_query_conditions)

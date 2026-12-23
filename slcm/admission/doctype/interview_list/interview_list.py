@@ -139,7 +139,7 @@ class InterviewList(Document):
 		else:
 			self.name = frappe.generate_hash(self.doctype, 6)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def allocate_interview_slots(
 		self, staff_member, selected_applicants, interview_date=None, interview_time=None
 	):
@@ -150,6 +150,8 @@ class InterviewList(Document):
 		  - Marks child row as 'Scheduled'.
 		  - Sends email notification to each applicant.
 		"""
+		# run_doc_method only checks read; allocations below are saved with ignore_permissions.
+		self.check_permission("write")
 		if isinstance(selected_applicants, str):
 			selected_applicants = json.loads(selected_applicants)
 

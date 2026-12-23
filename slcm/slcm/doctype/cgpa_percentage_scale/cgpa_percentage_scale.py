@@ -57,9 +57,10 @@ def get_scale():
     return rows
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_scale(data):
     """Replace all scale entries with the provided list [{cgpa, percentage}, ...]."""
+    frappe.has_permission("CGPA Percentage Scale", "write", throw=True)
     import json
     if isinstance(data, str):
         data = json.loads(data)
@@ -76,13 +77,14 @@ def save_scale(data):
     return {"saved": len(data)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def populate_scale():
     """
     Pre-fill the scale using the standard linear formula:
         percentage = 50 + (CGPA - 3) * 12.5
     Covers CGPA 0.00 → 7.00 in 0.01 steps.
     """
+    frappe.has_permission("CGPA Percentage Scale", "write", throw=True)
     doc = frappe.get_single("CGPA Percentage Scale")
     doc.set("cgpa_mappings", [])
 

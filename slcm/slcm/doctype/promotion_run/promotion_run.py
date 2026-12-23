@@ -119,7 +119,7 @@ def get_target_term_courses(student_list, target_academic_year, target_term=None
 	return {"courses": courses, "target_years": [f"{p} — Year {y}" for p, y in targets]}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_and_queue(student_list, target_academic_year, target_term=None):
 	"""Create a Promotion Run in Queued state and enqueue the background job,
 	restricted to exactly the Student Enrollment names the user checked in the
@@ -344,7 +344,7 @@ def _finalize(doc):
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def promote_anyway(promotion_run_name, log_row_name, reason=None):
 	"""Manual override: promote one skipped student to the target academic
 	year, bypassing the policy check."""
@@ -377,7 +377,7 @@ def promote_anyway(promotion_run_name, log_row_name, reason=None):
 	return {"ok": True, "to_enrollment": new_name}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def mark_as_exempt(promotion_run_name, log_row_name, reason=None):
 	_check_permission()
 	run = frappe.get_doc("Promotion Run", promotion_run_name)
@@ -421,7 +421,7 @@ def bulk_resolve(promotion_run_name, log_row_names, action, reason=None):
 	return results
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def retry_unresolved(promotion_run_name):
 	"""Re-evaluate only the still-unresolved Skipped/Failed rows of a run,
 	e.g. after underlying data (attendance, fee payment) has been corrected."""

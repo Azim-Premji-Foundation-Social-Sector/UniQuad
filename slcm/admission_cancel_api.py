@@ -139,7 +139,7 @@ def get_refund_policies(applicant=None, program=None, campus=None, offer=None, p
 
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def process_refund(name):
 	frappe.has_permission("Refund Request", "write", throw=True)
 	refund = frappe.get_doc("Refund Request", name)
@@ -450,7 +450,7 @@ def reconcile_refund_status(name):
 		frappe.log_error(frappe.get_traceback(), _("Razorpay Refund Reconciliation Error"))
 		return {"status": "Error", "message": str(e)}
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def submit_admission_cancellation(**kwargs):
 
 	"""

@@ -103,7 +103,7 @@ def get_plan_list():
 	return plans
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_plan(term, exam_name=None):
 	_check_access()
 	if not term:
@@ -535,13 +535,13 @@ def get_mapping(exam_plan):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_mapping(exam_plan, assignments, reason=None):
 	_check_access()
 	return plan_api.save_course_schema(exam_plan, assignments, reason)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def unmap(exam_plan, courses):
 	_check_access()
 	return plan_api.unmap_course_schema(exam_plan, courses)
@@ -666,7 +666,7 @@ def _rooms_and_faculty():
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_timetable_published(exam_plan, published, reexam=0, show_invigilator=0):
 	"""Show (or hide) the exam or re-exam timetable on the student portal, with or
 	without the invigilator names."""
@@ -743,7 +743,7 @@ def get_carry_forward(exam_plan):
 	} for st, c, src in rows]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def carry_forward_all(exam_plan, pairs=None):
 	"""Bring the students (all, or the given [[student, course], ...]) into this
 	plan's re-exam with their regular marks."""
@@ -783,7 +783,7 @@ def get_window(exam_plan, course):
 	return window(exam_plan, course)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_window(exam_plan, courses, deadline_from=None, deadline_to=None, payment_gateway=None, registration_limit=None):
 	"""One registration window for the re-exam and the improvement exam of the courses."""
 	_check_access()
@@ -804,7 +804,7 @@ def preview_enrolment(exam_plan, rows, course=None):
 	        "demand_total": sum(x["fee"] for x in lines if x.get("demand"))}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def enrol_students(exam_plan, rows, course=None):
 	_check_access()
 	from slcm.slcm.utils.after_results import enrol
@@ -812,7 +812,7 @@ def enrol_students(exam_plan, rows, course=None):
 	return enrol(exam_plan, _load(rows, []), course)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def mark_registration_paid(kind, registration, reference=""):
 	_check_access()
 	from slcm.slcm.utils.after_results import mark_paid
@@ -820,7 +820,7 @@ def mark_registration_paid(kind, registration, reference=""):
 	return mark_paid(kind, registration, reference)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_reexam_allowed(exam_plan, course, student, allowed, reason=""):
 	_check_access()
 	from slcm.slcm.page.re_exam.re_exam import set_student_re_exam_allowed
@@ -847,7 +847,7 @@ def check_reexam_timetable(exam_plan, rows):
 	return out
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_reexam_timetable(exam_plan, rows):
 	"""Replace the plan's re-exam lines (only lines with a date are kept);
 	Exam Plan.validate applies the checks."""
@@ -880,7 +880,7 @@ def _exam_row(r):
 		"paper", "programme_year", "session", "hall", "invigilator_name", "id_from", "id_to")}}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_timetable(exam_plan, rows):
 	"""Replace the plan's course schedule rows; Exam Plan.validate applies every check."""
 	_check_access()
@@ -903,7 +903,7 @@ def download_timetable(exam_plan, reexam=0):
 	                  exam_sheets._safe_filename(f"{exam_plan} - {what}") + ".xlsx")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def import_timetable(exam_plan, file_url, duration_hours=3, apply=0, reexam=0):
 	"""Preview (apply=0) or replace (apply=1) the (re-)exam timetable from the sheet."""
 	_check_access()
@@ -921,7 +921,7 @@ def get_assessment_grid(exam_plan):
 	return assessment_grid(exam_plan)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_assessment_grid(exam_plan, lines, columns=None):
 	"""columns: the plan's extra evaluation-schedule columns [{key, label}] (omitted = unchanged)."""
 	_check_access()
@@ -939,7 +939,7 @@ def download_assessment_sheet(exam_plan, blank=0):
 	                  exam_sheets._safe_filename(f"{exam_plan} - Continuing Evaluation Schedule") + ".xlsx")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def import_assessment_sheet(exam_plan, file_url, mapping=None, apply=0):
 	"""Preview (apply=0) or save (apply=1) the Continuing Evaluation Schedule sheet;
 	mapping {subject: course} settles subjects that aren't a course name."""
@@ -977,7 +977,7 @@ def download_log_issues(log):
 	                  exam_sheets._safe_filename(f"{doc.name} - import problems") + ".xlsx")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_assessment_schedule(exam_plan, programme):
 	"""Exam Assessment Schedule for one programme, rows taken from the mapped
 	schemas (get_schema_assessments). Dates are filled on the form."""
@@ -1026,7 +1026,7 @@ def get_students(exam_plan):
 	return out
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_all_students(exam_plan):
 	"""Fetch from Enrollment for every mapped course, into this plan."""
 	_check_access()
@@ -1043,13 +1043,13 @@ def sync_all_students(exam_plan):
 	return {"added": added, "skipped": skipped, "errors": errors}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def update_eligibility(exam_plan):
 	_check_access()
 	return results.update_attendance_eligibility(exam_plan)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_barcodes(exam_plan, copies=1):
 	_check_access()
 	from slcm.slcm.page.exam_barcode_sheet.exam_barcode_sheet import generate_barcodes as _generate
@@ -1100,7 +1100,7 @@ def get_marks_progress(exam_plan):
 	return out
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def apply_access(exam_plan, settings):
 	"""One access setting for every course of the plan; each course's Class
 	faculty become its evaluators (Course Results' own functions)."""
@@ -1131,7 +1131,7 @@ def _plan_students(exam_plan):
 	return frappe.get_all("Student Course Marks", filters={"exam_plan": exam_plan}, pluck="student", distinct=True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_status_all(exam_plan, status):
 	"""Submitted or Locked for every course (Locking also locks Access Result Settings)."""
 	_check_access()
@@ -1154,7 +1154,7 @@ def set_status_all(exam_plan, status):
 	return count
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def generate_results(exam_plan):
 	"""Term GPA, Term %, Cumulative GPA / % for every student of the plan."""
 	_check_access()
@@ -1165,7 +1165,7 @@ def generate_results(exam_plan):
 	return frappe.db.count("Student Result Publish", {"exam_plan": exam_plan})
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def publish_all(exam_plan, publish=1):
 	_check_access()
 	from slcm.slcm.page.publish_result.publish_result import bulk_publish

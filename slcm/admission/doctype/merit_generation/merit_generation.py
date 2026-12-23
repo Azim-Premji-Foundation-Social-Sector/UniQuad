@@ -49,7 +49,7 @@ class MeritGeneration(Document):
 			expires_in_sec=300,
 		)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def trigger_generation(self):
 		"""
 		Triggers merit list generation for the selected Program Level.

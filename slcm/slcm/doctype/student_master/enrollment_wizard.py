@@ -297,7 +297,7 @@ def read_section_upload(file_url):
 
 # ── Step 5 ────────────────────────────────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def enroll_students(data):
     """Enroll the wizard's students.
 

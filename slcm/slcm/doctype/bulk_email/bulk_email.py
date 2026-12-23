@@ -1,7 +1,10 @@
-import frappe
-from frappe.model.document import Document
 import json
 import socket
+
+import frappe
+from frappe.model.document import Document
+
+
 
 class BulkEmail(Document):
     pass
@@ -22,8 +25,12 @@ def get_available_fields(reference_doctype):
     return fields
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_and_queue(reference_doctype, recipient_names, sender_email_account, subject, cc=None, bcc=None, use_html=0, message=None, message_html=None, attachment=None, email_template=None, filters_applied=None):
+    # The queued mail goes out from a shared Email Account: only users allowed to create Bulk Email
+    # may queue one, and only to records of a DocType they can read.
+    frappe.has_permission("Bulk Email", "create", throw=True)
+    frappe.has_permission(reference_doctype, "read", throw=True)
     if isinstance(recipient_names, str):
         recipient_names = json.loads(recipient_names)
     
@@ -48,7 +55,7 @@ def create_and_queue(reference_doctype, recipient_names, sender_email_account, s
     name_field = "name" if reference_doctype == "Applicant" else "applicant_name"
     
     valid_recipients = []
-    docs = frappe.get_all(reference_doctype, filters={"name": ("in", recipient_names)}, fields=["name", name_field, email_field])
+    docs = frappe.get_list(reference_doctype, filters={"name": ("in", recipient_names)}, fields=["name", name_field, email_field])
     
     for d in docs:
         if d.get(email_field):
@@ -184,9 +191,10 @@ def is_job_active(bulk_email_name):
         return False
     return (frappe.utils.now_datetime() - last_beat).total_seconds() < 90
 
-@frappe.whitelist()
-def resume_sending(bulk_email_name):
+@frappe.whitelist(methods=["POST"])
+def resume_sending(bulk_email_name: str):
     doc = frappe.get_doc("Bulk Email", bulk_email_name)
+    doc.check_permission("write")
 
     if doc.status == "Success":
         frappe.throw("This Bulk Email already completed successfully.")
@@ -221,13 +229,23 @@ def resume_sending(bulk_email_name):
         queue="short", timeout=600, bulk_email_name=bulk_email_name
     )
 
-@frappe.whitelist()
-def request_stop(bulk_email_name):
+@frappe.whitelist(methods=["POST"])
+def request_stop(bulk_email_name: str):
+    frappe.has_permission("Bulk Email", "write", bulk_email_name, throw=True)
     frappe.db.set_value("Bulk Email", bulk_email_name, "stop_requested", 1)
     frappe.db.commit()
 
 def _is_stop_requested(bulk_email_name):
     return frappe.db.get_value("Bulk Email", bulk_email_name, "stop_requested")
+
+def _render_message(doc, context):
+    """Subject and body for one recipient. Frappe's sandboxed Jinja, as before the security pass:
+    the body is usually copied from an Email Template, and those use {% if %} / {{ x or '...' }}.
+    Only Bulk Email creators (admin roles, via Role Permissions) write this text."""
+    subject = frappe.render_template(doc.subject, context)
+    message = frappe.render_template(doc.message_html if doc.use_html else doc.message, context)
+    return subject, message
+
 
 def _process_single_recipient(doc, row, bulk_email_name):
     frappe.db.set_value("Bulk Email", bulk_email_name, 
@@ -238,9 +256,7 @@ def _process_single_recipient(doc, row, bulk_email_name):
     try:
         recipient_doc = frappe.get_doc(doc.reference_doctype, row.recipient_reference)
         context = recipient_doc.as_dict()
-        rendered_subject = frappe.render_template(doc.subject, context)
-        rendered_message = frappe.render_template(
-            doc.message_html if doc.use_html else doc.message, context)
+        rendered_subject, rendered_message = _render_message(doc, context)
     except Exception:
         row.status = "Failed"
         row.error_message = "Template rendering failed:\n" + frappe.get_traceback()

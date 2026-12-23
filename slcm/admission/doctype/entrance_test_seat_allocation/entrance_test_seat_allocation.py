@@ -312,7 +312,7 @@ def _update_applicant_status_for_result_status(applicant_name, result_status):
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_download_all_records(names):
 	"""
 	Creates a ZIP archive containing ALL available documents (Admit Cards and Result Cards)
@@ -338,6 +338,7 @@ def bulk_download_all_records(names):
 	with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zip_file:
 		for idx, name in enumerate(names, start=1):
 			doc = frappe.get_doc("Entrance Test Seat Allocation", name)
+			doc.check_permission("read")
 			applicant_id = doc.applicant or doc.name
 
 			pct = int((idx / total) * 100)
@@ -855,7 +856,7 @@ def get_cities_for_filter(academic_year=None, admission_cycle=None):
 	return {"cities": cities}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def update_ranks_by_category(
 	academic_year, admission_cycle, program_level, entrance_test_list=None, program=None, applicant_type=None
 ):
@@ -865,6 +866,8 @@ def update_ranks_by_category(
 	Optional: entrance_test_list, program, applicant_type
 	"""
 	require_desk_user()
+	# Ranks are written with db.set_value below, which skips permission checks.
+	frappe.has_permission("Entrance Test Seat Allocation", "write", throw=True)
 	if not (academic_year and admission_cycle and program_level):
 		frappe.throw("Academic Year, Admission Cycle, and Program Level are required for ranking.")
 
@@ -1036,7 +1039,7 @@ def bulk_generate_result_cards(
 	return {"generated": count}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def publish_results(
 	academic_year,
 	admission_cycle,
@@ -1345,10 +1348,11 @@ def _send_result_notification_email(doc, email):
 		frappe.log_error(message=traceback.format_exc(), title=f"Result Email Failed: {doc.name}")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reschedule_applicants(
 	applicants, providers, allocation_date, reschedule_reason=None, re_entrance_test_name=None
 ):
+	frappe.has_permission("Entrance Test Seat Allocation", "write", throw=True)
 	if isinstance(applicants, str):
 		applicants = json.loads(applicants)
 	if isinstance(providers, str):
@@ -1753,7 +1757,7 @@ def get_unpublished_applicants_for_dialog(
 	return {"records": records, "total_count": total_count, "unique_programs": sorted(unique_programs)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reject_and_allocate_applicants(applicants, providers, allocation_type=None, send_email=1):
 	require_desk_user()
 	if isinstance(applicants, str):
@@ -2752,7 +2756,7 @@ def download_attendance_sheet_pdf(
 		}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def publish_seat_allocations(
 	academic_year,
 	admission_cycle,

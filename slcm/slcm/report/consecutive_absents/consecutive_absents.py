@@ -48,16 +48,19 @@ def get_consecutive_absents(filters):
 	threshold = frappe.utils.cint(filters.get("threshold")) or 3
 	
 	conditions = "status = 'Absent'"
+	values = {}
 	if filters.get("program"):
-		conditions += f" AND student IN (SELECT name FROM `tabStudent Master` WHERE programme = '{filters.get('program')}')"
-		
+		# bound parameter: the filter value never reaches the SQL text
+		conditions += " AND student IN (SELECT name FROM `tabStudent Master` WHERE programme_of_study = %(program)s)"
+		values["program"] = filters.get("program")
+
 	# Get absences
 	logs = frappe.db.sql(f"""
 		SELECT student, student_name, attendance_date, course, class_name
 		FROM `tabStudent Attendance`
 		WHERE {conditions}
 		ORDER BY student, attendance_date DESC
-	""", as_dict=True)
+	""", values, as_dict=True)
 	
 	result = []
 	student_map = {}

@@ -590,7 +590,7 @@ def get_refundable(request_name):
 	return refundable_amount(request_name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def record_refund(request_name, refund_reference, refunded_on, amount):
 	"""Record a refund made in the gateway dashboard (SLCM does not call the gateway's refund API)."""
 	frappe.only_for(("System Manager", "Accounts Manager"))

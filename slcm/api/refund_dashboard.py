@@ -4,6 +4,8 @@ from frappe.utils import flt, cint, getdate, nowdate, add_months, get_first_day,
 
 @frappe.whitelist()
 def get_dashboard_data(filters=None):
+    # raw SQL below skips permissions: only users who may read Refund Requests see these figures
+    frappe.has_permission("Refund Request", "read", throw=True)
     if isinstance(filters, str):
         filters = frappe.parse_json(filters)
 

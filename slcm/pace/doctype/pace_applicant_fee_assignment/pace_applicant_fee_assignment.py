@@ -589,9 +589,11 @@ def send_course_fee_reminder_system_notification(doc, admission_close_date):
 		frappe.log_error(traceback.format_exc(), f"PACE Course Fee Reminder Notification Failed: {doc.name}")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_razorpay_amount(assignment_name):
 	assignment = frappe.get_doc("PACE Applicant Fee Assignment", assignment_name)
+	# The paid amount is written with db.set_value below, which skips permission checks.
+	assignment.check_permission("write")
 	if assignment.status not in ("Paid", "Enrolled"):
 		frappe.throw("Can only sync amount for Paid assignments.")
 	
@@ -637,10 +639,11 @@ def sync_razorpay_amount(assignment_name):
 	else:
 		frappe.throw("Could not determine valid amount from Payment Request.")
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_sync_razorpay_amount():
 	"""Sync Razorpay captured amount for all eligible PACE Applicant Fee 
 	Assignment records (status=Paid, razorpay_paid_amount=0)."""
+	frappe.has_permission("PACE Applicant Fee Assignment", "write", throw=True)
 
 	eligible = frappe.get_all(
 		"PACE Applicant Fee Assignment",

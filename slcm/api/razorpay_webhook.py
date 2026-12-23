@@ -8,7 +8,7 @@ from frappe import _
 from frappe.utils import now_datetime
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 def handle_razorpay_webhook():
 	"""
 	Endpoint for Razorpay Webhooks.

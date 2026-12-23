@@ -53,8 +53,9 @@ class ApplicantPaymentReceipt(Document):
 					self.notification_receiver = user_name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def get_bulk_receipts_zip(filters):
+	frappe.has_permission("Applicant Payment Receipt", "read", throw=True)
 	if isinstance(filters, str):
 		filters = json.loads(filters)
 

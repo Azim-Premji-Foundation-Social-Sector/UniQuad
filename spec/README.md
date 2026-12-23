@@ -102,6 +102,7 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 ## Platform
 - [Uniquad Platform: Cross-cutting Guide](platform/platform_guide.md)
 - [Role and Module Profiles shipped by SLCM: sync on migrate, no fixture locks](platform/role_and_module_profiles.md)
+- [Security hardening, December 2026 (scan findings, fixes, rules for new endpoints)](platform/security_hardening_2026_12.md)
 
 ## User Manuals
 - [Uniquad User Manual](../docs/manuals/README.md) — end-user manual, one file per module (in `docs/manuals/`)

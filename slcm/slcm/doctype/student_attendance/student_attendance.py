@@ -280,3 +280,12 @@ def get_student_classes(student):
 		AND se.student = %s
 		ORDER BY ces.parent DESC
 	""", student)
+
+
+def has_permission(doc, ptype=None, user=None, debug=False):
+	"""hooks.py has_permission: open / save a record only when the list rule
+	(slcm.permissions.student_attendance_query_conditions) would show it to the user."""
+	from slcm.permissions import student_attendance_query_conditions
+	from slcm.slcm.doctype.attendance_session.row_permission import row_allowed
+
+	return row_allowed(doc, user, student_attendance_query_conditions)

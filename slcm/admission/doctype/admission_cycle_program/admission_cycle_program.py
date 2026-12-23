@@ -10,7 +10,7 @@ class AdmissionCycleProgram(Document):
 	pass
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_categories(
 	admission_cycle,
 	program,
@@ -26,6 +26,10 @@ def save_categories(
 	status="Active",
 ):
 	require_desk_user()
+	# The policy is saved with ignore_permissions below, so check the caller's own rights here.
+	frappe.has_permission(
+		"Programme Reservation Policy", "write" if existing_policy else "create", throw=True
+	)
 	if isinstance(reservation_rows, str):
 		reservation_rows = json.loads(reservation_rows)
 	if isinstance(horizontal_rows, str):
@@ -129,7 +133,7 @@ def save_categories(
 	return {"policy_name": doc.name, "new_modified": new_modified}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_program_media(program, active, brochure_pdf, media_rows, parent_doctype, parent_name):
 	"""
 	Save or update Program Media for a given Program.

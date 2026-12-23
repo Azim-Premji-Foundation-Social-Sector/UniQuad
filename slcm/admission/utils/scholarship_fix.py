@@ -3,12 +3,14 @@ from frappe.utils import flt
 from slcm.admission.utils.scholarship_availability import update_scheme_usage
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def fix_scholarship_counts():
 	"""
 	Recalculates current_beneficiaries, utilized_budget on Scholarship Scheme
 	based on Approved applications.
 	"""
+	# Resets every scheme's counters with raw SQL, so only scheme editors may run it.
+	frappe.has_permission("Scholarship Scheme", "write", throw=True)
 	# 1. Reset
 	frappe.db.sql("UPDATE `tabScholarship Scheme` SET current_beneficiaries = 0, utilized_budget = 0")
 

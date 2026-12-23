@@ -12,59 +12,64 @@ def get_dashboard_data(filters=None):
 	if not filters:
 		filters = {}
 
+	# Values are bound as query parameters. The placeholder names must not contain the column
+	# names get_fee_payment_status() rewrites with str.replace (campus, program, creation, ...).
 	query_filters = []
-	if filters.get("admission_year"):
-		query_filters.append(f"admission_year = {frappe.db.escape(filters.get('admission_year'))}")
-	if filters.get("admission_cycle"):
-		query_filters.append(f"admission_cycle = {frappe.db.escape(filters.get('admission_cycle'))}")
-	if filters.get("campus"):
-		query_filters.append(f"campus = {frappe.db.escape(filters.get('campus'))}")
-	if filters.get("program"):
-		query_filters.append(f"program = {frappe.db.escape(filters.get('program'))}")
-	if filters.get("whether_scstobc_ncl"):
-		query_filters.append(f"whether_scstobc_ncl = {frappe.db.escape(filters.get('whether_scstobc_ncl'))}")
+	values = {}
+	for field, key in (
+		("admission_year", "v_ay"),
+		("admission_cycle", "v_ac"),
+		("campus", "v_cp"),
+		("program", "v_pg"),
+		("whether_scstobc_ncl", "v_cat"),
+	):
+		if filters.get(field):
+			query_filters.append(f"{field} = %({key})s")
+			values[key] = filters.get(field)
 
 	if filters.get("date_range"):
 		date_range = filters.get("date_range")
 		if isinstance(date_range, str):
 			date_range = json.loads(date_range)
 		if len(date_range) == 2:
-			query_filters.append(f"creation >= {frappe.db.escape(date_range[0])}")
-			query_filters.append(f"creation <= {frappe.db.escape(date_range[1] + ' 23:59:59')}")
+			query_filters.append("creation >= %(v_from)s")
+			query_filters.append("creation <= %(v_to)s")
+			values["v_from"] = date_range[0]
+			values["v_to"] = f"{date_range[1]} 23:59:59"
 
 	where_clause = " WHERE docstatus < 2 "  # Exclude cancelled
 	if query_filters:
 		where_clause += " AND " + " AND ".join(query_filters)
 
 	# 1. Summary Cards
-	summary = get_summary_cards(where_clause)
+	summary = get_summary_cards(where_clause, values)
 
 	# 2. Funnel Data
-	funnel = get_funnel_data(where_clause)
+	funnel = get_funnel_data(where_clause, values)
 
 	# 3. Distribution by Campus
-	campus_dist = get_distribution(where_clause, "campus")
+	campus_dist = get_distribution(where_clause, "campus", values)
 
 	# 4. Distribution by Program
-	program_dist = get_distribution(where_clause, "program")
+	program_dist = get_distribution(where_clause, "program", values)
 
 	# 5. Application Trend (Last 30 days)
-	trend = get_application_trend(where_clause)
+	trend = get_application_trend(where_clause, values)
 
 	# 6. Category wise
-	category_dist = get_distribution(where_clause, "whether_scstobc_ncl")
+	category_dist = get_distribution(where_clause, "whether_scstobc_ncl", values)
 
 	# 7. Gender Distribution
-	gender_dist = get_distribution(where_clause, "gender")
+	gender_dist = get_distribution(where_clause, "gender", values)
 
 	# 8. Geographic Distribution (State)
-	state_dist = get_distribution(where_clause, "state")
+	state_dist = get_distribution(where_clause, "state", values)
 
 	# 9. Offer Status Breakdown
-	offer_breakdown = get_offer_status_breakdown(where_clause)
+	offer_breakdown = get_offer_status_breakdown(where_clause, values)
 
 	# 10. Fee Payment Status
-	fee_payment_dist = get_fee_payment_status(where_clause)
+	fee_payment_dist = get_fee_payment_status(where_clause, values)
 
 	# 11. Yield Metrics
 	yield_metrics = get_yield_metrics(summary)
@@ -84,7 +89,7 @@ def get_dashboard_data(filters=None):
 	}
 
 
-def get_summary_cards(where_clause):
+def get_summary_cards(where_clause, values=None):
 	sql = f"""
         SELECT 
             COUNT(*) as total,
@@ -96,14 +101,14 @@ def get_summary_cards(where_clause):
         FROM `tabApplicant`
         {where_clause}
     """
-	res = frappe.db.sql(sql, as_dict=1)[0]
+	res = frappe.db.sql(sql, values, as_dict=1)[0]
 
 	# Get Total Offers Issued (cumulative)
 	sql_offers = f"""
         SELECT COUNT(*) FROM `tabApplicant` 
         {where_clause} AND status IN ('Offer Issued', 'Offer Accepted', 'Offer Declined', 'Offer Expired', 'Confirmation Fee Paid', 'Full Fee Paid')
     """
-	offers_count = frappe.db.sql(sql_offers)[0][0]
+	offers_count = frappe.db.sql(sql_offers, values)[0][0]
 
 	return {
 		"total": res.total or 0,
@@ -116,7 +121,7 @@ def get_summary_cards(where_clause):
 	}
 
 
-def get_funnel_data(where_clause):
+def get_funnel_data(where_clause, values=None):
 	# Stages for funnel
 	stages = [
 		{
@@ -171,13 +176,13 @@ def get_funnel_data(where_clause):
 	for stage in stages:
 		status_list = ",".join([f"'{s}'" for s in stage["statuses"]])
 		count_sql = f"SELECT COUNT(*) FROM `tabApplicant` {where_clause} AND status IN ({status_list})"
-		count = frappe.db.sql(count_sql)[0][0]
+		count = frappe.db.sql(count_sql, values)[0][0]
 		data.append({"label": stage["label"], "count": count})
 
 	return data
 
 
-def get_distribution(where_clause, field):
+def get_distribution(where_clause, field, values=None):
 	sql = f"""
         SELECT IFNULL({field}, 'Not Specified') as label, COUNT(*) as count
         FROM `tabApplicant`
@@ -186,10 +191,10 @@ def get_distribution(where_clause, field):
         ORDER BY count DESC
         LIMIT 10
     """
-	return frappe.db.sql(sql, as_dict=1)
+	return frappe.db.sql(sql, values, as_dict=1)
 
 
-def get_application_trend(where_clause):
+def get_application_trend(where_clause, values=None):
 	# Last 30 days trend
 	date_limit = add_days(today(), -30)
 	sql = f"""
@@ -199,10 +204,10 @@ def get_application_trend(where_clause):
         GROUP BY DATE(creation)
         ORDER BY date ASC
     """
-	return frappe.db.sql(sql, as_dict=1)
+	return frappe.db.sql(sql, values, as_dict=1)
 
 
-def get_offer_status_breakdown(where_clause):
+def get_offer_status_breakdown(where_clause, values=None):
 	sql = f"""
         SELECT 
             CASE 
@@ -217,10 +222,10 @@ def get_offer_status_breakdown(where_clause):
         {where_clause} AND status IN ('Offer Issued', 'Offer Accepted', 'Offer Declined', 'Offer Expired', 'Confirmation Fee Paid', 'Full Fee Paid', 'Accepted')
         GROUP BY label
     """
-	return frappe.db.sql(sql, as_dict=1)
+	return frappe.db.sql(sql, values, as_dict=1)
 
 
-def get_fee_payment_status(where_clause):
+def get_fee_payment_status(where_clause, values=None):
 	# Join with Applicant to apply same filters (campus, cycle, year, etc.)
 	sql = f"""
         SELECT 
@@ -259,7 +264,7 @@ def get_fee_payment_status(where_clause):
         GROUP BY label
         ORDER BY count DESC
     """
-	return frappe.db.sql(sql, as_dict=1)
+	return frappe.db.sql(sql, values, as_dict=1)
 
 
 def get_yield_metrics(summary):

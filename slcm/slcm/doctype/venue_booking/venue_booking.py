@@ -458,8 +458,8 @@ def get_venue_query(doctype, txt="", searchfield="name", start=0, page_len=20, f
 	return venues
 
 
-@frappe.whitelist()
-def approve_booking(booking_name, admin_remarks=None):
+@frappe.whitelist(methods=["POST"])
+def approve_booking(booking_name: str, admin_remarks: str | None = None):
 	_require_admin()
 	booking = frappe.get_doc("Venue Booking", booking_name)
 	if booking.status != STATUS_PENDING:
@@ -474,7 +474,7 @@ def approve_booking(booking_name, admin_remarks=None):
 	return {"status": STATUS_ALLOTTED}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reject_booking(booking_name, admin_remarks=None):
 	_require_admin()
 	booking = frappe.get_doc("Venue Booking", booking_name)
@@ -490,7 +490,7 @@ def reject_booking(booking_name, admin_remarks=None):
 	return {"status": STATUS_REJECTED}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancel_booking(booking_name, admin_remarks=None):
 	_require_admin()
 	booking = frappe.get_doc("Venue Booking", booking_name)
@@ -515,7 +515,7 @@ def _reply_meta():
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def approve_venue_swap(booking_name, admin_remarks=None):
     """Admin approves a student's swap request — moves the booking to the requested venue."""
     _require_admin()
@@ -564,7 +564,7 @@ def approve_venue_swap(booking_name, admin_remarks=None):
     return {"status": "swap_approved", "new_venue": new_venue}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reject_venue_swap(booking_name, admin_remarks=None):
     """Admin rejects a student's swap request — booking stays in the current venue."""
     _require_admin()

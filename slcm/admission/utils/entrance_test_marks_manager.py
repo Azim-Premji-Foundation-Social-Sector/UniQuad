@@ -218,7 +218,7 @@ def export_entrance_test_marks_template(
 		return {"file_url": saved_file.file_url, "filename": filename}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def import_entrance_test_marks_file(file_url=None):
 	"""
 	Imports Part A and/or Part B marks from uploaded CSV/Excel template into Entrance Test Seat Allocation.

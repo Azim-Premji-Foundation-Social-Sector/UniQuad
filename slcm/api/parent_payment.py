@@ -155,7 +155,7 @@ def _build_order_payload(controller, inv, student_name, parent_user):
 
 # ── Public whitelisted endpoints ───────────────────────────────────────────
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_payment_order(invoice_name, student_name):
     """Create a Razorpay order for a parent paying a student's Fee Invoice.
 
@@ -199,7 +199,7 @@ def create_payment_order(invoice_name, student_name):
     return _build_order_payload(controller, inv, student_name, frappe.session.user)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def confirm_fee_payment(invoice_name, student_name, integration_request,
                         razorpay_payment_id, razorpay_order_id, razorpay_signature):
     """Verify Razorpay HMAC-SHA256 signature and record the fee payment.
@@ -286,11 +286,13 @@ def confirm_fee_payment(invoice_name, student_name, integration_request,
     }
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_payment_status(invoice_name, student_name, integration_request=None, payment_id=None):
     """Sync payment status from Razorpay after a failure or dismissal."""
     _require_parent_for_student(student_name)
     _get_owned_invoice(invoice_name, student_name)  # IDOR guard
+    from slcm.api.student_payment import _require_owned_ir
+    _require_owned_ir(integration_request, student_name)
 
     pid = payment_id or ""
     if not pid and integration_request:

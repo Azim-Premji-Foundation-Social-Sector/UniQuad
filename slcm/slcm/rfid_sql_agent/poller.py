@@ -292,7 +292,7 @@ def _push_to_remote(cfg, doc):
         )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def retry_unsynced_pushes(limit=200):
     """Retry pushing any punches that failed to reach the remote site earlier.
     bench execute slcm.slcm.rfid_sql_agent.poller.retry_unsynced_pushes"""
@@ -373,7 +373,7 @@ def test_connection():
         return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reset_watermark(new_id=0):
     """bench execute slcm.slcm.rfid_sql_agent.poller.reset_watermark --kwargs '{"new_id": 0}'"""
     frappe.only_for("System Manager")

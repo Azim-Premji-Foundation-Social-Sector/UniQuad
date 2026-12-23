@@ -25,7 +25,7 @@ def get_counter_modes():
 	return counter_modes()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def record_counter_payment(doctype, name, payment_mode, payment_date=None, reference=None):
 	if doctype not in EXAMS:
 		frappe.throw(_("Counter payments are recorded for exam registrations only"))

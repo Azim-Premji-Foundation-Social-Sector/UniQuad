@@ -15,11 +15,13 @@ class EligibilityResultConfiguration(Document):
 			code = frappe.generate_hash("EligibilityResultConfiguration", 8).upper()[:8]
 			self.configuration_code = f"ERC-{yr}-{code}"
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def generate_result(self):
 		"""
 		Generates Eligibility Result records.
 		"""
+		# run_doc_method only checks read; results below are saved with ignore_permissions.
+		self.check_permission("write")
 		# Force reload the doctype to ensure the latest source_type options are picked up
 		frappe.reload_doc("admission", "doctype", "eligibility_result")
 

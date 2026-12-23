@@ -1121,7 +1121,7 @@ def add_file_to_zip(zip_file, file_url, file_meta_map, arcname_base, used_names)
     return False
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_download_all_records(names):
     """
     Exports ALL uploaded documents for the selected PACE Applications as a ZIP.
@@ -2529,7 +2529,7 @@ def withdraw_application(application_name, reason):
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def fix_orphaned_pace_files():
 	"""
 	One-time utility: Re-links any private file uploaded against a PACE Application

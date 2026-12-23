@@ -34,7 +34,7 @@
   }
  ],
  "links": [],
- "modified": "2026-06-25 17:48:34.711067",
+ "modified": "2026-12-23 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "State",
@@ -68,7 +68,7 @@
    "role": "slcm_Student"
   },
   {
-   "create": 1,
+   "create": 0,
    "email": 1,
    "export": 1,
    "print": 1,

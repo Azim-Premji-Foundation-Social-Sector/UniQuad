@@ -85,14 +85,14 @@ def get_context(context):
     
     return context
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_provider(allocation_name, selected_provider, is_rescheduled=False):
     """
     Saves the provider choice for the applicant.
     """
     from slcm.admission.doctype.entrance_test_list.entrance_test_list import (
-        confirm_applicant_preference, 
-        confirm_rescheduled_preference
+        _confirm_applicant_preference,
+        _confirm_rescheduled_preference,
     )
     
     # Security check: verify ownership
@@ -137,10 +137,12 @@ def save_provider(allocation_name, selected_provider, is_rescheduled=False):
     if not any(p.provider == selected_provider for p in prefs):
         frappe.throw(_("Please choose from your assigned preference centers."))
 
+    # Ownership was checked above, so call the implementation directly: the whitelisted
+    # confirm_*_preference also requires DocType write, which the Applicant role does not have.
     if is_rescheduled:
-        return confirm_rescheduled_preference(allocation_name, selected_provider)
+        return _confirm_rescheduled_preference(doc, selected_provider)
     else:
-        return confirm_applicant_preference(allocation_name, selected_provider)
+        return _confirm_applicant_preference(doc, selected_provider)
 
 @frappe.whitelist(allow_guest=True)
 def download_admit_card(allocation_name=None, **kwargs):

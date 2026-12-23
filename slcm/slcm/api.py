@@ -4,6 +4,7 @@ import json
 import hmac
 import hashlib
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import now_datetime, flt
 
 
@@ -35,7 +36,7 @@ def _verify_razorpay_signature(raw_data):
         frappe.throw(_("Invalid Webhook Signature"), frappe.PermissionError)
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])
 def razorpay_webhook():
     raw_data = frappe.request.get_data()
     _verify_razorpay_signature(raw_data)
@@ -354,17 +355,22 @@ def _handle_settlement(payload):
 #  FLE sign-up
 # ─────────────────────────────────────────────────────────────────────────────
 
-@frappe.whitelist(allow_guest=True)
+_FLE_SIGN_UP_REPLY = "Registration successful. Please check your email for verification"
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=10, seconds=60 * 60)
 def fle_sign_up(email: str, mobile_no: str) -> tuple[int, str]:
     if not email or not mobile_no:
-        frappe.throw("Email and Mobile Number are required")
+        frappe.throw(_("Email and Mobile Number are required"))
 
-    user = frappe.db.get("User", {"email": email})
-    if user:
-        if user.enabled:
-            return 0, "Already Registered"
-        else:
-            return 0, "Registered but disabled"
+    from frappe.utils import validate_email_address
+
+    email = validate_email_address(email.strip(), throw=True)
+
+    # Same reply as a new sign-up, so this Guest endpoint does not reveal which emails have accounts
+    if frappe.db.exists("User", {"email": email}):
+        return 1, _FLE_SIGN_UP_REPLY
 
     from frappe.utils import random_string, escape_html
 
@@ -380,6 +386,7 @@ def fle_sign_up(email: str, mobile_no: str) -> tuple[int, str]:
         "user_type":       "Website User",
         "send_welcome_email": 1,
     })
+    # Guest self sign-up: a system action (like frappe's own sign_up); the password is random and unused
     user_doc.flags.ignore_permissions = True
     user_doc.flags.ignore_password_policy = True
     user_doc.insert()
@@ -388,7 +395,4 @@ def fle_sign_up(email: str, mobile_no: str) -> tuple[int, str]:
     # if default_role:
     #     user_doc.add_roles(default_role)
 
-    if user_doc.flags.email_sent:
-        return 1, "Please check your email to verify your account and set a password"
-    else:
-        return 1, "Registration successful. Please check your email for verification"
+    return 1, _FLE_SIGN_UP_REPLY

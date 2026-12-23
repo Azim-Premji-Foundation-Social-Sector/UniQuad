@@ -132,7 +132,7 @@ class ParentLoginInviteTool(Document):
 			_("Parent account active.") if user.last_login else _("Invited earlier, not logged in yet.")
 		)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def send_invites(self):
 		self.check_permission("write")
 

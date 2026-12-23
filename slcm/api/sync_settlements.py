@@ -18,6 +18,14 @@ RAZORPAY_BASE   = "https://api.razorpay.com/v1"
 PAGE_SIZE       = 100   # max for /v1/settlements
 RECON_PAGE_SIZE = 500   # max per page for /v1/settlements/{id}/recon/combined
 
+# Admin-only data-fix / Razorpay sync tool: no DocType permission expresses "may pull settlements",
+# so these match the roles of the settlement reports whose buttons call them.
+SYNC_ROLES = ("System Manager", "Accounts Manager", "Accounts User")
+
+
+def _require_sync_access():
+    frappe.only_for(SYNC_ROLES, message=True)
+
 
 @frappe.whitelist()
 def diagnose_quick():
@@ -25,6 +33,7 @@ def diagnose_quick():
     Fast diagnosis — no Razorpay API calls.
     Reads only the local FLE Payment Log table and returns counts in < 1 second.
     """
+    _require_sync_access()
     total = frappe.db.count("FLE Payment Log")
 
     with_tid = frappe.db.sql(
@@ -64,6 +73,7 @@ def diagnose_missing_matches():
     Uses /v1/settlements/recon/combined (same API as the report) to collect
     all settled payment IDs, then cross-checks against FLE Payment Log.
     """
+    _require_sync_access()
     import json
     from datetime import datetime, timezone
 
@@ -184,7 +194,7 @@ def diagnose_missing_matches():
     return result
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def backfill_contact_names():
     """
     One-time backfill: copies candidate_name and email_address from the linked
@@ -195,6 +205,7 @@ def backfill_contact_names():
         bench execute slcm.api.sync_settlements.backfill_contact_names
     Or via API button in the report.
     """
+    _require_sync_access()
     rows = frappe.db.sql(
         """
         SELECT fpl.name, fpl.reference_no
@@ -228,7 +239,7 @@ def backfill_contact_names():
     return msg
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def run_sync_background(from_date=None, to_date=None):
     """
     Run sync directly (not as a background job) so it works reliably on
@@ -236,6 +247,7 @@ def run_sync_background(from_date=None, to_date=None):
     IDs expire before the poll completes.
     Returns the result string directly — JS treats this as an instant finish.
     """
+    _require_sync_access()
     result = run_sync(from_date=from_date, to_date=to_date)
     return {"job_id": "direct", "status": "finished", "result": result}
 
@@ -246,6 +258,7 @@ def get_sync_status(job_id=None):
     Check the status of a background sync job.
     Returns: { status: "queued"|"started"|"finished"|"failed", result: "..." }
     """
+    _require_sync_access()
     if not job_id:
         return {"status": "unknown", "result": ""}
     try:
@@ -266,7 +279,7 @@ def get_sync_status(job_id=None):
         return {"status": "unknown", "result": str(e)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def sync_single_payment_settlement(pr_name):
     """
     Manually synchronize Razorpay settlement information
@@ -278,6 +291,14 @@ def sync_single_payment_settlement(pr_name):
     from frappe import _
 
     pr = frappe.get_doc("SLCM Payment Request", pr_name)
+    # get_doc does not check permissions. Allowed: users who may edit this request, or the sync
+    # roles (Accounts Manager has read only) for a request they can read. The sync only copies
+    # Razorpay's own settlement data onto the request.
+    if not (
+        pr.has_permission("write")
+        or (set(SYNC_ROLES) & set(frappe.get_roles()) and pr.has_permission("read"))
+    ):
+        frappe.throw(_("Not permitted to sync this Payment Request."), frappe.PermissionError)
 
     if not pr.razorpay_payment_id:
         frappe.throw(_("No Razorpay Payment ID found on this Payment Request."))
@@ -391,12 +412,13 @@ def sync_single_payment_settlement(pr_name):
         "utr": settlement.get("utr")
     }
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def enqueue_bulk_sync():
     """
     Queue the run_sync method in the background for bulk updating
     all past Payment Requests without freezing the browser.
     """
+    _require_sync_access()
     frappe.enqueue(
         "slcm.api.sync_settlements.run_sync",
         queue="long",
@@ -407,12 +429,13 @@ def enqueue_bulk_sync():
     return True
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def run_sync(from_date=None, to_date=None, skip_fle=False):
     """
     Sync settlement data using /v1/settlements/recon/combined.
     from_date / to_date limit which settlements are fetched (YYYY-MM-DD strings).
     """
+    _require_sync_access()
     import json
     from datetime import datetime, timezone
 

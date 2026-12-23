@@ -27,12 +27,11 @@ def get_columns():
 
 def get_data(filters):
 	query_filters = []
-	if filters.get("admission_cycle"):
-		query_filters.append(f"admission_cycle = {frappe.db.escape(filters.get('admission_cycle'))}")
-	if filters.get("campus"):
-		query_filters.append(f"campus = {frappe.db.escape(filters.get('campus'))}")
-	if filters.get("program"):
-		query_filters.append(f"program = {frappe.db.escape(filters.get('program'))}")
+	values = {}
+	for field in ("admission_cycle", "campus", "program"):
+		if filters.get(field):
+			query_filters.append(f"{field} = %({field})s")
+			values[field] = filters.get(field)
 
 	where_clause = " WHERE " + " AND ".join(query_filters) if query_filters else ""
 
@@ -45,7 +44,7 @@ def get_data(filters):
         {where_clause}
         GROUP BY status
     """
-	results = frappe.db.sql(sql, as_dict=1)
+	results = frappe.db.sql(sql, values, as_dict=1)
 
 	# Simplified status map for the whole filtered scope
 	status_map = {}

@@ -124,7 +124,7 @@ def _portal_href_for_notification_log(
 	return base
 
 
-@frappe.whitelist(methods=["POST", "GET"])
+@frappe.whitelist(methods=["POST"])
 def mark_notifications_read(names=None):
 	"""Mark Notification Log rows read for the current session user."""
 	user = frappe.session.user

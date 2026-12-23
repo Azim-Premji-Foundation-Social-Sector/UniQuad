@@ -93,11 +93,12 @@ def should_send_reminder(reminder_type, last_sent_date, cycle_end_date=None):
 	return days_since >= interval
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def trigger_manual_reminders(reminders, is_rejection_only=False):
 	"""
 	Enqueues the manual reminder task to run in the background.
 	"""
+	frappe.has_permission("Applicant Reminder Email Configuration", "write", throw=True)
 	if isinstance(reminders, str):
 		import json
 

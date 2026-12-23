@@ -179,7 +179,7 @@ def _mapping_row(name, source, account, how, default):
 	return {"name": name, "source": source, "account": account, "status": status, "ok": bool(how)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def save_fee_mapping(company, mapping):
 	"""'Map SLCM Fees': {SLCM name: account or ""} -> each account's 'SLCM Fee Components'. A blank account
 	unmaps the name (it then posts to the default fee income ledger). Accounts are validated as they are saved
@@ -240,7 +240,7 @@ def save_fee_mapping(company, mapping):
 	return _("Account(s) updated: {0}").format(", ".join(_link("Account", account) for account in changed))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_fee_ledgers(company):
 	frappe.only_for(MANAGERS)
 	if not erpnext_installed():
@@ -292,14 +292,14 @@ def _setup_message(company, created):
 	return "".join(parts)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def post_pending_now():
 	frappe.only_for(MANAGERS)
 	frappe.enqueue("slcm.erpnext_bridge.sync.sync_pending", queue="long")
 	return _("Queued. Pending SLCM fee documents will be posted in a minute.")
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def repost(reference_doctype, reference_name):
 	"""Re-post one SLCM document whose Journal Entry was cancelled in ERPNext."""
 	frappe.only_for(MANAGERS)

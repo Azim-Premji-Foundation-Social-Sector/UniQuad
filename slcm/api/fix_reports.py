@@ -20,7 +20,7 @@ SCRIPT_REPORTS_TO_FIX = [
 ]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reset_prepared_report_flags():
     """
     Resets prepared_report=0 for all live-API Script Reports in SLCM.

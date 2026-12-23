@@ -87,11 +87,12 @@ def should_send_reminder(reminder_type, last_sent_date, admission_close_date=Non
     # If interval is 0, diff must be > 0 (i.e. at least 1 day since last sent).
     return days_since_last_sent > interval
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def trigger_manual_reminders(reminders):
     """
     Enqueues the manual reminder task to run in the background.
     """
+    frappe.has_permission("PACE Reminder Email Configuration", "write", throw=True)
     if isinstance(reminders, str):
         import json
         reminders = json.loads(reminders)

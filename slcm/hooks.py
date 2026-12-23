@@ -1109,6 +1109,12 @@ has_permission = {
     "Exam Plan": "slcm.slcm.utils.exam_plan_access.exam_plan_has_permission",
     "PACE Document Verification": "slcm.pace.doctype.pace_document_verification.pace_document_verification.has_permission",
     "Student Attendance Condonation": "slcm.slcm.doctype.student_attendance_condonation.student_attendance_condonation.has_permission",
+    # Attendance / Time Table - a record opens by name only when its list rule
+    # (permission_query_conditions above) would show it: faculty reach only the classes they teach
+    "Attendance Session": "slcm.slcm.doctype.attendance_session.attendance_session.has_permission",
+    "Student Attendance": "slcm.slcm.doctype.student_attendance.student_attendance.has_permission",
+    "Attendance Log": "slcm.slcm.doctype.attendance_log.attendance_log.has_permission",
+    "Time Table": "slcm.slcm.doctype.time_table.time_table.has_permission",
     # Applicants: only records linked to their own application (single-record reads, prints, REST)
     "Applicant":                     "slcm.security.applicant_access.applicant_has_permission",
     "Offer Letter":                  "slcm.security.applicant_access.offer_letter_has_permission",

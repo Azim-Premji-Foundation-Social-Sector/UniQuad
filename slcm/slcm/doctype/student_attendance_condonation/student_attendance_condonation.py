@@ -47,7 +47,7 @@ def send_condonation_email(template_fieldname, doc, recipients):
 	email_template = frappe.get_doc("Email Template", template_name)
 	
 	args = {
-		"doc": doc,
+		"doc": doc.as_dict(),  # data only: no Document methods reachable from the template
 		"student_name": doc.student_name,
 		"course": frappe.db.get_value("Course", doc.course, "course_name") if doc.course else "",
 		"programme": doc.programme,
@@ -56,6 +56,9 @@ def send_condonation_email(template_fieldname, doc, recipients):
 		"rejected_reason": doc.aad_rejected_reason if doc.final_status == "Rejected" and doc.aad_rejected_reason else doc.programme_chair_rejected_reason
 	}
 	
+	# frappe.render_template (Frappe's sandboxed Jinja), as for every Email Template: the shipped
+	# condonation templates call frappe.db.get_single_value / frappe.utils.get_url, which a bare
+	# Jinja sandbox cannot resolve. Email Templates are editable only by admin roles.
 	subject = frappe.render_template(email_template.subject, args)
 	if email_template.use_html:
 		message = frappe.render_template(email_template.response_html, args)
@@ -362,23 +365,31 @@ def get_permission_query_conditions(user):
 	return "(" + " or ".join(conditions) + ")"
 
 
-def has_permission(doc, user=None, permission_type=None):
-	if not user:
-		user = frappe.session.user
+def has_permission(doc, ptype=None, user=None, debug=False):
+	"""hooks.py has_permission (Frappe calls it with doc, ptype, user, debug). Mirrors the list rule,
+	slcm.permissions.attendance_condonation_query_conditions, so a record that shows in a user's list
+	also opens; a student owns the condonations of any Student Master linked to their login."""
+	from slcm.permissions import _FULL_ACCESS_ROLES, _get_faculty_assigned_students, _get_faculty_name
+	from slcm.security.student_scope import STUDENT_ROLES, own_students
 
-	if "System Manager" in frappe.get_roles(user) or user == "Administrator":
+	user = user or frappe.session.user
+	if user == "Administrator":
 		return True
 
-	roles = frappe.get_roles(user)
-
-	if AAD_ROLES & set(roles):
+	roles = set(frappe.get_roles(user))
+	# Unrestricted in the list rule: System Manager, slcm_Registrar, Accounts User, AAD, slcm_Programme Chair
+	if roles & (_FULL_ACCESS_ROLES | AAD_ROLES) or "slcm_Programme Chair" in roles:
 		return True
+
+	if "slcm_Faculty" in roles:
+		faculty_name = _get_faculty_name(user)
+		if faculty_name and doc.student in _get_faculty_assigned_students(faculty_name):
+			return True
+
+	if roles & STUDENT_ROLES and doc.student and doc.student in own_students(user):
+		return True
+
 	if "Programme Chair" in roles and doc.programme_chair_approver == user:
 		return True
-	
-	if "slcm_Student" in roles:
-		student_id = frappe.db.get_value("Student Master", {"user": user}, "name")
-		if student_id and doc.student == student_id:
-			return True
 
 	return False

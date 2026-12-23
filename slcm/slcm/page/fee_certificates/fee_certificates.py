@@ -321,7 +321,7 @@ def _zip_filename(file_format):
 	return f"Fee Certificates {frappe.utils.now_datetime().strftime('%Y-%m-%d %H%M')}{' (Word)' if file_format == 'docx' else ''}.zip"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def bulk_download_fee_certificates(names, file_format="pdf"):
 	"""Small selections come back as the ZIP itself; larger ones are built in the background
 	and the page is told (realtime "fee_certificate_zip") where to fetch it."""
