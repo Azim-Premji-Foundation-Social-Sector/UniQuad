@@ -27,7 +27,9 @@
   "links_section",
   "fee_details_url",
   "cb_links",
-  "financial_aid_form_url"
+  "financial_aid_form_url",
+  "helpdesk_section",
+  "helpdesk_team"
  ],
  "fields": [
   {
@@ -173,11 +175,23 @@
    "fieldtype": "Data",
    "label": "Financial Aid Application Form URL",
    "description": "Empty = the one in CLAT Admission Settings."
+  },
+  {
+   "fieldname": "helpdesk_section",
+   "fieldtype": "Section Break",
+   "label": "Helpdesk"
+  },
+  {
+   "fieldname": "helpdesk_team",
+   "fieldtype": "Link",
+   "label": "Helpdesk Team",
+   "options": "HD Team",
+   "description": "Tickets that candidates of this programme raise on the portal go to this team: its agents get them in turn, and only its agents (and CLAT Admins) see them. Empty = the CLAT Admission Team."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 12:00:00",
+ "modified": "2026-12-23 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Programme",

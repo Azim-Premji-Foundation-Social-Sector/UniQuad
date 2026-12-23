@@ -280,6 +280,10 @@ def cleanup_test_data():
 		frappe.delete_doc("CLAT Admission Round", n, force=1, ignore_permissions=True)
 	for n in frappe.get_all("CLAT Programme", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("CLAT Programme", n, force=1, ignore_permissions=True)
+	# the Helpdesk team a test programme got on insert ("CLAT _Test CLAT ... Team")
+	if frappe.db.exists("DocType", "HD Team"):
+		for n in frappe.get_all("HD Team", {"name": ["like", "CLAT _Test CLAT%"]}, pluck="name"):
+			frappe.delete_doc("HD Team", n, force=1, ignore_permissions=True)
 	for n in frappe.get_all("Email Template", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("Email Template", n, force=1, ignore_permissions=True)
 	_restore_site_fees()
@@ -371,19 +375,19 @@ def approve_corrections(cand, **kw):
 
 
 def _drop_agents(*users: str) -> None:
-	"""Undo test agents completely: CLAT team membership (through the team, so its assignment rule
+	"""Undo test agents completely: CLAT teams membership (through the team, so its assignment rule
 	follows), the rule's last user, HD Agent, assignments and the user (Helpdesk commits during the tests)."""
-	from slcm.admission.clat.helpdesk import TEAM
+	from slcm.admission.clat.helpdesk import clat_teams
 
 	frappe.set_user("Administrator")
 	if not frappe.db.exists("DocType", "HD Team"):
 		return
-	if frappe.db.exists("HD Team", TEAM):
-		team = frappe.get_doc("HD Team", TEAM)
+	for name in clat_teams():  # the CLAT Admission Team and the programmes' teams
+		team = frappe.get_doc("HD Team", name)
 		if any(m.user in users for m in team.users):
 			team.users = [m for m in team.users if m.user not in users]
 			team.save(ignore_permissions=True)
-		rule = frappe.db.get_value("HD Team", TEAM, "assignment_rule")
+		rule = frappe.db.get_value("HD Team", name, "assignment_rule")
 		if rule and frappe.db.get_value("Assignment Rule", rule, "last_user") in users:
 			frappe.db.set_value("Assignment Rule", rule, "last_user", None, update_modified=False)
 	for user in users:

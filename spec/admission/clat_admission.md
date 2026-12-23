@@ -1508,3 +1508,23 @@ Below 1024px the candidate portal works like the Student, Faculty and Parent por
   own click; one click on the UTR selects it to copy, for the bank statement search. The UTR is shown
   at normal size. The second card reads **Total amount**.
 - Playwright: `slcm/tests/clat/ui/clat_office_offline_approval.spec.js` (read-only).
+
+## Helpdesk team per programme (2026-12-23)
+
+Each CLAT programme has its own Helpdesk team: **CLAT BA LLB Team** and **CLAT LLM Team**.
+
+- **CLAT Programme > Helpdesk > Helpdesk Team** (`helpdesk_team`, Link HD Team). A ticket a candidate
+  raises on the portal goes to their programme's team (`agent_group` set before insert, so Helpdesk
+  assigns it in that team's rotation). Empty, or the team disabled: the ticket type's team, the
+  **CLAT Admission Team**, as before.
+- With *Restrict tickets by team* on, only that team's agents see the ticket, plus CLAT Admins.
+- **CLAT Admins** are members of every CLAT team (CLAT Admission Team and each programme team), out
+  of their auto-assignment rotation, so they still see and hand out every CLAT ticket.
+- **Setup:** patch `v2_0.clat_programme_helpdesk_teams` creates "CLAT <short name> Team" for every
+  programme without a team and sets it on the programme. A new team starts with the CLAT Admission
+  Team's agents (so tickets keep being assigned); the office then removes, on each HD Team form, the
+  agents who do not work on that programme. A team the office already picked is left alone.
+- A **new programme** gets its team on insert (`CLATProgramme.after_insert`).
+- Tickets raised before the change stay in the CLAT Admission Team.
+- Tests: `test_clat_bulk_mail_helpdesk` (`test_ticket_goes_to_the_programme_team`,
+  `test_new_programme_gets_its_own_team`, and the CLAT Admin tests over every CLAT team).

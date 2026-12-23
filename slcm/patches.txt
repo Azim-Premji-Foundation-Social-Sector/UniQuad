@@ -184,3 +184,4 @@ slcm.patches.v2_0.clat_llm_annexure_declaration
 slcm.patches.v2_0.clat_class_xii_marksheet_per_programme
 slcm.patches.v2_0.clat_helpdesk_useful_links
 slcm.patches.v2_0.clat_class_x_marksheet_per_programme
+slcm.patches.v2_0.clat_programme_helpdesk_teams
