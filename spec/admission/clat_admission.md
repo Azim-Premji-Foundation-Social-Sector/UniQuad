@@ -1492,3 +1492,19 @@ Below 1024px the candidate portal works like the Student, Faculty and Parent por
   the short site name in the top bar.
 - Desktop is unchanged: the sidebar lists the steps and the tab bar is hidden.
 - Playwright: `slcm/tests/clat/ui/clat_portal_mobile_tabs.spec.js` (iPhone 13 and desktop).
+
+## Payment Approval page: bulk actions on top (2026-12-23)
+
+`/clat-office/offline-approval` (`OfflineApprovalPage.vue`) now looks like the other office lists:
+
+- Search in the same white card as Records and Candidates.
+- **Bulk actions above the table**, in the grey strip the Records list uses: "N selected · ₹ total",
+  **Clear selection**, **Reject N**, **Approve N** (green, as Accept on a single payment; the confirm
+  button too). The strip is always there; Reject and Approve stay
+  off until something is ticked, so the table does not jump on the first tick. The old bar at the
+  bottom of the screen is gone.
+- frappe-ui checkboxes, as on the Records list; the header box ticks every row shown.
+- A click anywhere on a row ticks or unticks it. Links, buttons, the checkbox and the UTR keep their
+  own click; one click on the UTR selects it to copy, for the bank statement search. The UTR is shown
+  at normal size. The second card reads **Total amount**.
+- Playwright: `slcm/tests/clat/ui/clat_office_offline_approval.spec.js` (read-only).

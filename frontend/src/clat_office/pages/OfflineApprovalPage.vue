@@ -2,7 +2,7 @@
 	<!-- /clat-office/offline-approval: bank transfers awaiting approval. Finance ticks the ones found in the
 	     bank statement and approves (or rejects) them together. Each runs the payment's own Accept / Reject
 	     on the server (slcm.admission.clat.offline_bulk.decide_selected), which checks permission again. -->
-	<div class="pb-24">
+	<div>
 		<PageHeader title="Offline payment approval" subtitle="Bank transfers awaiting approval: check them against the bank statement, tick and approve or reject them together">
 			<template #actions>
 				<Button icon-left="lucide-file-spreadsheet" label="Approve from Excel" @click="excelOpen = true" />
@@ -10,8 +10,11 @@
 			</template>
 		</PageHeader>
 
-		<div class="mb-4 flex flex-wrap items-end gap-3">
-			<FormControl v-model="search" type="text" label="Search" placeholder="Name, admit card, UTR or bank" class="w-full sm:w-72" />
+		<!-- the same search card as the other office lists -->
+		<div class="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4 shadow-sm">
+			<FormControl v-model="search" type="search" placeholder="Name, admit card, UTR or bank" class="w-full sm:w-72" aria-label="Search">
+				<template #prefix><span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" /></template>
+			</FormControl>
 		</div>
 
 		<ErrorMessage v-if="list.error" :message="list.error" />
@@ -19,7 +22,7 @@
 		<template v-else>
 			<div class="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
 				<KpiCard label="Awaiting approval" :value="rows.length" />
-				<KpiCard label="Amount" :value="money(sum(rows))" />
+				<KpiCard label="Total amount" :value="money(sum(rows))" />
 				<KpiCard label="Would complete the fee" :value="rows.filter((r) => r.fee?.completes && !r.fee?.already_paid).length" />
 				<KpiCard label="Fee already paid" :value="rows.filter((r) => r.fee?.already_paid).length" />
 			</div>
@@ -29,12 +32,25 @@
 				<span class="lucide-circle-check mx-auto mb-2 block size-8 text-ink-gray-4" aria-hidden="true" />
 				<p class="text-p-sm text-ink-gray-5">{{ search ? "No transfers match your search." : "No bank transfers waiting for approval." }}</p>
 			</div>
-			<div v-else class="relative overflow-x-auto rounded-xl border border-outline-gray-2 bg-surface-base shadow-sm">
+			<!-- bulk actions above the table, as on the other office lists: what is ticked and the two decisions -->
+			<!-- always shown (buttons off until something is ticked), so the table does not jump on the first tick -->
+			<div v-if="rows.length" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-6 bg-surface-gray-2 px-3 py-2">
+				<span class="text-sm-medium text-ink-gray-8" aria-live="polite">
+					<template v-if="selected.length">{{ selected.length }} selected · {{ money(sum(selected)) }}</template>
+					<span v-else class="font-normal text-ink-gray-6">Tick the transfers you found in the bank statement</span>
+				</span>
+				<div class="flex flex-wrap gap-2">
+					<Button v-if="selected.length" variant="ghost" label="Clear selection" @click="ticked = new Set()" />
+					<Button theme="red" variant="subtle" icon-left="lucide-x" :label="selected.length ? `Reject ${selected.length}` : 'Reject'" :disabled="!selected.length" @click="ask('Reject')" />
+					<Button variant="solid" theme="green" icon-left="lucide-check" :label="selected.length ? `Approve ${selected.length}` : 'Approve'" :disabled="!selected.length" @click="ask('Accept')" />
+				</div>
+			</div>
+			<div v-if="rows.length" class="relative overflow-x-auto rounded-xl border border-outline-gray-2 bg-surface-base shadow-sm">
 				<table class="w-full min-w-[980px] text-sm">
 					<thead class="bg-surface-gray-1 text-left text-xs text-ink-gray-5">
 						<tr>
 							<th class="w-10 px-3 py-2.5">
-								<input type="checkbox" class="rounded" :checked="allTicked" :indeterminate.prop="someTicked && !allTicked" aria-label="Tick all shown" @change="tickAll($event.target.checked)" />
+								<Checkbox :model-value="allTicked" aria-label="Tick all shown" @update:model-value="tickAll" />
 							</th>
 							<th class="px-3 py-2.5 font-normal">Candidate</th>
 							<th class="px-3 py-2.5 font-normal">Paid on</th>
@@ -46,9 +62,16 @@
 						</tr>
 					</thead>
 					<tbody>
-						<tr v-for="r in rows" :key="r.name" class="border-t border-outline-gray-1 align-top" :class="ticked.has(r.name) ? 'bg-surface-gray-1' : ''">
+						<!-- a click anywhere on the row ticks it, except on its links and buttons -->
+						<tr
+							v-for="r in rows"
+							:key="r.name"
+							class="cursor-pointer border-t border-outline-gray-1 align-top hover:bg-surface-gray-1"
+							:class="ticked.has(r.name) ? 'bg-surface-gray-1' : ''"
+							@click="rowClick($event, r.name)"
+						>
 							<td class="px-3 py-2.5">
-								<input type="checkbox" class="rounded" :checked="ticked.has(r.name)" :aria-label="`Tick ${r.candidate_name} ${r.utr}`" @change="tick(r.name, $event.target.checked)" />
+								<Checkbox :model-value="ticked.has(r.name)" :aria-label="`Tick ${r.candidate_name} ${r.utr}`" @update:model-value="(on) => tick(r.name, on)" />
 							</td>
 							<td class="px-3 py-2.5">
 								<RouterLink :to="{ name: 'candidate', params: { name: r.candidate } }" class="font-medium text-ink-gray-9 hover:underline">{{ r.candidate_name }}</RouterLink>
@@ -58,7 +81,8 @@
 								{{ fmtDate(r.payment_date) }}
 								<p class="text-xs text-ink-gray-5">sent {{ fmtShort(r.submitted_on) }}</p>
 							</td>
-							<td class="px-3 py-2.5 font-mono text-xs text-ink-gray-8">{{ r.utr }}</td>
+							<!-- the UTR is what Finance looks up in the bank statement: readable, and one click selects it -->
+							<td class="cursor-text select-all px-3 py-2.5 font-mono text-sm text-ink-gray-9" data-no-tick>{{ r.utr }}</td>
 							<td class="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-ink-gray-9">{{ money(r.amount) }}</td>
 							<td class="px-3 py-2.5 text-ink-gray-8">
 								{{ r.account_holder_name }}
@@ -85,27 +109,13 @@
 			</div>
 		</template>
 
-		<!-- the selection bar: what is ticked and the two decisions -->
-		<div v-if="selected.length" class="fixed inset-x-0 bottom-0 z-20 border-t border-outline-gray-2 bg-surface-base/95 px-4 py-3 shadow-lg backdrop-blur">
-			<div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-				<p class="text-p-sm text-ink-gray-8">
-					<b>{{ selected.length }}</b> ticked · <b>{{ money(sum(selected)) }}</b>
-					<button type="button" class="ml-2 text-ink-gray-5 underline hover:text-ink-gray-8" @click="ticked = new Set()">Clear</button>
-				</p>
-				<div class="flex gap-2">
-					<Button theme="red" variant="subtle" icon-left="lucide-x" label="Reject" @click="ask('Reject')" />
-					<Button variant="solid" icon-left="lucide-check" :label="`Approve ${selected.length}`" @click="ask('Accept')" />
-				</div>
-			</div>
-		</div>
-
 		<FormDialog
 			v-model:open="dialogOpen"
 			:title="action === 'Accept' ? `Approve ${selected.length} bank transfer${selected.length === 1 ? '' : 's'}?` : `Reject ${selected.length} bank transfer${selected.length === 1 ? '' : 's'}?`"
 			:message="dialogMessage"
 			:fields="dialogFields"
 			:confirm-label="action === 'Accept' ? 'Approve' : 'Reject'"
-			:theme="action === 'Accept' ? 'gray' : 'red'"
+			:theme="action === 'Accept' ? 'green' : 'red'"
 			:submit="decide"
 		/>
 		<OfflineBulkReviewDialog v-model:open="excelOpen" @done="list.reload()" />
@@ -129,7 +139,7 @@
 </template>
 
 <script setup>
-import { Button, Dialog, ErrorMessage, FormControl, Skeleton } from "frappe-ui";
+import { Button, Checkbox, Dialog, ErrorMessage, FormControl, Skeleton } from "frappe-ui";
 import { computed, ref } from "vue";
 import OfflineBulkReviewDialog from "../components/candidate/OfflineBulkReviewDialog.vue";
 import FormDialog from "../components/common/FormDialog.vue";
@@ -155,11 +165,16 @@ const sum = (list) => list.reduce((t, r) => t + Number(r.amount || 0), 0);
 const ticked = ref(new Set());
 const selected = computed(() => (list.data?.rows || []).filter((r) => ticked.value.has(r.name)));
 const allTicked = computed(() => rows.value.length > 0 && rows.value.every((r) => ticked.value.has(r.name)));
-const someTicked = computed(() => rows.value.some((r) => ticked.value.has(r.name)));
 function tick(name, on) {
 	const s = new Set(ticked.value);
 	on ? s.add(name) : s.delete(name);
 	ticked.value = s;
+}
+function rowClick(e, name) {
+	// links, buttons, the checkbox itself and the UTR (selected to copy) keep their own click
+	if (e.target.closest("a, button, input, label, [data-no-tick]")) return;
+	if (window.getSelection()?.toString()) return; // selecting text is not a tick
+	tick(name, !ticked.value.has(name));
 }
 function tickAll(on) {
 	const s = new Set(ticked.value);
