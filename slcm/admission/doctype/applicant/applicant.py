@@ -692,6 +692,7 @@ class Applicant(Document):
 	def on_update(self):
 		if not self.user_id:
 			frappe.db.set_value(self.doctype, self.name, "user_id", self.email, update_modified=False)
+		self._hand_over_to_new_email()
 		self.sync_user_profile()
 
 		# Generate the application PDF when the status is submitted and form is missing
@@ -873,6 +874,31 @@ class Applicant(Document):
 		# so tell the counter to exclude this record explicitly.
 		self.flags.in_trash = True
 		self.update_admission_cycle_program_count()
+
+	def _hand_over_to_new_email(self):
+		"""Staff move an application to another candidate by changing its Email. The portal
+		finds a candidate's applications by owner or email, so the owner and User ID that
+		belonged to the previous candidate move to the new one; otherwise the previous
+		candidate keeps seeing the application. An owner who is not the previous candidate
+		(staff who created it on the candidate's behalf) is kept."""
+		before = self.get_doc_before_save()
+		old_email = (before.email or "").strip().lower() if before else ""
+		new_email = (self.email or "").strip()
+		if not old_email or not new_email or old_email == new_email.lower():
+			return
+
+		old_user = frappe.db.get_value("User", {"email": old_email}, "name") or old_email
+		new_user = frappe.db.get_value("User", {"email": new_email}, "name") or new_email
+		previous = {old_email, old_user.lower(), (before.user_id or "").lower()} - {""}
+
+		changes = {}
+		if (self.owner or "").lower() in previous:
+			changes["owner"] = new_user
+		if (self.user_id or "").lower() in previous:
+			changes["user_id"] = new_user
+		if changes:
+			frappe.db.set_value(self.doctype, self.name, changes, update_modified=False)
+			self.update(changes)
 
 	def sync_user_profile(self):
 		if not self.email:

@@ -1,22 +1,31 @@
 # Copyright (c) 2026, TFSS and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from slcm.api.service.applicant_to_student import convert_applicant_to_student
 
 
 class TestApplicant(FrappeTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		# Student Master's on_update (fee invoices) commits; keep everything in the
+		# test transaction so it is rolled back after the class.
+		patch.object(frappe.db, "commit").start()
+		cls.addClassCleanup(patch.stopall)
+
 	def setUp(self):
-		# Clean up previous test data
-		frappe.db.sql(
-			"DELETE FROM `tabStudent Master` WHERE email IN ('domestic@test.com', 'intl@test.com', 'ews@test.com', 'obc@test.com', 'sc@test.com')"
-		)
-		frappe.db.sql(
-			"DELETE FROM `tabApplicant` WHERE email IN ('domestic@test.com', 'intl@test.com', 'ews@test.com', 'obc@test.com', 'sc@test.com')"
-		)
-		frappe.db.sql("DELETE FROM `tabEntrance Test Seat Allocation`")
-		frappe.db.sql("DELETE FROM `tabMerit List Applicant`")
+		# Clean up previous test data (only the test applicants' rows)
+		test_emails = ("domestic@test.com", "intl@test.com", "ews@test.com", "obc@test.com", "sc@test.com")
+		test_applicants = frappe.get_all("Applicant", {"email": ("in", test_emails)}, pluck="name")
+		if test_applicants:
+			frappe.db.delete("Entrance Test Seat Allocation", {"applicant": ("in", test_applicants)})
+			frappe.db.delete("Merit List Applicant", {"applicant_id": ("in", test_applicants)})
+		frappe.db.delete("Student Master", {"email": ("in", test_emails)})
+		frappe.db.delete("Applicant", {"email": ("in", test_emails)})
 		if not frappe.db.exists("Academic Year", "2026-27"):
 			frappe.get_doc({"doctype": "Academic Year", "academic_year_name": "2026-27"}).insert(
 				ignore_permissions=True, ignore_mandatory=True, ignore_links=True
@@ -25,18 +34,21 @@ class TestApplicant(FrappeTestCase):
 			frappe.get_doc(
 				{"doctype": "Term Master", "term_name": "Semester 1", "name": "Semester 1"}
 			).insert(ignore_permissions=True, set_name="Semester 1", ignore_mandatory=True, ignore_links=True)
-		if not frappe.db.exists("Academic Term", "Semester 1"):
-			frappe.get_doc(
+		if not frappe.db.exists("Academic Term", {"term_name": "Semester 1", "academic_year": "2026-27"}):
+			term = frappe.get_doc(
 				{
 					"doctype": "Academic Term",
 					"academic_term_name": "Semester 1",
 					"academic_year": "2026-27",
 					"term_name": "Semester 1",
+					"term_no": 1,
 				}
-			).insert(ignore_permissions=True, ignore_mandatory=True, ignore_links=True)
+			)
+			term.flags.ignore_validate = True  # fixture only; term rules are not under test
+			term.insert(ignore_permissions=True, ignore_mandatory=True, ignore_links=True)
 
-		# Create a Programme for testing
-		if not frappe.db.exists("Programme", "TPA-2026-27-SEMESTER-1"):
+		# Create a Programme for testing (named by program_name)
+		if not frappe.db.exists("Programme", "Test Program - Applicant"):
 			frappe.get_doc(
 				{
 					"doctype": "Programme",
@@ -239,7 +251,7 @@ class TestApplicant(FrappeTestCase):
 		student = frappe.get_doc("Student Master", student_name)
 
 		# Verify international specific mapping (Quota should be NA)
-		self.assertEqual(student.quota, "General")
+		self.assertEqual(student.quota, "NA")
 		self.assertEqual(student.annual_income, "More than ₹ 50,00,000")
 
 		# Verify applicant status is correctly updated to Enrolled
