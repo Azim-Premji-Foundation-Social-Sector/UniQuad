@@ -31,7 +31,7 @@
 							</span>
 							<Badge v-if="s.cancelled" label="Cancelled" theme="red" variant="subtle" size="sm" class="shrink-0" />
 						</span>
-						<span class="block truncate text-p-xs text-ink-gray-6">{{ detail(s) }}</span>
+						<span class="block truncate text-p-xs text-ink-gray-6">{{ sessionDetail(s) }}</span>
 					</span>
 					<span class="lucide-chevron-right mt-0.5 size-4 shrink-0 text-ink-gray-4" aria-hidden="true" />
 				</button>
@@ -43,7 +43,7 @@
 <script setup>
 import { computed } from "vue";
 import { Badge, Button } from "frappe-ui";
-import { formatDate, formatTime } from "../sessions.js";
+import { formatDate, formatTime, sessionDetail } from "../sessions.js";
 
 const props = defineProps({
 	sessions: { type: Array, required: true }, // sorted by time, then course
@@ -56,10 +56,4 @@ const when = computed(() => {
 	const end = props.sessions.reduce((t, s) => (s.to_time > t ? s.to_time : t), first.to_time);
 	return `${formatDate(first.date)} · ${formatTime(first.from_time)} – ${formatTime(end)}`;
 });
-
-/** "Sec A · Dr Rao · Room 101" */
-function detail(s) {
-	const who = s.combined ? `Combined · ${s.classes.length} classes` : s.section && `Sec ${s.section}`;
-	return [who, s.faculty.join(", "), s.venue].filter(Boolean).join(" · ");
-}
 </script>

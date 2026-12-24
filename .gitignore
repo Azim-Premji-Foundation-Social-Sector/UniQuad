@@ -11,3 +11,4 @@ docs
 # Vite output of frontend/ (built by `bench build --app slcm`)
 slcm/public/frontend
 semgrep-rules/
+docs/Elective course

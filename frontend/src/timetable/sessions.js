@@ -118,10 +118,23 @@ export function sessionActions(s, can) {
 	};
 }
 
+/** "Sec A · Dr Rao · Room 101" */
+export function sessionDetail(s) {
+	const who = s.combined ? `Combined · ${s.classes.length} classes` : s.section && `Sec ${s.section}`;
+	return [who, s.faculty.join(", "), s.venue].filter(Boolean).join(" · ");
+}
+
 /** "Tue, 9 Dec 2026" */
 export function formatDate(iso) {
 	const d = new Date(`${iso}T00:00:00`);
 	return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "Thu, 24-12-2026": the day in the Delete / Swap and holiday dialogs */
+export function formatDay(iso) {
+	const [y, m, d] = String(iso).split("-");
+	const weekday = new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "short" });
+	return `${weekday}, ${d}-${m}-${y}`;
 }
 
 /** "09:30" -> "9:30 AM" */

@@ -9,14 +9,24 @@
 				</div>
 				<p class="mt-1 text-p-sm text-ink-gray-6">{{ subtitle }}</p>
 			</div>
-			<div v-if="boot.can.create" class="flex flex-wrap items-center gap-2">
+			<div v-if="boot.can.create || canByDate" class="flex flex-wrap items-center gap-2">
 				<Button
+					v-if="canByDate"
+					label="Delete / Swap"
+					icon-left="lucide-calendar-cog"
+					variant="outline"
+					:disabled="!term"
+					@click="byDateOpen = true"
+				/>
+				<Button
+					v-if="boot.can.create"
 					label="Create Time Table"
 					icon-left="lucide-calendar-plus"
 					variant="outline"
 					@click="openCreate('createTimeTable', 'Time Table sessions created.')"
 				/>
 				<Button
+					v-if="boot.can.create"
 					label="Combine Class"
 					icon-left="lucide-combine"
 					variant="outline"
@@ -189,6 +199,18 @@
 				</div>
 			</div>
 		</section>
+
+		<SessionsByDateDialog
+			v-if="canByDate && byDateTerm"
+			v-model:open="byDateOpen"
+			:api="api"
+			:filters="byDateFilters"
+			:filter-chips="byDateChips"
+			:term="byDateTerm"
+			:today="boot.today"
+			:can="boot.can"
+			@done="onByDateDone"
+		/>
 	</div>
 </template>
 
@@ -197,6 +219,7 @@ import { computed, nextTick, onUnmounted, reactive, ref, watch } from "vue";
 import { Badge, Button, createResource } from "frappe-ui";
 import FilterBar from "./components/FilterBar.vue";
 import SessionCalendar from "./components/SessionCalendar.vue";
+import SessionsByDateDialog from "./components/SessionsByDateDialog.vue";
 import { errorText, useSessionLoader } from "./sessionLoader.js";
 import { dayToEvent, toEvent } from "./sessions.js";
 
@@ -323,6 +346,35 @@ function openCreate(type, successText) {
 			notifySuccess(successText);
 		}
 	});
+}
+
+// ---- Delete / Swap Sessions: the dates and the filters of the last Search
+// (or the filter bar before the first one)
+const canByDate = computed(() => props.boot.can.delete || props.boot.can.write);
+const byDateOpen = ref(false);
+const byDateFilters = computed(() =>
+	applied.value || { ...filters, academic_term: term.value, combined_only: filters.combined_only ? 1 : 0 },
+);
+const byDateTerm = computed(() => termInfo(byDateFilters.value.academic_term));
+const byDateChips = computed(() => {
+	const f = byDateFilters.value;
+	const o = options.data || {};
+	const label = (list, v) => (list || []).find((x) => String(x.value) === String(v))?.label || v;
+	const chips = [`Term: ${termLabel(f.academic_term)}`];
+	if (f.programme) chips.push(`Programme: ${label(o.programmes, f.programme)}`);
+	if (f.year_no) chips.push(`Year ${f.year_no}`);
+	if (f.section) chips.push(`Section ${label(o.sections, f.section)}`);
+	if (f.course) chips.push(`Course: ${label(o.courses, f.course)}`);
+	if (f.faculty) chips.push(`Faculty: ${label(o.faculty, f.faculty)}`);
+	if (f.combined_only) chips.push("Combined classes only");
+	if (chips.length === 1) chips.push("All programmes, sections and faculty");
+	return chips;
+});
+function onByDateDone({ deleted, moved }) {
+	const count = (n, what) => n && `${n} ${n === 1 ? "session" : "sessions"} ${what}`;
+	const text = `${[count(deleted, "deleted"), count(moved, "moved")].filter(Boolean).join(", ")}.`;
+	if (applied.value) load({ successText: text });
+	else notifySuccess(text);
 }
 
 // ---- labels

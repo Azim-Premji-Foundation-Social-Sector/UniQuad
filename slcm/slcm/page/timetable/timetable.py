@@ -23,6 +23,8 @@ COMBINED = "Combined Class"
 # Longest date range one get_sessions_in_range call reads (the Agenda view
 # shows three months)
 MAX_RANGE_DAYS = 100
+# Most sessions Delete Sessions lists at once
+MAX_LISTED_SESSIONS = 1500
 SESSION_FIELDS = [
 	"name",
 	"title",
@@ -184,6 +186,41 @@ def get_session_counts(filters: str | dict) -> dict:
 		"total": sum(cint(r.total) for r in rows),
 		"cancelled": sum(cint(r.total) for r in rows if cint(r.is_cancelled)),
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_sessions_by_date(filters: str | dict, from_date: str, to_date: str) -> dict:
+	"""The sessions Delete / Swap Sessions lists: those matching the page
+	filters between two dates. Sessions in which attendance was taken are
+	marked locked, as Delete and Swap keep them. At most MAX_LISTED_SESSIONS
+	at once."""
+	from slcm.slcm.doctype.classes.class_time_table import _with_attendance
+
+	_check_access()
+	f = _parse_filters(filters)
+	start, end = getdate(from_date), getdate(to_date)
+	if date_diff(end, start) < 0:
+		frappe.throw(_("The To date cannot be before the From date."))
+	list_filters = SessionQuery(f).list_filters(start, end)
+	if list_filters is None:
+		return {"sessions": [], "total": 0}
+	rows = frappe.get_list(
+		"Time Table",
+		filters=list_filters,
+		fields=SESSION_FIELDS,
+		order_by="schedule_date asc, from_time asc",
+		limit_page_length=MAX_LISTED_SESSIONS + 1,
+	)
+	if len(rows) > MAX_LISTED_SESSIONS:
+		frappe.throw(
+			_("More than {0} sessions match. Choose fewer dates or add filters.").format(MAX_LISTED_SESSIONS),
+			title=_("Too many sessions"),
+		)
+	events = _session_events(rows)
+	taken = _with_attendance([e["name"] for e in events])
+	for e in events:
+		e["locked"] = e["name"] in taken
+	return {"sessions": events, "total": len(events)}
 
 
 def _parse_filters(filters: str | dict) -> frappe._dict:
