@@ -25,3 +25,20 @@
 	margin: 0 !important;
 	flex-shrink: 0;
 }
+
+/* frappe-ui dialogs (Delete Sessions) above Desk's sidebar and navbar, below the
+   portalled popovers above (date pickers inside the dialog). */
+.slcm-fui-portal .dialog-overlay,
+.slcm-fui-portal .dialog-scroll-container {
+	z-index: 1025 !important;
+}
+
+/* The same Desk/Bootstrap overrides for what is portalled out of the page. */
+.slcm-fui-portal label {
+	margin-bottom: 0;
+}
+
+.slcm-fui-portal input[type="checkbox"] {
+	margin: 0 !important;
+	flex-shrink: 0;
+}

@@ -84,7 +84,8 @@
    "in_standard_filter": 1,
    "label": "Academic Term",
    "options": "Academic Term",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "description": "Everyone who takes this session. Left empty, all faculty of the class are used.",
@@ -179,7 +180,8 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Schedule Date",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "fieldname": "from_time",
@@ -234,7 +236,8 @@
    "hidden": 1,
    "label": "Parent Schedule",
    "options": "Time Table",
-   "read_only": 1
+   "read_only": 1,
+   "search_index": 1
   },
   {
    "depends_on": "is_cancelled",
@@ -288,7 +291,8 @@
    "fieldname": "venue",
    "fieldtype": "Link",
    "label": "Venue",
-   "options": "Venue Master"
+   "options": "Venue Master",
+   "search_index": 1
   },
   {
    "fetch_from": "venue.capacity",
@@ -332,7 +336,7 @@
  ],
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-08 13:44:11.451575",
+ "modified": "2026-12-21 10:55:03.426565",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Time Table",

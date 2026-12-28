@@ -32,7 +32,15 @@
 						v-if="selectedSession"
 						:session="selectedSession"
 						:can="can"
+						:back-label="groupSessions.length ? `All ${groupSessions.length} sessions` : ''"
 						@action="(type) => run(type, selectedSession)"
+						@back="selectedEvent = null"
+						@close="closePopover"
+					/>
+					<SessionGroupList
+						v-else-if="groupSessions.length"
+						:sessions="groupSessions"
+						@select="(s) => (selectedEvent = { id: s.name })"
 						@close="closePopover"
 					/>
 					<div v-else-if="selectedEvent" class="w-72 max-w-[calc(100vw-24px)] p-4 text-p-sm">
@@ -63,14 +71,15 @@ import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { Badge, Button, ContextMenu, Popover } from "frappe-ui";
 import { Calendar, CalendarActiveEvent } from "frappe-ui/experimental";
 import SessionDetails from "./SessionDetails.vue";
-import { sessionActions } from "../sessions.js";
+import SessionGroupList from "./SessionGroupList.vue";
+import { DAY_PREFIX, GROUP_THRESHOLD, groupByHour, sessionActions } from "../sessions.js";
 
 const props = defineProps({
 	events: { type: Array, required: true },
 	sessions: { type: Map, required: true }, // name -> session
 	can: { type: Object, required: true },
 });
-const emit = defineEmits(["action"]);
+const emit = defineEmits(["action", "range", "grouped"]);
 
 const config = {
 	defaultMode: "Week",
@@ -87,20 +96,40 @@ const visibleRange = ref(null);
 
 function onRangeChange(range) {
 	visibleRange.value = range;
+	emit("range", range);
 }
 
 // Only hand the calendar events that intersect its visible window; passing
 // thousands of term-wide sessions at once triggers expensive deep-watching and
-// per-day overlap layout across every day in the term.
-const visibleEvents = computed(() => {
+// per-day overlap layout across every day in the term. A crowded window
+// (a whole-institution week) shows each hour's sessions as one block.
+// Other weeks loading in the background change `events` but not what is in
+// view; the last layout is kept then, so the calendar doesn't redraw the week.
+let last = { inView: null, layout: null };
+const layout = computed(() => {
 	const range = visibleRange.value;
-	if (!range?.startDate || !range?.endDate) return [];
+	if (!range?.startDate || !range?.endDate) return { events: [], groups: new Map() };
 	const { startDate, endDate } = range;
-	return props.events.filter((ev) => ev.toDate >= startDate && ev.fromDate <= endDate);
+	const inView = props.events.filter((ev) => ev.toDate >= startDate && ev.fromDate <= endDate);
+	if (last.inView && sameEvents(inView, last.inView)) return last.layout;
+	last = { inView, layout: arrange(inView) };
+	return last.layout;
 });
+
+function arrange(inView) {
+	const timed = inView.filter((ev) => !ev.isFullDay);
+	if (timed.length <= GROUP_THRESHOLD) return { events: inView, groups: new Map() };
+	const { events, groups } = groupByHour(timed);
+	return { events: [...inView.filter((ev) => ev.isFullDay), ...events], groups };
+}
+
+const sameEvents = (a, b) => a.length === b.length && a.every((ev, i) => ev === b[i]);
+const visibleEvents = computed(() => layout.value.events);
+watch(() => layout.value.groups.size > 0, (grouped) => emit("grouped", grouped), { immediate: true });
 
 const popoverOpen = ref(false);
 const selectedEvent = ref(null);
+const openGroup = ref(null); // id of the hour block whose list is open
 const popoverAnchor = ref(null);
 const popoverSide = ref("right");
 const popoverAlign = ref("center");
@@ -111,16 +140,23 @@ let lastClosed = { id: null, at: 0 };
 
 const sessionOf = (calendarEvent) => props.sessions.get(calendarEvent?.id) || null;
 const selectedSession = computed(() => sessionOf(selectedEvent.value));
+const groupSessions = computed(() =>
+	(layout.value.groups.get(openGroup.value) || [])
+		.map((id) => props.sessions.get(id))
+		.filter(Boolean)
+		.sort((a, b) => a.from_time.localeCompare(b.from_time) || String(a.course_name).localeCompare(String(b.course_name))),
+);
 
 function closePopover() {
 	popoverOpen.value = false;
 	selectedEvent.value = null;
+	openGroup.value = null;
 	popoverAnchor.value = null;
 }
 
 function onPopoverUpdate(value) {
 	if (!value) {
-		lastClosed = { id: selectedEvent.value?.id ?? null, at: performance.now() };
+		lastClosed = { id: openGroup.value ?? selectedEvent.value?.id ?? null, at: performance.now() };
 		popoverOpen.value = false;
 	}
 }
@@ -159,7 +195,7 @@ function computePlacement(pill) {
 function onEventClick({ e, calendarEvent }) {
 	if (probingContextMenu || !calendarEvent) return;
 
-	if (popoverOpen.value && selectedEvent.value?.id === calendarEvent.id) {
+	if (popoverOpen.value && (openGroup.value ?? selectedEvent.value?.id) === calendarEvent.id) {
 		closePopover();
 		return;
 	}
@@ -172,11 +208,13 @@ function onEventClick({ e, calendarEvent }) {
 	if (!pill) return;
 
 	computePlacement(pill);
-	selectedEvent.value = calendarEvent;
+	const group = layout.value.groups.has(calendarEvent.id);
+	openGroup.value = group ? calendarEvent.id : null;
+	selectedEvent.value = group ? null : calendarEvent;
 	popoverAnchor.value = pill;
 	popoverOpen.value = false;
 	nextTick(() => {
-		if (selectedEvent.value?.id === calendarEvent.id) {
+		if ((openGroup.value ?? selectedEvent.value?.id) === calendarEvent.id) {
 			popoverOpen.value = true;
 		}
 	});
@@ -238,7 +276,14 @@ const menuOptions = computed(() => {
 	];
 });
 
-watch(() => props.events, closePopover);
+// Weeks load in the background, so new events must not close an open card;
+// close it only when what it shows is gone (filters changed, or deleted).
+watch(layout, () => {
+	if (!popoverOpen.value) return;
+	const id = selectedEvent.value?.id;
+	if (id && !String(id).startsWith(DAY_PREFIX) && !props.sessions.has(id)) closePopover();
+	else if (!id && openGroup.value && !groupSessions.value.length) closePopover();
+});
 
 onUnmounted(closePopover);
 

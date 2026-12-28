@@ -2,8 +2,11 @@
 
 The site answers on several domains (Frappe Cloud → Site → Domains). Opening
 a domain's home page ("/") goes to the page set for it, e.g.
-nlsatadmissions.nls.ac.in → /nlsatadmissions. Every other path, and every
-domain without a mapping (e.g. app.nls.ac.in), is left as it is.
+nlsatadmissions.nls.ac.in → /nlsatadmissions. On an NLSAT portal's domain,
+the other portal's pages go to the same page of this portal
+(/nlsat-international/login → /nlsatadmissions/login on the domestic domain).
+Every other path, and every domain without a mapping (e.g. app.nls.ac.in), is
+left as it is.
 website_redirects cannot do this: it matches the path only, so a "/" rule
 there would redirect every domain.
 
@@ -151,7 +154,7 @@ def redirect_domain_home():
 		pass
 
 	try:
-		if request.path not in ("", "/") or not config.get("enabled"):
+		if not config.get("enabled"):
 			return
 		# Only page visits. frappe.call() may POST RPC calls to "/" with a `cmd`
 		# form field (frappe.request.url = "/"); redirecting those turns every
@@ -159,10 +162,40 @@ def redirect_domain_home():
 		if request.method not in ("GET", "HEAD") or frappe.form_dict.get("cmd"):
 			return
 		target = (config.get("redirects") or {}).get(host)
-		if not target or not target_page_ok(target):
+		if not target:
 			return
+		if request.path in ("", "/"):
+			if not target_page_ok(target):
+				return
+			path = target
+		else:
+			path = own_portal_path(target, request.path)
+			if not path:
+				return
 		query = request.query_string.decode("utf-8", "ignore") if request.query_string else ""
-		location = f"{target}?{query}" if query else target
+		location = f"{path}?{query}" if query else path
 	except Exception:
 		return
 	raise AuthRedirect(location)
+
+
+def own_portal_path(target, path):
+	"""On an NLSAT portal's domain (its Redirect To is /nlsatadmissions or
+	/nlsat-international), the same page of this portal for a path of the other
+	portal, e.g. /nlsatadmissions/login → /nlsat-international/login on the
+	international domain. None for every other path, and for the application
+	form, which both portals share at /nlsatadmissions/application-form."""
+	from slcm.admission.utils.nlsat_portal import PORTAL_BASES, SHARED_SUBROUTES
+
+	own = (target or "").split("?", 1)[0].rstrip("/")
+	bases = set(PORTAL_BASES.values())
+	if own not in bases:
+		return None
+	for other in bases - {own}:
+		if path != other and not path.startswith(other + "/"):
+			continue
+		rest = path[len(other) :].strip("/")
+		if rest.split("/", 1)[0] in SHARED_SUBROUTES:
+			return None
+		return f"{own}/{rest}" if rest else own
+	return None
