@@ -544,7 +544,7 @@ child-table row was never attached, so only the uploader could open it and every
 *403 Not Permitted*. `documents.attach_child_files` (Candidate and Settings `on_update`) now attaches
 such a file, but only an unattached file uploaded by the person saving (as Frappe does for parent
 fields): a pasted URL of someone else's file gives no access. Patch `clat_admin_access` attaches the
-files already stuck. On the portal, a View link opened after the session ended (4 hours idle, or a
+files already stuck. On the portal, a View link opened after the session ended (24 hours idle since 2026-12-28, or a
 password reset) now goes to the login page instead of the bare 403 page. Tests:
 `test_staff_upload_in_document_row_opens_for_other_staff`, `test_view_document_after_session_ended_goes_to_login`.
 
@@ -628,7 +628,8 @@ link-only portal before). The mails link to this login page; the link alone open
 - Passwords are hashed in `__Auth` (as Frappe's user passwords), on every record of the admit
   card, so a candidate allotted again in a later round keeps the same password.
 - A login gives a random 256-bit session token, kept in the browser tab's `sessionStorage`
-  (closing the tab logs out). Sessions last 4 hours, renewed on use, and end at a password reset.
+  (closing the tab logs out). Sessions end after 24 hours without use (renewed on use), 7 days after
+  the login, at logout or at a password reset (see *Portal sessions survive deploys* below).
 - Five failed attempts on one admit card lock it for 15 minutes. Every auth method is also
   rate-limited per IP. Error messages and the reset reply never reveal whether an admit card exists.
 - The candidate record shows **Portal Password Set On** and **Portal Last Login** (read-only;
@@ -1585,3 +1586,48 @@ section note, this disclaimer shows in the read-only view too.
 
 Test: `slcm/tests/clat/ui/clat_form_declarations.spec.js` checks both texts for each programme. It needs editable
 test candidates; when both are past the form deadline, every test in that spec fails before reaching these checks.
+
+## Portal sessions survive deploys (2026-12-28)
+
+Candidates were logged out in the middle of their form ("Your session has ended. Please log in
+again."). Portal sessions lived only in the Redis cache. `persistent_cache_keys` already protected
+them from `frappe.clear_cache()`, but `bench build` empties the whole cache when it finishes
+(`frappe.cache.flushdb()` in Frappe's bundler), and so does a Redis restart. Every frontend deploy
+therefore logged out every candidate. On top of that, the idle limit was 4 hours.
+
+Now (`slcm/admission/clat/portal.py`):
+
+- A login also writes a **CLAT Portal Session** row (new DocType, module Admission): candidate,
+  logged-in time, last seen. The row is named by the SHA-256 of the token; the token itself
+  is never stored, so the table cannot be used to log in. The cache stays the fast path; when it has
+  no entry, `_candidate` reads the row and puts the session back in the cache.
+- Limits, set by the office in **Settings → General → Candidate portal login** (CLAT Admission Settings):
+  - *Log out after this many hours without use* (`portal_session_idle_hours`): default 24, allowed 1–168;
+    sliding, so each action resets it. The old limit was 4 hours.
+  - *Log out this many days after logging in* (`portal_session_max_days`): default 7, allowed 1–30.
+  - Saving the Settings page refuses values outside these ranges, and idle hours above the total limit.
+    An empty value means the default. The portal also clamps whatever is stored (`portal.session_limits`),
+    so a bad value can never lock every candidate out.
+  - A change applies at once to every login, in the cache and in the database. Both limits are checked
+    on every request against the login time and the last use (`_expired`).
+  - Patch `clat_portal_session_limits` fills 24 / 7 where they were never saved.
+- Portal actions are POST requests; `last_seen` is written at most every 10 minutes and only on POST
+  (GET requests, the file downloads, do not commit). The cache entry records every use.
+- Logout, a new password (by the candidate or the office) and deleting the candidate remove the rows.
+  The scheduler's daily CLAT job (`delete_expired_sessions`) drops expired and idle rows.
+- Access: System Manager and CLAT Admin may read and delete rows (no create or write); everyone else,
+  Guest included, is refused.
+- The browser still keeps the token in `sessionStorage`, so closing the tab still logs out.
+
+Tests: `test_portal_session_outlives_the_cache` and `test_portal_session_limits_in_settings`, which cover:
+- the session surviving a cache flush;
+- the idle and total limits, and a Settings change applying to logins already in the cache;
+- the Settings range checks and the defaults patch;
+- logout and a new password removing the row;
+- deleting the candidate removing its rows;
+- the daily cleanup.
+
+Checked by hand: a token minted before `bench build` still opened the portal after the build.
+
+Deployment: `bench migrate` (new DocType, new Settings fields, patch). Candidates logged in before this deploy have no row, so
+the deploy's own `bench build` logs them out one last time.

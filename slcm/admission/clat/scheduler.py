@@ -22,11 +22,23 @@ def _active_rounds():
 
 
 def daily():
-	for job in (send_fee_reminders, handle_fee_default, send_class_xii_reminders, send_stage_reminders):
+	for job in (
+		send_fee_reminders,
+		handle_fee_default,
+		send_class_xii_reminders,
+		send_stage_reminders,
+		delete_expired_sessions,
+	):
 		try:
 			job()
 		except Exception:
 			frappe.log_error(title=f"CLAT daily job failed: {job.__name__}")
+
+
+def delete_expired_sessions():
+	from slcm.admission.clat import portal  # the portal module imports a lot: load it only here
+
+	portal.delete_expired_sessions()
 
 
 def send_fee_reminders():
