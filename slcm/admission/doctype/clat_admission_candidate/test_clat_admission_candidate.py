@@ -298,6 +298,7 @@ def _cleanup_candidates(cands: list[str]):
 		"SLCM Payment Request", {"reference_doctype": CANDIDATE, "reference_name": ["in", cands]}
 	)
 	frappe.db.delete("CLAT Offline Payment", {"candidate": ["in", cands]})
+	frappe.db.delete("CLAT Portal Session", {"candidate": ["in", cands]})
 	requests = frappe.get_all("CLAT Field Change Request", {"candidate": ["in", cands]}, pluck="name")
 	for n in (
 		frappe.get_all(
@@ -1548,6 +1549,155 @@ class TestCLATAdmission(IntegrationTestCase):
 		frappe.set_user("Guest")
 		self.assertTrue(portal.login("900000261", "Bulk2027x")["token"])
 		self.assertTrue(portal.login("900000262", "Pw900000261")["token"])
+
+	def test_portal_session_outlives_the_cache(self):
+		"""2026-12-28: portal logins were cache-only, so `bench build` (it empties Redis) and Redis restarts
+		logged every candidate out ("Your session has ended"). The session now also lives in CLAT Portal
+		Session (named by the token's hash). The idle and total limits come from CLAT Admission Settings
+		(default 24 hours / 7 days) and apply at once, to sessions in the cache and in the database."""
+		settings = "CLAT Admission Settings"
+		limits = ("portal_session_idle_hours", "portal_session_max_days")
+		before = {f: frappe.db.get_single_value(settings, f) for f in limits}
+		self.addCleanup(
+			lambda: frappe.db.set_single_value(settings, before) or frappe.clear_document_cache(settings)
+		)
+
+		def set_limits(idle=None, days=None):
+			frappe.db.set_single_value(settings, {limits[0]: idle, limits[1]: days})
+			frappe.clear_document_cache(settings)
+
+		set_limits()  # empty -> the defaults
+		self.assertEqual(portal.session_limits(), (24 * 3600, 7))
+		set_limits(1000, 0)  # out of range -> clamped, never a lock-out
+		self.assertEqual(portal.session_limits(), (168 * 3600, 7))
+		set_limits(24, 7)
+
+		c = make_candidate(self.round.name, "900000311")
+		tok = _tok(c)
+		key = portal._token_hash(tok)
+		self.assertNotEqual(key, tok)
+		self.assertFalse(frappe.db.exists(portal.SESSION, {"session_key": tok}))  # raw token never stored
+		self.assertEqual(frappe.db.get_value(portal.SESSION, key, "candidate"), c.name)
+
+		def flush():  # what bench build / a Redis restart does to the session's cache entry
+			frappe.cache.delete_value(portal._session_key(tok))
+
+		def age(**kw):  # move the login back in time, keeping it newer than the password
+			frappe.db.set_value(portal.SESSION, key, kw)
+			frappe.db.set_value(
+				CANDIDATE, c.name, "portal_password_set_on", add_to_date(now_datetime(), days=-60)
+			)
+
+		flush()
+		self.assertEqual(portal._candidate(tok).name, c.name)  # still logged in
+		self.assertTrue(frappe.cache.get_value(portal._session_key(tok)))  # and back in the cache
+
+		# idle for longer than the limit (from the database after a flush) -> ended
+		age(
+			issued_on=add_to_date(now_datetime(), hours=-30), last_seen=add_to_date(now_datetime(), hours=-25)
+		)
+		flush()
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok)
+		self.assertFalse(frappe.db.exists(portal.SESSION, key))  # ended for good
+
+		# the admin raises the idle limit: the same idle login is fine again
+		tok = _tok(c)
+		key = portal._token_hash(tok)
+		age(
+			issued_on=add_to_date(now_datetime(), hours=-30), last_seen=add_to_date(now_datetime(), hours=-25)
+		)
+		flush()
+		set_limits(48, 7)
+		self.assertEqual(portal._candidate(tok).name, c.name)
+		# the admin lowers it: a login in the cache, unused for 3 hours, ends at once
+		sess = frappe.cache.get_value(portal._session_key(tok))
+		frappe.cache.set_value(
+			portal._session_key(tok), {**sess, "seen": str(add_to_date(now_datetime(), hours=-3))}
+		)
+		set_limits(2, 7)
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok)
+
+		# past the total limit, even when active (in the cache) -> ended
+		set_limits(24, 7)
+		tok = _tok(c)
+		key = portal._token_hash(tok)
+		age(issued_on=add_to_date(now_datetime(), days=-3), last_seen=now_datetime())
+		sess = frappe.cache.get_value(portal._session_key(tok))
+		frappe.cache.set_value(
+			portal._session_key(tok), {**sess, "issued": str(add_to_date(now_datetime(), days=-3))}
+		)
+		self.assertEqual(portal._candidate(tok).name, c.name)  # 3 days < 7
+		set_limits(24, 2)
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok)
+
+		# daily cleanup: rows past the total or idle limit go, a fresh one stays
+		set_limits(24, 7)
+		old, idle_row, fresh = _tok(c), _tok(c), _tok(c)
+		frappe.db.set_value(
+			portal.SESSION, portal._token_hash(old), "issued_on", add_to_date(now_datetime(), days=-8)
+		)
+		frappe.db.set_value(
+			portal.SESSION, portal._token_hash(idle_row), "last_seen", add_to_date(now_datetime(), hours=-25)
+		)
+		portal.delete_expired_sessions()
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(old)))
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(idle_row)))
+		self.assertTrue(frappe.db.exists(portal.SESSION, portal._token_hash(fresh)))
+
+		# logout and a new password end the stored session too
+		tok2 = _tok(c)
+		portal.logout(tok2)
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(tok2)))
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok2)
+		tok3 = _tok(c)
+		portal._set_password(c.admit_card_number, PORTAL_PWD)
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(tok3)))
+		frappe.cache.delete_value(portal._session_key(tok3))
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok3)
+
+		# deleting the candidate removes its logins (the Link would otherwise block the delete)
+		tok4 = _tok(c)
+		frappe.delete_doc(CANDIDATE, c.name, ignore_permissions=True)
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(tok4)))
+
+	def test_portal_session_limits_in_settings(self):
+		"""The Settings page refuses out-of-range login limits and fills empty ones with the defaults."""
+		doc = frappe.get_single("CLAT Admission Settings")
+		before = (doc.portal_session_idle_hours, doc.portal_session_max_days)
+		self.addCleanup(
+			lambda: frappe.db.set_single_value(
+				"CLAT Admission Settings",
+				{"portal_session_idle_hours": before[0], "portal_session_max_days": before[1]},
+			)
+		)
+		# above the range, and more idle hours than the total limit allows
+		for idle, days in ((169, 30), (24, 31), (72, 2)):
+			doc.portal_session_idle_hours, doc.portal_session_max_days = idle, days
+			with self.assertRaises(frappe.ValidationError, msg=(idle, days)):
+				doc.validate()
+		doc.portal_session_idle_hours, doc.portal_session_max_days = 0, None
+		doc.validate()
+		self.assertEqual((doc.portal_session_idle_hours, doc.portal_session_max_days), (24, 7))
+		doc.portal_session_idle_hours, doc.portal_session_max_days = 12, 30
+		doc.validate()  # in range: kept
+		self.assertEqual((doc.portal_session_idle_hours, doc.portal_session_max_days), (12, 30))
+
+		from slcm.patches.v2_0 import clat_portal_session_limits as patch
+
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", {"portal_session_idle_hours": 0, "portal_session_max_days": 3}
+		)
+		patch.execute()
+		patch.execute()  # safe to run again
+		self.assertEqual(
+			frappe.db.get_single_value("CLAT Admission Settings", "portal_session_idle_hours"), 24
+		)
+		self.assertEqual(frappe.db.get_single_value("CLAT Admission Settings", "portal_session_max_days"), 3)
 
 	def test_portal_quick_links(self):
 		"""Overview cards (2026-12-28): the candidate's programme pages (Admission, Fees), the financial aid

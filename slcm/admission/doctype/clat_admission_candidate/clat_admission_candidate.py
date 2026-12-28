@@ -360,6 +360,10 @@ class CLATAdmissionCandidate(Document):
 		for h in lost:
 			self.append("document_history", h.as_dict(no_default_fields=True))
 
+	def on_trash(self):
+		# the candidate's portal logins go with the record (CLAT Portal Session links to it)
+		frappe.db.delete("CLAT Portal Session", {"candidate": self.name})
+
 	def on_update(self):
 		from slcm.admission.clat.documents import attach_child_files
 

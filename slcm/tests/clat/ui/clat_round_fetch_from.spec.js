@@ -48,6 +48,21 @@ test.describe("New round fetches level and SLCM programme", () => {
 		expect(problems).toEqual([]);
 	});
 
+	test("after a pick, opening the list again still offers every programme", async ({ page }) => {
+		// 2026-12-28: the picked label became the search text, so the list shrank to that one option
+		const list = await programmes(page);
+		test.skip(list.length < 2, "needs two CLAT Programmes");
+		const option = (name) => page.getByRole("option", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`) });
+		await page.goto("/clat-office/records/rounds/new");
+		const box = page.getByRole("combobox", { name: "Select Programme" });
+		await box.click();
+		await option(list[0].name).click();
+		await expect(readOnly(page, "Programme Level")).toContainText(list[0].programme_level);
+		await page.waitForTimeout(800); // past the search debounce (250 ms) and its reply
+		await box.click();
+		for (const p of list) await expect(option(p.name)).toBeVisible();
+	});
+
 	test("an existing round opens as Saved: nothing is fetched until its programme changes", async ({ page }) => {
 		const res = await page.request.get('/api/v2/document/CLAT Admission Round?fields=["name"]&limit=1');
 		const round = ((await res.json()).data || [])[0];

@@ -194,6 +194,7 @@ test.describe("Portal → Fee", () => {
 		});
 		await page.goto("/clat-admission/fee");
 		const rows = page.locator("table").first().getByRole("row");
+		await expect(rows.filter({ hasText: /Net Fee Payable/ })).toHaveCount(1); // allInnerTexts does not wait for the load
 		const text = await rows.allInnerTexts();
 		const at = (re) => text.findIndex((t) => re.test(t));
 		// each waiver sits right under the component it reduces

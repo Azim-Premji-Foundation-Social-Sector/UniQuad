@@ -455,8 +455,8 @@ interview verifier or the document verifier. Give that role to every interview a
 | **CLAT Admin** (2026-12-17) | full | full (all candidates) | edit |
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
-| **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only) | — |
-| CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
+| **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only); allotment fields read only | — |
+| CLAT Correction Reviewer | read | edit (approve / reject correction requests); allotment fields read only | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
 | **CLAT Finance** (2026-12-22) | read | edit (offline payments) | — |
 
@@ -544,7 +544,7 @@ child-table row was never attached, so only the uploader could open it and every
 *403 Not Permitted*. `documents.attach_child_files` (Candidate and Settings `on_update`) now attaches
 such a file, but only an unattached file uploaded by the person saving (as Frappe does for parent
 fields): a pasted URL of someone else's file gives no access. Patch `clat_admin_access` attaches the
-files already stuck. On the portal, a View link opened after the session ended (4 hours idle, or a
+files already stuck. On the portal, a View link opened after the session ended (24 hours idle since 2026-12-28, or a
 password reset) now goes to the login page instead of the bare 403 page. Tests:
 `test_staff_upload_in_document_row_opens_for_other_staff`, `test_view_document_after_session_ended_goes_to_login`.
 
@@ -628,7 +628,8 @@ link-only portal before). The mails link to this login page; the link alone open
 - Passwords are hashed in `__Auth` (as Frappe's user passwords), on every record of the admit
   card, so a candidate allotted again in a later round keeps the same password.
 - A login gives a random 256-bit session token, kept in the browser tab's `sessionStorage`
-  (closing the tab logs out). Sessions last 4 hours, renewed on use, and end at a password reset.
+  (closing the tab logs out). Sessions end after 24 hours without use (renewed on use), 7 days after
+  the login, at logout or at a password reset (see *Portal sessions survive deploys* below).
 - Five failed attempts on one admit card lock it for 15 minutes. Every auth method is also
   rate-limited per IP. Error messages and the reset reply never reveal whether an admit card exists.
 - The candidate record shows **Portal Password Set On** and **Portal Last Login** (read-only;
@@ -1585,3 +1586,102 @@ section note, this disclaimer shows in the read-only view too.
 
 Test: `slcm/tests/clat/ui/clat_form_declarations.spec.js` checks both texts for each programme. It needs editable
 test candidates; when both are past the form deadline, every test in that spec fails before reaching these checks.
+
+## Portal sessions survive deploys (2026-12-28)
+
+Candidates were logged out in the middle of their form ("Your session has ended. Please log in
+again."). Portal sessions lived only in the Redis cache. `persistent_cache_keys` already protected
+them from `frappe.clear_cache()`, but `bench build` empties the whole cache when it finishes
+(`frappe.cache.flushdb()` in Frappe's bundler), and so does a Redis restart. Every frontend deploy
+therefore logged out every candidate. On top of that, the idle limit was 4 hours.
+
+Now (`slcm/admission/clat/portal.py`):
+
+- A login also writes a **CLAT Portal Session** row (new DocType, module Admission): candidate,
+  logged-in time, last seen. The row is named by the SHA-256 of the token; the token itself
+  is never stored, so the table cannot be used to log in. The cache stays the fast path; when it has
+  no entry, `_candidate` reads the row and puts the session back in the cache.
+- Limits, set by the office in **Settings → General → Candidate portal login** (CLAT Admission Settings):
+  - *Log out after this many hours without use* (`portal_session_idle_hours`): default 24, allowed 1–168;
+    sliding, so each action resets it. The old limit was 4 hours.
+  - *Log out this many days after logging in* (`portal_session_max_days`): default 7, allowed 1–30.
+  - Saving the Settings page refuses values outside these ranges, and idle hours above the total limit.
+    An empty value means the default. The portal also clamps whatever is stored (`portal.session_limits`),
+    so a bad value can never lock every candidate out.
+  - A change applies at once to every login, in the cache and in the database. Both limits are checked
+    on every request against the login time and the last use (`_expired`).
+  - Patch `clat_portal_session_limits` fills 24 / 7 where they were never saved.
+- Portal actions are POST requests; `last_seen` is written at most every 10 minutes and only on POST
+  (GET requests, the file downloads, do not commit). The cache entry records every use.
+- Logout, a new password (by the candidate or the office) and deleting the candidate remove the rows.
+  The scheduler's daily CLAT job (`delete_expired_sessions`) drops expired and idle rows.
+- Access: System Manager and CLAT Admin may read and delete rows (no create or write); everyone else,
+  Guest included, is refused.
+- The browser still keeps the token in `sessionStorage`, so closing the tab still logs out.
+
+Tests: `test_portal_session_outlives_the_cache` and `test_portal_session_limits_in_settings`, which cover:
+- the session surviving a cache flush;
+- the idle and total limits, and a Settings change applying to logins already in the cache;
+- the Settings range checks and the defaults patch;
+- logout and a new password removing the row;
+- deleting the candidate removing its rows;
+- the daily cleanup.
+
+Checked by hand: a token minted before `bench build` still opened the portal after the build.
+
+Deployment: `bench migrate` (new DocType, new Settings fields, patch). Candidates logged in before this deploy have no row, so
+the deploy's own `bench build` logs them out one last time.
+
+## Overview after the Reporting Day (2026-12-28)
+
+Found in the role-by-role end-to-end run of 2026-12-28. The portal Overview kept showing
+"Reporting Day: <date>. Report at <venue> with at least one parent and the originals of all
+documents" to candidates who had already reported (Admission Confirmed, Enrolled).
+
+- Once the office has recorded the reporting (`reporting.reported_on` in the portal payload), the
+  Overview shows a green **"Admission confirmed. You reported on <date>."** with the Student ID when one
+  exists: the same words as the Reporting tab. Before that (Fee Paid) the blue Reporting Day notice
+  stays as it was. Withdrawn / cancelled candidates see only the closed notice.
+- Code: `frontend/src/clat_portal/components/common/OverviewAlerts.vue` (frontend only, no API change).
+- Test: Playwright `slcm/tests/clat/ui/clat_portal_reporting_overview.spec.js` (a Fee Paid and a
+  reported candidate's portal tokens).
+
+## Office Link pickers list every option again after a pick (2026-12-28)
+
+In the office record forms (New Round → Programme, and every other Link field that uses
+`components/records/LinkInput.vue`), the picked label became the search text. Opening the list
+again then showed only the picked option (for example only *BA LLB*, no *LLM*) until the user cleared
+the box. Now, while the box holds the picked value's own label, the picker lists everything; typing
+anything else still searches as before.
+
+- Code: `frontend/src/clat_office/components/records/LinkInput.vue`.
+- Test: Playwright `clat_round_fetch_from.spec.js` → "after a pick, opening the list again still offers
+  every programme".
+- Deployment for both: `bench build --app slcm` (no migrate).
+
+## Allotment fields read only for verifiers: permission level 2 (2026-12-28)
+
+The Consortium's allotment data on a candidate drives fees and seats, so verifiers check it but no
+longer change it. The fields sit at **permission level 2** of CLAT Admission Candidate:
+
+Round, CLAT Admit Card Number, CLAT Application Number, CLAT Rank (AIR), Category, Allotted Category,
+Horizontal Category, PwD Candidate, Karnataka Student.
+
+| Level 2 | Read | Write |
+|---|---|---|
+| System Manager, NLSIU Admin, Admission Admin, Admission Manager, Admission Officer, AAD, CLAT Admin, CLAT Finance, slcm_FINO Officer | yes | yes |
+| CLAT Document Verifier, CLAT Correction Reviewer | yes | no |
+
+- Standard Frappe permissions, no role names in code: the office app shows a level-2 field as plain
+  text when the user has no write at level 2 (`office.get_record_meta`), and Frappe itself keeps the
+  saved value when such a user saves the form or calls the API (`validate_higher_perm_levels`).
+- **To change who edits them later:** Role Permissions Manager → CLAT Admission Candidate → the role's
+  rule at **Level 2** → tick or untick Write (or add a Level 2 rule for a new role). No deploy needed.
+- Level 1 (fee amounts) is unchanged; the Consortium fee fields (counselling fee paid, confirmation fee)
+  stay at level 0.
+- Patch `v2_0.clat_allotment_permlevel`: a site whose candidate permissions were customised (Custom
+  DocPerm) ignores the JSON rules, so the patch adds the level-2 rules there (read for every role that
+  reads the candidate, write for those that write it, except the two verifier roles); a level-2 rule the
+  site already has is left alone.
+- Tests: `slcm/tests/test_clat_allotment_permlevel.py` (verifier vs CLAT Admin save, office meta, patch).
+- Deployment: `bench migrate` (DocType JSON + patch).

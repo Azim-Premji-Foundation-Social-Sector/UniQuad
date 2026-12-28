@@ -15,6 +15,10 @@
   "portal_base_url",
   "meeting_platform",
   "interview_slot_capacity",
+  "portal_login_section",
+  "portal_session_idle_hours",
+  "cb_portal_login",
+  "portal_session_max_days",
   "links_section",
   "faq_url",
   "cb_links",
@@ -182,6 +186,33 @@
    "fieldname": "interview_slot_capacity",
    "fieldtype": "Int",
    "label": "Candidates per Interview Slot (max)",
+   "non_negative": 1
+  },
+  {
+   "collapsible": 0,
+   "description": "How long a candidate stays logged in to the CLAT admission portal. A change applies at once, also to candidates already logged in. Closing the browser tab always logs out.",
+   "fieldname": "portal_login_section",
+   "fieldtype": "Section Break",
+   "label": "Candidate portal login"
+  },
+  {
+   "default": "24",
+   "description": "1 to 168 (7 days). Each action on the portal starts the count again.",
+   "fieldname": "portal_session_idle_hours",
+   "fieldtype": "Int",
+   "label": "Log out after this many hours without use",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "cb_portal_login",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "7",
+   "description": "1 to 30. Counted from the login, even if the candidate stays active.",
+   "fieldname": "portal_session_max_days",
+   "fieldtype": "Int",
+   "label": "Log out this many days after logging in",
    "non_negative": 1
   },
   {
@@ -756,7 +787,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-28 12:00:00.000000",
+ "modified": "2026-12-28 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",
