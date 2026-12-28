@@ -29,7 +29,12 @@ export const FIELD_HINTS = {
 			: `Candidates who are yet to write their Class XII Examination or have not received their marksheet are required to submit a Declaration to the effect that the Class XII Examination Marksheet shall be submitted on or before ${declarationDeadline(s)} and that the admission shall remain provisional until the submission of the certificate and the marksheet indicating that the candidate has met the eligibility criteria (see Annexure-I under Documents). Candidates who have written their Class XII examination in ${s.round?.clat_year ? s.round.clat_year - 1 : "the previous year"} or earlier must submit their Class XII Marksheet.`,
 	llb_status: (s) =>
 		`Candidates who are yet to receive their Degree Certificate or Marksheet shall submit a Declaration to the effect that the LLB Examination Marksheet and Certificate shall be submitted on or before ${declarationDeadline(s)}, and that admission will remain provisional until the submission of the certificate and the marksheet, indicating that the candidate has met the eligibility criteria (see Annexure-I under Documents).`,
-	hostel_required: "The applicable accommodation fee must be paid along with the university fee. This amount will be refunded if the University is unable to allot accommodation.",
+	// BA LLB (2026-12-28, the Admissions Office's wording): housing fees go to a third-party vendor, so no
+	// refund on withdrawal; LL.M. keeps the refund-if-not-allotted disclaimer
+	hostel_required: (s) =>
+		s.profile?.programme_level === "PG"
+			? "The applicable accommodation fee must be paid along with the university fee. This amount will be refunded if the University is unable to allot accommodation."
+			: "The applicable accommodation fee must be paid along with the university fee. Please note that as the housing fees go to a third-party vendor, it will not be refunded in case of withdrawal.",
 };
 
 /** Fields on a line of their own in the two-column form (each parent's "deceased?" question starts that parent's details). */

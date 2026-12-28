@@ -256,7 +256,10 @@ see the Admission folder and the CLAT Admission sidebar.
   The portal shows the disclaimer "The applicable accommodation fee must be paid along with the
   university fee. This amount will be refunded if the University is unable to allot accommodation."
   under the question (form and submitted view; 2026-12-21, replacing "Housing fee once paid is
-  non-refundable." from 2026-12-11).
+  non-refundable." from 2026-12-11). Since 2026-12-28 that wording is for **LL.M.** only; **BA LLB** candidates see "The applicable
+  accommodation fee must be paid along with the university fee. Please note that as the housing fees
+  go to a third-party vendor, it will not be refunded in case of withdrawal." (the Admissions Office's
+  wording; `FIELD_HINTS.hostel_required` in `frontend/src/clat_portal/config/schema.js`).
 
 - **Payment window**: only between *University Fee opens* and the *fee deadline*, and only while
   Fee Pending.
@@ -1557,7 +1560,7 @@ card is one link that opens in a new tab.
 - Patch `v2_0.clat_portal_quick_links` fills the defaults where empty (also `apply_defaults`).
 - Tests: `test_portal_quick_links`; Playwright `slcm/tests/clat/ui/clat_portal_quick_links.spec.js`.
 
-## Address note: University housing for BA LLB (2026-12-28)
+## Address note and accommodation disclaimer for BA LLB (2026-12-28)
 
 The note at the top of the form's **Address** section now depends on the programme
 (`frontend/src/clat_portal/config/schema.js`):
@@ -1573,5 +1576,10 @@ The note at the top of the form's **Address** section now depends on the program
 The note shows only while the form is editable. The read-only view after the deadline hides
 section notes. The text is in the code, so changing it needs a code change and `bench build --app slcm`.
 
-Test: `slcm/tests/clat/ui/clat_form_declarations.spec.js` checks both texts. It needs editable
+The disclaimer under "Do you want to opt for University arranged accommodation?" is also split: BA LLB
+says the housing fee goes to a third-party vendor and is not refunded on withdrawal; LL.M. keeps "refunded
+if the University is unable to allot accommodation" (see University accommodation above). Unlike the
+section note, this disclaimer shows in the read-only view too.
+
+Test: `slcm/tests/clat/ui/clat_form_declarations.spec.js` checks both texts for each programme. It needs editable
 test candidates; when both are past the form deadline, every test in that spec fails before reaching these checks.
