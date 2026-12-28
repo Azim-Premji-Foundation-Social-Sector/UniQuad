@@ -80,7 +80,7 @@ for (const f of CONCENTRATION_FIELDS) {
 export function isRequired(req, draft) {
 	const unavailable = draft.parents_unavailable === "Yes";
 	if (req === "parents") return !unavailable;
-	// a parent's mobile / email: not needed when that parent is deceased (asked of LL.M. candidates only)
+	// a parent's mobile / email: not needed when that parent is deceased (asked of both programmes since 2026-12-28)
 	if (req === "father" || req === "mother") return !unavailable && draft[`${req}_deceased`] !== "Yes";
 	if (req === "guardian") return unavailable;
 	// LL.M.: marks and the degree certificate only for a completed LL.B. (not an awaited result)

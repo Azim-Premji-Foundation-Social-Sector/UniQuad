@@ -1264,8 +1264,8 @@ class TestCLATAdmission(IntegrationTestCase):
 			self.assertEqual(rows[0].guidance or "", expected)
 
 	def test_llm_deceased_parent_and_class_xii_guidance(self):
-		"""2026-12-21, LL.M. only: a deceased parent's mobile and email are optional (name still needed);
-		BA LLB candidates are not asked and their answer is ignored. The Class XII Marksheet guidance
+		"""A deceased parent's mobile and email are optional, name still needed (LL.M. 2026-12-21, BA LLB
+		2026-12-28: the BA LLB form now asks too). The Class XII Marksheet guidance
 		about the Class XII year is for BA LLB only; the patch splits the old row for both programmes."""
 		from slcm.patches.v2_0 import clat_class_xii_marksheet_per_programme as patch
 
@@ -1318,15 +1318,21 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError) as e:
 			portal.save_form(tok, {}, 1)
 		self.assertIn("Father's Mobile", str(e.exception))
-		# BA LLB: not asked; a sent answer is dropped and the father's contact is still needed
+		# BA LLB (2026-12-28): the same rule; the answer is kept and the father's contact is not needed
 		tok_ug = _tok(ug)
-		form = full_form(**no_father_contact, father_deceased="Yes")
-		portal.save_form(tok_ug, form, 0)
+		portal.save_form(tok_ug, full_form(**no_father_contact, father_deceased="No"), 0)
 		with self.assertRaises(frappe.ValidationError) as e:
 			portal.save_form(tok_ug, {}, 1)
 		self.assertIn("Father's Mobile", str(e.exception))
+		portal.save_form(tok_ug, {"father_deceased": "Yes", "mother_mobile": ""}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok_ug, {}, 1)
+		msg = str(e.exception)
+		self.assertIn("Mother's Mobile", msg)
+		self.assertNotIn("Father's Mobile", msg)
+		self.assertNotIn("Father's Email", msg)
 		frappe.set_user("Administrator")
-		self.assertIsNone(frappe.db.get_value(CANDIDATE, ug.name, "father_deceased"))
+		self.assertEqual(frappe.db.get_value(CANDIDATE, ug.name, "father_deceased"), "Yes")
 
 	def test_staff_download_candidate_forms(self):
 		"""Office app (2026-12-21): staff with read access download the same filled Annexure-I / admit card

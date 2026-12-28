@@ -626,7 +626,7 @@
    "label": "Father's Occupation"
   },
   {
-   "description": "LL.M. only: Yes makes the father's mobile and email optional.",
+   "description": "Yes makes the father's mobile and email optional.",
    "fieldname": "father_deceased",
    "fieldtype": "Select",
    "label": "Is your father deceased?",
@@ -657,7 +657,7 @@
    "label": "Mother's Occupation"
   },
   {
-   "description": "LL.M. only: Yes makes the mother's mobile and email optional.",
+   "description": "Yes makes the mother's mobile and email optional.",
    "fieldname": "mother_deceased",
    "fieldtype": "Select",
    "label": "Is your mother deceased?",
@@ -1610,7 +1610,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 12:00:00",
+ "modified": "2026-12-28 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",

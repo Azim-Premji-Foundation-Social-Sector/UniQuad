@@ -90,15 +90,15 @@ export function formSchema(profile) {
 		},
 		{
 			title: "Parents and guardian",
-			note: `Give the name, mobile number and email of your father and mother.${pg ? " If a parent is deceased, choose Yes above their details: their mobile and email are then not needed." : ""} Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.`,
-			// LL.M. only (2026-12-21): a deceased parent's mobile and email are optional ("father" / "mother")
+			note: "Give the name, mobile number and email of your father and mother. If a parent is deceased, choose Yes above their details: their mobile and email are then not needed. Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.",
+			// Both programmes (LL.M. 2026-12-21, BA LLB 2026-12-28): a deceased parent's mobile and email are optional ("father" / "mother")
 			fields: [
-				pg ? ["father_deceased", "Is your father deceased?", "select", ["No", "Yes"]] : null,
+				["father_deceased", "Is your father deceased?", "select", ["No", "Yes"]],
 				["father_name", "Father's name", "text", null, "parents"],
 				["father_mobile", "Father's mobile", "text", null, "father"],
 				["father_email", "Father's email", "email", null, "father"],
 				["father_occupation", "Father's occupation", "text"],
-				pg ? ["mother_deceased", "Is your mother deceased?", "select", ["No", "Yes"]] : null,
+				["mother_deceased", "Is your mother deceased?", "select", ["No", "Yes"]],
 				["mother_name", "Mother's name", "text", null, "parents"],
 				["mother_mobile", "Mother's mobile", "text", null, "mother"],
 				["mother_email", "Mother's email", "email", null, "mother"],

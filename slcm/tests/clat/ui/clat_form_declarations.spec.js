@@ -1,6 +1,7 @@
 // CLAT portal form (2026-12-21): the admission notification's declaration texts and the LL.M. answers.
 //   BA LLB: the Class XII hint (declaration by the round's deadline; marksheet for earlier years); no
-//           LL.M. questions.
+//           LL.B. result question; a deceased father / mother makes that parent's mobile and email optional
+//           (2026-12-28, as on the LL.M. form).
 //   LL.M.:  "LL.B. result": Awaiting Result (Undertaking) hides the degree certificate choice and asks for
 //           "LLB Declaration and Signed Undertaking (Annexure-I)" (with Download Annexure-I) instead of the
 //           transcript; a deceased father / mother makes that parent's mobile and email optional; the
@@ -41,7 +42,7 @@ const required = async (page, label) => (await page.getByText(new RegExp(`^${lab
 test.describe("BA LLB form", () => {
 	test.skip(!UG, "set CLAT_PORTAL_TOKEN (a BA LLB candidate filling the form)");
 
-	test("Class XII hint and accommodation disclaimer; no LL.M. questions", async ({ page }) => {
+	test("Class XII hint, accommodation disclaimer, deceased parent; no LL.B. question", async ({ page }) => {
 		const problems = watch(page);
 		await login(page, UG);
 		await page.goto("/clat-admission/form");
@@ -54,9 +55,17 @@ test.describe("BA LLB form", () => {
 		// Address (2026-12-28): University housing for every BA LLB student, not the Bengaluru address note
 		await expect(page.getByText(/^The university has arranged housing for all BA LLB \(Hons\) students/)).toBeVisible();
 		await expect(page.getByText("Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation", { exact: false })).toHaveCount(0);
-		for (const label of ["LL.B. result", "Is your father deceased?", "Is your mother deceased?"]) {
-			await expect(page.getByLabel(label)).toHaveCount(0);
-		}
+		await expect(page.getByLabel("LL.B. result")).toHaveCount(0);
+		// Parents (2026-12-28, as on the LL.M. form): a deceased parent's mobile and email become optional
+		await expect(page.getByText("If a parent is deceased, choose Yes above their details", { exact: false })).toBeVisible();
+		expect(await required(page, "Father's mobile")).toBe(true);
+		await choose(page, "Is your father deceased?", "Yes");
+		expect(await required(page, "Father's mobile")).toBe(false);
+		expect(await required(page, "Father's email")).toBe(false);
+		expect(await required(page, "Father's name")).toBe(true);
+		expect(await required(page, "Mother's mobile")).toBe(true);
+		await choose(page, "Is your father deceased?", "No");
+		expect(await required(page, "Father's mobile")).toBe(true);
 		expect(problems).toEqual([]);
 	});
 });
