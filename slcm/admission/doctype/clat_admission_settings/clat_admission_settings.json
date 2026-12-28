@@ -20,6 +20,8 @@
   "cb_links",
   "financial_aid_policy_url",
   "financial_aid_form_url",
+  "aid_policy_url",
+  "aid_faq_url",
   "pm_vidyalaxmi_url",
   "admit_card_undertaking_url",
   "portal_documents_section",
@@ -207,7 +209,21 @@
    "fieldname": "financial_aid_form_url",
    "fieldtype": "Data",
    "label": "Financial Aid Application Form URL",
-   "description": "Used for every programme whose CLAT Programme has no form URL of its own."
+   "description": "Used for every programme whose CLAT Programme has no form URL of its own. In the mails, and a card on the portal Overview once set (until then the card says the form opens soon)."
+  },
+  {
+   "fieldname": "aid_policy_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid Policy URL",
+   "options": "URL",
+   "description": "NLSIU's Financial Aid Policy. A card on the portal Overview for every candidate."
+  },
+  {
+   "fieldname": "aid_faq_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid FAQs URL",
+   "options": "URL",
+   "description": "FAQs on University Financial Aid. A card on the portal Overview for every candidate."
   },
   {
    "default": "https://pmvidyalaxmi.co.in",
@@ -740,7 +756,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-22 12:00:00.000000",
+ "modified": "2026-12-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

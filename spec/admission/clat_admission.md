@@ -201,11 +201,13 @@ see the Admission folder and the CLAT Admission sidebar.
   candidate answers *Are the details of both your parents unavailable?* (`parents_unavailable`,
   No / Yes, blank counts as No). With Yes, the guardian's name, mobile and email are required instead
   and the parents' fields become optional; the guardian fields are shown on the portal only then.
-  **LL.M. only** (2026-12-21): *Is your father deceased?* / *Is your mother deceased?*
+  **Both programmes** (LL.M. 2026-12-21; BA LLB 2026-12-28, at the Admissions Office's request):
+  *Is your father deceased?* / *Is your mother deceased?*
   (`father_deceased` / `mother_deceased`, No / Yes, shown as No until answered). Each is on a line of
   its own above that parent's details (`WIDE_FIELDS` in the portal schema). Yes makes that parent's
-  mobile and email optional; the name is still required. BA LLB candidates are not asked, and the controller clears
-  the fields for them. Browser test (with the LL.B. *Awaiting Result* path, the Class XII hint and the
+  mobile and email optional; the name is still required. Until 2026-12-28 BA LLB candidates were not
+  asked and the controller cleared the fields; now the form, the section note, the submit check
+  (`portal._validate_submission`) and the controller treat both programmes the same. Browser test (with the LL.B. *Awaiting Result* path, the Class XII hint and the
   accommodation disclaimer): `slcm/tests/clat/ui/clat_form_declarations.spec.js`.
   The "local guardian" fields are now just **Guardian** (`guardian_name`, `guardian_mobile`,
   `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
@@ -256,7 +258,10 @@ see the Admission folder and the CLAT Admission sidebar.
   The portal shows the disclaimer "The applicable accommodation fee must be paid along with the
   university fee. This amount will be refunded if the University is unable to allot accommodation."
   under the question (form and submitted view; 2026-12-21, replacing "Housing fee once paid is
-  non-refundable." from 2026-12-11).
+  non-refundable." from 2026-12-11). Since 2026-12-28 that wording is for **LL.M.** only; **BA LLB** candidates see "The applicable
+  accommodation fee must be paid along with the university fee. Please note that as the housing fees
+  go to a third-party vendor, it will not be refunded in case of withdrawal." (the Admissions Office's
+  wording; `FIELD_HINTS.hostel_required` in `frontend/src/clat_portal/config/schema.js`).
 
 - **Payment window**: only between *University Fee opens* and the *fee deadline*, and only while
   Fee Pending.
@@ -1492,3 +1497,91 @@ Below 1024px the candidate portal works like the Student, Faculty and Parent por
   the short site name in the top bar.
 - Desktop is unchanged: the sidebar lists the steps and the tab bar is hidden.
 - Playwright: `slcm/tests/clat/ui/clat_portal_mobile_tabs.spec.js` (iPhone 13 and desktop).
+
+## Payment Approval page: bulk actions on top (2026-12-23)
+
+`/clat-office/offline-approval` (`OfflineApprovalPage.vue`) now looks like the other office lists:
+
+- Search in the same white card as Records and Candidates.
+- **Bulk actions above the table**, in the grey strip the Records list uses: "N selected · ₹ total",
+  **Clear selection**, **Reject N**, **Approve N** (green, as Accept on a single payment; the confirm
+  button too). The strip is always there; Reject and Approve stay
+  off until something is ticked, so the table does not jump on the first tick. The old bar at the
+  bottom of the screen is gone.
+- frappe-ui checkboxes, as on the Records list; the header box ticks every row shown.
+- A click anywhere on a row ticks or unticks it. Links, buttons, the checkbox and the UTR keep their
+  own click; one click on the UTR selects it to copy, for the bank statement search. The UTR is shown
+  at normal size. The second card reads **Total amount**.
+- Playwright: `slcm/tests/clat/ui/clat_office_offline_approval.spec.js` (read-only).
+
+## Helpdesk team per programme (2026-12-23)
+
+Each CLAT programme has its own Helpdesk team: **CLAT BA LLB Team** and **CLAT LLM Team**.
+
+- **CLAT Programme > Helpdesk > Helpdesk Team** (`helpdesk_team`, Link HD Team). A ticket a candidate
+  raises on the portal goes to their programme's team (`agent_group` set before insert, so Helpdesk
+  assigns it in that team's rotation). Empty, or the team disabled: the ticket type's team, the
+  **CLAT Admission Team**, as before.
+- With *Restrict tickets by team* on, only that team's agents see the ticket, plus CLAT Admins.
+- **CLAT Admins** are members of every CLAT team (CLAT Admission Team and each programme team), out
+  of their auto-assignment rotation, so they still see and hand out every CLAT ticket.
+- **Setup:** patch `v2_0.clat_programme_helpdesk_teams` creates "CLAT <short name> Team" for every
+  programme without a team and sets it on the programme. A new team starts with the CLAT Admission
+  Team's agents (so tickets keep being assigned); the office then removes, on each HD Team form, the
+  agents who do not work on that programme. A team the office already picked is left alone.
+- A **new programme** gets its team on insert (`CLATProgramme.after_insert`).
+- Tickets raised before the change stay in the CLAT Admission Team.
+- Tests: `test_clat_bulk_mail_helpdesk` (`test_ticket_goes_to_the_programme_team`,
+  `test_new_programme_gets_its_own_team`, and the CLAT Admin tests over every CLAT team).
+
+## Overview quick links (2026-12-28)
+
+The portal Overview (the landing page after login) shows clickable cards below the status card. Each
+card is one link that opens in a new tab.
+
+**Your programme** (from the candidate's CLAT Programme):
+
+| Card | Field | Default |
+|---|---|---|
+| Admission notifications (notifications, FAQs on admission documents, University housing) | CLAT Programme `admission_info_url` (new); empty = Settings `faq_url` | BA LLB: `…/programme/ba-llb-hons/#admission`, LLM: `…/programme/llm/#admission` |
+| Fee notifications (the Fees tab; the component-wise breakdown follows once approved) | CLAT Programme `fee_details_url` | BA LLB: `…/ba-llb-hons/#fees`, LLM: `…/llm/#fees` |
+
+**Financial aid** (every programme):
+
+| Card | Field | Default |
+|---|---|---|
+| Financial aid application form | CLAT Programme `financial_aid_form_url`, else Settings `financial_aid_form_url` | empty: the card shows "Opens soon" until the office sets the link |
+| Financial Aid Policy | Settings `aid_policy_url` (new) | `…/financial-aid-for-students/financial-aid-policy/` |
+| Financial aid FAQs | Settings `aid_faq_url` (new) | `…/financial-aid-for-students/frequently-asked-questions-faqs-university-financial-aid/` |
+
+- A card without a link is not shown (except the application form card).
+- The portal payload carries them as `quick_links`; the Helpdesk's Useful links are unchanged.
+- The financial aid form link now reaches the portal once set (before: mails only), as the office asked.
+- When the fee notification file is approved, upload it under Documents & notices (Public Documents)
+  for UG or PG, or point Fee Details URL at it.
+- Patch `v2_0.clat_portal_quick_links` fills the defaults where empty (also `apply_defaults`).
+- Tests: `test_portal_quick_links`; Playwright `slcm/tests/clat/ui/clat_portal_quick_links.spec.js`.
+
+## Address note and accommodation disclaimer for BA LLB (2026-12-28)
+
+The note at the top of the form's **Address** section now depends on the programme
+(`frontend/src/clat_portal/config/schema.js`):
+
+- **BA LLB:** "The university has arranged housing for all BA LLB (Hons) students in university
+  accommodation across surrounding areas such as Rajarajeshwari Nagar and Pattanagere. All students
+  of the BA LLB (Hons.) programmes are eligible to apply for this university accommodation and all
+  outstation students will be allocated these residences at the time of registration." This is the Admissions Office's wording.
+- **LL.M.:** unchanged. The Housing Fee is part of the University Fee only if the candidate opts for
+  accommodation, and candidates whose CLAT Admit Card shows a Bengaluru address are not given
+  University accommodation.
+
+The note shows only while the form is editable. The read-only view after the deadline hides
+section notes. The text is in the code, so changing it needs a code change and `bench build --app slcm`.
+
+The disclaimer under "Do you want to opt for University arranged accommodation?" is also split: BA LLB
+says the housing fee goes to a third-party vendor and is not refunded on withdrawal; LL.M. keeps "refunded
+if the University is unable to allot accommodation" (see University accommodation above). Unlike the
+section note, this disclaimer shows in the read-only view too.
+
+Test: `slcm/tests/clat/ui/clat_form_declarations.spec.js` checks both texts for each programme. It needs editable
+test candidates; when both are past the form deadline, every test in that spec fails before reaching these checks.

@@ -280,6 +280,10 @@ def cleanup_test_data():
 		frappe.delete_doc("CLAT Admission Round", n, force=1, ignore_permissions=True)
 	for n in frappe.get_all("CLAT Programme", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("CLAT Programme", n, force=1, ignore_permissions=True)
+	# the Helpdesk team a test programme got on insert ("CLAT _Test CLAT ... Team")
+	if frappe.db.exists("DocType", "HD Team"):
+		for n in frappe.get_all("HD Team", {"name": ["like", "CLAT _Test CLAT%"]}, pluck="name"):
+			frappe.delete_doc("HD Team", n, force=1, ignore_permissions=True)
 	for n in frappe.get_all("Email Template", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("Email Template", n, force=1, ignore_permissions=True)
 	_restore_site_fees()
@@ -371,19 +375,19 @@ def approve_corrections(cand, **kw):
 
 
 def _drop_agents(*users: str) -> None:
-	"""Undo test agents completely: CLAT team membership (through the team, so its assignment rule
+	"""Undo test agents completely: CLAT teams membership (through the team, so its assignment rule
 	follows), the rule's last user, HD Agent, assignments and the user (Helpdesk commits during the tests)."""
-	from slcm.admission.clat.helpdesk import TEAM
+	from slcm.admission.clat.helpdesk import clat_teams
 
 	frappe.set_user("Administrator")
 	if not frappe.db.exists("DocType", "HD Team"):
 		return
-	if frappe.db.exists("HD Team", TEAM):
-		team = frappe.get_doc("HD Team", TEAM)
+	for name in clat_teams():  # the CLAT Admission Team and the programmes' teams
+		team = frappe.get_doc("HD Team", name)
 		if any(m.user in users for m in team.users):
 			team.users = [m for m in team.users if m.user not in users]
 			team.save(ignore_permissions=True)
-		rule = frappe.db.get_value("HD Team", TEAM, "assignment_rule")
+		rule = frappe.db.get_value("HD Team", name, "assignment_rule")
 		if rule and frappe.db.get_value("Assignment Rule", rule, "last_user") in users:
 			frappe.db.set_value("Assignment Rule", rule, "last_user", None, update_modified=False)
 	for user in users:
@@ -1260,8 +1264,8 @@ class TestCLATAdmission(IntegrationTestCase):
 			self.assertEqual(rows[0].guidance or "", expected)
 
 	def test_llm_deceased_parent_and_class_xii_guidance(self):
-		"""2026-12-21, LL.M. only: a deceased parent's mobile and email are optional (name still needed);
-		BA LLB candidates are not asked and their answer is ignored. The Class XII Marksheet guidance
+		"""A deceased parent's mobile and email are optional, name still needed (LL.M. 2026-12-21, BA LLB
+		2026-12-28: the BA LLB form now asks too). The Class XII Marksheet guidance
 		about the Class XII year is for BA LLB only; the patch splits the old row for both programmes."""
 		from slcm.patches.v2_0 import clat_class_xii_marksheet_per_programme as patch
 
@@ -1314,15 +1318,21 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError) as e:
 			portal.save_form(tok, {}, 1)
 		self.assertIn("Father's Mobile", str(e.exception))
-		# BA LLB: not asked; a sent answer is dropped and the father's contact is still needed
+		# BA LLB (2026-12-28): the same rule; the answer is kept and the father's contact is not needed
 		tok_ug = _tok(ug)
-		form = full_form(**no_father_contact, father_deceased="Yes")
-		portal.save_form(tok_ug, form, 0)
+		portal.save_form(tok_ug, full_form(**no_father_contact, father_deceased="No"), 0)
 		with self.assertRaises(frappe.ValidationError) as e:
 			portal.save_form(tok_ug, {}, 1)
 		self.assertIn("Father's Mobile", str(e.exception))
+		portal.save_form(tok_ug, {"father_deceased": "Yes", "mother_mobile": ""}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok_ug, {}, 1)
+		msg = str(e.exception)
+		self.assertIn("Mother's Mobile", msg)
+		self.assertNotIn("Father's Mobile", msg)
+		self.assertNotIn("Father's Email", msg)
 		frappe.set_user("Administrator")
-		self.assertIsNone(frappe.db.get_value(CANDIDATE, ug.name, "father_deceased"))
+		self.assertEqual(frappe.db.get_value(CANDIDATE, ug.name, "father_deceased"), "Yes")
 
 	def test_staff_download_candidate_forms(self):
 		"""Office app (2026-12-21): staff with read access download the same filled Annexure-I / admit card
@@ -1538,6 +1548,75 @@ class TestCLATAdmission(IntegrationTestCase):
 		frappe.set_user("Guest")
 		self.assertTrue(portal.login("900000261", "Bulk2027x")["token"])
 		self.assertTrue(portal.login("900000262", "Pw900000261")["token"])
+
+	def test_portal_quick_links(self):
+		"""Overview cards (2026-12-28): the candidate's programme pages (Admission, Fees), the financial aid
+		form once the office sets it (programme first, then Settings) and the aid policy and FAQs."""
+		from slcm.admission.clat.defaults import DEFAULT_AID_LINKS
+
+		ug = make_candidate(self.round.name, "900000041")
+		pg_round = make_round(round_title="_Test CLAT 2027 PG Quick Links", programme_level="PG")
+		pg = make_candidate(pg_round.name, "900000042")
+		self.assertNotEqual(ug.clat_programme, pg.clat_programme)
+		# the module's cleanup commits: put the real links back, or they would stay on the site
+		fields = ("admission_info_url", "fee_details_url", "financial_aid_form_url")
+		kept = {
+			p: frappe.db.get_value("CLAT Programme", p, fields, as_dict=True)
+			for p in (ug.clat_programme, pg.clat_programme)
+		}
+		kept_settings = {
+			f: frappe.db.get_single_value("CLAT Admission Settings", f)
+			for f in ("financial_aid_form_url", *DEFAULT_AID_LINKS)
+		}
+
+		def restore():
+			for p, values in kept.items():
+				frappe.db.set_value("CLAT Programme", p, values, update_modified=False)
+			frappe.db.set_single_value("CLAT Admission Settings", kept_settings)
+
+		self.addCleanup(restore)
+		for c, slug in ((ug, "ug"), (pg, "pg")):
+			frappe.db.set_value(
+				"CLAT Programme",
+				c.clat_programme,
+				{
+					"admission_info_url": f"https://example.com/{slug}#admission",
+					"fee_details_url": f"https://example.com/{slug}#fees",
+					"financial_aid_form_url": None,
+				},
+			)
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", {"financial_aid_form_url": None, **DEFAULT_AID_LINKS}
+		)
+
+		frappe.set_user("Guest")
+		for c, slug in ((ug, "ug"), (pg, "pg")):
+			q = portal.get_portal_data(_tok(c))["quick_links"]
+			self.assertEqual(q["admission_info_url"], f"https://example.com/{slug}#admission")
+			self.assertEqual(q["fee_details_url"], f"https://example.com/{slug}#fees")
+			self.assertEqual(
+				q["programme_name"], frappe.db.get_value("CLAT Programme", c.clat_programme, "programme_name")
+			)
+			self.assertEqual(q["aid_form_url"], "")  # not final yet: the card says it opens soon
+			self.assertEqual(q["aid_policy_url"], DEFAULT_AID_LINKS["aid_policy_url"])
+			self.assertEqual(q["aid_faq_url"], DEFAULT_AID_LINKS["aid_faq_url"])
+
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", "financial_aid_form_url", "https://example.com/aid-form"
+		)
+		frappe.db.set_value(
+			"CLAT Programme", pg.clat_programme, "financial_aid_form_url", "https://example.com/pg-aid"
+		)
+		# a programme without its own admission page falls back to the Settings' Admission Notifications URL
+		frappe.db.set_value("CLAT Programme", ug.clat_programme, "admission_info_url", None)
+		faq = frappe.db.get_single_value("CLAT Admission Settings", "faq_url") or ""
+		frappe.set_user("Guest")
+		q_ug = portal.get_portal_data(_tok(ug))["quick_links"]
+		q_pg = portal.get_portal_data(_tok(pg))["quick_links"]
+		self.assertEqual(q_ug["aid_form_url"], "https://example.com/aid-form")
+		self.assertEqual(q_pg["aid_form_url"], "https://example.com/pg-aid")
+		self.assertEqual(q_ug["admission_info_url"], faq)
 
 	def test_portal_form_and_upload_flow(self):
 		cand = make_candidate(self.round.name, "900000030")

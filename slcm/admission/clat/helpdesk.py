@@ -5,8 +5,10 @@
 CLAT candidates are not Frappe users (they sign in with their admit card and a portal password,
 see portal.py), so the Helpdesk customer portal cannot serve them. These endpoints let a signed-in
 candidate raise a Helpdesk ticket (HD Ticket), read the replies and answer them. Agents work in the
-Helpdesk app as usual; the ticket type "CLAT Admission" routes every ticket to the
-"CLAT Admission Team" (set up by patch v2_0.clat_helpdesk_team, managed on the HD Team form).
+Helpdesk app as usual. A ticket goes to its candidate's programme team (CLAT Programme > Helpdesk Team,
+e.g. "CLAT BA LLB Team", "CLAT LLM Team"); a programme without one falls back to the ticket type
+"CLAT Admission" and its "CLAT Admission Team" (set up by patch v2_0.clat_helpdesk_team). Agents are
+managed on the HD Team forms.
 
 Every endpoint is Guest, resolves the candidate only from the portal session token, and reaches only
 tickets linked to that candidate's own records (the HD Ticket field `clat_candidate`; one admit card
@@ -29,6 +31,7 @@ from frappe.utils import escape_html
 from slcm.admission.clat import CANDIDATE, get_settings
 
 TEAM = "CLAT Admission Team"
+PROGRAMME = "CLAT Programme"
 TICKET_TYPE = "CLAT Admission"
 RAISED_BY_LABEL = "CLAT Candidate"
 LINK_FIELD = "clat_candidate"
@@ -82,6 +85,9 @@ def setup() -> None:
 	if not frappe.db.exists("HD Team", TEAM):
 		frappe.get_doc({"doctype": "HD Team", "team_name": TEAM}).insert(ignore_permissions=True)
 
+	for programme in frappe.get_all(PROGRAMME, pluck="name"):
+		ensure_programme_team(programme)
+
 	if not frappe.db.exists("HD Ticket Type", TICKET_TYPE):
 		frappe.get_doc(
 			{
@@ -117,26 +123,85 @@ def setup() -> None:
 		).insert(ignore_permissions=True)
 
 
+# ---------------------------------------------------------------------- programme teams
+
+
+def programme_team_name(programme: str) -> str:
+	short = frappe.db.get_value(PROGRAMME, programme, "short_name") or programme
+	return f"CLAT {short} Team"
+
+
+def ensure_programme_team(programme: str) -> str | None:
+	"""Give a programme its own Helpdesk team ("CLAT <short name> Team") when it has none. The new team
+	starts with the agents of the CLAT Admission Team, so tickets keep being assigned after the switch;
+	the office then removes who does not work on this programme (HD Team form). A team the office
+	already picked is left alone. Returns the programme's team."""
+	if not frappe.db.exists("DocType", "HD Team") or not frappe.get_meta(PROGRAMME).has_field(
+		"helpdesk_team"
+	):
+		return None
+	current = frappe.db.get_value(PROGRAMME, programme, "helpdesk_team")
+	if current:
+		return current
+	name = programme_team_name(programme)
+	if not frappe.db.exists("HD Team", name):
+		admins = _clat_admins()
+		agents = []
+		if frappe.db.exists("HD Team", TEAM):
+			agents = [m.user for m in frappe.get_doc("HD Team", TEAM).users if m.user not in admins]
+		team = frappe.get_doc(
+			{"doctype": "HD Team", "team_name": name, "users": [{"user": u} for u in agents]}
+		)
+		team.insert(ignore_permissions=True)  # system action: setup on migrate / a new programme
+	# set directly: saving the programme would re-run its fee and level syncs
+	frappe.db.set_value(PROGRAMME, programme, "helpdesk_team", name, update_modified=False)
+	# CLAT Admins see every CLAT ticket: on this team too, out of its rotation
+	for user in _clat_admins():
+		if frappe.db.exists("HD Agent", user):
+			ensure_clat_admin_agent(user)
+	return name
+
+
+def ticket_team(c) -> str | None:
+	"""The team for a ticket of this candidate: their programme's team, if set and in use. None = the
+	ticket type's team (CLAT Admission Team)."""
+	programme = c.get("clat_programme")
+	if not programme or not frappe.get_meta(PROGRAMME).has_field("helpdesk_team"):
+		return None
+	team = frappe.db.get_value(PROGRAMME, programme, "helpdesk_team")
+	if team and frappe.db.get_value("HD Team", team, "disabled") == 0:
+		return team
+	return None
+
+
+def clat_teams() -> list[str]:
+	"""Every team CLAT tickets go to: the CLAT Admission Team and the programmes' teams."""
+	teams = [TEAM]
+	if frappe.get_meta(PROGRAMME).has_field("helpdesk_team"):
+		teams += frappe.get_all(PROGRAMME, filters={"helpdesk_team": ["is", "set"]}, pluck="helpdesk_team")
+	return [t for t in dict.fromkeys(teams) if frappe.db.exists("HD Team", t)]
+
+
 # ---------------------------------------------------------------------- CLAT Admin as agent
 
 
-def _team_rule() -> str | None:
-	return (
-		frappe.db.get_value("HD Team", TEAM, "assignment_rule") if frappe.db.exists("HD Team", TEAM) else None
-	)
+def _team_rules() -> set[str]:
+	return {r for r in (frappe.db.get_value("HD Team", t, "assignment_rule") for t in clat_teams()) if r}
 
 
 def _in_rotation(user: str) -> bool:
-	"""In the CLAT team's assignment rule (users and weighted_users are both Assignment Rule User rows)."""
-	rule = _team_rule()
-	return bool(rule) and bool(frappe.db.exists("Assignment Rule User", {"parent": rule, "user": user}))
+	"""In a CLAT team's assignment rule (users and weighted_users are both Assignment Rule User rows)."""
+	rules = _team_rules()
+	return bool(rules) and bool(
+		frappe.db.exists("Assignment Rule User", {"parent": ["in", list(rules)], "user": user})
+	)
 
 
 def _is_clat_agent(user: str) -> bool:
-	"""Set up as a CLAT Admin should be: agent, team member, out of the auto-assignment rotation."""
+	"""Set up as a CLAT Admin should be: agent, member of every CLAT team, out of the auto-assignment."""
 	return bool(
 		frappe.db.exists("HD Agent", user)
-		and frappe.db.exists("HD Team Member", {"parent": TEAM, "user": user})
+		and all(frappe.db.exists("HD Team Member", {"parent": t, "user": user}) for t in clat_teams())
 		and not _in_rotation(user)
 	)
 
@@ -150,11 +215,11 @@ def _clat_admins() -> set[str]:
 
 
 def keep_clat_admins_out_of_rotation(doc, method=None):
-	"""Assignment Rule validate: CLAT Admins are on the CLAT Admission Team to see and assign every CLAT
+	"""Assignment Rule validate: CLAT Admins are on every CLAT team to see and assign every CLAT
 	ticket, not to be given tickets. Helpdesk copies every team member into the team's rule; take the
 	CLAT Admins out again, and switch the rule off when nobody is left (Helpdesk does the same for an
 	empty team: a rule without users breaks ticket saves)."""
-	if doc.is_new() or doc.name != _team_rule():
+	if doc.is_new() or doc.name not in _team_rules():
 		return
 	admins = _clat_admins()
 	if not admins:
@@ -168,7 +233,7 @@ def keep_clat_admins_out_of_rotation(doc, method=None):
 
 
 def queue_clat_admin_agent(doc, method=None):
-	"""User on_update: a user with CLAT Admin becomes a Helpdesk agent in the CLAT Admission Team, so
+	"""User on_update: a user with CLAT Admin becomes a Helpdesk agent in every CLAT team, so
 	they see and can assign every CLAT ticket (Helpdesk shows tickets to agents only, by team). Runs after the commit
 	as a job: making an agent saves the User again (Agent role), which must not happen inside this save."""
 	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE
@@ -188,8 +253,8 @@ def queue_clat_admin_agent(doc, method=None):
 
 
 def ensure_clat_admin_agent(user: str) -> None:
-	"""Make a CLAT Admin an HD Agent and a member of the CLAT Admission Team, kept out of its
-	auto-assignment rotation (they see and assign tickets; agents on the team form get them). Only adds:
+	"""Make a CLAT Admin an HD Agent and a member of every CLAT team (the CLAT Admission Team and the
+	programmes' teams), kept out of their auto-assignment rotation (they see and assign tickets; agents on the team form get them). Only adds:
 	an existing agent and other team memberships are left as they are, and removing the role removes
 	nothing."""
 	from slcm.admission.clat.permissions import CLAT_ADMIN_ROLE
@@ -209,13 +274,16 @@ def ensure_clat_admin_agent(user: str) -> None:
 				"is_active": 1,
 			}
 		).insert(ignore_permissions=True)  # system action: the role grants Helpdesk access
-	team = frappe.get_doc("HD Team", TEAM)
-	if user not in {m.user for m in team.users}:
-		team.append("users", {"user": user})
-		team.save(ignore_permissions=True)  # system action: the role grants the CLAT team
-	elif _in_rotation(user):
-		# already a member before the role: re-save the rule so keep_clat_admins_out_of_rotation runs
-		frappe.get_doc("Assignment Rule", _team_rule()).save(ignore_permissions=True)  # system action
+	for name in clat_teams():
+		team = frappe.get_doc("HD Team", name)
+		if user not in {m.user for m in team.users}:
+			team.append("users", {"user": user})
+			team.save(ignore_permissions=True)  # system action: the role grants the CLAT teams
+			continue
+		rule = team.assignment_rule
+		if rule and frappe.db.exists("Assignment Rule User", {"parent": rule, "user": user}):
+			# already a member before the role: re-save the rule so keep_clat_admins_out_of_rotation runs
+			frappe.get_doc("Assignment Rule", rule).save(ignore_permissions=True)  # system action
 
 
 # ---------------------------------------------------------------------- helpers
@@ -467,7 +535,8 @@ def get_ticket(token: str, ticket: str) -> dict:
 def create_ticket(
 	token: str, issue: str, subject: str, description: str, files: list | str | None = None
 ) -> dict:
-	"""Raise a ticket for the candidate (routed to the CLAT Admission Team by its ticket type)."""
+	"""Raise a ticket for the candidate: to their programme's team, else the CLAT Admission Team (the
+	ticket type's team)."""
 	c = _candidate(token)
 	_ready()
 	if not c.email:
@@ -481,9 +550,12 @@ def create_ticket(
 	source = _("Raised by {0} (CLAT admit card {1}, {2}) from the CLAT Admission portal.").format(
 		escape_html(c.candidate_name or ""), escape_html(c.admit_card_number or ""), escape_html(c.name)
 	)
+	team = ticket_team(c)
 	ticket = frappe.get_doc(
 		{
 			"doctype": "HD Ticket",
+			# set before insert, so Helpdesk does not route it by the ticket type and assigns it in this team
+			**({"agent_group": team} if team else {}),
 			"subject": subject,
 			"description": f"{_as_html(description)}<p><em>{source}</em></p>",
 			"raised_by": c.email,

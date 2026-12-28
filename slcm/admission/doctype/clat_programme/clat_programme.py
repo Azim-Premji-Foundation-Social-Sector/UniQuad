@@ -47,6 +47,12 @@ class CLATProgramme(Document):
 			)
 			row.net_payable = max(row.total_fee - paid_to_clat, 0)
 
+	def after_insert(self):
+		# a new programme gets its own Helpdesk team ("CLAT <short name> Team"), as BA LLB and LLM have
+		from slcm.admission.clat.helpdesk import ensure_programme_team
+
+		ensure_programme_team(self.name)
+
 	def on_update(self):
 		from slcm.admission.clat.permissions import grant_reviewer_role
 
