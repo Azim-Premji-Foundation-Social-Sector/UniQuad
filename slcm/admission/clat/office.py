@@ -118,7 +118,7 @@ def _programmes():
 def _rounds():
 	return frappe.get_list(
 		ROUND,
-		fields=["name", "status", "clat_programme", "programme_level", "clat_year"],
+		fields=["name", "status", "clat_programme", "programme_level", "clat_year", "allotment_list"],
 		order_by="creation desc",
 		limit_page_length=200,
 	)

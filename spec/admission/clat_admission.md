@@ -1685,3 +1685,21 @@ Horizontal Category, PwD Candidate, Karnataka Student.
   site already has is left alone.
 - Tests: `slcm/tests/test_clat_allotment_permlevel.py` (verifier vs CLAT Admin save, office meta, patch).
 - Deployment: `bench migrate` (DocType JSON + patch).
+
+## Master page filters (2026-12-28)
+
+The Master page (`/clat-office/rounds`, the round cards) has a filter card above the cards, styled
+like the other office lists, so the office can find a round among many test and live rounds:
+
+- **Search**: part of the round name (e.g. `12281608`, `LLM`).
+- **Programme**, **CLAT year**, **Allotment list** (First … Special, in list order), **Status**
+  (Draft / Active / Closed). Each offers only the values the rounds have; years newest first.
+- A count (`17 of 41 rounds`), **Clear filters**, and "No rounds match these filters." when none match.
+- The filters stay in the address (`?q=&programme=LLM&year=2027&list=First&status=Active`), so Back from
+  a round and shared links keep them.
+- No extra request: it filters the rounds the office boot already sends (the user's permitted rounds,
+  newest 200, `office._rounds`), which now include `allotment_list`.
+- Code: `frontend/src/clat_office/pages/RoundsPage.vue`, `slcm/admission/clat/office.py` (`_rounds`).
+- Test: Playwright `slcm/tests/clat/ui/clat_office_master_filters.spec.js` (pickers narrow the cards,
+  address kept over a reload, Clear filters, search and no-match message).
+- Deployment: `bench build --app slcm`, restart (no migrate).
