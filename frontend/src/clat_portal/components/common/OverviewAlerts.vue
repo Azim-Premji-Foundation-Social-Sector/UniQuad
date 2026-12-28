@@ -41,7 +41,9 @@
 			description="Pay the Confirmation Fee on the CLAT Consortium portal. Once the Admissions Office has confirmed it, you will be provisionally accepted and the University Fee payment link will be sent to you separately." />
 		<Alert v-if="p.status === 'Provisionally Accepted'" theme="green" title="You are provisionally accepted."
 			description="Your Consortium Confirmation Fee has been confirmed. The University Fee payment link will be sent to you separately." />
-		<Alert v-if="reportingSoon" theme="blue" :title="`Reporting Day: ${fmtDate(s.round.reporting_date)}`"
+		<Alert v-if="reported" theme="green" :title="`Admission confirmed. You reported on ${fmtDate(s.reporting.reported_on)}.`"
+			:description="s.reporting.student ? `Student ID: ${s.reporting.student}` : undefined" />
+		<Alert v-else-if="reportingSoon" theme="blue" :title="`Reporting Day: ${fmtDate(s.round.reporting_date)}`"
 			:description="`Report at ${s.round.reporting_venue || 'the University'} with at least one parent and the originals of all documents.`" />
 		<Alert v-if="deadlinePassed" theme="amber"
 			:title="`The form deadline (${fmtDT(s.round.form_deadline)}) has passed. Please write to ${s.links.admissions_email}.`" />
@@ -65,10 +67,12 @@ const interviewRows = computed(() => {
 	const i = s.value.interview;
 	return [["Date", fmtDate(i.date)], ["Time", interviewTime(i)], ["Meeting ID", i.meeting_id || "-"], ["Passcode", i.passcode || "-"]];
 });
+// once the office has recorded the reporting, say so instead of asking them to come to campus
+const reported = computed(() => !closed.value && !!s.value.reporting?.reported_on);
 const reportingSoon = computed(() => ["Fee Paid", "Admission Confirmed", "Enrolled"].includes(p.value.status) && !!s.value.round.reporting_date);
 const deadlinePassed = computed(() => !s.value.editable && ["Allotted", "Form Sent"].includes(p.value.status));
 const anything = computed(() =>
-	closed.value || s.value.deficiency || s.value.interview || s.value.corrections_submitted || reportingSoon.value || deadlinePassed.value
+	closed.value || s.value.deficiency || s.value.interview || s.value.corrections_submitted || reported.value || reportingSoon.value || deadlinePassed.value
 	|| ["Form Submitted", "Provisionally Verified", "Provisionally Accepted"].includes(p.value.status)
 	|| (s.value.editable && !p.value.form_submitted_on));
 </script>

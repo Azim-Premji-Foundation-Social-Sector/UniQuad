@@ -455,8 +455,8 @@ interview verifier or the document verifier. Give that role to every interview a
 | **CLAT Admin** (2026-12-17) | full | full (all candidates) | edit |
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
-| **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only) | — |
-| CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
+| **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only); allotment fields read only | — |
+| CLAT Correction Reviewer | read | edit (approve / reject correction requests); allotment fields read only | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
 | **CLAT Finance** (2026-12-22) | read | edit (offline payments) | — |
 
@@ -1631,3 +1631,57 @@ Checked by hand: a token minted before `bench build` still opened the portal aft
 
 Deployment: `bench migrate` (new DocType, new Settings fields, patch). Candidates logged in before this deploy have no row, so
 the deploy's own `bench build` logs them out one last time.
+
+## Overview after the Reporting Day (2026-12-28)
+
+Found in the role-by-role end-to-end run of 2026-12-28. The portal Overview kept showing
+"Reporting Day: <date>. Report at <venue> with at least one parent and the originals of all
+documents" to candidates who had already reported (Admission Confirmed, Enrolled).
+
+- Once the office has recorded the reporting (`reporting.reported_on` in the portal payload), the
+  Overview shows a green **"Admission confirmed. You reported on <date>."** with the Student ID when one
+  exists: the same words as the Reporting tab. Before that (Fee Paid) the blue Reporting Day notice
+  stays as it was. Withdrawn / cancelled candidates see only the closed notice.
+- Code: `frontend/src/clat_portal/components/common/OverviewAlerts.vue` (frontend only, no API change).
+- Test: Playwright `slcm/tests/clat/ui/clat_portal_reporting_overview.spec.js` (a Fee Paid and a
+  reported candidate's portal tokens).
+
+## Office Link pickers list every option again after a pick (2026-12-28)
+
+In the office record forms (New Round → Programme, and every other Link field that uses
+`components/records/LinkInput.vue`), the picked label became the search text. Opening the list
+again then showed only the picked option (for example only *BA LLB*, no *LLM*) until the user cleared
+the box. Now, while the box holds the picked value's own label, the picker lists everything; typing
+anything else still searches as before.
+
+- Code: `frontend/src/clat_office/components/records/LinkInput.vue`.
+- Test: Playwright `clat_round_fetch_from.spec.js` → "after a pick, opening the list again still offers
+  every programme".
+- Deployment for both: `bench build --app slcm` (no migrate).
+
+## Allotment fields read only for verifiers: permission level 2 (2026-12-28)
+
+The Consortium's allotment data on a candidate drives fees and seats, so verifiers check it but no
+longer change it. The fields sit at **permission level 2** of CLAT Admission Candidate:
+
+Round, CLAT Admit Card Number, CLAT Application Number, CLAT Rank (AIR), Category, Allotted Category,
+Horizontal Category, PwD Candidate, Karnataka Student.
+
+| Level 2 | Read | Write |
+|---|---|---|
+| System Manager, NLSIU Admin, Admission Admin, Admission Manager, Admission Officer, AAD, CLAT Admin, CLAT Finance, slcm_FINO Officer | yes | yes |
+| CLAT Document Verifier, CLAT Correction Reviewer | yes | no |
+
+- Standard Frappe permissions, no role names in code: the office app shows a level-2 field as plain
+  text when the user has no write at level 2 (`office.get_record_meta`), and Frappe itself keeps the
+  saved value when such a user saves the form or calls the API (`validate_higher_perm_levels`).
+- **To change who edits them later:** Role Permissions Manager → CLAT Admission Candidate → the role's
+  rule at **Level 2** → tick or untick Write (or add a Level 2 rule for a new role). No deploy needed.
+- Level 1 (fee amounts) is unchanged; the Consortium fee fields (counselling fee paid, confirmation fee)
+  stay at level 0.
+- Patch `v2_0.clat_allotment_permlevel`: a site whose candidate permissions were customised (Custom
+  DocPerm) ignores the JSON rules, so the patch adds the level-2 rules there (read for every role that
+  reads the candidate, write for those that write it, except the two verifier roles); a level-2 rule the
+  site already has is left alone.
+- Tests: `slcm/tests/test_clat_allotment_permlevel.py` (verifier vs CLAT Admin save, office meta, patch).
+- Deployment: `bench migrate` (DocType JSON + patch).

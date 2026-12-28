@@ -244,7 +244,8 @@
    "label": "Round",
    "options": "CLAT Admission Round",
    "reqd": 1,
-   "search_index": 1
+   "search_index": 1,
+   "permlevel": 2
   },
   {
    "fetch_from": "admission_round.clat_programme",
@@ -309,18 +310,21 @@
    "in_list_view": 1,
    "label": "CLAT Admit Card Number",
    "reqd": 1,
-   "search_index": 1
+   "search_index": 1,
+   "permlevel": 2
   },
   {
    "fieldname": "application_number",
    "fieldtype": "Data",
-   "label": "CLAT Application Number"
+   "label": "CLAT Application Number",
+   "permlevel": 2
   },
   {
    "fieldname": "clat_rank",
    "fieldtype": "Int",
    "in_list_view": 1,
-   "label": "CLAT Rank (AIR)"
+   "label": "CLAT Rank (AIR)",
+   "permlevel": 2
   },
   {
    "fieldname": "cb_allot2",
@@ -331,20 +335,23 @@
    "fieldtype": "Select",
    "in_standard_filter": 1,
    "label": "Category",
-   "options": "\nGeneral\nEWS\nOBC\nSC\nST"
+   "options": "\nGeneral\nEWS\nOBC\nSC\nST",
+   "permlevel": 2
   },
   {
    "fieldname": "allotted_category",
    "fieldtype": "Select",
    "in_standard_filter": 1,
    "label": "Allotted Category",
-   "options": "\nGeneral\nEWS\nOBC\nSC\nST\nKA-Students"
+   "options": "\nGeneral\nEWS\nOBC\nSC\nST\nKA-Students",
+   "permlevel": 2
   },
   {
    "description": "As in the Consortium list, e.g. W (Women), PWD*, GC-KA*, OBC-KA*, SC-KA (vertical-KA = Karnataka Student seat).",
    "fieldname": "horizontal_category",
    "fieldtype": "Data",
-   "label": "Horizontal Category"
+   "label": "Horizontal Category",
+   "permlevel": 2
   },
   {
    "fieldname": "seat_reservation",
@@ -358,13 +365,15 @@
    "fieldname": "is_pwd",
    "fieldtype": "Check",
    "label": "PwD Candidate",
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "permlevel": 2
   },
   {
    "fieldname": "is_karnataka_student",
    "fieldtype": "Check",
    "label": "Karnataka Student",
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "permlevel": 2
   },
   {
    "fieldname": "consortium_section",
@@ -1610,7 +1619,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-28 16:00:00.000000",
+ "modified": "2026-12-28 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Candidate",
@@ -1777,6 +1786,64 @@
   },
   {
    "permlevel": 1,
+   "read": 1,
+   "role": "CLAT Admin",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Admission Admin",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Admission Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "AAD",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "Admission Officer",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "CLAT Document Verifier"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "slcm_FINO Officer",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "CLAT Correction Reviewer"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "CLAT Finance",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
    "read": 1,
    "role": "CLAT Admin",
    "write": 1

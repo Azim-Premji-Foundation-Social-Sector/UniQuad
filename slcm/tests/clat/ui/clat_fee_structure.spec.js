@@ -47,6 +47,7 @@ test.describe("Programmes and their fee structure", () => {
 		const name = list[0].name;
 		await page.goto(`/clat-office/records/programmes/${encodeURIComponent(name)}`);
 		const box = page.locator("div.min-w-0", { has: page.getByText(/^Fee Structure/) }).last();
+		await expect(box.locator("thead th").first()).toBeVisible(); // allInnerTexts does not wait for the load
 		const headers = (await box.locator("thead th").allInnerTexts()).map((t) => t.trim());
 		// Finance's fee sheet, every column (none dropped by the 10-unit desk grid)
 		for (const h of ["Category Group", "Allotted Category", "Admission Fee", "Tuition and Facilities Fee", "Less: Counselling Registration Fee", "Less: Confirmation Fee", "Net Tuition and Facilities Fee", "Housing Fee", "Student Refundable Deposit", "Total Fee", "Net Fee Payable to the University"])

@@ -42,8 +42,12 @@ async function search(txt) {
 }
 
 watch(query, (q) => {
+	// After a pick the Combobox puts the picked label in the query: list every option again, not
+	// only that one, so the next open still offers the others.
+	const picked = options.value.find((o) => o.value === model.value);
+	const txt = picked && (q === picked.label || q === picked.value) ? "" : q;
 	clearTimeout(timer);
-	timer = setTimeout(() => search(q), 250);
+	timer = setTimeout(() => search(txt), 250);
 });
 search("");
 
