@@ -1556,3 +1556,22 @@ card is one link that opens in a new tab.
   for UG or PG, or point Fee Details URL at it.
 - Patch `v2_0.clat_portal_quick_links` fills the defaults where empty (also `apply_defaults`).
 - Tests: `test_portal_quick_links`; Playwright `slcm/tests/clat/ui/clat_portal_quick_links.spec.js`.
+
+## Address note: University housing for BA LLB (2026-12-28)
+
+The note at the top of the form's **Address** section now depends on the programme
+(`frontend/src/clat_portal/config/schema.js`):
+
+- **BA LLB:** "The university has arranged housing for all BA LLB (Hons) students in university
+  accommodation across surrounding areas such as Rajarajeshwari Nagar and Pattanagere. All students
+  of the BA LLB (Hons.) programmes are eligible to apply for this university accommodation and all
+  outstation students will be allocated these residences at the time of registration." This is the Admissions Office's wording.
+- **LL.M.:** unchanged. The Housing Fee is part of the University Fee only if the candidate opts for
+  accommodation, and candidates whose CLAT Admit Card shows a Bengaluru address are not given
+  University accommodation.
+
+The note shows only while the form is editable. The read-only view after the deadline hides
+section notes. The text is in the code, so changing it needs a code change and `bench build --app slcm`.
+
+Test: `slcm/tests/clat/ui/clat_form_declarations.spec.js` checks both texts. It needs editable
+test candidates; when both are past the form deadline, every test in that spec fails before reaching these checks.

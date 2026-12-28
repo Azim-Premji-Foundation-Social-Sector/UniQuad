@@ -5,7 +5,7 @@
 //           "LLB Declaration and Signed Undertaking (Annexure-I)" (with Download Annexure-I) instead of the
 //           transcript; a deceased father / mother makes that parent's mobile and email optional; the
 //           Class XII Marksheet row has no guidance.
-//   Both:   the accommodation disclaimer.
+//   Both:   the accommodation disclaimer; Address note: BA LLB University housing, LL.M. Housing Fee / Bengaluru.
 //
 // Run like clat_bulk_mail_helpdesk.spec.js, with two candidates still filling the form:
 //   CLAT_PORTAL_TOKEN (BA LLB) and CLAT_PORTAL_TOKEN_PG (LL.M.).
@@ -50,6 +50,9 @@ test.describe("BA LLB form", () => {
 		await expect(hint).toContainText(/or earlier must submit their Class XII Marksheet\.$/);
 		await expect(page.getByText("This amount will be refunded if the University is unable to allot accommodation.").first()).toBeVisible();
 		await expect(page.getByText("non-refundable")).toHaveCount(0);
+		// Address (2026-12-28): University housing for every BA LLB student, not the Bengaluru address note
+		await expect(page.getByText(/^The university has arranged housing for all BA LLB \(Hons\) students/)).toBeVisible();
+		await expect(page.getByText("Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation", { exact: false })).toHaveCount(0);
 		for (const label of ["LL.B. result", "Is your father deceased?", "Is your mother deceased?"]) {
 			await expect(page.getByLabel(label)).toHaveCount(0);
 		}
@@ -66,6 +69,9 @@ test.describe("LL.M. form", () => {
 		const problems = watch(page);
 		await page.goto("/clat-admission/form");
 		await expect(page.getByLabel("Is your father deceased?")).toBeVisible();
+		// Address: LL.M. keeps the Housing Fee / Bengaluru address note, not the BA LLB housing text
+		await expect(page.getByText("Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation", { exact: false })).toBeVisible();
+		await expect(page.getByText("The university has arranged housing for all BA LLB", { exact: false })).toHaveCount(0);
 		expect(await required(page, "Father's mobile")).toBe(true);
 		await choose(page, "Is your mother deceased?", "Yes");
 		expect(await required(page, "Mother's mobile")).toBe(false);

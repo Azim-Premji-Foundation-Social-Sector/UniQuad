@@ -68,7 +68,11 @@ export function formSchema(profile) {
 		},
 		{
 			title: "Address",
-			note: "The Housing Fee is part of the University Fee only if you opt for accommodation. Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation.",
+			// BA LLB (2026-12-28, the Admissions Office's wording): University housing for every BA LLB
+			// student; LL.M. keeps the Housing Fee / Bengaluru address note
+			note: pg
+				? "The Housing Fee is part of the University Fee only if you opt for accommodation. Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation."
+				: "The university has arranged housing for all BA LLB (Hons) students in university accommodation across surrounding areas such as Rajarajeshwari Nagar and Pattanagere. All students of the BA LLB (Hons.) programmes are eligible to apply for this university accommodation and all outstation students will be allocated these residences at the time of registration.",
 			fields: [
 				["address", "Address", "textarea", null, 1],
 				["city", "City", "text", null, 1],
