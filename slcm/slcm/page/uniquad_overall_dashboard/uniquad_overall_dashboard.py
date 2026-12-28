@@ -621,10 +621,18 @@ def _scope_linked(ctx, scope, what):
 				pluck="batch", distinct=True)
 			cache[key] = sorted(set(rows))
 		else:
-			f = [["programme", "in", progs], [what, "is", "set"]]
+			f = [["programme", "in", progs]]
 			if ctx.academic_years:
 				f.append(["academic_year", "in", ctx.academic_years])
-			cache[key] = sorted(set(frappe.get_all("Classes", filters=f, pluck=what, distinct=True)))
+			if what == "faculty":
+				# Classes.faculty is a Table MultiSelect (child "Class Faculty"), not a column
+				classes = frappe.get_all("Classes", filters=f, pluck="name")
+				rows = frappe.get_all("Class Faculty", filters={"parenttype": "Classes", "parent": ["in", classes],
+					"faculty": ["is", "set"]}, pluck="faculty", distinct=True) if classes else []
+			else:
+				f.append([what, "is", "set"])
+				rows = frappe.get_all("Classes", filters=f, pluck=what, distinct=True)
+			cache[key] = sorted(set(rows))
 	return cache[key]
 
 

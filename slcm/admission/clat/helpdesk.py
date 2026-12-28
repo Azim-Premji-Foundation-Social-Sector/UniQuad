@@ -16,6 +16,7 @@ no Helpdesk permissions). Agents' internal comments are never shown: only the ma
 The guest endpoints carry `# nosemgrep` (guest-whitelisted-method) after this review.
 """
 
+import json
 import os
 import re
 
@@ -679,17 +680,114 @@ def _office_search(search: str) -> list[str] | None:
 	return list(dict.fromkeys(names))
 
 
+# Custom filters on the office's Helpdesk page (as Desk's Filter button): any HD Ticket field the user
+# can read, these operators only. frappe.get_list applies them (parameters, permission rules).
+FILTER_OPERATORS = {"=", "!=", "like", "not like", ">", "<", ">=", "<="}
+FILTER_NO_VALUE = {
+	"Section Break",
+	"Column Break",
+	"Tab Break",
+	"HTML",
+	"Button",
+	"Image",
+	"Fold",
+	"Heading",
+	"Table",
+	"Table MultiSelect",
+	"Password",
+	"Attach",
+	"Attach Image",
+	"Signature",
+	"Geolocation",
+	"Code",
+	"Text Editor",
+	"HTML Editor",
+	"Markdown Editor",
+	"JSON",
+}
+MAX_CUSTOM_FILTERS = 20
+STANDARD_FILTER_FIELDS = [
+	{"fieldname": "name", "label": "ID", "fieldtype": "Data"},
+	{"fieldname": "creation", "label": "Created On", "fieldtype": "Datetime"},
+	{"fieldname": "modified", "label": "Last Updated", "fieldtype": "Datetime"},
+]
+
+
+def _ticket_filter_fields() -> list[dict]:
+	"""HD Ticket fields the user may read and filter on (permlevel access, no layout / file fields)."""
+	meta = frappe.get_meta("HD Ticket")
+	levels = set(meta.get_permlevel_access("read")) | {0}
+	fields = [
+		{
+			"fieldname": df.fieldname,
+			"label": _(df.label),
+			"fieldtype": df.fieldtype,
+			"options": df.options or "",
+		}
+		for df in meta.fields
+		if df.label and df.fieldtype not in FILTER_NO_VALUE and (df.permlevel or 0) in levels
+	]
+	return STANDARD_FILTER_FIELDS + fields
+
+
+def _parse_custom_filters(filters) -> list[list]:
+	"""[[field, operator, value], ...] from the page, checked against the readable fields."""
+	if not filters:
+		return []
+	if isinstance(filters, str):
+		try:
+			filters = json.loads(filters)
+		except ValueError:
+			frappe.throw(_("Filters are not valid."))
+	if not isinstance(filters, list) or len(filters) > MAX_CUSTOM_FILTERS:
+		frappe.throw(_("Filters are not valid."))
+	allowed = {f["fieldname"] for f in _ticket_filter_fields()}
+	out = []
+	for row in filters:
+		if not isinstance(row, list | tuple) or len(row) != 3:
+			frappe.throw(_("Filters are not valid."))
+		field, op, value = row
+		if field not in allowed:
+			frappe.throw(_("You cannot filter on {0}.").format(field))
+		if op == "is":
+			if value not in ("set", "not set"):
+				frappe.throw(_("Filters are not valid."))
+		elif (
+			op not in FILTER_OPERATORS or not isinstance(value, str | int | float) or isinstance(value, bool)
+		):
+			frappe.throw(_("Filters are not valid."))
+		out.append([field, op, str(value)[:140] if isinstance(value, str) else value])
+	return out
+
+
+def _as_list(filters: dict) -> list[list]:
+	return [[k, *v] if isinstance(v, list) else [k, "=", v] for k, v in filters.items()]
+
+
 @frappe.whitelist(methods=["GET"])
-def office_tickets(tab: str = "open", search: str | None = None, start: int = 0) -> dict:
+def office_ticket_filter_fields() -> list[dict]:
+	"""The Helpdesk page's Custom filter: the HD Ticket fields the user can filter on."""
+	frappe.has_permission(CANDIDATE, "read", throw=True)  # the CLAT office, as office._check
+	if not can_see_tickets():
+		frappe.throw(_("You do not have access to Helpdesk tickets."), frappe.PermissionError)
+	return _ticket_filter_fields()
+
+
+@frappe.whitelist(methods=["GET"])
+def office_tickets(
+	tab: str = "open", search: str | None = None, start: int = 0, filters: str | list | None = None
+) -> dict:
 	"""The office's Helpdesk page: CLAT tickets the user may see (frappe.get_list: Helpdesk's own
 	permission rules, e.g. agents see their teams' tickets), a page at a time, and a count per tab.
-	Replies are written in the Helpdesk app (`helpdesk_url`)."""
+	`filters`: Custom filter rows [[field, operator, value]] (checked by _parse_custom_filters); they
+	apply to the counts too. Replies are written in the Helpdesk app (`helpdesk_url`)."""
 	frappe.has_permission(CANDIDATE, "read", throw=True)  # the CLAT office, as office._check
 	if not can_see_tickets():
 		frappe.throw(_("You do not have access to Helpdesk tickets."), frappe.PermissionError)
 	if tab not in OFFICE_TABS:
 		frappe.throw(_("Unknown tab."))
 	start = max(0, int(start or 0))
+	custom = _parse_custom_filters(filters)
 	names = _office_search(search)
 	base = {"name": ["in", names or [""]]} if names is not None else {}
 
@@ -697,13 +795,13 @@ def office_tickets(tab: str = "open", search: str | None = None, start: int = 0)
 	for key, f in OFFICE_TABS.items():
 		counts[key] = frappe.get_list(
 			"HD Ticket",
-			filters={**base, **f},
+			filters=_as_list({**base, **f}) + custom,
 			or_filters=_office_scope(),
 			fields=[{"COUNT": "name", "as": "n"}],
 		)[0].n
 	rows = frappe.get_list(
 		"HD Ticket",
-		filters={**base, **OFFICE_TABS[tab]},
+		filters=_as_list({**base, **OFFICE_TABS[tab]}) + custom,
 		or_filters=_office_scope(),
 		fields=list(OFFICE_FIELDS),
 		order_by="modified desc",

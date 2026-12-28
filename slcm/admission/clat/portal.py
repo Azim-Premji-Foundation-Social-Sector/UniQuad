@@ -521,6 +521,7 @@ def get_portal_data(token: str):
 		"documents": [
 			{
 				"document_type": d.document_type,
+				"can_remove": _can_remove(c, d, can_change),
 				"is_mandatory": d.is_mandatory,
 				"guidance": d.guidance,
 				"pdf_only": d.document_type in PDF_ONLY,
@@ -536,6 +537,7 @@ def get_portal_data(token: str):
 				"can_upload": _can_reupload(c, d),
 				"sent_back": _corrections_only(c) and _can_reupload(c, d),
 			}
+			for can_change in [_can_change_form(c)]
 			for d in c.documents
 		],
 		"corrections_only": _corrections_only(c),
@@ -622,9 +624,11 @@ def get_portal_data(token: str):
 		else None,
 		"links": {
 			"admissions_email": s.admissions_email,
+			# Helpdesk → Useful links. Only the public Financial Aid information page: the financial
+			# aid application form stays with the office (mails only).
 			"faq_url": s.faq_url,
+			"financial_aid_url": s.financial_aid_policy_url,
 			"fee_details_url": (programme_of(c) or frappe._dict()).fee_details_url,
-			"pm_vidyalaxmi_url": s.pm_vidyalaxmi_url,
 		},
 		"upload": {
 			"max_mb": cint(s.max_upload_size_mb) or 5,
@@ -845,6 +849,40 @@ def upload_document(token: str, document_type: str, filename: str, filedata: str
 		row.verification_status = "Pending"
 	c.save_as_system()
 	return {"file_name": _file_name(f.file_url)}
+
+
+def _can_remove(c, row, can_change: bool | None = None) -> bool:
+	"""The candidate may take an upload back while the form can still change (before it is submitted,
+	or after it when edits are allowed), but not one the office has verified, and not in correction
+	mode (only a corrected copy can be uploaded there)."""
+	if can_change is None:
+		can_change = _can_change_form(c)
+	return bool(can_change and row.file and row.verification_status != "Verified")
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep
+@rate_limit(limit=40, seconds=60)
+def remove_document(token: str, document_type: str):
+	"""Take an upload back (wrong file). The file is not deleted: it moves to Earlier Uploads, as a
+	replaced one does (CLATAdmissionCandidate._keep_replaced_files), so the audit trail stays whole."""
+	c = _candidate(token)
+	_require_open(c)
+	row = next((d for d in c.documents if d.document_type == document_type), None)
+	if not row or not row.file:
+		frappe.throw(_("This document has not been uploaded."))
+	if not _can_remove(c, row):
+		if row.verification_status == "Verified":
+			frappe.throw(
+				_("This document is already verified by the Admissions Office and cannot be removed.")
+			)
+		frappe.throw(_("Documents cannot be removed now. Upload a corrected copy instead."))
+	row.file = None
+	row.uploaded_on = None
+	row.verification_status = "Pending"
+	row.remarks = None
+	c.add_comment("Info", _("Candidate removed the upload of {0}.").format(document_type))
+	c.save_as_system()
+	return get_portal_data(token)
 
 
 OFFLINE = "CLAT Offline Payment"

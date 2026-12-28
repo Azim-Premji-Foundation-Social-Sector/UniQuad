@@ -22,7 +22,10 @@ export const officeApi = {
 	decideFieldChange: (name, decision, note) =>
 		callMethod(FIELD_CHANGES + "decide_request", { name, decision, note: note || "" }, { post: true }),
 	// Helpdesk page: CLAT tickets the user may see (slcm/admission/clat/helpdesk.py office_tickets)
-	tickets: (tab, search, start) => callMethod("slcm.admission.clat.helpdesk.office_tickets", { tab, search: search || undefined, start: start || 0 }),
+	// filters: Custom filter rows as [field, operator, value] (checked on the server)
+	tickets: (tab, search, start, filters) =>
+		callMethod("slcm.admission.clat.helpdesk.office_tickets", { tab, search: search || undefined, start: start || 0, filters: filters?.length ? JSON.stringify(filters) : undefined }),
+	ticketFilterFields: () => callMethod("slcm.admission.clat.helpdesk.office_ticket_filter_fields"),
 	logout: () => callMethod("logout", {}, { post: true }),
 	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),
 

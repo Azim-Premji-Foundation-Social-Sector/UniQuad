@@ -1220,6 +1220,45 @@ class TestCLATAdmission(IntegrationTestCase):
 			portal.save_form(tok2, {}, 1)
 		self.assertIn("LLB % / CGPA", str(e.exception))
 
+	def test_class_x_guidance_ba_llb_only(self):
+		"""2026-12-22: "DigiLocker copy accepted for counselling." on the Class X Marksheet is for BA LLB
+		only; the patch splits the old row for both programmes and LL.M. rows show no guidance."""
+		from slcm.patches.v2_0 import clat_class_x_marksheet_per_programme as patch
+
+		x = patch.DOC
+		settings = frappe.get_single("CLAT Admission Settings")
+		rows = [
+			r for r in settings.document_requirements if not (r.document_type == x and r.applies_to == "PG")
+		]
+		ug_row = next(r for r in rows if r.document_type == x)
+		ug_row.applies_to, ug_row.guidance = "Both", patch.OLD
+		settings.set("document_requirements", rows)
+		settings.save()
+		# an LL.M. candidate made before the patch carries the old text on their row
+		pg_round = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		old_pg = make_candidate(pg_round.name, "900000187", programme_level="PG")
+		self.assertEqual(next(d.guidance for d in old_pg.documents if d.document_type == x), patch.OLD)
+
+		patch.execute()
+		patch.execute()  # safe to run again
+		reqs = [
+			(r.document_type, r.applies_to, r.guidance)
+			for r in frappe.get_single("CLAT Admission Settings").document_requirements
+		]
+		at = reqs.index((x, "UG", patch.OLD))
+		self.assertEqual(reqs[at + 1], (x, "PG", ""))
+		self.assertEqual(sum(1 for r in reqs if r[0] == x), 2)
+		old_pg.reload()
+		self.assertFalse(next(d.guidance for d in old_pg.documents if d.document_type == x))
+
+		pg = make_candidate(pg_round.name, "900000188", programme_level="PG")
+		ug = make_candidate(self.round.name, "900000189")
+		for c, expected in ((pg, ""), (ug, patch.OLD)):
+			rows = [d for d in c.documents if d.document_type == x]
+			self.assertEqual(len(rows), 1)  # one Class X row each, still mandatory
+			self.assertTrue(rows[0].is_mandatory)
+			self.assertEqual(rows[0].guidance or "", expected)
+
 	def test_llm_deceased_parent_and_class_xii_guidance(self):
 		"""2026-12-21, LL.M. only: a deceased parent's mobile and email are optional (name still needed);
 		BA LLB candidates are not asked and their answer is ignored. The Class XII Marksheet guidance
@@ -1512,9 +1551,16 @@ class TestCLATAdmission(IntegrationTestCase):
 		data = portal.get_portal_data(_tok(cand))
 		self.assertTrue(data["editable"])
 		self.assertNotIn("verification_remarks", data["candidate"])
-		# financial aid is handled by the office only: not shown on the portal at all
+		# financial aid is handled by the office: its status and application form never reach the
+		# portal; only the public Financial Aid information page is a Useful link (2026-12-22)
 		self.assertNotIn("financial_aid_status", data["candidate"])
-		self.assertFalse([k for k in data["links"] if "financial_aid" in k])
+		self.assertEqual([k for k in data["links"] if "financial_aid" in k], ["financial_aid_url"])
+		settings = frappe.get_cached_doc("CLAT Admission Settings")
+		self.assertEqual(data["links"]["financial_aid_url"], settings.financial_aid_policy_url)
+		self.assertEqual(data["links"]["faq_url"], settings.faq_url)
+		self.assertNotIn("pm_vidyalaxmi_url", data["links"])
+		if settings.financial_aid_form_url:
+			self.assertNotIn(settings.financial_aid_form_url, data["links"].values())
 
 		# submitting without documents is refused
 		with self.assertRaises(frappe.ValidationError):
@@ -1907,6 +1953,72 @@ class TestCLATAdmission(IntegrationTestCase):
 					),
 					d.document_type,
 				)
+
+	def test_portal_remove_document(self):
+		"""The candidate takes a wrong upload back: before submission only, never a verified one,
+		and the file moves to Earlier Uploads (nothing is deleted)."""
+		frappe.db.set_single_value("CLAT Admission Settings", "allow_edit_after_submit", 0)
+		cand = make_candidate(self.round.name, "900000036")
+		cand.send_form()
+		frappe.set_user("Guest")
+		tok = _tok(cand)
+		row = next(d for d in portal.get_portal_data(tok)["documents"] if d["is_mandatory"])
+		self.assertFalse(row["can_remove"])  # nothing uploaded yet
+		with self.assertRaises(frappe.ValidationError):
+			portal.remove_document(tok, row["document_type"])
+		with self.assertRaises(frappe.ValidationError):
+			portal.remove_document(tok, "No such document")
+
+		portal.upload_document(tok, row["document_type"], "doc.pdf", PDF)
+		doc = lambda data: next(d for d in data["documents"] if d["document_type"] == row["document_type"])  # noqa: E731
+		self.assertTrue(doc(portal.get_portal_data(tok))["can_remove"])
+		cand.reload()
+		file_url = next(d.file for d in cand.documents if d.document_type == row["document_type"])
+
+		data = portal.remove_document(tok, row["document_type"])
+		self.assertFalse(doc(data)["uploaded"])
+		self.assertFalse(doc(data)["can_remove"])
+		cand.reload()
+		removed = next(d for d in cand.documents if d.document_type == row["document_type"])
+		self.assertFalse(removed.file)
+		self.assertEqual(removed.verification_status, "Pending")
+		self.assertIn(
+			file_url, [h.file for h in cand.document_history if h.document_type == row["document_type"]]
+		)
+		self.assertTrue(frappe.db.exists("File", {"file_url": file_url}))  # kept for the audit trail
+
+		# a document the office has verified stays
+		portal.upload_document(tok, row["document_type"], "doc.pdf", PDF)
+		frappe.db.set_value(
+			"CLAT Candidate Document",
+			{"parent": cand.name, "document_type": row["document_type"]},
+			"verification_status",
+			"Verified",
+		)
+		self.assertFalse(doc(portal.get_portal_data(tok))["can_remove"])
+		with self.assertRaises(frappe.ValidationError):
+			portal.remove_document(tok, row["document_type"])
+		frappe.db.set_value(
+			"CLAT Candidate Document",
+			{"parent": cand.name, "document_type": row["document_type"]},
+			"verification_status",
+			"Pending",
+		)
+
+		# submitted (no edits after submit): closed
+		fill_and_submit(frappe.get_doc(CANDIDATE, cand.name))
+		tok = _tok(cand)  # fill_and_submit logs in again
+		self.assertFalse(any(d["can_remove"] for d in portal.get_portal_data(tok)["documents"]))
+		with self.assertRaises(frappe.ValidationError):
+			portal.remove_document(tok, row["document_type"])
+
+		# sent back for correction: only a corrected copy can be uploaded, nothing removed
+		frappe.db.set_value(
+			CANDIDATE, cand.name, {"status": "Returned for Correction", "portal_open_for_corrections": 1}
+		)
+		self.assertFalse(any(d["can_remove"] for d in portal.get_portal_data(tok)["documents"]))
+		with self.assertRaises(frappe.ValidationError):
+			portal.remove_document(tok, row["document_type"])
 
 	def test_form_read_only_after_submit(self):
 		frappe.db.set_single_value("CLAT Admission Settings", "allow_edit_after_submit", 0)

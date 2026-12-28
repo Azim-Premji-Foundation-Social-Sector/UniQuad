@@ -182,3 +182,5 @@ slcm.patches.v2_0.clat_birth_certificate
 slcm.patches.v2_0.clat_karnataka_study_one_pdf
 slcm.patches.v2_0.clat_llm_annexure_declaration
 slcm.patches.v2_0.clat_class_xii_marksheet_per_programme
+slcm.patches.v2_0.clat_helpdesk_useful_links
+slcm.patches.v2_0.clat_class_x_marksheet_per_programme

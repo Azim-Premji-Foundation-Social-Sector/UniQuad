@@ -145,6 +145,13 @@ export async function uploadDocument(documentType, file) {
 	await load();
 }
 
+/** Take an upload back. What was typed on the form is saved first (the record comes back fresh). */
+export async function removeDocument(documentType) {
+	const s = portal.state;
+	if (s.editable && !s.corrections_only) await saveForm(false);
+	setState(await guarded("removeDocument", () => portalApi.removeDocument(portal.token, documentType)));
+}
+
 export async function submitUndertaking(name, accept, file) {
 	const filedata = file ? await readAsDataUrl(file) : null;
 	await guarded("submitUndertaking", () =>

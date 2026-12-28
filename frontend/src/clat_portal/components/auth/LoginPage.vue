@@ -6,7 +6,7 @@
 		<!-- welcome band -->
 		<section class="clat-hero relative overflow-hidden text-clat-on-accent">
 			<div class="clat-hero-pattern pointer-events-none absolute inset-0" aria-hidden="true" />
-			<div class="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-12 lg:py-16">
+			<div class="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-12 lg:py-16">
 				<div class="space-y-5">
 					<p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm-medium ring-1 ring-white/20">
 						<span class="lucide-scale size-4" aria-hidden="true" />
@@ -35,7 +35,7 @@
 			</div>
 		</section>
 
-		<div class="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 sm:py-12">
+		<div class="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 sm:py-12">
 			<!-- the steps, as after login (components/layout/ProcessSteps.vue) -->
 			<section aria-labelledby="clat-steps-title">
 				<div class="mb-6 text-center">

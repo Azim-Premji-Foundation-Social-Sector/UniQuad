@@ -2,7 +2,7 @@
 	<!-- A submitted / closed form section: label | value; empty optional fields on one line -->
 	<div class="border-t border-outline-gray-1 pt-4 first:border-t-0 first:pt-0">
 		<h3 class="mb-2 text-lg-semibold text-ink-gray-9">{{ title }}</h3>
-		<dl v-if="filled.length" class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+		<dl v-if="filled.length" class="grid gap-x-10 gap-y-3 sm:grid-cols-2">
 			<div v-for="row in filled" :key="row.name" class="min-w-0">
 				<dt class="text-xs text-ink-gray-5">{{ row.label }}</dt>
 				<dd class="break-words text-base text-ink-gray-8">{{ row.value }}</dd>

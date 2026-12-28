@@ -27,8 +27,8 @@ import { safeHttp } from "../../../shared/clat/format";
 const L = computed(() => portal.state?.links || {});
 const level = computed(() => portal.state?.profile?.programme_level || "");
 const links = computed(() => [
-	[L.value.faq_url, "Counselling FAQ"],
+	[L.value.faq_url, "Admission Notifications and FAQs"],
+	[L.value.financial_aid_url, "Financial Aid for students"],
 	[L.value.fee_details_url, "Fee details"],
-	[L.value.pm_vidyalaxmi_url, "PM Vidyalaxmi education loan"],
 ].filter(([url]) => safeHttp(url)));
 </script>

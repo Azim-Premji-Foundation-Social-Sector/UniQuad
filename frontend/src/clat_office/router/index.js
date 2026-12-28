@@ -1,6 +1,7 @@
 // /clat-office/...: the staff pages. Access is checked by the server on every call (the host page
 // already refuses users without CLAT access); hiding a button here is only UX.
 import { createRouter, createWebHistory } from "vue-router";
+import { reloadOnStaleChunks } from "../../shared/staleChunks";
 
 export const router = createRouter({
 	history: createWebHistory("/clat-office/"),
@@ -22,3 +23,4 @@ export const router = createRouter({
 	],
 	scrollBehavior: (to, from, saved) => saved || { top: 0 },
 });
+reloadOnStaleChunks(router); // a deploy deleted the page file: load it in full

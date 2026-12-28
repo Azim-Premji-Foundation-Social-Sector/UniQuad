@@ -40,7 +40,8 @@ def execute():
 		guidance=guidance,
 	)
 	rows = list(settings.document_requirements)
-	at = next((i + 1 for i, r in enumerate(rows) if r.document_type == AFTER), len(rows))
+	# after the last Class X Marksheet row (there is one per programme since 2026-12-22)
+	at = max((i + 1 for i, r in enumerate(rows) if r.document_type == AFTER), default=len(rows))
 	rows.insert(at, new)
 	settings.set("document_requirements", rows)
 	for idx, r in enumerate(settings.document_requirements, start=1):

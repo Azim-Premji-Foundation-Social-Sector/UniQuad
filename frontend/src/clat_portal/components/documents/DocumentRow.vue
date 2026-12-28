@@ -19,16 +19,17 @@
 			<!-- the undertaking for an admit card not signed by the invigilator, filled the same way -->
 			<Button v-if="admitUndertaking" size="sm" icon-left="lucide-file-down" label="Download undertaking" :href="fileLinks.admitCardUndertaking(portal.token)" />
 			<Button v-if="doc.uploaded" size="sm" icon-left="lucide-eye" label="View" :href="viewUrl(false)" />
+			<Button v-if="canRemove" size="sm" variant="ghost" theme="red" icon-left="lucide-trash-2" label="Remove" :loading="removing" :disabled="busy" @click="confirmRemove" />
 			<UploadButton v-if="canUpload" :pdf-only="doc.pdf_only" :label="uploadLabel" :variant="doc.uploaded ? 'subtle' : 'solid'" :loading="busy" @file="upload" />
 		</div>
 	</li>
 </template>
 
 <script setup>
-import { Badge, Button } from "frappe-ui";
+import { Badge, Button, dialog } from "frappe-ui";
 import { computed, ref } from "vue";
 import { fileLinks } from "../../services/clat";
-import { portal, uploadDocument } from "../../stores/portal";
+import { portal, removeDocument, uploadDocument } from "../../stores/portal";
 import { notify } from "../../../shared/clat/notify";
 import UploadButton from "./UploadButton.vue";
 
@@ -37,6 +38,7 @@ const props = defineProps({
 	doc: { type: Object, required: true },
 });
 const busy = ref(false);
+const removing = ref(false);
 const s = computed(() => portal.state);
 
 const chip = computed(() => {
@@ -47,12 +49,35 @@ const chip = computed(() => {
 	return d.is_mandatory ? { label: "Required", theme: "amber" } : { label: "Optional", theme: "gray" };
 });
 const canUpload = computed(() => s.value.editable && props.doc.can_upload);
+// the server decides (before submission, not verified, not in correction mode)
+const canRemove = computed(() => s.value.editable && props.doc.can_remove);
 const uploadLabel = computed(() => (s.value.corrections_only ? "Upload corrected copy" : props.doc.uploaded ? "Replace" : "Upload"));
 const admitNote = computed(() => canUpload.value && /^CLAT Admit Card/.test(props.doc.document_type));
 const hasUndertakingRow = computed(() => s.value.documents.some((d) => /^Undertaking: CLAT Admit Card/.test(d.document_type)));
 const annexure = computed(() => /Annexure-I/.test(props.doc.document_type));
 const admitUndertaking = computed(() => /^Undertaking: CLAT Admit Card/.test(props.doc.document_type));
 const viewUrl = (download) => fileLinks.document(portal.token, props.doc.document_type, download);
+
+function confirmRemove() {
+	dialog.confirm({
+		title: "Remove this document?",
+		message: `${props.doc.document_type}: the uploaded file is taken off your application. You can upload the right file afterwards.`,
+		theme: "red",
+		icon: "lucide-trash-2",
+		confirmLabel: "Remove",
+		onConfirm: async () => {
+			removing.value = true;
+			try {
+				await removeDocument(props.doc.document_type);
+				notify.success("Removed.");
+			} catch (err) {
+				notify.error(err);
+			} finally {
+				removing.value = false;
+			}
+		},
+	});
+}
 
 async function upload(file) {
 	busy.value = true;

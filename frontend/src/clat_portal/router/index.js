@@ -1,6 +1,7 @@
 // /clat-admission/<tab>: one route per step. Login is not a route: App.vue shows it while there
 // is no session (the server checks the token on every call; this is only navigation).
 import { createRouter, createWebHistory } from "vue-router";
+import { reloadOnStaleChunks } from "../../shared/staleChunks";
 import { defaultTab, TAB_PATHS, tabList } from "../composables/useTabs";
 import { portal } from "../stores/portal";
 
@@ -39,6 +40,7 @@ export const router = createRouter({
 	],
 	scrollBehavior: () => ({ top: 0 }),
 });
+reloadOnStaleChunks(router); // a deploy deleted the page file: load it in full
 
 // Once the record is loaded: "/" and steps the candidate doesn't have open the right step.
 router.beforeEach((to) => {

@@ -17,6 +17,8 @@ VERIFIER_ROLE = "CLAT Document Verifier"
 # Full access to everything CLAT. Named here because it must never be verifier-scoped and it acts as a
 # Correction Reviewer and change-request approver (approval chains defined around roles).
 CLAT_ADMIN_ROLE = "CLAT Admin"
+# CLAT fee work only (bank-transfer approvals, fee reports); sees every candidate like slcm_FINO Officer
+CLAT_FINANCE_ROLE = "CLAT Finance"
 # roles with the round / candidate DocPerms for the whole process (not scoped)
 OFFICE_ROLES = {
 	"System Manager",
@@ -27,6 +29,7 @@ OFFICE_ROLES = {
 	"Admission Officer",
 	"slcm_FINO Officer",
 	CLAT_ADMIN_ROLE,
+	CLAT_FINANCE_ROLE,
 }
 
 

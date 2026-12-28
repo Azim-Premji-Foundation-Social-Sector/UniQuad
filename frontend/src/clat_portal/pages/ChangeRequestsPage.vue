@@ -6,7 +6,7 @@
 			<!-- a new request -->
 			<div v-if="askable.length && fc.can_request" class="rounded-7 border border-outline-gray-2 bg-surface-gray-1 p-4">
 				<h3 class="mb-3 text-base-semibold text-ink-gray-9">Ask to change a field</h3>
-				<div class="grid gap-4 sm:grid-cols-2">
+				<div class="clat-form grid gap-x-10 gap-y-5 sm:grid-cols-2">
 					<FormControl v-model="field" type="select" label="Field" :options="askable.map((f) => ({ label: f.label, value: f.field }))" placeholder="Select..." required />
 					<FormControl :model-value="current" label="Value now" disabled />
 					<FormControl
