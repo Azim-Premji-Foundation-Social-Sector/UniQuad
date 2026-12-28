@@ -1543,6 +1543,75 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertTrue(portal.login("900000261", "Bulk2027x")["token"])
 		self.assertTrue(portal.login("900000262", "Pw900000261")["token"])
 
+	def test_portal_quick_links(self):
+		"""Overview cards (2026-12-28): the candidate's programme pages (Admission, Fees), the financial aid
+		form once the office sets it (programme first, then Settings) and the aid policy and FAQs."""
+		from slcm.admission.clat.defaults import DEFAULT_AID_LINKS
+
+		ug = make_candidate(self.round.name, "900000041")
+		pg_round = make_round(round_title="_Test CLAT 2027 PG Quick Links", programme_level="PG")
+		pg = make_candidate(pg_round.name, "900000042")
+		self.assertNotEqual(ug.clat_programme, pg.clat_programme)
+		# the module's cleanup commits: put the real links back, or they would stay on the site
+		fields = ("admission_info_url", "fee_details_url", "financial_aid_form_url")
+		kept = {
+			p: frappe.db.get_value("CLAT Programme", p, fields, as_dict=True)
+			for p in (ug.clat_programme, pg.clat_programme)
+		}
+		kept_settings = {
+			f: frappe.db.get_single_value("CLAT Admission Settings", f)
+			for f in ("financial_aid_form_url", *DEFAULT_AID_LINKS)
+		}
+
+		def restore():
+			for p, values in kept.items():
+				frappe.db.set_value("CLAT Programme", p, values, update_modified=False)
+			frappe.db.set_single_value("CLAT Admission Settings", kept_settings)
+
+		self.addCleanup(restore)
+		for c, slug in ((ug, "ug"), (pg, "pg")):
+			frappe.db.set_value(
+				"CLAT Programme",
+				c.clat_programme,
+				{
+					"admission_info_url": f"https://example.com/{slug}#admission",
+					"fee_details_url": f"https://example.com/{slug}#fees",
+					"financial_aid_form_url": None,
+				},
+			)
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", {"financial_aid_form_url": None, **DEFAULT_AID_LINKS}
+		)
+
+		frappe.set_user("Guest")
+		for c, slug in ((ug, "ug"), (pg, "pg")):
+			q = portal.get_portal_data(_tok(c))["quick_links"]
+			self.assertEqual(q["admission_info_url"], f"https://example.com/{slug}#admission")
+			self.assertEqual(q["fee_details_url"], f"https://example.com/{slug}#fees")
+			self.assertEqual(
+				q["programme_name"], frappe.db.get_value("CLAT Programme", c.clat_programme, "programme_name")
+			)
+			self.assertEqual(q["aid_form_url"], "")  # not final yet: the card says it opens soon
+			self.assertEqual(q["aid_policy_url"], DEFAULT_AID_LINKS["aid_policy_url"])
+			self.assertEqual(q["aid_faq_url"], DEFAULT_AID_LINKS["aid_faq_url"])
+
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", "financial_aid_form_url", "https://example.com/aid-form"
+		)
+		frappe.db.set_value(
+			"CLAT Programme", pg.clat_programme, "financial_aid_form_url", "https://example.com/pg-aid"
+		)
+		# a programme without its own admission page falls back to the Settings' Admission Notifications URL
+		frappe.db.set_value("CLAT Programme", ug.clat_programme, "admission_info_url", None)
+		faq = frappe.db.get_single_value("CLAT Admission Settings", "faq_url") or ""
+		frappe.set_user("Guest")
+		q_ug = portal.get_portal_data(_tok(ug))["quick_links"]
+		q_pg = portal.get_portal_data(_tok(pg))["quick_links"]
+		self.assertEqual(q_ug["aid_form_url"], "https://example.com/aid-form")
+		self.assertEqual(q_pg["aid_form_url"], "https://example.com/pg-aid")
+		self.assertEqual(q_ug["admission_info_url"], faq)
+
 	def test_portal_form_and_upload_flow(self):
 		cand = make_candidate(self.round.name, "900000030")
 		cand.send_form()

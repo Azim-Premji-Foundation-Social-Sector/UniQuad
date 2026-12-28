@@ -468,6 +468,18 @@ def _require_open(candidate):
 		frappe.throw(_("The form is closed. Please write to the Admissions Office if you need a change."))
 
 
+def _quick_links(c, s) -> dict:
+	p = programme_of(c) or frappe._dict()
+	return {
+		"programme_name": p.programme_name or "",
+		"admission_info_url": p.get("admission_info_url") or s.faq_url or "",
+		"fee_details_url": p.fee_details_url or "",
+		"aid_form_url": p.financial_aid_form_url or s.financial_aid_form_url or "",
+		"aid_policy_url": s.get("aid_policy_url") or "",
+		"aid_faq_url": s.get("aid_faq_url") or "",
+	}
+
+
 def _file_name(url):
 	return os.path.basename(url or "")
 
@@ -630,6 +642,9 @@ def get_portal_data(token: str):
 			"financial_aid_url": s.financial_aid_policy_url,
 			"fee_details_url": (programme_of(c) or frappe._dict()).fee_details_url,
 		},
+		# Overview → Quick links: the candidate's programme pages and financial aid (empty = no card,
+		# except the aid form, whose card says it opens soon until the office sets it)
+		"quick_links": _quick_links(c, s),
 		"upload": {
 			"max_mb": cint(s.max_upload_size_mb) or 5,
 			"types": [

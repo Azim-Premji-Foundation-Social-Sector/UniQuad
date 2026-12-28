@@ -1528,3 +1528,31 @@ Each CLAT programme has its own Helpdesk team: **CLAT BA LLB Team** and **CLAT L
 - Tickets raised before the change stay in the CLAT Admission Team.
 - Tests: `test_clat_bulk_mail_helpdesk` (`test_ticket_goes_to_the_programme_team`,
   `test_new_programme_gets_its_own_team`, and the CLAT Admin tests over every CLAT team).
+
+## Overview quick links (2026-12-28)
+
+The portal Overview (the landing page after login) shows clickable cards below the status card. Each
+card is one link that opens in a new tab.
+
+**Your programme** (from the candidate's CLAT Programme):
+
+| Card | Field | Default |
+|---|---|---|
+| Admission notifications (notifications, FAQs on admission documents, University housing) | CLAT Programme `admission_info_url` (new); empty = Settings `faq_url` | BA LLB: `…/programme/ba-llb-hons/#admission`, LLM: `…/programme/llm/#admission` |
+| Fee notifications (the Fees tab; the component-wise breakdown follows once approved) | CLAT Programme `fee_details_url` | BA LLB: `…/ba-llb-hons/#fees`, LLM: `…/llm/#fees` |
+
+**Financial aid** (every programme):
+
+| Card | Field | Default |
+|---|---|---|
+| Financial aid application form | CLAT Programme `financial_aid_form_url`, else Settings `financial_aid_form_url` | empty: the card shows "Opens soon" until the office sets the link |
+| Financial Aid Policy | Settings `aid_policy_url` (new) | `…/financial-aid-for-students/financial-aid-policy/` |
+| Financial aid FAQs | Settings `aid_faq_url` (new) | `…/financial-aid-for-students/frequently-asked-questions-faqs-university-financial-aid/` |
+
+- A card without a link is not shown (except the application form card).
+- The portal payload carries them as `quick_links`; the Helpdesk's Useful links are unchanged.
+- The financial aid form link now reaches the portal once set (before: mails only), as the office asked.
+- When the fee notification file is approved, upload it under Documents & notices (Public Documents)
+  for UG or PG, or point Fee Details URL at it.
+- Patch `v2_0.clat_portal_quick_links` fills the defaults where empty (also `apply_defaults`).
+- Tests: `test_portal_quick_links`; Playwright `slcm/tests/clat/ui/clat_portal_quick_links.spec.js`.
