@@ -24,24 +24,38 @@ class TestApplicantScenarios(FrappeTestCase):
 	def setup_prerequisites(cls):
 		# Academic Year
 		if not frappe.db.exists("Academic Year", "2026-27"):
-			frappe.get_doc({"doctype": "Academic Year", "academic_year_name": "2026-27"}).insert(
-				ignore_permissions=True
+			year = frappe.get_doc(
+				{
+					"doctype": "Academic Year",
+					"academic_year_name": "2026-27",
+					"year_start_date": "2026-06-01",
+					"year_end_date": "2027-05-31",
+					"status": "Inactive",
+				}
 			)
+			year.flags.ignore_validate = True  # fixture only; may overlap the site's real year
+			year.insert(ignore_permissions=True)
 
 		# Term
 		if not frappe.db.exists("Term Master", "Semester 1"):
 			frappe.get_doc(
 				{"doctype": "Term Master", "term_name": "Semester 1", "name": "Semester 1"}
 			).insert(ignore_permissions=True, set_name="Semester 1")
-		if not frappe.db.exists("Academic Term", "Semester 1"):
-			frappe.get_doc(
+		if not frappe.db.exists("Academic Term", {"term_name": "Semester 1", "academic_year": "2026-27"}):
+			term = frappe.get_doc(
 				{
 					"doctype": "Academic Term",
 					"academic_term_name": "Semester 1",
 					"academic_year": "2026-27",
 					"term_name": "Semester 1",
+					"term_no": 1,
+					"term_start_date": "2026-06-01",
+					"term_end_date": "2026-11-30",
+					"status": "Inactive",
 				}
-			).insert(ignore_permissions=True)
+			)
+			term.flags.ignore_validate = True  # fixture only; term rules are not under test
+			term.insert(ignore_permissions=True)
 
 		# Programme
 		if not frappe.db.exists("Programme", cls.program):
@@ -56,7 +70,7 @@ class TestApplicantScenarios(FrappeTestCase):
 					"academic_year": "2026-27",
 					"academic_term": "Semester 1",
 				}
-			).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+			).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True, set_name=cls.program)
 
 		# Entrance Test Providers (For Preferences)
 		for pref in ["Main Campus", "North Campus", "South Campus"]:
@@ -64,10 +78,18 @@ class TestApplicantScenarios(FrappeTestCase):
 				frappe.get_doc({"doctype": "Entrance Test Provider", "center_name": pref}).insert(
 					ignore_permissions=True, ignore_mandatory=True, ignore_links=True
 				)
+			if not frappe.db.exists("Entrance Test City", pref):  # first/second/third preference
+				frappe.get_doc({"doctype": "Entrance Test City", "entrance_test_city_name": pref}).insert(
+					ignore_permissions=True
+				)
 			if not frappe.db.exists("Campus", pref):
 				frappe.get_doc({"doctype": "Campus", "campus_name": pref}).insert(
 					ignore_permissions=True, ignore_mandatory=True, ignore_links=True
 				)
+
+		# Admission Year (Admission Cycle.admission_year links to it)
+		if not frappe.db.exists("Admission Year", "2026-27"):
+			frappe.get_doc({"doctype": "Admission Year", "year": "2026-27"}).insert(ignore_permissions=True)
 
 		# Admission Cycle
 		if not frappe.db.exists("Admission Cycle", cls.cycle):
@@ -77,39 +99,57 @@ class TestApplicantScenarios(FrappeTestCase):
 					"cycle_name": cls.cycle,
 					"status": "Active",
 					"academic_year": "2026-27",
-					"admission_year": "2026",
+					"admission_year": "2026-27",
 					"programs": [{"program": cls.program, "is_active": 1, "max_applications": 100}],
 				}
 			)
 			cycle_doc.flags.ignore_validate = True
 			cycle_doc.insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
 
-		# Eligibility Rule: >= 50%
-		if not frappe.db.exists("Eligibility Rule", "TEST-UG-MIN-50"):
-			frappe.get_doc(
-				{
-					"doctype": "Eligibility Rule",
-					"rule_name": "TEST-UG-MIN-50",
-					"qualification_level": "Undergraduate",
-					"rule_type": "Percentage",
-					"operator": ">=",
-					"unit_type": "Percentage",
-					"required_percentage": 50.0,
-				}
-			).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+		# Eligibility Rule: Class XII (hsc_percentage) >= 50%
+		rule = {
+			"qualification_level": "XII",
+			"rule_type": "Percentage",
+			"operator": ">=",
+			"unit_type": "Percentage",
+			"required_percentage": 50.0,
+		}
+		if frappe.db.exists("Eligibility Rule", "TEST-UG-MIN-50"):
+			frappe.db.set_value("Eligibility Rule", "TEST-UG-MIN-50", rule)
+		else:
+			frappe.get_doc({"doctype": "Eligibility Rule", "rule_name": "TEST-UG-MIN-50", **rule}).insert(
+				ignore_permissions=True, ignore_links=True, ignore_mandatory=True
+			)
 
-		# Eligibility Rule Mapping
-		if not frappe.db.exists("Eligibility Rule Mapping", {"program": cls.program}):
+		# Eligibility Rule Mapping: the rule above for this programme, cycle and campus
+		mapping = {
+			"program": cls.program,
+			"admission_cycle": cls.cycle,
+			"campus": "Main Campus",
+			"applicant_type": "Both",
+			"is_active": 1,
+		}
+		if frappe.db.exists("Eligibility Rule Mapping", "TEST-MAPPING-UG"):
+			frappe.db.set_value("Eligibility Rule Mapping", "TEST-MAPPING-UG", mapping)
+			frappe.db.delete("Rule Mapping", {"parent": "TEST-MAPPING-UG"})
 			frappe.get_doc(
 				{
-					"doctype": "Eligibility Rule Mapping",
-					"name": "TEST-MAPPING-UG",
-					"title": f"Mapping for {cls.program}",
-					"program": cls.program,
-					"status": "Active",
-					"eligibility_rules": [{"eligibility_rule": "TEST-UG-MIN-50"}],
+					"doctype": "Rule Mapping",
+					"parent": "TEST-MAPPING-UG",
+					"parenttype": "Eligibility Rule Mapping",
+					"parentfield": "rule",
+					"idx": 1,
+					"rule": "TEST-UG-MIN-50",
 				}
-			).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
+			).db_insert()
+		else:
+			erm = frappe.get_doc(
+				{"doctype": "Eligibility Rule Mapping", **mapping, "rule": [{"rule": "TEST-UG-MIN-50"}]}
+			)
+			erm.flags.ignore_validate = True
+			erm.insert(
+				ignore_permissions=True, ignore_links=True, ignore_mandatory=True, set_name="TEST-MAPPING-UG"
+			)
 
 		# Programme Reservation Policy (Fees)
 		if not frappe.db.exists(
@@ -143,6 +183,31 @@ class TestApplicantScenarios(FrappeTestCase):
 			)
 			policy.insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
 
+		# Application Fee (fees come from the Application Fee set on the cycle's programme row)
+		if not frappe.db.exists("Application Fee", "TEST-APP-FEE-UG"):
+			app_fee = frappe.get_doc(
+				{
+					"doctype": "Application Fee",
+					"academic_year": "2026-27",
+					"currency": "INR",
+					"international_application_fee": 5000,
+					"application_fee_by_category": [
+						{"admission_category": "General", "application_fee": 1000},
+						{"admission_category": "SC", "application_fee": 500},
+					],
+				}
+			)
+			app_fee.flags.ignore_validate = True
+			app_fee.insert(
+				ignore_permissions=True, ignore_links=True, ignore_mandatory=True, set_name="TEST-APP-FEE-UG"
+			)
+		frappe.db.set_value(
+			"Admission Cycle Program",
+			{"parent": cls.cycle, "program": cls.program},
+			{"application_fee": "TEST-APP-FEE-UG", "campus": "Main Campus"},
+		)
+		frappe.db.set_value("Admission Cycle", cls.cycle, "admission_year", "2026-27")
+
 		if not frappe.db.exists("Fee Component", "Application Fee"):
 			frappe.get_doc(
 				{
@@ -154,6 +219,10 @@ class TestApplicantScenarios(FrappeTestCase):
 			).insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
 
 		frappe.db.commit()
+		# The fixtures above stay; from here on nothing is committed (eligibility
+		# evaluation and final submission commit), and tearDown rolls back each test.
+		patch.object(frappe.db, "commit").start()
+		cls.addClassCleanup(patch.stopall)
 
 	def tearDown(self):
 		frappe.db.rollback()
@@ -298,14 +367,72 @@ class TestApplicantScenarios(FrappeTestCase):
 
 		from slcm.admission.web_form.applicant_form.applicant_form import submit_applicant
 
-		# Portal submission
+		# Final submission enforces the full mandatory list
 		response = submit_applicant(applicant.name, target_status="Submitted")
+		self.assertEqual(response.get("status"), "error")
+		self.assertIn("Candidate Photo", response.get("missing_fields") or [])
 
-		self.assertEqual(response.get("status"), "success")
+		# Complete the form (the candidate's User exists in the real flow), then submit
+		frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": "submit@example.com",
+				"first_name": "Test",
+				"user_type": "Website User",
+				"send_welcome_email": 0,
+			}
+		).insert(ignore_permissions=True)
+		applicant.reload()
+		applicant.update(self.complete_form_fields())
+		applicant.save(ignore_permissions=True)
+		# The application PDF (wkhtmltopdf) is not under test
+		with (
+			patch("slcm.admission.web_form.applicant_form.applicant_form._enqueue_application_form_pdf"),
+			patch("slcm.admission.doctype.applicant.applicant.Applicant.generate_application_pdf") as pdf,
+		):
+			response = submit_applicant(applicant.name, target_status="Submitted")
+		pdf.assert_called_once()  # a submitted application gets its PDF
+
+		self.assertEqual(response.get("status"), "success", response.get("message"))
 
 		applicant.reload()
 		self.assertEqual(applicant.status, "Submitted")
-		self.assertEqual(applicant.docstatus, 1)  # Frappe submit triggered
+		self.assertEqual(applicant.docstatus, 0)  # Applicant is not a submittable DocType
+
+	@staticmethod
+	def complete_form_fields():
+		"""The fields the portal requires before final submission."""
+		return {
+			"nationality": "India",
+			"candidate_photo": "/files/test-photo.png",
+			"alternate_contact": "+91-9888888888",
+			"annual_house_hold_income": "₹ 0 - ₹ 3,00,000",
+			"correspondence_address": "1 Test Street",
+			"state": "Andhra Pradesh",
+			"city": "Test City",
+			"class_x_year_of_completion": "2016",
+			"class_x_percentage": 80,
+			"class_x_school": "Test School",
+			"class_x_board": "Test Board",
+			"class_x_marksheet": "/files/test-x.pdf",
+			"class_xii_name_of_examination": "Class XII",
+			"class_xii_board": "Test Board",
+			"class_xii_year_of_completion": "2018",
+			"class_xii_school": "Test School",
+			"class_xii_marksheet": "/files/test-xii.pdf",
+			"source_of_information": "Email",
+			"id_proof": "/files/test-id.pdf",
+			"father_name": "Test Father",
+			"father_occupation": "Teacher",
+			"father_mobile": "+91-9777777777",
+			"father_email": "father@example.com",
+			"mother_name": "Test Mother",
+			"mother_occupation": "Teacher",
+			"mother_mobile": "+91-9666666666",
+			"mother_email": "mother@example.com",
+			"pwd": "No",
+			"karnataka_category": "No",
+		}
 
 	def test_tc10_duplicate_applicant_rejection(self):
 		"""TC10: Attempting to submit a duplicate application blocks it via unique constraints or API checks (if any)."""
