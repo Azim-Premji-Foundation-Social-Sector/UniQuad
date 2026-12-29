@@ -1,16 +1,19 @@
 """Time Table page filters applied in the database.
 
-The class filters (programme, year, section, course) and the faculty filter
-become a list of matching session names, so a filtered search reads only
-those sessions instead of the whole term. The final read still goes through
-frappe.get_list, which applies the user's permissions.
+The class filters (programme, year, section, course), the faculty filter and
+the series filter (sessions just created) become a list of matching session
+names, so a filtered search reads only those sessions instead of the whole
+term. The final read still goes through frappe.get_list, which applies the
+user's permissions.
 """
 
 import frappe
+from frappe import _
 from frappe.utils import cint
 
 COMBINED = "Combined Class"
 CLASS_KEYS = ("programme", "year_no", "section", "course")
+MAX_SERIES = 200
 
 
 class SessionQuery:
@@ -36,9 +39,12 @@ class SessionQuery:
 		return filters
 
 	def _matching_names(self, from_date, to_date) -> set | None:
-		"""Sessions taught to a matching class and by the chosen faculty; None
-		when neither filter is set."""
+		"""Sessions in the chosen series, taught to a matching class and by the
+		chosen faculty; None when none of these filters is set."""
 		sets = []
+		roots = series_roots(self.f)
+		if roots:
+			sets.append(self._by_series(roots, from_date, to_date))
 		classes = matching_classes(self.f)
 		if classes is not None:
 			sets.append(self._by_class(classes, from_date, to_date) if classes else set())
@@ -59,6 +65,13 @@ class SessionQuery:
 		combined = combined.where(cc.parenttype == "Time Table").where(cc.class_name.isin(list(classes)))
 		return set(own.run(pluck=True)) | set(combined.run(pluck=True))
 
+	def _by_series(self, roots, from_date, to_date) -> set:
+		"""The series' first sessions and every session generated from them."""
+		tt = frappe.qb.DocType("Time Table")
+		query = self._in_scope(frappe.qb.from_(tt).select(tt.name), tt, from_date, to_date)
+		query = query.where(tt.name.isin(roots) | tt.parent_schedule.isin(roots))
+		return set(query.run(pluck=True))
+
 	def _by_faculty(self, faculty, from_date, to_date) -> set:
 		tt = frappe.qb.DocType("Time Table")
 		cf = frappe.qb.DocType("Class Faculty")
@@ -75,6 +88,17 @@ class SessionQuery:
 		if from_date and to_date:
 			query = query.where(tt.schedule_date.between(from_date, to_date))
 		return query
+
+
+def series_roots(f) -> list[str]:
+	"""The `series` filter: names of the first sessions of the series to show
+	(the ones Time Table Creation or Combine Class just made)."""
+	roots = f.get("series") or []
+	if isinstance(roots, str):
+		roots = [roots]
+	if not isinstance(roots, list) or len(roots) > MAX_SERIES:
+		frappe.throw(_("Show at most {0} series at once.").format(MAX_SERIES))
+	return [str(r) for r in roots if r]
 
 
 def matching_classes(f) -> set | None:
