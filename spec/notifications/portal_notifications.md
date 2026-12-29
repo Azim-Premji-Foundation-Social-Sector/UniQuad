@@ -36,11 +36,35 @@ Business event (doc event / scheduler / Portal Push Message)
 
 ## What users can and can't change
 
-Users **can't** choose categories. The institution decides what is sent. In each portal
-(*Notifications › Settings*) a user can:
+Users **can't** choose categories. The institution decides what is sent.
 
-- turn push on or off **for this device** (the browser asks for permission only after they tap
-  *Turn on*),
+### Push is on by default
+
+Every signed-in portal user gets push on each device without visiting Settings:
+
+- **The browser already allows notifications for the site:** each time the portal opens, this
+  browser is subscribed and registered, with no tap (`pushSync` in
+  `frontend/src/shared/notifications/push.js`, about 1.5 s after load).
+- **The browser hasn't been asked yet:** browsers only show their permission dialog after a tap,
+  so a **"Turn on notifications"** card (`PushPrompt.vue`) appears bottom-right a few seconds after
+  the portal opens. It waits while the *Install* card is on screen (`pwa.promptOpen`), so the two
+  never overlap. *Turn on* asks the browser and subscribes; *Not now* hides it for this visit
+  (tab session).
+- **Never shown / never subscribed:** when the user turned push off on this device, when the
+  browser blocks notifications (Settings shows how to unblock), where push can't work (iPhone or
+  iPad outside the Home Screen app, plain http, unsupported browsers), when Portal Notification
+  Settings › *Send push notifications* is off, and in admin preview / View as.
+- A **Turn off** (or *Remove* on this device) is remembered per user and device
+  (`localStorage` `slcm-push-off:<portal>:<user>`), so push isn't switched back on by itself. An
+  expired subscription found by *Send a test* is dropped without counting as a Turn off.
+- Shared computers: signing out still unsubscribes the browser; the next person who signs in gets
+  their own subscription by default.
+
+### What a user can change
+
+In each portal (*Notifications › Settings*) a user can:
+
+- turn push off (or back on) **for this device**,
 - see their devices and remove any of them,
 - send a test notification to this device.
 
@@ -113,7 +137,7 @@ sessions and condonation requests; Student: the existing live feed).
 |---|---|
 | Parent | bell in the navbar, `/parent-portal/notifications`, `/parent-portal/notifications/settings` |
 | Faculty | bell in the navbar, `/faculty-portal/notifications`, `/faculty-portal/notifications/settings` |
-| Student | the existing bell and `/student-portal/notifications` now include stored notifications (read state on the server); push settings sit at the top of that page |
+| Student | bell in the navbar, `/student-portal/notifications`, `/student-portal/notifications/settings` |
 
 Shared Vue code: `frontend/src/shared/notifications/` (bell, centre, settings, feed store, push).
 The student page mounts the same settings component (`frontend/src/student_notifications`).
@@ -184,14 +208,15 @@ bench --site <site> set-config slcm_vapid_subject     mailto:it@university.edu
 
 `slcm.notifications.webpush.generate_vapid_keys()` (bench console) makes a pair. *Generate new
 keys* in Portal Notification Settings replaces them: every device then stops receiving push (marked
-Expired) until its user turns push on again. Don't change keys without a reason.
+Expired); each device subscribes again with the new key the next time its user opens the portal
+(push is on by default). Don't change keys without a reason.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
 | Bell works, no push at all | Portal Notification Settings › Send push notifications; the category's *Send push*; workers running (`bench doctor`); Error Log "Portal notification: push failed" |
-| Delivery Log shows 403 or 401 | VAPID keys changed or don't match: users turn push on again |
+| Delivery Log shows 403 or 401 | VAPID keys changed or don't match: devices re-subscribe the next time their user opens the portal |
 | Delivery Log shows 404 / 410 (Expired) | Normal: the browser dropped the subscription; the device is marked Expired |
 | Delivery Log shows Retry with status 0 | The server can't reach the push service (firewall / DNS, step 7 above) |
 | "Turn on" says the browser can't receive push | Private window, in-app browser, or iPhone not installed to the Home Screen |
@@ -212,7 +237,9 @@ Expired) until its user turns push on again. Don't change keys without a reason.
 - Browser tests (`slcm/tests/portal_notifications/ui/`, see the spec file header): bell, opening a
   notification, `?n=` links, the centre (filters, search, read/unread, dismiss and undo, mark all),
   settings without category choices, live updates, phone width, the student page, the public
-  worker files. With `NT_CHROME=/opt/google/chrome/chrome` one more test turns push on in a real
-  Chrome and receives a real push through Google's push service.
+  worker files. With `NT_CHROME=/opt/google/chrome/chrome` the installed-Chrome tests also run:
+  a real push through Google's push service, and, for each portal, push on by default (the
+  "Turn on notifications" card after the Install card; silent subscribe when the browser already
+  allows it; Turn off stays off after a reload). FCM can take ~30 s to subscribe headless Chrome.
 - Still to check by hand on real devices: Android Chrome, iPhone (installed), Safari on macOS,
   tapping a notification with the portal closed.

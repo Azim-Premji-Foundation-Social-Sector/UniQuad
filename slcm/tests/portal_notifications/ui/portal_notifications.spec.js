@@ -298,3 +298,96 @@ test.describe("Real push (installed Chrome)", () => {
 		}
 	});
 });
+
+// Push is on by default (shared/notifications/push.js + PushPrompt.vue). Real subscriptions need
+// Google's push service, so like the test above this runs in installed Chrome (NT_CHROME).
+// Getting a subscription from FCM can take ~30 s in headless Chrome.
+test.describe("Push on by default (installed Chrome)", () => {
+	test.skip(!process.env.NT_CHROME, "set NT_CHROME to an installed Google Chrome to run");
+	const PORTALS = { parent: "/parent-portal", faculty: "/faculty-portal", student: "/student-portal" };
+
+	async function chrome(baseURL, who, grant) {
+		const os = require("os");
+		const fs = require("fs");
+		const profile = fs.mkdtempSync(path.join(os.tmpdir(), "slcm-push-default-"));
+		const ctx = await pw.chromium.launchPersistentContext(profile, {
+			executablePath: process.env.NT_CHROME,
+			headless: true,
+			args: ["--headless=new"],
+		});
+		if (grant) await ctx.grantPermissions(["notifications"], { origin: baseURL });
+		await ctx.addCookies([{ name: "sid", value: SIDS[who], url: baseURL }]);
+		const page = ctx.pages()[0] || (await ctx.newPage());
+		const close = async () => {
+			await ctx.close();
+			fs.rmSync(profile, { recursive: true, force: true });
+		};
+		return { ctx, page, close };
+	}
+	const subscribed = (page, who) =>
+		page.evaluate(async (scope) => {
+			const reg = await navigator.serviceWorker.getRegistration(scope);
+			return !!(reg && (await reg.pushManager.getSubscription()));
+		}, `/${who}`);
+	const devices = async (page, who) => (await api(page, "get_devices", { portal: who })).length;
+
+	for (const [who, home] of Object.entries(PORTALS)) {
+		test(`${who}: browser not asked yet → "Turn on notifications" card after the install card`, async ({ baseURL }) => {
+			test.setTimeout(150_000);
+			seed();
+			const { ctx, page, close } = await chrome(baseURL, who, false);
+			try {
+				const problems = watch(page);
+				const card = page.getByRole("dialog", { name: "Turn on notifications" });
+				await page.goto(`${baseURL}${home}`);
+				// The install card comes first; the push card waits for it (same corner)
+				const install = page.getByRole("dialog", { name: /^Install .* Portal$/ });
+				await expect(install).toBeVisible({ timeout: 10000 });
+				await page.waitForTimeout(3000);
+				await expect(card).toBeHidden();
+				await install.getByRole("button", { name: "Not now" }).click();
+				await expect(card).toBeVisible();
+				// Stands in for the person pressing "Allow" in the browser's own dialog
+				await ctx.grantPermissions(["notifications"], { origin: baseURL });
+				await card.getByRole("button", { name: "Turn on" }).click();
+				await expect(card).toBeHidden({ timeout: 90000 });
+				expect(await subscribed(page, who)).toBeTruthy();
+				expect(await devices(page, who)).toBe(1);
+				await page.reload();
+				await page.waitForTimeout(4000);
+				await expect(card).toBeHidden();
+				expect(problems).toEqual([]);
+			} finally {
+				await close();
+			}
+		});
+
+		test(`${who}: browser already allows → subscribed without a tap; Turn off sticks`, async ({ baseURL }) => {
+			test.setTimeout(180_000);
+			seed();
+			const { page, close } = await chrome(baseURL, who, true);
+			try {
+				const problems = watch(page);
+				await page.goto(`${baseURL}${home}`);
+				await expect.poll(() => subscribed(page, who), { timeout: 90000 }).toBeTruthy();
+				await expect.poll(() => devices(page, who), { timeout: 10000 }).toBe(1);
+				await expect(page.getByRole("dialog", { name: "Turn on notifications" })).toHaveCount(0);
+
+				await page.goto(`${baseURL}${home}/notifications/settings`);
+				await expect(page.getByText("On", { exact: true })).toBeVisible({ timeout: 20000 });
+				await page.getByRole("button", { name: "Turn off on this device" }).click();
+				await expect(page.getByText("Off", { exact: true })).toBeVisible({ timeout: 20000 });
+
+				// Turned off by the user: not switched back on by itself, no card either
+				await page.goto(`${baseURL}${home}`);
+				await page.waitForTimeout(6000);
+				expect(await subscribed(page, who)).toBeFalsy();
+				expect(await devices(page, who)).toBe(0);
+				await expect(page.getByRole("dialog", { name: "Turn on notifications" })).toHaveCount(0);
+				expect(problems).toEqual([]);
+			} finally {
+				await close();
+			}
+		});
+	}
+});

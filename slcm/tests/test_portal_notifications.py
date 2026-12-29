@@ -463,8 +463,11 @@ class TestPortalNotifications(IntegrationTestCase):
 			"device_label": "Chrome on Linux",
 		}
 		first = save_subscription(h, values)
+		frappe.local.message_log = []
 		second = save_subscription(h, {**values, "user": OTHER_PARENT})
 		self.assertEqual(first.name, second.name)
+		# R2 (regression): the expected conflict left "Endpoint hash must be unique" in the response
+		self.assertEqual(frappe.local.message_log, [])
 		self.assertEqual(frappe.db.count("Portal Push Subscription", {"endpoint_hash": h}), 1)
 		self.assertEqual(frappe.db.get_value("Portal Push Subscription", first.name, "user"), OTHER_PARENT)
 
