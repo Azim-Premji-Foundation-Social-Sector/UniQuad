@@ -1829,6 +1829,13 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   (243 mm); browser `clat_fee_documents_offline.spec.js` (header row, E-Receipt only on a transfer row),
   `clat_settings_wording.spec.js` (cards, preview, Edit, insert a detail, mistake, Use standard, Discard).
 
+- **Fee Receipt layout (Finance).** The aid rows read *Less: University Financial Aid – …* (was
+  University Scholarship; the Fee Structure keeps its wording) and are printed only for a component
+  with aid: no aid, no row (they were printed at 0; the Fee Structure still prints them at 0). The payments table has a *Payment
+  Details* title with 16px above it. The note and the signature have 56px between them (was 6px).
+  The signature is 34 mm high (was 24 mm), the seal 30 mm (was 22 mm). Tests:
+  `test_fee_structure_and_receipt_finance_changes`, `test_aid_on_portal_pdfs_zoho_and_outstanding`.
+
 Deployment: `bench migrate` (CLAT Offline Payment fields, CLAT Electronic Fee Receipt print format,
 remarks prefill patch),
 `bench build --app slcm`, restart.

@@ -212,8 +212,10 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		)
 		self.assertIn("adjusted against the Housing fee", e)
 		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
-		self.assertIn(f"Less: University Scholarship {DASH} Tuition and Facilities fee", r)
-		self.assertIn(f"Less: University Scholarship {DASH} Housing Fee", r)
+		# Finance 2026-12-29: "University Financial Aid" on the Fee Receipt (was University Scholarship)
+		self.assertIn(f"Less: University Financial Aid {DASH} Tuition and Facilities fee", r)
+		self.assertIn(f"Less: University Financial Aid {DASH} Housing Fee", r)
+		self.assertNotIn("University Scholarship", r)
 		self.assertIn(f"({amt(10000)})", r)
 		self.assertNotIn("- " + amt(50000), r)  # no minus sign: brackets
 
@@ -689,7 +691,13 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
 		self.assertNotIn("computer generated", r)
 		self.assertIn('<div class="nf-sign"><img src="data:image/png;base64,', r)
-		self.assertIn(f'Less: University Scholarship {DASH} Tuition and Facilities fee</td><td class="n">0</td>', r)
+		# 2026-12-29: no aid, no aid row (it was printed at 0); the Fee Structure keeps its rows at 0
+		self.assertNotIn("University Financial Aid", r)
+		# 2026-12-29: "Payment Details" title with space above the second table; space before a bigger signature
+		self.assertIn('<div class="nf-sub">Payment Details</div>\n<table class="nf-t nf-pay">', r)
+		self.assertIn(".nf-sub{font-weight:bold;font-size:11pt;margin:16px 0 4px}", r)
+		self.assertIn(".nf-sign{margin-top:56px;text-align:right}", r)
+		self.assertIn('style="height:34mm;width:auto', r)
 		self.assertIn("This is to certify that&nbsp;<b>", r)
 		e = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1)
 		self.assertIn("computer generated receipt", e)
