@@ -637,6 +637,21 @@ class TestCLATAdmission(IntegrationTestCase):
 		pwd = make_candidate(self.round.name, "900000022", horizontal_category="PWD*")
 		self.assertEqual(pwd.fee_category_group, "OBC/BC/EWS/PwD")
 
+	def test_counselling_deduction_follows_fee_category_group(self):
+		"""2026-12-29: the Counselling Registration Fee taken off is the fee structure row's, not the
+		Consortium list's Counselling Fee Paid (an SC/ST candidate imported with the General 30,000)."""
+		sc = make_candidate(
+			self.round.name, "900000029", category="ST", allotted_category="ST", counselling_fee_paid=30000
+		)
+		self.assertEqual(sc.fee_category_group, "SC/ST")
+		self.assertEqual(sc.less_counselling_fee, 20000)
+		self.assertEqual(sc.net_fee_payable, (315000 - 60000) - 20000 - 20000)
+		# the category changes in the office: the deduction follows the new group on save
+		sc.category = sc.allotted_category = "General"
+		sc.save(ignore_permissions=True)
+		self.assertEqual((sc.fee_category_group, sc.less_counselling_fee), ("General", 30000))
+		self.assertEqual(sc.net_fee_payable, (320000 - 60000) - 30000 - 20000)
+
 	def test_fee_comes_from_settings_fee_structure(self):
 		"""Rounds carry no fee table: every round of a programme uses the Settings fee structure."""
 		self.assertFalse(frappe.get_meta("CLAT Admission Round").has_field("fees"))

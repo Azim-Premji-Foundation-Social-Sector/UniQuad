@@ -55,6 +55,10 @@
 				</template>
 				<!-- Admission tab: the Reporting Day check-in once the fee is paid -->
 				<template #section-university_fee_section><FeeDocumentsPanel :doc="d" /></template>
+				<!-- Fees tab: the University Fee as a table, as the candidate sees it on the portal -->
+				<template #section-body-university_fee_section="{ doc, fields, editable }">
+					<UniversityFeeTable :doc="doc" :fields="fields" :editable="editable" @set="(k, v) => (doc[k] = v)" />
+				</template>
 				<template v-if="d.status === 'Fee Paid' && can('write')" #section-reporting_section><ReportingPanel :record="record" /></template>
 			</RecordEditor>
 		</template>
@@ -76,6 +80,7 @@
 <script setup>
 import { inCorrectionReview } from "../utils/correction";
 import FeeDocumentsPanel from "../components/candidate/FeeDocumentsPanel.vue";
+import UniversityFeeTable from "../components/candidate/UniversityFeeTable.vue";
 import { Button, Dropdown, ErrorMessage, Skeleton } from "frappe-ui";
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";

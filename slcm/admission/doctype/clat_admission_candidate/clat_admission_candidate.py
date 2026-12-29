@@ -511,7 +511,9 @@ class CLATAdmissionCandidate(Document):
 		self.tuition_fee = flt(row.tuition_fee)
 		self.refundable_deposit = flt(row.refundable_deposit)
 		self.total_fee = flt(row.total_fee) - (0 if opted else flt(row.housing_fee))
-		self.less_counselling_fee = flt(self.counselling_fee_paid) or flt(row.counselling_registration_fee)
+		# 2026-12-29: the fee structure's figure for the candidate's row (Fee Category Group on the
+		# allotted seat), not the Consortium list's Counselling Fee Paid, which is kept for reference only
+		self.less_counselling_fee = flt(row.counselling_registration_fee)
 		self.less_confirmation_fee = flt(row.confirmation_fee)
 		self._set_net_fee()
 
@@ -1049,8 +1051,7 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_(
 					"Net Fee Payable is zero: Total Fee {0} minus Counselling Registration Fee {1} minus Confirmation Fee {2}. "
-					"Check the {3} row of the Fee Structure in CLAT Admission Settings (the counselling fee is what the candidate paid "
-					"the Consortium, from the allotment list)."
+					"Check the {3} row of the Fee Structure on the CLAT Programme."
 				).format(
 					money(self.total_fee),
 					money(self.less_counselling_fee),

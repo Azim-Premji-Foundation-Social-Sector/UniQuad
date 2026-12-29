@@ -191,8 +191,9 @@ see the Admission folder and the CLAT Admission sidebar.
   `slcm/tests/clat/ui/clat_karnataka_study_one_pdf.spec.js`.
 - **Fee**: the category group is SC/ST if the candidate's category or allotted category is
   SC/ST. It is OBC/BC/EWS/PwD for OBC, EWS or PwD, and General otherwise.
-  **Net = Total − Counselling Registration Fee − Confirmation Fee.** The candidate's own *Counselling Fee
-  Paid* from the Consortium list is used when present, otherwise the fee structure's figure.
+  **Net = Total − Counselling Registration Fee − Confirmation Fee.** The Counselling Registration Fee
+  is the fee structure row's figure for the candidate's group and seat (since 2026-12-29; before, the
+  Consortium list's *Counselling Fee Paid* won when present). *Counselling Fee Paid* is kept for reference.
   Fees follow the CLAT Programme's fee structure until paid (a background job recalculates
   unpaid candidates of rounds that are not Closed when it changes).
 - **Accommodation**: not eligible when the Admit Card address is in Bengaluru.
@@ -1703,3 +1704,53 @@ like the other office lists, so the office can find a round among many test and 
 - Test: Playwright `slcm/tests/clat/ui/clat_office_master_filters.spec.js` (pickers narrow the cards,
   address kept over a reload, Clear filters, search and no-match message).
 - Deployment: `bench build --app slcm`, restart (no migrate).
+
+## Office app Dashboard redesign (2026-12-29)
+
+`/clat-office/` (frontend only; data still comes from `get_overview`, which reads through
+`frappe.get_list` and so respects the user's permissions). Every number is a link to
+**Candidates** with the same round plus the clicked statuses.
+
+- **Header:** "N candidates in M rounds · Updated hh:mm", the **Round** picker and **Refresh**.
+  Errors show a message with **Try again**; the first load shows skeletons.
+- **KPI cards (4):** *Candidates*; *To verify* (Form Submitted + Interview Scheduled; amber when
+  above 0, hint "14 forms, 10 interviews"); *Fee due* (₹ in lakh/crore, full amount as tooltip and
+  screen-reader label, "N candidates yet to pay"); *Fee received* (progress bar, "31 of 38 paid (82%)").
+- **Admission pipeline:** one bar split by stage (Form, Verification, Acceptance, University Fee,
+  Admitted, Closed; each segment is a link with its count), then each stage with its count, share and
+  statuses. An empty stage shows "No candidates". The statuses counted in *To verify* carry an amber
+  marker. Phones hide zero status rows.
+- **Rounds (all rounds only):** active rounds first, then the largest; the first 10 with
+  **Show all**, a search box, and **Manage rounds** (users who can open Master). From 1280px it is a
+  table with all six stages (they add up to Total; empty cells show "–") and a mini stage bar under
+  each name; narrower screens show cards.
+- Stage colours (`STAGES[].theme`, `THEME_FILL` in `config/statuses.js`) use mid shades (≥ 3:1 on
+  white). *Correction Review* badges are now blue (frappe-ui has no orange badge).
+- Test: `slcm/tests/clat/ui/clat_office_dashboard.spec.js` (Playwright, read-only).
+
+## Office Fees tab: University Fee as a table; counselling deduction by Fee Category Group (2026-12-29)
+
+- **Table layout.** The office candidate page's Fees tab shows the University Fee section as a table,
+  the same rows as the candidate portal's Fee page: Admission, Tuition and Facilities (with its fee
+  waiver), Housing (or "Not opted" / "Not chosen yet" / "Not eligible"), Refundable Deposit, Total
+  Fee, Less: Counselling Registration Fee, Less: Confirmation Fee, Net Fee Payable (paid or part paid
+  by bank transfer: Net Fee, Amount Paid / Received, Balance Payable). The Fee Category Group sits
+  above it and a **Payment** table (status, received, paid, date, mode, reference, receipt no., bank,
+  payment request) beside it. Rows show only fields the user can read (permlevels).
+- **Edit fee by hand** turns the amounts into inputs inside the table. Total and Net Fee Payable update
+  as you type, using the server's rule (`_total_manual_fee` / `_set_net_fee`, waivers capped). The
+  server works the fee out again on Save. Users who cannot write permlevel 1 see the table only.
+- **Code.** `RecordForm` has a new slot, `section-body-<section>`: a page lays out a section's fields
+  itself inside the same card (gets `doc`, the section's shown `fields` and `editable(field)`).
+  `components/candidate/UniversityFeeTable.vue` fills it for `university_fee_section`.
+- **Fix: the counselling deduction follows the Fee Category Group.** `compute_fee` deducted the
+  Consortium list's *Counselling Fee Paid* whenever it was set, so an SC/ST candidate imported with
+  the General 30,000 kept 30,000 instead of the SC/ST row's 20,000 (UAT CLAT-2026-00007: Net 3,00,900
+  instead of 3,10,900). It now always uses the matched Fee Structure row. Fees set by hand are unchanged.
+- **Patch** `clat_counselling_fee_from_structure` recalculates unpaid candidates in open rounds (not set by
+  hand) whose deduction changes. Paid fees and closed rounds are left alone. Safe to run twice.
+- **Tests:** `test_counselling_deduction_follows_fee_category_group` (fails on the old rule);
+  browser test `slcm/tests/clat/ui/clat_office_fee_table.spec.js` (table, live totals, Discard,
+  restricted user without inputs).
+
+Deployment: `bench migrate` (patch), `bench build --app slcm`, restart.
