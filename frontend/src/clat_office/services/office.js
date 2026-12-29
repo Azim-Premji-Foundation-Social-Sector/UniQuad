@@ -28,6 +28,8 @@ export const officeApi = {
 	ticketFilterFields: () => callMethod("slcm.admission.clat.helpdesk.office_ticket_filter_fields"),
 	logout: () => callMethod("logout", {}, { post: true }),
 	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),
+	// who changed a programme's Fee Structure and what, with the fee recalculations that followed
+	feeStructureLog: (programme) => callMethod("slcm.admission.doctype.clat_programme.clat_programme.get_fee_structure_log", { programme }),
 
 	candidates: (opts) => getList(CANDIDATE, { fields: LIST_FIELDS, ...opts }),
 	countCandidates: (filters) => getCount(CANDIDATE, filters),

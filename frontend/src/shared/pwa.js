@@ -85,6 +85,8 @@ export const pwa = reactive({
 	supported: window.isSecureContext,
 	// The account menu's "Install app" reopens the popup.
 	forceOpen: false,
+	// The install popup is on screen: other popups in the same corner (PushPrompt) wait.
+	promptOpen: false,
 });
 
 let deferredEvent = null;

@@ -26,6 +26,15 @@
 			:bottom-offset="isPhone ? '4.25rem' : '0.75rem'"
 			:enabled="!session.viewAs && !!session.settings.show_install_app"
 		/>
+		<PushPrompt
+			portal="student"
+			:user="session.user.email"
+			app-name="Student Portal"
+			blurb="fee reminders, payments, announcements and attendance."
+			:brand="session.settings.primary_color || '#920c24'"
+			:bottom-offset="isPhone ? '4.25rem' : '0.75rem'"
+			:enabled="!session.viewAs"
+		/>
 	</div>
 </template>
 
@@ -37,6 +46,7 @@ import MobileTabs from "../components/layout/MobileTabs.vue";
 import ViewAsBanner from "../../shared/ViewAsBanner.vue";
 import { exitStudentView } from "../composables/useSignOut";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
+import PushPrompt from "../../shared/notifications/PushPrompt.vue";
 import { session } from "../stores/session";
 import { useRouter } from "vue-router";
 import { startNotifications } from "../../shared/notifications";

@@ -30,6 +30,15 @@
 			:bottom-offset="hasTabBar && isPhone ? '4.25rem' : '0.75rem'"
 			:enabled="!session.isPreview && !session.viewAs && !!session.settings.show_install_app"
 		/>
+		<PushPrompt
+			portal="parent"
+			:user="session.user.email"
+			app-name="Parent Portal"
+			blurb="attendance, fees and announcements for your ward."
+			:brand="session.settings.primary_color || '#920c24'"
+			:bottom-offset="hasTabBar && isPhone ? '4.25rem' : '0.75rem'"
+			:enabled="!session.isPreview && !session.viewAs"
+		/>
 	</div>
 </template>
 
@@ -44,6 +53,7 @@ import ViewAsBanner from "../../shared/ViewAsBanner.vue";
 import { exitParentView } from "../composables/useSignOut";
 import PageSkeleton from "../components/common/PageSkeleton.vue";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
+import PushPrompt from "../../shared/notifications/PushPrompt.vue";
 import { session, switchWard } from "../stores/session";
 import { notify } from "../utils/notify";
 import { startNotifications } from "../../shared/notifications";

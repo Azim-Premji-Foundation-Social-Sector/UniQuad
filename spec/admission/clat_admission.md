@@ -1754,3 +1754,34 @@ like the other office lists, so the office can find a round among many test and 
   restricted user without inputs).
 
 Deployment: `bench migrate` (patch), `bench build --app slcm`, restart.
+
+## Programme Fee Structure: edit in the table, change log (2026-12-29)
+
+- **Edit in the table.** On *Programmes → a programme*, the Fee Structure is edited in its cells:
+  Category Group and Allotted Category are dropdowns, the amounts are number inputs. Net Tuition and
+  Facilities Fee, Total Fee and Net Fee Payable to the University work themselves out as you type
+  (the same sums as `CLATProgramme._validate_fees` on save). Two rows with the same Category Group
+  and Allotted Category are flagged before saving; the server still refuses them. Add row adds an
+  empty row in the table; the bin removes one. Nothing changes until Save; Discard puts it back.
+  Users who cannot write the programme see the table without inputs. Code: `ChildTable.vue`, `INLINE`
+  (per child DocType, only `CLAT Round Fee` for now); other child tables still open a row dialog.
+- **Fee Structure log.** A *Fee Structure log* button in the programme's save bar opens a popup:
+  who saved a change, when, and per row *Changed* (the amounts typed, old → new), *Added* or *Removed*.
+  Calculated columns are left out to keep it short. After a change, the fee recalculation of
+  unpaid candidates adds a line ("fee recalculated for N unpaid candidate(s) in open rounds", with
+  the candidates that failed, if any).
+  - Source: the programme's Frappe Versions (`track_changes` was already on), so every save is
+    logged, desk saves included, and the log can't be edited. The recalculation line is an *Info*
+    Comment on the programme written by `refresh_candidate_fees`.
+  - API: `slcm.admission.doctype.clat_programme.clat_programme.get_fee_structure_log` (GET; needs read
+    permission on the programme). Versions store changed amounts as formatted text
+    (`"₹ 3,18,200.00"`); they are read back with the site's number format. A table replaced wholesale
+    (rows removed and added for the same category and seat) shows as those rows changed.
+- **Tests no longer queue the fee refresh.** `CLATProgramme.on_update` skips the enqueue under
+  `frappe.in_test`: the job ran on the site's worker after the test, outside its rollback, and
+  re-saved the site's real candidates. Tests call `refresh_candidate_fees` directly.
+- **Tests:** `test_fee_structure_log` (changed / added / removed / replaced rows, nothing for a save
+  without fee changes, the recalculation line, refused without programme read). Browser test:
+  `slcm/tests/clat/ui/clat_programme_fee_structure.spec.js`.
+
+Deployment: `bench build --app slcm`, restart. No migrate or patch needed.

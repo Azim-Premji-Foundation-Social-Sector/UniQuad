@@ -403,6 +403,7 @@ class TestCLATAdmission(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
+		cls._started = frappe.utils.now_datetime()
 		apply_defaults()
 		# settings the tests change; a Student Master hook commits mid-run, so put them back at the end
 		cls._saved_settings = {
@@ -424,6 +425,12 @@ class TestCLATAdmission(IntegrationTestCase):
 		for f, v in cls._saved_settings.items():
 			frappe.db.set_single_value("CLAT Admission Settings", f, v)
 		cleanup_test_data()
+		# test fee structure edits: their log entries (Versions, recalculation notes) get committed by the
+		# hook above, and the recalculation jobs run on cleanup_test_data's commit: remove them after it
+		since = {"creation": [">=", cls._started]}
+		frappe.db.delete("Comment", {"reference_doctype": "CLAT Programme", "comment_type": "Info", **since})
+		frappe.db.delete("Version", {"ref_doctype": "CLAT Programme", **since})
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- test cleanup of rows the jobs above committed
 		# CLAT Admin test users become Helpdesk agents (User hook, background job): remove them
 		_drop_agents(*frappe.get_all("User", {"name": ["like", "clat-admin-%@example.com"]}, pluck="name"))
 		super().tearDownClass()
@@ -699,6 +706,77 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.reload()
 		self.assertEqual(cand.tuition_fee, 250000)
 		self.assertEqual(cand.total_fee, 320000 - 60000 + 50000)
+
+	def test_fee_structure_log(self):
+		"""2026-12-29: every saved Fee Structure change is in the programme's log (who, when, old -> new),
+		with the candidate recalculation that followed; only users who read the programme see it."""
+		from slcm.admission.doctype.clat_programme.clat_programme import (
+			get_fee_structure_log,
+			refresh_candidate_fees,
+		)
+
+		ug = programme_for_level("UG")
+		programme = frappe.get_doc("CLAT Programme", ug)
+		sc = next(r for r in programme.fee_structure if r.fee_category == "SC/ST")
+		# one amount changed in a row
+		sc.refundable_deposit = 7000
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+
+		def last_edit():
+			# the recalculation job runs at once in tests, so its note can sit above the edit
+			return next(e for e in get_fee_structure_log(ug) if e["kind"] == "edit")
+
+		top = last_edit()
+		self.assertEqual((top["kind"], top["user"]), ("edit", "Administrator"))
+		self.assertEqual([(r["action"], r["label"]) for r in top["rows"]], [("changed", "SC/ST")])
+		changes = {c["field"]: (c["old"], c["new"]) for c in top["rows"][0]["changes"]}
+		self.assertEqual(changes["refundable_deposit"], (5000, 7000))
+		self.assertNotIn("total_fee", changes)  # calculated columns are left out: the log stays short
+		self.assertNotIn("idx", changes)
+		label = next(c["label"] for c in top["rows"][0]["changes"] if c["field"] == "refundable_deposit")
+		self.assertEqual(label, "Student Refundable Deposit")
+		# a row added, then removed
+		programme.reload()
+		programme.append(
+			"fee_structure", {"fee_category": "SC/ST", "allotted_category": "KA-Students", "tuition_fee": 1}
+		)
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(
+			[(r["action"], r["label"]) for r in last_edit()["rows"]],
+			[("added", "SC/ST on a KA-Students seat")],
+		)
+		programme.reload()
+		programme.fee_structure = [r for r in programme.fee_structure if r.allotted_category != "KA-Students"]
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(last_edit()["rows"][0]["action"], "removed")
+		# the whole table replaced (rows removed and added again): same category rows show as changed
+		programme.reload()
+		programme.set(
+			"fee_structure",
+			[{**r, "tuition_fee": 210000} if r["fee_category"] == "General" else r for r in TEST_FEES],
+		)
+		programme.save(ignore_permissions=True, ignore_version=False)
+		rows = last_edit()["rows"]
+		self.assertIn("General", [r["label"] for r in rows if r["action"] == "changed"])
+		self.assertNotIn("added", {r["action"] for r in rows})
+		# a save that changes no fee adds no entry
+		before = last_edit()["at"]
+		programme = frappe.get_doc("CLAT Programme", ug)
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(last_edit()["at"], before)
+		# the recalculation job's outcome
+		make_candidate(self.round.name, "900000031")
+		refresh_candidate_fees(ug)
+		top = get_fee_structure_log(ug)[0]
+		self.assertEqual(top["kind"], "recalc")
+		self.assertIn("recalculated for", top["text"])
+		# no read access to CLAT Programme: refused
+		frappe.set_user(_user("clat-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				get_fee_structure_log(ug)
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_new_programme_needs_no_code_change(self):
 		"""A third programme is a CLAT Programme record: its rounds use its level, fees, mails and name."""
