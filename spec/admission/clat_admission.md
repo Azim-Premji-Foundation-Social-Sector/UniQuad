@@ -1829,6 +1829,13 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   (243 mm); browser `clat_fee_documents_offline.spec.js` (header row, E-Receipt only on a transfer row),
   `clat_settings_wording.spec.js` (cards, preview, Edit, insert a detail, mistake, Use standard, Discard).
 
+- **Fee Structure layout (Finance, 2026-12-29).** *Less: University Financial Aid – …* (was University
+  Scholarship). Every fee component is listed even at 0 (Housing fee too), and both aid rows (Tuition
+  and Facilities, Housing) are always printed, 0 when there is no aid. The signature matches the Fee
+  Receipt: 56px above it, 34 mm signature, 30 mm seal. Particulars is wider for both programmes:
+  66% beside the single LL.M year column, 50% beside the five BA LLB years (both were 40%).
+  Sl. No. is 8% (was 6%). Test:
+  `test_fee_structure_and_receipt_finance_changes`.
 - **Fee Receipt layout (Finance).** The aid rows read *Less: University Financial Aid – …* (was
   University Scholarship; the Fee Structure keeps its wording) and are printed only for a component
   with aid: no aid, no row (they were printed at 0; the Fee Structure still prints them at 0). The payments table has a *Payment

@@ -228,8 +228,9 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		# the waiver against each component (first year)
 		cert = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Certificate", doc=cand, no_letterhead=1)
 		self.assertNotIn("For Education Loan Purpose", cert)  # Finance, 2026-12-18
-		self.assertIn(f"Less: University Scholarship {DASH} Tuition and Facilities fee", cert)
-		self.assertIn(f"Less: University Scholarship {DASH} Housing fee", cert)
+		self.assertIn(f"Less: University Financial Aid {DASH} Tuition and Facilities fee", cert)
+		self.assertIn(f"Less: University Financial Aid {DASH} Housing fee", cert)
+		self.assertNotIn("University Scholarship", cert)  # renamed 2026-12-29
 		self.assertIn(f"({amt(40000)})", cert)
 		self.assertIn(f"({amt(10000)})", cert)
 
@@ -662,7 +663,18 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		self.assertIn('<div class="nf-sign"><img src="data:image/png;base64,', html)
 		self.assertNotIn('class="nf-desig"', html)  # the signature image carries the designation
 		for label in ("Tuition and Facilities fee", "Housing fee"):  # 4: there even at 0
-			self.assertIn(f'Less: University Scholarship {DASH} {label}</td><td class="n">0</td>', html)
+			self.assertIn(f'Less: University Financial Aid {DASH} {label}</td><td class="n">0</td>', html)
+		# 2026-12-29: signature as on the Fee Receipt (space above, 34 mm); Particulars wider (both programmes)
+		self.assertIn(".nf-sign{margin-top:56px;text-align:right;", html)
+		self.assertIn('style="height:34mm;width:auto', html)
+		for level, width in (("PG", "66%"), ("UG", "50%")):  # LL.M: one year column; BA LLB: five
+			cand.programme_level = level
+			self.assertIn(f'<th style="width:8%">Sl. No.</th><th style="width:{width}">Particulars</th>', cert())
+		cand.reload()
+		# every fee component is listed, 0 when not charged: Housing too
+		cand.housing_fee = 0
+		self.assertIn(f'<td>Housing fee {DASH} per annum</td><td class="n">0</td>', cert())
+		cand.reload()
 		self.assertIn("This is to certify that&nbsp;<b>", html)  # 5
 		# 6: one A4 sheet (was 335mm), footer at the foot of the page, sized for this server's wkhtmltopdf
 		from slcm.admission.clat.receipt import clat_pdf_true_scale
