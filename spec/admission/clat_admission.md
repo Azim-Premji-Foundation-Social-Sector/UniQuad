@@ -1713,19 +1713,25 @@ like the other office lists, so the office can find a round among many test and 
 
 - **Header:** "N candidates in M rounds · Updated hh:mm", the **Round** picker and **Refresh**.
   Errors show a message with **Try again**; the first load shows skeletons.
-- **KPI cards (4):** *Candidates*; *To verify* (Form Submitted + Interview Scheduled; amber when
-  above 0, hint "14 forms, 10 interviews"); *Fee due* (₹ in lakh/crore, full amount as tooltip and
-  screen-reader label, "N candidates yet to pay"); *Fee received* (progress bar, "31 of 38 paid (82%)").
-- **Admission pipeline:** one bar split by stage (Form, Verification, Acceptance, University Fee,
-  Admitted, Closed; each segment is a link with its count), then each stage with its count, share and
-  statuses. An empty stage shows "No candidates". The statuses counted in *To verify* carry an amber
-  marker. Phones hide zero status rows.
-- **Rounds (all rounds only):** active rounds first, then the largest; the first 10 with
-  **Show all**, a search box, and **Manage rounds** (users who can open Master). From 1280px it is a
-  table with all six stages (they add up to Total; empty cells show "–") and a mini stage bar under
-  each name; narrower screens show cards.
+- **KPI strip (one panel, 4 figures):** *Candidates*; *Office to-do* (every status where the office
+  acts next: Form Submitted, Interview Scheduled, Correction Review, Fee Paid — `OFFICE_TODO`; the only
+  amber tile, hint "24 to verify · 2 to review · 3 to mark reported"; equals the *For the office* total below); *Fee due* (₹ in lakh/crore, full amount as
+  tooltip and screen-reader label); *Fee received* (progress bar, "31 of 38 paid (82%)").
+- **Needs attention:** statuses by who acts next. *For the office*: Forms submitted (assign an
+  interview slot), Interviews scheduled (record the verification), Corrections to review (second
+  check), Fee paid (mark reported on Reporting Day). *Waiting on candidates*: Form not submitted
+  (send a reminder), Returned for correction, University fee not paid. Lines with candidates are links
+  with an amber (office) or grey count; empty lines are plain text with a muted 0. The panel subtitle totals both groups; the footer links to all candidates. "Nothing is waiting" when all are 0. Comes first on screens below 1280px.
+- **Admission pipeline:** one row per stage that holds candidates (Form, Verification, Acceptance,
+  University Fee, Admitted, Closed) with count, share of all candidates, a bar, and the statuses
+  holding candidates; empty stages share one "Empty stages" line at the end. University Fee is teal so amber only means "the office acts next".
+- **Rounds (all rounds only):** active rounds first, then the most to verify; columns Round, Stages
+  (one stacked bar with a colour legend; its length is the round's size against the
+  largest round), To verify, Fee due, Admitted, Total; zeros are a muted "–". Below 1280px rounds are cards (two per row on tablet) showing only non-zero numbers. The first
+  10 with **Show all**, a search box and **Manage rounds**.
 - Stage colours (`STAGES[].theme`, `THEME_FILL` in `config/statuses.js`) use mid shades (≥ 3:1 on
-  white). *Correction Review* badges are now blue (frappe-ui has no orange badge).
+  white). Components: `components/dashboard/` (DashPanel, KpiTile, AttentionCard, PipelineCard,
+  RoundsTable).
 - Test: `slcm/tests/clat/ui/clat_office_dashboard.spec.js` (Playwright, read-only).
 
 ## Office Fees tab: University Fee as a table; counselling deduction by Fee Category Group (2026-12-29)

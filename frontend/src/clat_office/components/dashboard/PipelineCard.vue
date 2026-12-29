@@ -1,74 +1,47 @@
 <template>
-	<!-- Where the candidates are now: one bar split by stage, then each stage with its statuses.
-	     Every segment, stage and status links to the Candidates list with those statuses. -->
-	<SectionCard title="Admission pipeline" description="Where candidates are now, by stage and status" icon="lucide-git-commit-horizontal">
-		<template #header-right>
-			<span class="hidden text-sm text-ink-gray-7 sm:inline"><span class="font-semibold tabular-nums text-ink-gray-9">{{ total }}</span> candidates</span>
-		</template>
-		<!-- the bar: wide segments carry their count, every segment has a tooltip and opens its stage -->
-		<div class="flex h-6 w-full gap-0.5 overflow-hidden rounded-md bg-surface-gray-2" role="group" aria-label="Candidates by stage">
-			<RouterLink
-				v-for="s in rows.filter((x) => x.count)"
-				:key="s.label"
-				:to="routeFor(s.statuses)"
-				class="flex min-w-1.5 items-center justify-center text-xs font-semibold text-white transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
-				:class="THEME_FILL[s.theme]"
-				:style="{ width: `${(s.count / (total || 1)) * 100}%` }"
-				:title="`${s.label}: ${s.count} (${pct(s.count)})`"
-				:aria-label="`${s.label}: ${s.count} (${pct(s.count)}). Show them`"
-			>
-				<span v-if="s.count / (total || 1) >= 0.035" class="truncate px-1 tabular-nums" aria-hidden="true">{{ s.count }}</span>
-			</RouterLink>
-		</div>
-		<!-- phone: one stage under another; tablet 3 x 2; desktop one row with dividers -->
-		<ol class="mt-4 grid grid-cols-1 divide-y divide-outline-gray-1 sm:grid-cols-3 sm:gap-x-2 sm:gap-y-4 sm:divide-y-0 xl:grid-cols-6 xl:gap-x-0 xl:divide-x">
-			<li v-for="s in rows" :key="s.label" class="min-w-0 py-1.5 sm:py-0 xl:px-2 xl:first:pl-0 xl:last:pr-0">
+	<!-- Where the candidates are now: one row per stage that holds candidates (count, share, bar, its
+	     statuses); empty stages share one line at the end. Every stage and status opens the Candidates list. -->
+	<DashPanel title="Admission pipeline" :description="`Where the ${total} candidates are now, by stage`">
+		<ol class="flex-1 divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+			<li v-for="s in rows.filter((x) => x.count)" :key="s.label" class="px-4 py-4 sm:px-6">
 				<RouterLink
 					:to="routeFor(s.statuses)"
 					:aria-label="`${s.label}: ${s.count} candidates (${pct(s.count)}). Show them`"
-					class="group flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 transition hover:bg-surface-gray-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clat-accent/50 sm:block"
 					:title="s.hint"
+					class="group -mx-2 flex items-center gap-3 rounded-md px-2 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clat-accent/50"
 				>
-					<span class="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-ink-gray-8">
-						<span class="size-2.5 shrink-0 rounded-full" :class="THEME_FILL[s.theme]" aria-hidden="true" />
-						<span class="truncate group-hover:text-clat-accent">{{ s.label }}</span>
-					</span>
-					<span class="flex shrink-0 items-baseline gap-2 sm:mt-1">
-						<span class="text-xl font-bold leading-none tabular-nums sm:text-[1.625rem]" :class="s.count ? 'text-ink-gray-9' : 'text-ink-gray-6'">{{ s.count }}</span>
-						<span v-if="s.count" class="w-9 text-right text-sm font-medium tabular-nums text-ink-gray-7 sm:w-auto sm:text-left">{{ pct(s.count) }}</span>
+					<span class="size-2.5 shrink-0 rounded-full" :class="THEME_FILL[s.theme]" aria-hidden="true" />
+					<span class="min-w-0 flex-1 truncate text-sm text-ink-gray-8 group-hover:text-clat-accent">{{ s.label }}</span>
+					<span class="flex items-baseline gap-1.5 tabular-nums">
+						<span class="text-base font-bold text-ink-gray-9">{{ s.count }}</span>
+						<span class="w-9 text-right text-[0.8125rem] text-ink-gray-7">{{ pct(s.count) }}</span>
 					</span>
 				</RouterLink>
-				<!-- the statuses in the stage; an empty stage says so in one line -->
-				<p v-if="!s.count" class="px-2 pb-1 text-[0.8125rem] text-ink-gray-7 max-sm:hidden">No candidates</p>
-				<ul v-else class="mt-0.5 space-y-px">
-					<li v-for="st in s.rows" :key="st.status" :class="st.count ? '' : 'max-sm:hidden'">
-						<RouterLink
-							:to="routeFor([st.status])"
-							:aria-label="`${st.status}: ${st.count} candidates${st.attention ? ', counted in To verify' : ''}. Show them`"
-							class="flex items-center justify-between gap-2 rounded-md px-2 py-0.5 text-[0.8125rem] transition hover:bg-surface-gray-1 hover:text-clat-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clat-accent/50"
-							:class="st.count ? 'text-ink-gray-8' : 'text-ink-gray-6'"
-						>
-							<span class="flex min-w-0 items-center gap-1">
-								<span class="truncate" :title="st.status">{{ st.status }}</span>
-								<span v-if="st.attention && st.count" class="lucide-circle-alert size-3.5 shrink-0 text-ink-amber-6" title="Counted in To verify" aria-hidden="true" />
-							</span>
-							<span v-if="st.count" class="font-semibold tabular-nums">{{ st.count }}</span>
-								<template v-else><span aria-hidden="true">–</span><span class="sr-only">0</span></template>
+				<div class="ml-5 mt-2.5 h-2 overflow-hidden rounded-full bg-surface-gray-2" aria-hidden="true">
+					<div class="h-full rounded-full" :class="THEME_FILL[s.theme]" :style="{ width: `${(s.count / (total || 1)) * 100}%` }" />
+				</div>
+				<!-- the statuses that hold candidates -->
+				<ul class="ml-5 mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] text-ink-gray-7">
+					<li v-for="st in s.rows.filter((x) => x.count)" :key="st.status">
+						<RouterLink :to="routeFor([st.status])" :aria-label="`${st.status}: ${st.count} candidates. Show them`" class="rounded hover:text-clat-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clat-accent/50">
+							{{ st.status }} <span class="font-semibold tabular-nums text-ink-gray-9">{{ st.count }}</span>
 						</RouterLink>
 					</li>
 				</ul>
 			</li>
+			<!-- stages with nobody in them: one quiet line instead of a row each -->
+			<li v-if="empty.length" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-4 text-[0.8125rem] text-ink-gray-7 sm:px-6">
+				<span class="font-medium">Empty stages</span>
+				<span v-for="s in empty" :key="s.label" class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full" :class="THEME_FILL[s.theme]" aria-hidden="true" />{{ s.label }} <span class="tabular-nums text-ink-gray-6">0</span></span>
+			</li>
 		</ol>
-		<p v-if="attention.some((st) => byStatus[st])" class="mt-3 flex items-center gap-1.5 border-t border-outline-gray-1 pt-3 text-xs text-ink-gray-7">
-			<span class="lucide-circle-alert size-3.5 shrink-0 text-ink-amber-6" aria-hidden="true" />Counted in To verify: {{ attention.join(" and ") }}
-		</p>
-	</SectionCard>
+	</DashPanel>
 </template>
 
 <script setup>
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
-import SectionCard from "../common/SectionCard.vue";
+import DashPanel from "./DashPanel.vue";
 import { THEME_FILL } from "../../config/statuses";
 
 const props = defineProps({
@@ -76,10 +49,8 @@ const props = defineProps({
 	byStatus: { type: Object, required: true }, // { status: count }
 	total: { type: Number, default: 0 },
 	routeFor: { type: Function, required: true }, // (statuses) => candidates route
-	attention: { type: Array, default: () => [] }, // statuses the To verify card counts
 });
 const pct = (n) => (props.total ? `${Math.round((n / props.total) * 100)}%` : "0%");
-const rows = computed(() =>
-	props.stages.map((s) => ({ ...s, rows: s.statuses.map((status) => ({ status, count: props.byStatus[status] || 0, attention: props.attention.includes(status) })) })),
-);
+const empty = computed(() => props.stages.filter((s) => !s.count));
+const rows = computed(() => props.stages.map((s) => ({ ...s, rows: s.statuses.map((status) => ({ status, count: props.byStatus[status] || 0 })) })));
 </script>

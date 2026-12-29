@@ -10,13 +10,20 @@
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,300;0,400;0,700;1,400&display=swap">
 	{% if assets %}{% for href in assets.css %}<link rel="stylesheet" href="{{ href }}">{% endfor %}{% endif %}
-	<style>html, body { margin: 0; min-height: 100%; } body { background: #f7f4f2; }</style>
+	<style>
+		html, body { margin: 0; min-height: 100%; } body { background: #f7f4f2; }
+		.clat-boot { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #4b5563; font: 14px/1.4 Merriweather, Georgia, serif; }
+		.clat-boot-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(146, 12, 36, .15); border-top-color: #920C24; animation: clat-spin .8s linear infinite; }
+		@keyframes clat-spin { to { transform: rotate(360deg); } }
+		@media (prefers-reduced-motion: reduce) { .clat-boot-spin { animation-duration: 2.4s; } }
+	</style>
 </head>
 {#- slcm-fui on <body>: frappe-ui's styles are scoped to it (frontend/postcss-scope.js) -#}
 <body class="slcm-fui clat-app clat-office">
 	<script>window.csrf_token = {{ csrf_token | tojson }};</script>
 	{% if assets %}
-	<div id="clat-office"></div>
+	{#- shown until the app mounts (Vue replaces it); same look as App.vue's loader -#}
+	<div id="clat-office"><div class="clat-boot" role="status" aria-live="polite"><span class="clat-boot-spin" aria-hidden="true"></span><span>Loading the CLAT office…</span></div></div>
 	<script type="module" src="{{ assets.js }}"></script>
 	{% else %}
 	<div style="max-width:440px;margin:15vh auto;padding:32px;background:#fff;border-radius:12px;font-family:system-ui,sans-serif;text-align:center;box-shadow:0 4px 24px rgba(0,0,0,.08)">
