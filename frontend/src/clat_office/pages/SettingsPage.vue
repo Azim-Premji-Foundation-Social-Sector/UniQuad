@@ -6,6 +6,10 @@
 			<template #field-appearance_editor="{ doc }">
 				<AppearanceEditor :doc="doc" />
 			</template>
+			<!-- General tab: the wording printed on the fee documents, with candidate details and a preview -->
+			<template #section-body-fee_wording_section="{ doc, fields, editable }">
+				<DocumentWordingEditor :doc="doc" :fields="fields" :editable="editable" />
+			</template>
 			<!-- Fee Structure tab: fees, programme mails and links live on each CLAT Programme -->
 			<template #field-programmes_help>
 				<div class="space-y-3">
@@ -39,6 +43,7 @@ import { computed, ref } from "vue";
 import PageHeader from "../components/layout/PageHeader.vue";
 import RecordEditor from "../components/records/RecordEditor.vue";
 import AppearanceEditor from "../components/settings/AppearanceEditor.vue";
+import DocumentWordingEditor from "../components/settings/DocumentWordingEditor.vue";
 import { session } from "../stores/session";
 import { applyAppearance } from "../utils/theme";
 

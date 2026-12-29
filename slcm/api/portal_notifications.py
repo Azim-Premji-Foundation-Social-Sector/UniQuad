@@ -422,12 +422,16 @@ def save_subscription(h: str, values: dict):
 	"""
 	savepoint = "slcm_push_subscription"
 	frappe.db.savepoint(savepoint)
+	messages = len(frappe.local.message_log)
 	try:
 		doc = frappe.get_doc({"doctype": "Portal Push Subscription", "endpoint_hash": h, **values})
 		doc.insert(ignore_permissions=True)
 		return doc
 	except (frappe.UniqueValidationError, frappe.DuplicateEntryError):
 		frappe.db.rollback(save_point=savepoint)
+		# The conflict is expected here (every re-sync of a known browser): drop Frappe's
+		# "Endpoint hash must be unique" message so it doesn't ride along on the response.
+		del frappe.local.message_log[messages:]
 	doc = frappe.get_doc("Portal Push Subscription", {"endpoint_hash": h})
 	doc.update(values)
 	doc.save(ignore_permissions=True)

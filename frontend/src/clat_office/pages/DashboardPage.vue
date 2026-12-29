@@ -1,65 +1,44 @@
 <template>
 	<div>
-		<PageHeader title="Dashboard" :subtitle="`Welcome, ${userName}`">
+		<PageHeader title="Dashboard">
+			<template #meta>
+				<p class="mt-0.5 text-sm text-ink-gray-7">
+					<template v-if="d">{{ d.total }} candidates{{ round ? "" : ` in ${roundCount} rounds` }}</template><template v-else>Admissions at a glance</template><template v-if="updatedAt"> · Updated {{ updatedAt }}</template>
+				</p>
+			</template>
 			<template #actions>
-				<Button variant="ghost" icon-left="lucide-refresh-cw" label="Refresh" :loading="data.loading" @click="data.reload()" />
+				<RoundSelect v-model="round" aria-label="Round" class="max-sm:!w-[calc(100vw-9.5rem)] sm:!w-72" />
+				<Button icon-left="lucide-refresh-cw" label="Refresh" :loading="data.loading" @click="data.reload()" />
 			</template>
 		</PageHeader>
 
-		<div class="space-y-6">
-			<div class="rounded-xl border border-outline-gray-2 bg-surface-base p-4 shadow-sm">
-				<div class="flex flex-wrap items-end gap-3">
-					<RoundSelect v-model="round" label="Round" />
-					<p class="pb-1.5 text-sm text-ink-gray-5">Candidates by stage<template v-if="round"> in this round</template><template v-else> in every round</template>. Click a card to see them.</p>
-				</div>
+		<div class="space-y-4 sm:space-y-5">
+			<div v-if="data.error" class="flex flex-wrap items-center gap-3 rounded-xl border border-outline-red-1 bg-surface-red-1 px-4 py-3">
+				<ErrorMessage :message="data.error" class="flex-1" />
+				<Button label="Try again" icon-left="lucide-rotate-cw" @click="data.reload()" />
 			</div>
 
-			<ErrorMessage v-if="data.error" :message="data.error" />
-			<div v-if="!data.data" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-				<Skeleton v-for="i in 7" :key="i" class="h-20 rounded-xl" />
-			</div>
-			<template v-else>
-				<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7" :class="data.loading ? 'opacity-60' : ''">
-					<KpiCard label="Total Candidates" icon="lucide-users" :value="data.data.total" :to="listRoute([])" />
-					<KpiCard v-for="s in stages" :key="s.label" :label="s.label" :icon="s.icon" :value="s.count" :title="s.hint" :to="listRoute(s.statuses)" />
-				</div>
-				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-					<div v-for="t in tiles" :key="t.label" class="rounded-xl border border-outline-gray-2 bg-surface-base px-4 py-3 shadow-sm">
-						<div class="text-xs font-medium uppercase tracking-wide text-ink-gray-5">{{ t.label }}</div>
-						<div class="mt-1 text-xl font-bold tabular-nums text-ink-gray-9">{{ t.value }}</div>
-						<div class="truncate text-xs text-ink-gray-5" :title="t.hint">{{ t.hint }}</div>
+			<!-- first load: the same shapes as the page -->
+			<template v-if="!data.data && !data.error">
+				<div class="grid grid-cols-2 gap-3 xl:grid-cols-4"><Skeleton v-for="i in 4" :key="i" class="h-[7.5rem] rounded-xl" /></div>
+				<Skeleton class="h-44 rounded-xl" />
+				<Skeleton class="h-96 rounded-xl" />
+			</template>
+
+			<template v-else-if="data.data">
+				<div class="space-y-4 transition-opacity sm:space-y-5" :class="data.loading ? 'opacity-60' : ''" :aria-busy="data.loading">
+					<!-- what needs action first, then money: 2 x 2 on phone and tablet, 4 in a row on desktop -->
+					<div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+						<KpiCard label="Candidates" icon="lucide-users" :value="d.total" :hint="round ? 'In this round' : `In ${roundCount} rounds`" :to="routeFor([])" />
+						<KpiCard label="To verify" icon="lucide-file-search" :value="toVerify" :attention="toVerify > 0" :hint="verifyHint" :to="routeFor(VERIFY)" />
+						<KpiCard label="Fee due" icon="lucide-receipt-indian-rupee" :value="moneyShort(d.fee_due.amount, unit)" :value-title="money(d.fee_due.amount)" :hint="d.fee_due.count ? `${d.fee_due.count} candidates yet to pay` : 'Nothing due'" :to="routeFor(['Fee Pending'])" />
+						<KpiCard label="Fee received" icon="lucide-indian-rupee" :value="moneyShort(d.fee_paid.amount, unit)" :value-title="money(d.fee_paid.amount)" :progress="paidShare" :hint="paidShare === null ? `${d.fee_paid.count} paid` : `${d.fee_paid.count} of ${d.fee_paid.count + d.fee_due.count} paid (${Math.round(paidShare)}%)`" :to="routeFor([], { university_fee_status: 'Paid' })" />
 					</div>
-				</div>
 
-				<div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-			<SectionCard title="By Status" icon="lucide-list-checks">
-				<ul class="grid gap-x-6 sm:grid-cols-2">
-					<li v-for="st in session.boot.statuses" :key="st" class="flex items-center justify-between border-b border-outline-gray-1 py-2">
-						<StatusBadge :status="st" />
-						<RouterLink :to="listRoute([st])" class="tabular-nums text-base-medium text-ink-gray-9 hover:underline">{{ data.data.by_status[st] || 0 }}</RouterLink>
-					</li>
-				</ul>
-			</SectionCard>
+					<PipelineCard :stages="stages" :attention="VERIFY" :by-status="d.by_status" :total="d.total" :route-for="routeFor" />
 
-			<SectionCard v-if="!round && data.data.rounds.length" title="Rounds" icon="lucide-calendar-range">
-				<div class="overflow-x-auto">
-					<table class="w-full min-w-[560px] text-sm">
-						<thead class="text-left text-sm text-ink-gray-5">
-							<tr><th class="py-2 pr-3 font-normal">Round</th><th v-for="s in STAGES.slice(0, 5)" :key="s.label" class="px-2 py-2 text-right font-normal">{{ s.label }}</th><th class="py-2 pl-2 text-right font-normal">Total</th></tr>
-						</thead>
-						<tbody class="divide-y divide-outline-gray-1">
-							<tr v-for="r in data.data.rounds" :key="r.name">
-								<td class="py-2 pr-3">
-									<RouterLink v-if="can('rounds')" :to="{ name: 'round', params: { name: r.name } }" class="text-ink-gray-9 hover:underline">{{ r.name }}</RouterLink>
-									<span v-else>{{ r.name }}</span>
-								</td>
-								<td v-for="s in STAGES.slice(0, 5)" :key="s.label" class="px-2 py-2 text-right tabular-nums text-ink-gray-7">{{ sum(r.by_status, s.statuses) || "—" }}</td>
-								<td class="py-2 pl-2 text-right tabular-nums text-base-medium">{{ r.total }}</td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
-			</SectionCard>
+					<!-- every round at a glance (all rounds view only; a picked round is the whole page already) -->
+					<RoundsTable v-if="!round && d.rounds.length" :rounds="d.rounds" :stages="STAGES" :route-for="routeFor" />
 				</div>
 			</template>
 		</div>
@@ -69,37 +48,50 @@
 <script setup>
 import { Button, ErrorMessage, Skeleton } from "frappe-ui";
 import { computed, ref, watch } from "vue";
-import SectionCard from "../components/common/SectionCard.vue";
-import { money } from "../../shared/clat/format";
 import KpiCard from "../components/common/KpiCard.vue";
-import PageHeader from "../components/layout/PageHeader.vue";
 import RoundSelect from "../components/common/RoundSelect.vue";
-import StatusBadge from "../components/common/StatusBadge.vue";
+import PipelineCard from "../components/dashboard/PipelineCard.vue";
+import RoundsTable from "../components/dashboard/RoundsTable.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import { useAsync } from "../composables/useAsync";
 import { STAGES } from "../config/statuses";
 import { officeApi } from "../services/office";
-import { can, session } from "../stores/session";
+import { money, moneyShort, moneyUnit } from "../../shared/clat/format";
+
+const VERIFY = ["Form Submitted", "Interview Scheduled"];
 
 const round = ref("");
-const data = useAsync(() => officeApi.overview(round.value));
+const updatedAt = ref("");
+const data = useAsync(async () => {
+	const res = await officeApi.overview(round.value);
+	updatedAt.value = new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+	return res;
+});
 watch(round, () => data.reload());
 
-const userName = computed(() => session.boot.user.full_name || session.boot.user.name);
-const pct = (n, d) => (d ? `${Math.round((n / d) * 100)}%` : "—");
-const tiles = computed(() => {
-	const d = data.data;
-	const admitted = sum(d.by_status, ["Fee Paid", "Admission Confirmed", "Enrolled"]);
-	return [
-		{ label: "Fee received", value: money(d.fee_paid.amount), hint: `${d.fee_paid.count} candidates paid the University Fee` },
-		{ label: "Fee due", value: money(d.fee_due.amount), hint: `${d.fee_due.count} candidates have the fee link` },
-		{ label: "Admitted", value: pct(admitted, d.total), hint: `${admitted} of ${d.total} paid, reported or enrolled` },
-		{ label: "To verify", value: sum(d.by_status, ["Form Submitted", "Interview Scheduled"]), hint: "Submitted forms and scheduled interviews" },
-	];
-});
+const d = computed(() => data.data);
+const roundCount = computed(() => d.value?.rounds.length || 0);
 const sum = (by, statuses) => statuses.reduce((t, s) => t + (by[s] || 0), 0);
-const stages = computed(() => STAGES.map((s) => ({ ...s, count: sum(data.data.by_status, s.statuses) })));
-const listRoute = (statuses) => ({
-	name: "candidates",
-	query: { ...(round.value ? { round: round.value } : {}), ...(statuses.length ? { status: statuses.join(",") } : {}) },
+const toVerify = computed(() => sum(d.value.by_status, VERIFY));
+// what the To verify number is made of, e.g. "14 forms, 10 interviews"
+const verifyHint = computed(() => {
+	if (!toVerify.value) return "Nothing waiting";
+	const [forms, interviews] = VERIFY.map((s) => d.value.by_status[s] || 0);
+	return [forms && `${forms} form${forms > 1 ? "s" : ""}`, interviews && `${interviews} interview${interviews > 1 ? "s" : ""}`].filter(Boolean).join(", ");
 });
+// both fee cards in one unit (₹ 18.9 L next to ₹ 107.5 L, not ₹ 1.07 Cr)
+const unit = computed(() => moneyUnit(d.value.fee_due.amount, d.value.fee_paid.amount));
+// candidates who paid, of those who paid or have the fee link
+const paidShare = computed(() => {
+	const n = d.value.fee_paid.count + d.value.fee_due.count;
+	return n ? (d.value.fee_paid.count / n) * 100 : null;
+});
+const stages = computed(() => STAGES.map((s) => ({ ...s, count: sum(d.value.by_status, s.statuses) })));
+
+// The Candidates list with the same round plus the clicked bucket (statuses and/or a field filter)
+const routeFor = (statuses, extra = {}) => {
+	const r = typeof extra === "string" ? extra : round.value;
+	const fields = typeof extra === "string" ? {} : extra;
+	return { name: "candidates", query: { ...(r ? { round: r } : {}), ...(statuses.length ? { status: statuses.join(",") } : {}), ...fields } };
+};
 </script>

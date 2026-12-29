@@ -91,6 +91,9 @@ def payment_context(candidate, payment) -> dict:
 		"bank": payment.bank_name,
 		"payment_date": payment.payment_date,
 		"amount": flt(payment.amount),
+		# set by the office on the transfer: what it pays for (part payments) and its own remarks
+		"component": payment.get("fee_component") or "University Fee",
+		"remarks": (payment.get("receipt_remarks") or "").strip(),
 		"whole": whole,
 		"net_fee_payable": net,
 		"received": upto,

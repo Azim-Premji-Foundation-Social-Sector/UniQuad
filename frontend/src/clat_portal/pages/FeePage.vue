@@ -3,6 +3,12 @@
 		<Alert v-if="notice" class="mb-4" :theme="notice.theme" :title="notice.text" role="alert" />
 		<div class="overflow-hidden rounded-4 border border-outline-gray-1">
 			<table class="w-full text-base">
+				<thead class="bg-surface-gray-2 text-left text-sm text-ink-gray-6">
+					<tr>
+						<th scope="col" class="px-3 py-2 font-medium">Particulars</th>
+						<th scope="col" class="px-3 py-2 text-right font-medium">Amount</th>
+					</tr>
+				</thead>
 				<tbody class="divide-y divide-outline-gray-1">
 					<tr v-for="r in rows" :key="r.key">
 						<td class="px-3 py-2" :class="r.sub ? 'pl-7 text-p-sm text-ink-gray-6' : r.total ? 'text-base-semibold text-ink-gray-8' : 'text-ink-gray-7'">{{ r.label }}</td>
@@ -79,7 +85,6 @@
 			:amount="f.offline ? f.offline.can_send : f.net_fee_payable || 0"
 			:position="f.offline || null"
 			:paid="paid"
-			:receipt-url="f.receipt ? doc('receipt') : ''"
 			:e-receipt-url="transferReceipt"
 		/>
 		<FeeAttempts v-if="attempts.length" class="mt-6" :attempts="attempts" :receipt-url="f.receipt ? doc('receipt') : ''" :e-receipt-url="f.e_receipt ? doc('e_receipt') : ''" />

@@ -16,6 +16,10 @@
 			<template v-if="recordKey === 'offline-payments'" #actions="{ doc, dirty }">
 				<OfflinePaymentActions v-if="doc" :doc="doc" :dirty="dirty" :can-write="can('write')" @changed="refreshKey++" />
 			</template>
+			<!-- Programmes: the Fee Structure log opens from the save bar -->
+			<template v-else-if="recordKey === 'programmes' && name !== 'new'" #actions>
+				<FeeStructureLog :programme="name" />
+			</template>
 		</RecordEditor>
 	</div>
 </template>
@@ -28,6 +32,7 @@ import RecordEditor from "../components/records/RecordEditor.vue";
 import { sectionFor } from "../config/sections";
 import OfflinePaymentActions from "../components/candidate/OfflinePaymentActions.vue";
 import MailTemplateEditor from "../components/mail/MailTemplateEditor.vue";
+import FeeStructureLog from "../components/programme/FeeStructureLog.vue";
 import { can, loadBoot } from "../stores/session";
 
 const props = defineProps({

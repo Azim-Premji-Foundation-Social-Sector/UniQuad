@@ -98,6 +98,8 @@ watch(
 );
 
 const visible = computed(() => props.enabled && ready.value && !closed.value && installAvailable());
+watch(visible, (open) => (pwa.promptOpen = open), { immediate: true });
+onBeforeUnmount(() => (pwa.promptOpen = false));
 const onPhone = computed(() => pwa.platform === "ios" || pwa.platform === "android");
 
 function notNow() {

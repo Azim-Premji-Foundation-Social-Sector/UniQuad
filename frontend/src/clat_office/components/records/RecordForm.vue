@@ -13,7 +13,16 @@
 					>
 						<h3 v-if="s.label" class="clat-heading mb-4 text-base font-bold text-clat-accent">{{ s.label }}</h3>
 						<p v-if="s.field?.description" class="-mt-2 mb-4 text-p-sm text-ink-gray-5">{{ s.field.description }}</p>
-						<div class="grid gap-x-6 gap-y-4" :class="gridClass(s)">
+						<!-- …or lay out the section's fields itself, in the same card: slot "section-body-<fieldname>"
+						     (gets the section's shown fields by fieldname and whether each one can be edited) -->
+						<slot
+							v-if="$slots[`section-body-${s.key}`]"
+							:name="`section-body-${s.key}`"
+							:doc="doc"
+							:fields="sectionFields(s)"
+							:editable="(f) => !!f && !(isReadOnly(f, doc, null, readOnly) || lockedOnce(f))"
+						/>
+						<div v-else class="grid gap-x-6 gap-y-4" :class="gridClass(s)">
 							<div v-for="(col, ci) in s.columns" :key="ci" class="min-w-0 space-y-4">
 								<div v-for="f in col" v-show="shows(f)" :key="f.fieldname">
 									<slot v-if="shows(f) && $slots[`field-${f.fieldname}`]" :name="`field-${f.fieldname}`" :doc="doc" :field="f" />
@@ -65,6 +74,7 @@ const shows = (f) => isVisible(f, doc.value);
 const lockedOnce = (f) => !!f.set_only_once && !props.isNew && !!doc.value[f.fieldname];
 const sectionVisible = (s) =>
 	(!s.field || evalCondition(s.field.depends_on, doc.value)) && s.columns.some((c) => c.some(shows));
+const sectionFields = (s) => Object.fromEntries(s.columns.flat().filter(shows).map((f) => [f.fieldname, f]));
 const gridClass = (s) => {
 	const n = s.columns.filter((c) => c.length).length;
 	return n >= 3 ? "md:grid-cols-3" : n === 2 ? "md:grid-cols-2" : "";

@@ -403,6 +403,7 @@ class TestCLATAdmission(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
+		cls._started = frappe.utils.now_datetime()
 		apply_defaults()
 		# settings the tests change; a Student Master hook commits mid-run, so put them back at the end
 		cls._saved_settings = {
@@ -424,6 +425,12 @@ class TestCLATAdmission(IntegrationTestCase):
 		for f, v in cls._saved_settings.items():
 			frappe.db.set_single_value("CLAT Admission Settings", f, v)
 		cleanup_test_data()
+		# test fee structure edits: their log entries (Versions, recalculation notes) get committed by the
+		# hook above, and the recalculation jobs run on cleanup_test_data's commit: remove them after it
+		since = {"creation": [">=", cls._started]}
+		frappe.db.delete("Comment", {"reference_doctype": "CLAT Programme", "comment_type": "Info", **since})
+		frappe.db.delete("Version", {"ref_doctype": "CLAT Programme", **since})
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- test cleanup of rows the jobs above committed
 		# CLAT Admin test users become Helpdesk agents (User hook, background job): remove them
 		_drop_agents(*frappe.get_all("User", {"name": ["like", "clat-admin-%@example.com"]}, pluck="name"))
 		super().tearDownClass()
@@ -637,6 +644,21 @@ class TestCLATAdmission(IntegrationTestCase):
 		pwd = make_candidate(self.round.name, "900000022", horizontal_category="PWD*")
 		self.assertEqual(pwd.fee_category_group, "OBC/BC/EWS/PwD")
 
+	def test_counselling_deduction_follows_fee_category_group(self):
+		"""2026-12-29: the Counselling Registration Fee taken off is the fee structure row's, not the
+		Consortium list's Counselling Fee Paid (an SC/ST candidate imported with the General 30,000)."""
+		sc = make_candidate(
+			self.round.name, "900000029", category="ST", allotted_category="ST", counselling_fee_paid=30000
+		)
+		self.assertEqual(sc.fee_category_group, "SC/ST")
+		self.assertEqual(sc.less_counselling_fee, 20000)
+		self.assertEqual(sc.net_fee_payable, (315000 - 60000) - 20000 - 20000)
+		# the category changes in the office: the deduction follows the new group on save
+		sc.category = sc.allotted_category = "General"
+		sc.save(ignore_permissions=True)
+		self.assertEqual((sc.fee_category_group, sc.less_counselling_fee), ("General", 30000))
+		self.assertEqual(sc.net_fee_payable, (320000 - 60000) - 30000 - 20000)
+
 	def test_fee_comes_from_settings_fee_structure(self):
 		"""Rounds carry no fee table: every round of a programme uses the Settings fee structure."""
 		self.assertFalse(frappe.get_meta("CLAT Admission Round").has_field("fees"))
@@ -684,6 +706,77 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.reload()
 		self.assertEqual(cand.tuition_fee, 250000)
 		self.assertEqual(cand.total_fee, 320000 - 60000 + 50000)
+
+	def test_fee_structure_log(self):
+		"""2026-12-29: every saved Fee Structure change is in the programme's log (who, when, old -> new),
+		with the candidate recalculation that followed; only users who read the programme see it."""
+		from slcm.admission.doctype.clat_programme.clat_programme import (
+			get_fee_structure_log,
+			refresh_candidate_fees,
+		)
+
+		ug = programme_for_level("UG")
+		programme = frappe.get_doc("CLAT Programme", ug)
+		sc = next(r for r in programme.fee_structure if r.fee_category == "SC/ST")
+		# one amount changed in a row
+		sc.refundable_deposit = 7000
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+
+		def last_edit():
+			# the recalculation job runs at once in tests, so its note can sit above the edit
+			return next(e for e in get_fee_structure_log(ug) if e["kind"] == "edit")
+
+		top = last_edit()
+		self.assertEqual((top["kind"], top["user"]), ("edit", "Administrator"))
+		self.assertEqual([(r["action"], r["label"]) for r in top["rows"]], [("changed", "SC/ST")])
+		changes = {c["field"]: (c["old"], c["new"]) for c in top["rows"][0]["changes"]}
+		self.assertEqual(changes["refundable_deposit"], (5000, 7000))
+		self.assertNotIn("total_fee", changes)  # calculated columns are left out: the log stays short
+		self.assertNotIn("idx", changes)
+		label = next(c["label"] for c in top["rows"][0]["changes"] if c["field"] == "refundable_deposit")
+		self.assertEqual(label, "Student Refundable Deposit")
+		# a row added, then removed
+		programme.reload()
+		programme.append(
+			"fee_structure", {"fee_category": "SC/ST", "allotted_category": "KA-Students", "tuition_fee": 1}
+		)
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(
+			[(r["action"], r["label"]) for r in last_edit()["rows"]],
+			[("added", "SC/ST on a KA-Students seat")],
+		)
+		programme.reload()
+		programme.fee_structure = [r for r in programme.fee_structure if r.allotted_category != "KA-Students"]
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(last_edit()["rows"][0]["action"], "removed")
+		# the whole table replaced (rows removed and added again): same category rows show as changed
+		programme.reload()
+		programme.set(
+			"fee_structure",
+			[{**r, "tuition_fee": 210000} if r["fee_category"] == "General" else r for r in TEST_FEES],
+		)
+		programme.save(ignore_permissions=True, ignore_version=False)
+		rows = last_edit()["rows"]
+		self.assertIn("General", [r["label"] for r in rows if r["action"] == "changed"])
+		self.assertNotIn("added", {r["action"] for r in rows})
+		# a save that changes no fee adds no entry
+		before = last_edit()["at"]
+		programme = frappe.get_doc("CLAT Programme", ug)
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(last_edit()["at"], before)
+		# the recalculation job's outcome
+		make_candidate(self.round.name, "900000031")
+		refresh_candidate_fees(ug)
+		top = get_fee_structure_log(ug)[0]
+		self.assertEqual(top["kind"], "recalc")
+		self.assertIn("recalculated for", top["text"])
+		# no read access to CLAT Programme: refused
+		frappe.set_user(_user("clat-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				get_fee_structure_log(ug)
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_new_programme_needs_no_code_change(self):
 		"""A third programme is a CLAT Programme record: its rounds use its level, fees, mails and name."""
@@ -3032,6 +3125,9 @@ class TestCLATAdmission(IntegrationTestCase):
 		fields = {f["fieldname"]: f for f in meta["fields"]}
 		self.assertTrue(fields["utr"].get("read_only"))
 		self.assertTrue(fields["office_remarks"].get("read_only"))
+		# the rejection reason is not a second "Remarks" box next to Receipt Remarks: shown once rejected
+		self.assertEqual(fields["office_remarks"]["label"], "Rejection Reason")
+		self.assertEqual(fields["office_remarks"]["depends_on"], "eval:doc.status=='Rejected'")
 		self.assertTrue(meta["can"]["write"])  # Accept / Reject
 		self.assertFalse(meta["can"]["create"] or meta["can"]["delete"] or meta["can"]["bulk_edit"])
 		doc = frappe.get_doc("CLAT Offline Payment", name)
@@ -3179,6 +3275,75 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "already Rejected"):
 			rej.save()
 
+	def test_document_wording_preview(self):
+		"""Settings → Wording on fee documents: the standard wording, a preview filled in for a candidate,
+		a mistake in plain words, an unknown field refused, and no access without Settings read."""
+		from slcm.admission.clat import office
+		from slcm.admission.clat.receipt import DEFAULT_FEE_STRUCTURE_BANK_NOTE
+
+		cand = make_candidate(self.round.name, "900000777", candidate_name="Wording Test")
+		defaults = office.get_document_wording_defaults()
+		self.assertEqual(defaults["fee_structure_bank_note"], DEFAULT_FEE_STRUCTURE_BANK_NOTE)
+		self.assertEqual(
+			set(defaults),
+			{
+				"e_receipt_remarks",
+				"fee_receipt_remarks",
+				"fee_structure_intro",
+				"fee_structure_bank_note",
+				"fee_structure_note",
+			},
+		)
+
+		out = office.preview_document_wording(
+			"fee_structure_intro", "Dear {{ candidate_name }}, AY {{ academic_year }}.", cand.name
+		)
+		self.assertEqual(out["error"], "")
+		self.assertIn("Dear Wording Test, AY ", out["text"])
+		self.assertNotIn("{{", out["text"])
+		# empty: the standard wording
+		out = office.preview_document_wording("fee_structure_bank_note", "", cand.name)
+		self.assertEqual(out["text"], DEFAULT_FEE_STRUCTURE_BANK_NOTE)
+		# a mistake comes back in plain words, nothing breaks
+		out = office.preview_document_wording("e_receipt_remarks", "Hello {{ candidate_name", cand.name)
+		self.assertIn("is not closed", out["error"])
+		with self.assertRaises(frappe.ValidationError):
+			office.preview_document_wording("receipt_series", "x", cand.name)
+
+		# a user who may not read CLAT Admission Settings gets neither
+		frappe.set_user(_user("clat-wording-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				office.get_document_wording_defaults()
+			with self.assertRaises(frappe.PermissionError):
+				office.preview_document_wording("e_receipt_remarks", "x", cand.name)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_prefill_receipt_remarks_patch(self):
+		"""The patch fills empty E-Receipt / Fee Receipt Remarks with the default wording, keeps the office's
+		own wording, and is safe to run twice."""
+		from slcm.admission.clat.receipt import DEFAULT_E_RECEIPT_REMARKS, DEFAULT_FEE_RECEIPT_REMARKS
+		from slcm.patches.v2_0 import clat_prefill_receipt_remarks
+
+		settings = "CLAT Admission Settings"
+		fields = ("e_receipt_remarks", "fee_receipt_remarks")
+		# CLAT tests commit mid-run (Student Master hook): put the site's own wording back afterwards
+		before = {f: frappe.db.get_single_value(settings, f) or "" for f in fields}
+		self.addCleanup(frappe.db.set_single_value, settings, before)
+		frappe.db.set_single_value(
+			settings, {"e_receipt_remarks": "", "fee_receipt_remarks": "Our own note."}
+		)
+		clat_prefill_receipt_remarks.execute()
+		clat_prefill_receipt_remarks.execute()
+		self.assertEqual(frappe.db.get_single_value(settings, "e_receipt_remarks"), DEFAULT_E_RECEIPT_REMARKS)
+		self.assertEqual(frappe.db.get_single_value(settings, "fee_receipt_remarks"), "Our own note.")
+		frappe.db.set_single_value(settings, "fee_receipt_remarks", "")
+		clat_prefill_receipt_remarks.execute()
+		self.assertEqual(
+			frappe.db.get_single_value(settings, "fee_receipt_remarks"), DEFAULT_FEE_RECEIPT_REMARKS
+		)
+
 	def test_offline_payment_receipt_number(self):
 		"""Each approved bank transfer is a payment with its own receipt number and Electronic Fee Receipt,
 		part payments included: mailed when approved, downloadable from the portal history and the office;
@@ -3234,9 +3399,32 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn(f"Electronic-Fee-Receipt-{one.receipt_number}", mails()[0].message)
 		self.assertTrue(cand.offline_payment_accepted_mail_sent_on)
 		page = html(one)
-		for text in (one.receipt_number, "RCPTUTR0001", "(part payment)", "Received so far"):
+		for text in (one.receipt_number, "RCPTUTR0001", "University Fee, AY", "(part payment)"):
 			self.assertIn(text, page)
-		self.assertIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)  # balance
+		# 2026-12-29: no "Net Fee Payable | Received so far | Balance" line on the e-receipt
+		self.assertNotIn("Received so far", page)
+		self.assertNotIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)
+		# the office picks what the transfer pays for and writes its remarks: both printed on its receipt
+		one.fee_component = "Tuition and Facilities Fee"
+		one.receipt_remarks = "Instalment 1 of the education loan."
+		one.save(ignore_permissions=True)
+		page = html(one)
+		self.assertIn("Tuition and Facilities Fee, AY", page)
+		self.assertIn("Instalment 1 of the education loan.", page)
+		self.assertNotIn("adjusted against the Tuition", page)  # the Settings / default remarks give way
+		# a component the candidate is not charged is refused (here: no Refundable Deposit)
+		frappe.db.set_value(CANDIDATE, cand.name, "refundable_deposit", 0, update_modified=False)
+		one.fee_component = "Refundable Deposit"
+		with self.assertRaisesRegex(frappe.ValidationError, "not charged"):
+			one.save(ignore_permissions=True)
+		frappe.db.set_value(
+			CANDIDATE, cand.name, "refundable_deposit", cand.refundable_deposit, update_modified=False
+		)
+		one.reload()
+		# remarks cleared: back to the Settings template / default
+		one.receipt_remarks = ""
+		one.save(ignore_permissions=True)
+		self.assertNotIn("Instalment 1", html(one))
 		self.assertTrue(receipt.payment_receipt_pdf(cand, one).startswith(b"%PDF"))
 
 		# portal: in the history, downloadable; not a rejected or another candidate's transfer
@@ -4076,7 +4264,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertNotIn("Housing Fee", r)
 		# the waiver against its component, in brackets (Finance, 2026-12-15)
 		self.assertIn(
-			f'Less: University Scholarship \u2013 Tuition and Facilities fee</td><td class="n">({amt(50000)})',
+			f'Less: University Financial Aid \u2013 Tuition and Facilities fee</td><td class="n">({amt(50000)})',
 			r,
 		)
 		# rows add up: admission + (tuition - CLAT fees) + deposit + CLAT fees - aid = total - aid

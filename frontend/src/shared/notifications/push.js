@@ -1,10 +1,12 @@
-// Web Push on this device, for one portal. The browser asks for permission only after the user
-// taps "Turn on" (pushSubscribe must run straight from that click). The subscription belongs to
-// the portal's service worker (scope /parent, /faculty or /student), so each portal has its own.
+// Web Push on this device, for one portal. Push is ON by default: once the browser allows
+// notifications for the site, every portal start subscribes this browser (pushSync), unless this
+// user turned push off on this device. The browser's own permission still needs one tap: the
+// "Turn on notifications" card (PushPrompt.vue) or Settings › Turn on (pushSubscribe must run
+// straight from that click). The subscription belongs to the portal's service worker (scope
+// /parent, /faculty or /student), so each portal has its own.
 //
-// Shared devices: signing out unsubscribes this browser (pushSignOut). A user who turned push on
-// here gets it back silently on their next sign-in, because the browser still allows it and we
-// remember the choice per user (never for whoever signs in next).
+// Shared devices: signing out unsubscribes this browser (pushSignOut). The next person who signs
+// in gets their own subscription by default; a "Turn off" is remembered per user and device.
 import { notificationsApi } from "./api";
 
 const SW = {
@@ -34,20 +36,22 @@ export function pushSupport() {
 
 export const permission = () => (typeof Notification !== "undefined" ? Notification.permission : "default");
 
-function rememberKey(portal, user) {
-	return `slcm-push:${portal}:${user || ""}`;
+// Set when this user turned push off on this device: the only thing that stops the default.
+function optOutKey(portal, user) {
+	return `slcm-push-off:${portal}:${user || ""}`;
 }
-function remember(portal, user, on) {
+function setOptedOut(portal, user, off) {
 	try {
-		if (on) localStorage.setItem(rememberKey(portal, user), "1");
-		else localStorage.removeItem(rememberKey(portal, user));
+		if (off) localStorage.setItem(optOutKey(portal, user), "1");
+		else localStorage.removeItem(optOutKey(portal, user));
 	} catch {
 		/* storage blocked */
 	}
 }
-function remembered(portal, user) {
+/** True when this user turned push off on this device (so it isn't switched back on by itself). */
+export function pushOptedOut(portal, user) {
 	try {
-		return localStorage.getItem(rememberKey(portal, user)) === "1";
+		return localStorage.getItem(optOutKey(portal, user)) === "1";
 	} catch {
 		return false;
 	}
@@ -120,13 +124,16 @@ async function subscribe(portal, user) {
 		sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(config.public_key) });
 	}
 	await api.register(sub.toJSON(), isStandalone());
-	remember(portal, user, true);
+	setOptedOut(portal, user, false);
 	return "on";
 }
 
-/** Turn push off for this browser (keeps the browser permission; the user can turn it on again). */
-export async function pushUnsubscribe(portal, user) {
-	remember(portal, user, false);
+/**
+ * Turn push off for this browser (keeps the browser permission; the user can turn it on again).
+ * optOut: false drops only a dead subscription (e.g. expired) and keeps the default-on choice.
+ */
+export async function pushUnsubscribe(portal, user, { optOut = true } = {}) {
+	if (optOut) setOptedOut(portal, user, true);
 	const sub = await currentSubscription(portal);
 	if (!sub) return;
 	const endpoint = sub.endpoint;
@@ -135,15 +142,14 @@ export async function pushUnsubscribe(portal, user) {
 }
 
 /**
- * On every app start: keep the server in step with this browser. Re-registers an existing
- * subscription (new owner after a shared-device sign-in, rotated keys), or quietly restores one
- * the same user turned on before signing out. Never asks for permission.
+ * On every app start: push is on by default, so when the browser already allows notifications
+ * this subscribes the browser (or re-registers its subscription: new owner after a shared-device
+ * sign-in, rotated keys), unless this user turned push off here. Never asks for permission.
  */
 export async function pushSync(portal, user) {
 	try {
-		if (pushSupport() !== "ok" || permission() !== "granted") return;
+		if (pushSupport() !== "ok" || permission() !== "granted" || pushOptedOut(portal, user)) return;
 		const sub = await currentSubscription(portal);
-		if (!sub && !remembered(portal, user)) return;
 		// Once per tab session is enough (the server rate-limits registrations)
 		const key = `slcm-push-synced:${portal}:${user || ""}`;
 		if (sub && sessionGet(key) === sub.endpoint) return;
