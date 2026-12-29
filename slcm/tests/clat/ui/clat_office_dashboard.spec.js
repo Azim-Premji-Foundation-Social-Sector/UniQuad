@@ -1,6 +1,6 @@
-// CLAT office app, Dashboard (2026-12-29): four KPI cards, the admission pipeline (each stage with its
-// statuses) and the Rounds table (all six stages add up to Total; first 10 with Show all; cards below
-// desktop width). Every number links to the Candidates list with the same filters; the Round picker
+// CLAT office app, Dashboard (2026-12-29): KPI strip, Needs attention (statuses by who acts next), the
+// admission pipeline (each stage with its statuses) and the Rounds table (stage bar, To verify, Fee due,
+// Admitted, Total; first 10 with Show all; cards on phones). Every number links to the Candidates list with the same filters; the Round picker
 // refilters the page.
 //
 // Run with CLAT_OFFICE_SID of an office user who can open the dashboard (e.g. Administrator); needs
@@ -28,14 +28,17 @@ test.describe("Office: Dashboard", () => {
 	test("KPIs, pipeline and status counts match the server; links carry the filters", async ({ page }) => {
 		const data = await overview(page);
 		const verify = (data.by_status["Form Submitted"] || 0) + (data.by_status["Interview Scheduled"] || 0);
+		// Office to-do = every status where the office acts next; same total as Needs attention
+		const todo = ["Form Submitted", "Interview Scheduled", "Correction Review", "Fee Paid"].reduce((t, st) => t + (data.by_status[st] || 0), 0);
 		await page.goto("/clat-office/");
 		await expect(page.getByRole("heading", { name: "Admission pipeline" })).toBeVisible();
 
 		await expect(card(page, "Candidates")).toContainText(String(data.total));
-		await expect(card(page, "To verify")).toContainText(String(verify));
+		await expect(card(page, "Office to-do")).toContainText(String(todo));
+		if (verify) await expect(card(page, "Office to-do")).toContainText(`${verify} to verify`);
+		if (todo) await expect(page.getByText(`${todo} waiting on the office`)).toBeVisible();
 		// the header says what the page covers; the To verify hint names what the number is made of
 		await expect(page.getByText(`${data.total} candidates in ${data.rounds.length} rounds`)).toBeVisible();
-		if (data.by_status["Form Submitted"]) await expect(card(page, "To verify")).toContainText(`${data.by_status["Form Submitted"]} form`);
 		await expect(card(page, "Fee received")).toContainText(`${data.fee_paid.count} of ${data.fee_paid.count + data.fee_due.count} paid`);
 
 		// a pipeline stage opens Candidates filtered by its statuses
@@ -43,13 +46,13 @@ test.describe("Office: Dashboard", () => {
 		await expect(page).toHaveURL(/\/clat-office\/candidates\?status=Form\+Submitted|status=Form%20Submitted/);
 		await page.goBack();
 
-		// a bar segment opens its stage too
-		const admitted = ["Fee Paid", "Admission Confirmed", "Enrolled"].reduce((t, st) => t + (data.by_status[st] || 0), 0);
-		if (admitted) {
-			await page.getByRole("link", { name: new RegExp(`^Admitted: ${admitted} \\(\\d+%\\)\\. Show them`) }).click();
-			await expect(page).toHaveURL(/status=Fee(\+|%20)Paid/);
-			await page.goBack();
-		}
+		// Needs attention: each line shows the status count and opens that status
+		const forms = data.by_status["Form Submitted"] || 0;
+		const line = page.getByRole("link", { name: new RegExp(`^Forms submitted: ${forms}\\. `) });
+		await expect(line).toBeVisible();
+		await line.click();
+		await expect(page).toHaveURL(/status=Form(\+|%20)Submitted$/);
+		await page.goBack();
 
 		// a status row shows the server count
 		const enrolled = data.by_status.Enrolled || 0;
@@ -57,18 +60,22 @@ test.describe("Office: Dashboard", () => {
 		expect(problems).toEqual([]);
 	});
 
-	test("Rounds table: stages add up to Total, Show all, search, a number opens that round's candidates", async ({ page }) => {
+	test("Rounds table: stage bar holds Total, To verify per round, Show all, search, a number opens that round's candidates", async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 		const data = await overview(page);
 		test.skip(data.rounds.length < 2, "needs two rounds with candidates");
 		await page.goto("/clat-office/");
 		const shown = Math.min(10, data.rounds.length);
 		await expect(page.getByText(`Showing ${shown} of ${data.rounds.length} rounds`)).toBeVisible();
-		// every row: the six stage cells add up to the Total cell
+		// every row: the stage bar holds all its candidates, and To verify matches the server
+		const byName = Object.fromEntries(data.rounds.map((r) => [r.name, r]));
 		for (const row of await page.locator("tbody tr").all()) {
-			const cells = (await row.locator("td").allInnerTexts()).slice(1).map((t) => Number((t.match(/\d+/g) || ["0"]).pop())); // an empty cell shows "–" (screen readers hear 0)
-			const total = cells.pop();
-			expect(cells.reduce((a, b) => a + b, 0)).toBe(total);
+			const name = (await row.locator("td").first().locator("a, span").first().innerText()).trim();
+			const r = byName[name];
+			const bar = (await row.getByRole("img").getAttribute("aria-label")) || "";
+			expect((bar.match(/\d+/g) || []).map(Number).reduce((a, b) => a + b, 0)).toBe(r.total);
+			const verify = (r.by_status["Form Submitted"] || 0) + (r.by_status["Interview Scheduled"] || 0);
+			expect(Number(((await row.locator("td").nth(2).innerText()).match(/\d+/) || ["0"])[0])).toBe(verify);
 		}
 		if (data.rounds.length > 10) {
 			await page.getByRole("button", { name: `Show all ${data.rounds.length}` }).click();
@@ -94,17 +101,21 @@ test.describe("Office: Dashboard", () => {
 		await page.getByRole("option", { name: new RegExp(`^${round.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\(|$)`) }).click();
 		await expect(card(page, "Candidates")).toContainText(String(round.total));
 		await expect(page.getByPlaceholder("Find a round")).toHaveCount(0);
-		// the stage count follows the round; an empty stage shows one "No candidates" line instead of zero rows
+		// the stage count follows the round; empty stages share one "Empty stages" line
 		const admitted = ["Fee Paid", "Admission Confirmed", "Enrolled"].reduce((t, st) => t + (round.by_status[st] || 0), 0);
-		await expect(page.getByRole("link", { name: new RegExp(`^Admitted: ${admitted} candidates`) })).toBeVisible();
-		if (admitted) await expect(page.getByRole("link", { name: `Enrolled: ${round.by_status.Enrolled || 0} candidates. Show them` })).toBeVisible();
-		else await expect(page.getByRole("link", { name: /^Enrolled: / })).toHaveCount(0);
+		if (admitted) {
+			await expect(page.getByRole("link", { name: new RegExp(`^Admitted: ${admitted} candidates`) })).toBeVisible();
+			await expect(page.getByRole("link", { name: `Enrolled: ${round.by_status.Enrolled || 0} candidates. Show them` })).toBeVisible();
+		} else {
+			// an empty stage is only named in the "Empty stages" line, never a link
+			await expect(page.getByRole("link", { name: /^Admitted: / })).toHaveCount(0);
+			await expect(page.getByText("Empty stages", { exact: true })).toBeVisible();
+		}
 		expect(problems).toEqual([]);
 	});
 
 	test("phone: rounds as cards, no sideways table", async ({ page }) => {
-		// (tablet widths use the same cards, two per row)
-		await page.setViewportSize({ width: 390, height: 844 });
+				await page.setViewportSize({ width: 390, height: 844 });
 		const data = await overview(page);
 		test.skip(!data.rounds.length, "needs a round with candidates");
 		await page.goto("/clat-office/");
