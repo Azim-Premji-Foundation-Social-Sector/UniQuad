@@ -130,6 +130,10 @@ sessions and condonation requests; Student: the existing live feed).
 - **Portal Push Subscription**: see devices; set a device to Revoked to stop it.
 - **Portal Push Delivery Log**: delivery per device, with errors.
 - Role **slcm_Notification Manager** (and System Manager) has access to all of these.
+- Where to find them: **Desk › Master**, section **Portal Notifications** (sidebar and workspace,
+  `slcm/master/sidebar/master/master.json` and `slcm/master/workspace/master/master.json`):
+  Send Portal Message, Notification Categories, Notification Settings, Push Devices, Push
+  Delivery Log.
 
 ## Portal pages and API
 
