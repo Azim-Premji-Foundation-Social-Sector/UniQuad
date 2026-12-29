@@ -396,6 +396,67 @@ def preview_mail_template(subject: str = "", body: str = "", candidate: str | No
 	return out
 
 
+SETTINGS = "CLAT Admission Settings"
+
+
+def _wording_kinds() -> dict:
+	"""Settings field → (REMARKS kind, Finance's standard wording) of the wording on the fee documents."""
+	from slcm.admission.clat.receipt import REMARKS
+
+	return {field: (kind, default) for kind, (field, default) in REMARKS.items()}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_document_wording_defaults() -> dict:
+	"""Settings → Wording on fee documents: the standard wording each empty box prints."""
+	frappe.has_permission(SETTINGS, "read", throw=True)
+	return {field: default for field, (_kind, default) in _wording_kinds().items()}
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_document_wording(fieldname: str, template: str = "", candidate: str | None = None) -> dict:
+	"""Settings → Wording on fee documents: the text as one candidate's fee document would print it (not
+	saved). An empty template previews the standard wording; a mistake comes back as `error`."""
+	frappe.has_permission(SETTINGS, "read", throw=True)  # a preview changes nothing
+	kinds = _wording_kinds()
+	if fieldname not in kinds:
+		frappe.throw(_("Unknown wording field."))
+	template = (template or "").strip()[:5000] or kinds[fieldname][1]
+	if candidate:
+		frappe.get_doc(CANDIDATE, candidate).check_permission("read")
+	else:
+		# a recent candidate this user may read whose fee is worked out (CLAT fees, aid: more to show)
+		rows = frappe.get_list(
+			CANDIDATE,
+			filters={"status": ["in", ["Fee Paid", "Fee Pending"]], "admission_round": ["is", "set"]},
+			pluck="name",
+			order_by="modified desc",
+			limit=1,
+		) or frappe.get_list(
+			CANDIDATE,
+			filters={"admission_round": ["is", "set"]},
+			pluck="name",
+			order_by="modified desc",
+			limit=1,
+		)
+		if not rows:
+			frappe.throw(_("There is no candidate to preview the wording with."))
+		candidate = rows[0]
+	from slcm.admission.clat.receipt import render_remarks
+
+	cand = frappe.get_doc(CANDIDATE, candidate)
+	out = {"candidate": cand.name, "candidate_name": cand.candidate_name, "text": "", "error": ""}
+	problem = _template_problem(template)
+	if problem:
+		out["error"] = problem
+		return out
+	try:
+		out["text"] = render_remarks(template, cand)
+	except Exception as e:
+		out["error"] = _("The wording has a mistake near: {0}").format(str(e)[:300])
+	return out
+
+
 def _template_problem(text: str) -> str:
 	"""A template syntax mistake in plain words with its line, or "" (the office edits the mails)."""
 	from jinja2 import TemplateSyntaxError

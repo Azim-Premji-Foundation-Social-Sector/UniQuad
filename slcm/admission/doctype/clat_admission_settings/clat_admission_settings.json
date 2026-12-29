@@ -45,6 +45,7 @@
   "fee_doc_footer",
   "cb_fee_documents",
   "fee_doc_signature",
+  "fee_wording_section",
   "receipts_help",
   "e_receipt_remarks",
   "fee_receipt_remarks",
@@ -360,6 +361,12 @@
    "fieldtype": "Attach Image",
    "label": "Signature and seal (Chief Finance Officer)",
    "description": "Printed on the Fee Structure and the Fee Receipt. Upload it as a private file. Empty = the CFO signature and seal in Fee Certificate Settings; with neither, the designation is printed to sign by hand."
+  },
+  {
+   "fieldname": "fee_wording_section",
+   "fieldtype": "Section Break",
+   "label": "Wording on fee documents",
+   "description": "Printed on each candidate's fee documents, filled in for that candidate. An empty box prints Finance's standard wording."
   },
   {
    "fieldname": "receipts_help",
@@ -787,7 +794,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-28 18:00:00.000000",
+ "modified": "2026-12-29 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

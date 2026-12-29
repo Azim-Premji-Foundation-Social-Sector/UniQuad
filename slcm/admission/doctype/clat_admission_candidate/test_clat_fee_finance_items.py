@@ -693,7 +693,7 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		self.assertIn("This is to certify that&nbsp;<b>", r)
 		e = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1)
 		self.assertIn("computer generated receipt", e)
-		self.assertIn("min-height:258mm", e)
+		self.assertIn("min-height:243mm", e)  # 2026-12-29: footer line 15mm higher (was 258mm)
 
 	def test_fee_receipt_lists_each_payment(self):
 		"""Finance: the Fee Receipt shows the payment details as a table in Finance's format (Sl No, Receipt No,

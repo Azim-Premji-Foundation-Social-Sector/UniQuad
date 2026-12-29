@@ -3125,6 +3125,9 @@ class TestCLATAdmission(IntegrationTestCase):
 		fields = {f["fieldname"]: f for f in meta["fields"]}
 		self.assertTrue(fields["utr"].get("read_only"))
 		self.assertTrue(fields["office_remarks"].get("read_only"))
+		# the rejection reason is not a second "Remarks" box next to Receipt Remarks: shown once rejected
+		self.assertEqual(fields["office_remarks"]["label"], "Rejection Reason")
+		self.assertEqual(fields["office_remarks"]["depends_on"], "eval:doc.status=='Rejected'")
 		self.assertTrue(meta["can"]["write"])  # Accept / Reject
 		self.assertFalse(meta["can"]["create"] or meta["can"]["delete"] or meta["can"]["bulk_edit"])
 		doc = frappe.get_doc("CLAT Offline Payment", name)
@@ -3272,6 +3275,75 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "already Rejected"):
 			rej.save()
 
+	def test_document_wording_preview(self):
+		"""Settings → Wording on fee documents: the standard wording, a preview filled in for a candidate,
+		a mistake in plain words, an unknown field refused, and no access without Settings read."""
+		from slcm.admission.clat import office
+		from slcm.admission.clat.receipt import DEFAULT_FEE_STRUCTURE_BANK_NOTE
+
+		cand = make_candidate(self.round.name, "900000777", candidate_name="Wording Test")
+		defaults = office.get_document_wording_defaults()
+		self.assertEqual(defaults["fee_structure_bank_note"], DEFAULT_FEE_STRUCTURE_BANK_NOTE)
+		self.assertEqual(
+			set(defaults),
+			{
+				"e_receipt_remarks",
+				"fee_receipt_remarks",
+				"fee_structure_intro",
+				"fee_structure_bank_note",
+				"fee_structure_note",
+			},
+		)
+
+		out = office.preview_document_wording(
+			"fee_structure_intro", "Dear {{ candidate_name }}, AY {{ academic_year }}.", cand.name
+		)
+		self.assertEqual(out["error"], "")
+		self.assertIn("Dear Wording Test, AY ", out["text"])
+		self.assertNotIn("{{", out["text"])
+		# empty: the standard wording
+		out = office.preview_document_wording("fee_structure_bank_note", "", cand.name)
+		self.assertEqual(out["text"], DEFAULT_FEE_STRUCTURE_BANK_NOTE)
+		# a mistake comes back in plain words, nothing breaks
+		out = office.preview_document_wording("e_receipt_remarks", "Hello {{ candidate_name", cand.name)
+		self.assertIn("is not closed", out["error"])
+		with self.assertRaises(frappe.ValidationError):
+			office.preview_document_wording("receipt_series", "x", cand.name)
+
+		# a user who may not read CLAT Admission Settings gets neither
+		frappe.set_user(_user("clat-wording-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				office.get_document_wording_defaults()
+			with self.assertRaises(frappe.PermissionError):
+				office.preview_document_wording("e_receipt_remarks", "x", cand.name)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_prefill_receipt_remarks_patch(self):
+		"""The patch fills empty E-Receipt / Fee Receipt Remarks with the default wording, keeps the office's
+		own wording, and is safe to run twice."""
+		from slcm.admission.clat.receipt import DEFAULT_E_RECEIPT_REMARKS, DEFAULT_FEE_RECEIPT_REMARKS
+		from slcm.patches.v2_0 import clat_prefill_receipt_remarks
+
+		settings = "CLAT Admission Settings"
+		fields = ("e_receipt_remarks", "fee_receipt_remarks")
+		# CLAT tests commit mid-run (Student Master hook): put the site's own wording back afterwards
+		before = {f: frappe.db.get_single_value(settings, f) or "" for f in fields}
+		self.addCleanup(frappe.db.set_single_value, settings, before)
+		frappe.db.set_single_value(
+			settings, {"e_receipt_remarks": "", "fee_receipt_remarks": "Our own note."}
+		)
+		clat_prefill_receipt_remarks.execute()
+		clat_prefill_receipt_remarks.execute()
+		self.assertEqual(frappe.db.get_single_value(settings, "e_receipt_remarks"), DEFAULT_E_RECEIPT_REMARKS)
+		self.assertEqual(frappe.db.get_single_value(settings, "fee_receipt_remarks"), "Our own note.")
+		frappe.db.set_single_value(settings, "fee_receipt_remarks", "")
+		clat_prefill_receipt_remarks.execute()
+		self.assertEqual(
+			frappe.db.get_single_value(settings, "fee_receipt_remarks"), DEFAULT_FEE_RECEIPT_REMARKS
+		)
+
 	def test_offline_payment_receipt_number(self):
 		"""Each approved bank transfer is a payment with its own receipt number and Electronic Fee Receipt,
 		part payments included: mailed when approved, downloadable from the portal history and the office;
@@ -3327,9 +3399,32 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn(f"Electronic-Fee-Receipt-{one.receipt_number}", mails()[0].message)
 		self.assertTrue(cand.offline_payment_accepted_mail_sent_on)
 		page = html(one)
-		for text in (one.receipt_number, "RCPTUTR0001", "(part payment)", "Received so far"):
+		for text in (one.receipt_number, "RCPTUTR0001", "University Fee, AY", "(part payment)"):
 			self.assertIn(text, page)
-		self.assertIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)  # balance
+		# 2026-12-29: no "Net Fee Payable | Received so far | Balance" line on the e-receipt
+		self.assertNotIn("Received so far", page)
+		self.assertNotIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)
+		# the office picks what the transfer pays for and writes its remarks: both printed on its receipt
+		one.fee_component = "Tuition and Facilities Fee"
+		one.receipt_remarks = "Instalment 1 of the education loan."
+		one.save(ignore_permissions=True)
+		page = html(one)
+		self.assertIn("Tuition and Facilities Fee, AY", page)
+		self.assertIn("Instalment 1 of the education loan.", page)
+		self.assertNotIn("adjusted against the Tuition", page)  # the Settings / default remarks give way
+		# a component the candidate is not charged is refused (here: no Refundable Deposit)
+		frappe.db.set_value(CANDIDATE, cand.name, "refundable_deposit", 0, update_modified=False)
+		one.fee_component = "Refundable Deposit"
+		with self.assertRaisesRegex(frappe.ValidationError, "not charged"):
+			one.save(ignore_permissions=True)
+		frappe.db.set_value(
+			CANDIDATE, cand.name, "refundable_deposit", cand.refundable_deposit, update_modified=False
+		)
+		one.reload()
+		# remarks cleared: back to the Settings template / default
+		one.receipt_remarks = ""
+		one.save(ignore_permissions=True)
+		self.assertNotIn("Instalment 1", html(one))
 		self.assertTrue(receipt.payment_receipt_pdf(cand, one).startswith(b"%PDF"))
 
 		# portal: in the history, downloadable; not a rejected or another candidate's transfer

@@ -1785,3 +1785,50 @@ Deployment: `bench migrate` (patch), `bench build --app slcm`, restart.
   `slcm/tests/clat/ui/clat_programme_fee_structure.spec.js`.
 
 Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
+
+## Electronic Fee Receipt and portal Fee page changes (2026-12-29)
+
+- **E-Receipt of a bank transfer: no balance line.** The line "Net Fee Payable | Received so far (with
+  this payment) | Balance" is removed from the Electronic Fee Receipt. The portal Fee page still shows
+  the fee, what was received and the balance.
+- **Fee Component per transfer (office).** CLAT Offline Payment → Office check → *Fee Component*:
+  University Fee (default), Admission Fee, Tuition and Facilities Fee, Housing Fee or Refundable
+  Deposit. A part payment's E-Receipt line reads "<component>, AY 2027-28 (part payment)". A transfer
+  that is the whole fee still lists every component. A component the candidate is not charged (its
+  fee is 0, e.g. Housing without accommodation) is refused on save. Finance reports
+  (Component-wise Fee, Fee Collection) are unchanged: they still count transfers against the
+  University Fee as a whole.
+- **Receipt Remarks per transfer (office).** CLAT Offline Payment → *Receipt Remarks* prints under
+  Remarks on that transfer's E-Receipt (plain text). Empty: Settings → E-Receipt Remarks, else the
+  default wording. Both fields can be changed after approval; the receipt is made again on each
+  download.
+- **Settings remarks prefilled.** Patch `clat_prefill_receipt_remarks` fills empty Settings →
+  *E-Receipt Remarks* and *Fee Receipt Remarks* (General tab, "Fee documents") with the default
+  wording, so the office edits the sentence that prints. Receipts print the same text until it is
+  changed; wording the office already wrote is kept.
+- **Settings → General → Wording on fee documents** (new section, split from "Fee documents"): the
+  five texts (E-Receipt Remarks, Fee Receipt note, Fee Structure opening paragraph / bank transfer line /
+  note) in one full-width card each, with a *Standard wording* / *Custom* badge, a box with coloured
+  `{{ }}` parts, and a live preview for a recent candidate. Chips insert a candidate detail at the
+  cursor (*Programme* only in the Fee Structure texts). *Edit* starts an empty text from the standard
+  wording; *Use standard* puts it back; a broken template shows the mistake in plain words. Endpoints
+  `office.get_document_wording_defaults` (GET) and `office.preview_document_wording` (POST, nothing
+  saved), both need read on CLAT Admission Settings. Desk keeps the plain fields.
+- **Rejection Reason.** The read-only *Remarks* on CLAT Offline Payment (the reason sent with Reject,
+  `office_remarks`) is now labelled *Rejection Reason* and shows only on a rejected transfer, so it is
+  not mistaken for a second receipt remarks box.
+- **Footer 15 mm higher.** The "computer generated receipt" line and the footer image sit 15 mm higher
+  (`min-height` 243 mm, 323 mm on the unpatched wkhtmltopdf; was 258 / 343).
+- **Portal → Fee → Bank transfers.** An approved transfer's row shows its *E-Receipt* only; the *Fee
+  Receipt* stays the button above (and in the online payment history).
+- **Portal → Fee → University Fee table** has a header row: *Particulars* | *Amount*.
+- **Tests:** `test_offline_payment_receipt_number` (no balance line, component and remarks printed,
+  uncharged component refused, empty remarks fall back), `test_prefill_receipt_remarks_patch`
+  (fills empty only, keeps own wording, runs twice), `test_document_wording_preview` (defaults, preview,
+  mistake, unknown field, no Settings read refused), `test_fee_structure_and_receipt_finance_changes`
+  (243 mm); browser `clat_fee_documents_offline.spec.js` (header row, E-Receipt only on a transfer row),
+  `clat_settings_wording.spec.js` (cards, preview, Edit, insert a detail, mistake, Use standard, Discard).
+
+Deployment: `bench migrate` (CLAT Offline Payment fields, CLAT Electronic Fee Receipt print format,
+remarks prefill patch),
+`bench build --app slcm`, restart.
