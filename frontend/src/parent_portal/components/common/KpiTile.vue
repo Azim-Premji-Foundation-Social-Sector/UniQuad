@@ -1,10 +1,12 @@
 <template>
-	<!-- One key figure. A link when `to` is set (the section is switched on). -->
+	<!-- One key figure. A link when `to` is set (the section is switched on); a button that opens
+	     something (emits click) when `button` is set. -->
 	<component
-		:is="to ? RouterLink : 'div'"
+		:is="to ? RouterLink : button ? 'button' : 'div'"
 		:to="to || undefined"
+		:type="button && !to ? 'button' : undefined"
 		class="pp-stat-card pp-card flex h-full min-w-0 flex-col gap-1 p-4 transition-[box-shadow,transform] duration-150 ease-out"
-		:class="to ? 'hover:border-pp-accent-mid hover:shadow-md active:scale-[0.98]' : ''"
+		:class="to || button ? 'text-left hover:border-pp-accent-mid hover:shadow-md active:scale-[0.98]' : ''"
 	>
 		<div class="mb-1.5 flex items-center justify-between gap-2">
 			<span class="min-w-0 truncate text-xs font-bold uppercase tracking-[0.06em] text-ink-gray-6" :title="label">{{ label }}</span>
@@ -29,6 +31,7 @@ const props = defineProps({
 	value: { type: [String, Number], default: "—" },
 	sub: { type: String, default: "" },
 	to: { type: Object, default: null },
+	button: { type: Boolean, default: false },
 	empty: { type: Boolean, default: false },
 	// "danger" for an amount owed
 	tone: { type: String, default: "" },

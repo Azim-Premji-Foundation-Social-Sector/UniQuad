@@ -60,7 +60,8 @@
 					:value="errors.rfid || !data.rfid_logs.length ? '—' : data.rfid_logs[0].clock"
 					:empty="!!errors.rfid || !data.rfid_logs.length"
 					:sub="errors.rfid ? 'Unable to load' : data.rfid_logs.length ? `Last swipe · ${data.rfid_logs[0].date}` : 'No swipe records'"
-					:to="data.rfid_logs.length ? swipesLink : null"
+					:button="!!data.rfid_logs.length"
+					@click="data.rfid_logs.length && (swipesOpen = true)"
 				/>
 			</section>
 
@@ -78,7 +79,7 @@
 				<SectionCard title="Entry / exit" icon="lucide-contact-round" flush>
 					<template #actions>
 						<span class="text-xs font-medium text-ink-gray-5">Latest 5</span>
-						<RouterLink :to="swipesLink" class="text-sm font-semibold text-pp-accent hover:underline" aria-label="View all entry and exit swipes">View all</RouterLink>
+						<button v-if="data.rfid_logs.length" type="button" class="rounded-3 text-sm font-semibold text-pp-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pp-accent" aria-label="View all entry and exit swipes" aria-haspopup="dialog" @click="swipesOpen = true">View all</button>
 					</template>
 					<LoadError v-if="errors.rfid" compact what="entry and exit records" @retry="page.reload()" />
 					<SwipeList v-else :items="data.rfid_logs" />
@@ -95,11 +96,13 @@
 				@retry="page.reload()"
 			/>
 		</template>
+
+		<SwipesDialog :open="swipesOpen" @close="swipesOpen = false" />
 	</div>
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import PageSkeleton from "../components/common/PageSkeleton.vue";
 import LoadError from "../components/common/LoadError.vue";
 import WardBanner from "../components/common/WardBanner.vue";
@@ -110,6 +113,7 @@ import AttendanceOverview from "../components/dashboard/AttendanceOverview.vue";
 import FeeSummaryCard from "../components/dashboard/FeeSummaryCard.vue";
 import ScheduleList from "../components/dashboard/ScheduleList.vue";
 import SwipeList from "../components/dashboard/SwipeList.vue";
+import SwipesDialog from "../components/dashboard/SwipesDialog.vue";
 import LatestGrades from "../components/dashboard/LatestGrades.vue";
 import { parentPortalApi } from "../services/parentPortal";
 import { session } from "../stores/session";
@@ -126,8 +130,8 @@ function link(section) {
 	return session.menu[section] ? { name: section, query: { ward: session.activeWard } } : null;
 }
 
-// Full entry / exit history (shown with the dashboard, so it follows the dashboard's menu switch)
-const swipesLink = computed(() => ({ name: "swipes", query: { ward: session.activeWard } }));
+// Full entry / exit history: a dialog over the dashboard (so it follows the dashboard's menu switch)
+const swipesOpen = ref(false);
 
 // Dashboard Features switches; a card for a switched-off section stays hidden too
 const showAttendance = computed(() => !!settings.value.show_attendance_overview && session.menu.attendance);

@@ -187,7 +187,7 @@ test.describe("Parent Portal pages", () => {
 		expect(months[1]).toMatch(/^\d{4}-\d{2}$/);
 	});
 
-	test("Entry / exit: the dashboard links to every swipe, paged and filtered by date", async ({ page }) => {
+	test("Entry / exit: View all opens every swipe in a dialog, paged and filtered by date", async ({ page }) => {
 		const problems = watch(page);
 		const calls = [];
 		await page.route("**/api/method/slcm.api.parent_portal.get_swipes**", (route) => {
@@ -200,22 +200,50 @@ test.describe("Parent Portal pages", () => {
 			route.fulfill({ json: { message: { ward: "", total, start, has_more: start + count < total, items: Array.from({ length: count }, (_, i) => SWIPE(start + i)) } } });
 		});
 		await page.goto("/parent-portal");
-		await page.getByRole("link", { name: "View all entry and exit swipes" }).click();
-		await expect(page).toHaveURL(/\/parent-portal\/entry-exit\?ward=/);
-		await expect(page.getByRole("heading", { name: "Entry / exit", level: 1 })).toBeVisible();
-		await expect(page.getByText("Showing 50 of 60 swipes")).toBeVisible();
-		await expect(page.getByText("Device DEV-7").first()).toBeVisible();
-		await page.getByRole("button", { name: "Load more" }).click();
-		await expect(page.getByText("Showing 60 of 60 swipes")).toBeVisible();
-		await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+		await expect(page.getByRole("heading", { name: "Entry / exit", level: 2 })).toBeVisible(); // dashboard loaded
+		const viewAll = page.getByRole("button", { name: "View all entry and exit swipes" });
+		test.skip(!(await viewAll.count()), "this ward has no swipes, so there is no View all");
+		await viewAll.click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.getByRole("heading", { name: "Entry / exit history" })).toBeVisible();
+		await expect(page).toHaveURL(/\/parent-portal(\?|$)/); // stays on the dashboard
+		await expect(dialog.getByText("Showing 50 of 60")).toBeVisible();
+		await expect(dialog.getByRole("region", { name: "01 Dec 2026" })).toBeVisible();
+		await expect(dialog.getByText("Block A").first()).toBeVisible();
+		await dialog.getByRole("button", { name: "Load more" }).click();
+		await expect(dialog.getByText("Showing 60 of 60")).toBeVisible();
+		await expect(dialog.getByRole("button", { name: "Load more" })).toHaveCount(0);
 		expect(calls[1].start).toBe("50");
 
-		await page.getByLabel("From date").fill("2026-12-01");
-		await page.getByLabel("To date").fill("2026-12-02");
-		await page.getByRole("button", { name: "Apply" }).click();
-		await expect(page.getByText("Showing 2 of 2 swipes")).toBeVisible();
+		await dialog.getByLabel("From date").fill("2026-12-01");
+		await dialog.getByLabel("To date").fill("2026-12-02");
+		await dialog.getByRole("button", { name: "Apply" }).click();
+		await expect(dialog.getByText("Showing 2 of 2")).toBeVisible();
+		await expect(dialog.getByText(/2 swipes from 01 Dec 2026 to 02 Dec 2026/)).toBeVisible();
 		expect(calls.at(-1)).toMatchObject({ from_date: "2026-12-01", to_date: "2026-12-02", start: "0" });
+
+		await page.keyboard.press("Escape");
+		await expect(dialog).toHaveCount(0);
+		// The Entry / exit key figure opens the same dialog
+		await page.locator(".pp-stat-card", { hasText: "Entry / exit" }).click();
+		await expect(page.getByRole("dialog").getByRole("heading", { name: "Entry / exit history" })).toBeVisible();
 		expect(problems).toEqual([]);
+	});
+
+	test("Entry / exit dialog fits a phone: no sideways scrolling, only the list scrolls", async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 780 });
+		await page.goto("/parent-portal");
+		await expect(page.getByRole("heading", { name: "Entry / exit", level: 2 })).toBeVisible(); // dashboard loaded
+		const viewAll = page.getByRole("button", { name: "View all entry and exit swipes" });
+		test.skip(!(await viewAll.count()), "this ward has no swipes");
+		await viewAll.click();
+		const dialog = page.getByRole("dialog");
+		await expect(dialog.getByText(/^Showing \d+ of \d+/)).toBeVisible();
+		const box = await dialog.boundingBox();
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(361);
+		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+		expect(overflow).toBeLessThanOrEqual(1);
 	});
 
 	test("dashboard is aligned: KPI rows line up and paired cards share a height", async ({ page }) => {

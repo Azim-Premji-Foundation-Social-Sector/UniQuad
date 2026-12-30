@@ -63,8 +63,14 @@ Dark mode: the moon button in the navbar (remembered per device, key `pp-dark`).
 
 - **Dashboard**: student banner (+ hostel), status notice, key figures (courses, attendance,
   grades, fees, last gate swipe), attendance overview, fee summary, time table (7 days), entry /
-  exit (latest 5 swipes, **View all** opens Entry / exit), latest grades.
-- **Entry / exit** (`/parent-portal/entry-exit`, follows the Dashboard's menu switch): **every**
+  exit (latest 5 swipes), latest grades. **View all** on the Entry / exit card, or the Entry / exit
+  key figure, opens the **Entry / exit history** dialog over the dashboard
+  (`components/dashboard/SwipesDialog.vue`): ward name and swipe count in the title, From / To date
+  range (Apply / reset), swipes grouped by day under sticky day headings, in aligned columns (Time,
+  Gate, Location, Device, Class, Source — a column with no data is left out, and the dialog
+  narrows when only a few remain), 50 at a time with **Load more**. Only the list scrolls; on a
+  phone each swipe stacks gate and details under the time. Loads when first opened.
+- **Entry / exit** page (`/parent-portal/entry-exit`, by address; follows the Dashboard's menu switch): **every**
   RFID swipe of the ward, newest first, 50 at a time with **Load more**, optional From / To date
   range. Each swipe shows time (with seconds), day and date, gate (terminal alias), location,
   device, the class it marked (if any) and the source. API: `get_swipes(ward, start,
@@ -153,7 +159,9 @@ returns to the app after signing in on Android/desktop Chrome.
   Portal Settings, attended hours of conducted hours).
 - `slcm/tests/parent_portal/ui/parent_portal.spec.js` (Playwright): sign-in page and PWA, every page
   without errors, phone width without sideways scrolling, ward safety, dark mode, alerts, Grades and
-  Attendance screens (hours in minutes), Entry / exit (View all, Load more, date range). See the file header for how to run it.
+  Attendance screens (hours in minutes), Entry / exit dialog (View all and the key figure open it,
+  Load more, date range, Escape closes, fits a 360 px phone), dashboard alignment (tile rows and
+  paired cards share heights). See the file header for how to run it.
 
 ## Deployment
 

@@ -7,8 +7,9 @@ const PAGE = 50;
 /**
  * The ward's RFID entry / exit history, newest first: the first page loads at once, "Load more"
  * appends the next one, and changing the date range (or the ward) starts again.
+ * `lazy`: nothing loads until open() (the dashboard's Entry / exit dialog).
  */
-export function useSwipes() {
+export function useSwipes({ lazy = false } = {}) {
 	const state = reactive({
 		items: [],
 		total: 0,
@@ -17,6 +18,7 @@ export function useSwipes() {
 		error: null,
 		fromDate: "",
 		toDate: "",
+		loaded: false,
 	});
 
 	let seq = 0;
@@ -35,6 +37,7 @@ export function useSwipes() {
 			state.items = append ? [...state.items, ...res.items] : res.items;
 			state.total = res.total;
 			state.hasMore = res.has_more;
+			state.loaded = true;
 		} catch (err) {
 			if (mine === seq) state.error = err;
 		} finally {
@@ -42,11 +45,22 @@ export function useSwipes() {
 		}
 	}
 
-	watch(() => session.activeWard, () => load(), { immediate: true });
+	// A new ward starts again; a lazy list that was never opened stays unloaded
+	watch(
+		() => session.activeWard,
+		() => {
+			if (lazy && !state.loaded) return;
+			state.items = [];
+			load();
+		},
+		{ immediate: !lazy },
+	);
 
 	return {
 		state,
 		reload: () => load(),
+		/** Load the first page once (a lazy list, when its dialog opens) */
+		open: () => (state.loaded || state.loading ? null : load()),
 		more: () => load(true),
 		setRange(from, to) {
 			state.fromDate = from || "";
