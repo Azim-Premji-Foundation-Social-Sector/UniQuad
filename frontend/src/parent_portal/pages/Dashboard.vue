@@ -18,14 +18,14 @@
 			<!-- Key figures -->
 			<section class="pp-fade grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-3 xl:grid-cols-5" aria-label="Key figures">
 				<KpiTile
-					label="Enrolled courses"
+					label="Courses"
 					icon="lucide-book-open"
 					:value="data.course_count == null ? '—' : twoDigits(data.course_count)"
 					:empty="data.course_count == null"
 					:sub="data.course_count == null ? 'Not available' : data.course_count ? 'Current enrolment' : 'No courses enrolled yet'"
 					:to="link('attendance')"
 				/>
-				<KpiTile v-if="session.menu.attendance" class="col-span-2 -order-1 sm:order-none sm:col-span-1" label="Attendance" icon="lucide-calendar-check" :to="link('attendance')" :sub="attSub">
+				<KpiTile v-if="session.menu.attendance" class="col-span-2 -order-1 xl:order-none xl:col-span-1" label="Attendance" icon="lucide-calendar-check" :to="link('attendance')" :sub="attSub">
 					<div v-if="errors.attendance" class="text-3xl-bold text-ink-gray-4">—</div>
 					<div v-else-if="data.attendance.courses.length" class="my-1 flex flex-col gap-1">
 						<div v-for="c in data.attendance.courses.slice(0, 3)" :key="c.course_name" class="flex items-baseline justify-between gap-2 text-sm">
@@ -60,10 +60,11 @@
 					:value="errors.rfid || !data.rfid_logs.length ? '—' : data.rfid_logs[0].clock"
 					:empty="!!errors.rfid || !data.rfid_logs.length"
 					:sub="errors.rfid ? 'Unable to load' : data.rfid_logs.length ? `Last swipe · ${data.rfid_logs[0].date}` : 'No swipe records'"
+					:to="data.rfid_logs.length ? swipesLink : null"
 				/>
 			</section>
 
-			<div v-if="showAttendance || showFees" class="grid items-start pp-gap" :class="showAttendance && showFees ? 'lg:grid-cols-2' : ''">
+			<div v-if="showAttendance || showFees" class="grid items-stretch pp-gap" :class="showAttendance && showFees ? 'lg:grid-cols-2' : ''">
 				<AttendanceOverview v-if="showAttendance" :att="data.attendance" :failed="!!errors.attendance" :link="link('attendance')" @retry="page.reload()" />
 				<FeeSummaryCard v-if="showFees" :fee="data.fee_summary" :failed="!!errors.fees" :link="link('fees')" @retry="page.reload()" />
 			</div>
@@ -75,7 +76,10 @@
 					<ScheduleList v-else :items="data.schedules" />
 				</SectionCard>
 				<SectionCard title="Entry / exit" icon="lucide-contact-round" flush>
-					<template #actions><span class="text-xs font-medium text-ink-gray-5">Last 10 swipes</span></template>
+					<template #actions>
+						<span class="text-xs font-medium text-ink-gray-5">Latest 5</span>
+						<RouterLink :to="swipesLink" class="text-sm font-semibold text-pp-accent hover:underline" aria-label="View all entry and exit swipes">View all</RouterLink>
+					</template>
 					<LoadError v-if="errors.rfid" compact what="entry and exit records" @retry="page.reload()" />
 					<SwipeList v-else :items="data.rfid_logs" />
 				</SectionCard>
@@ -121,6 +125,9 @@ const threshold = computed(() => Number(settings.value.att_good_threshold) || 75
 function link(section) {
 	return session.menu[section] ? { name: section, query: { ward: session.activeWard } } : null;
 }
+
+// Full entry / exit history (shown with the dashboard, so it follows the dashboard's menu switch)
+const swipesLink = computed(() => ({ name: "swipes", query: { ward: session.activeWard } }));
 
 // Dashboard Features switches; a card for a switched-off section stays hidden too
 const showAttendance = computed(() => !!settings.value.show_attendance_overview && session.menu.attendance);

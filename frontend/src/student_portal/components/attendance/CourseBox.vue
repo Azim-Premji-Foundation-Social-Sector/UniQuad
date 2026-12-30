@@ -14,7 +14,7 @@
 		<div class="flex-1 px-4 pb-4 pt-3">
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<span class="text-3xl-bold tabular-nums" :class="course.pct == null ? 'text-ink-gray-4' : low ? 'text-sp-danger' : 'text-ink-gray-9'">{{ percent(course.pct) }}</span>
-				<span class="text-sm text-ink-gray-6"><strong class="text-ink-gray-8">{{ hours(course.attended_hours) }}</strong> / {{ hours(course.class_hours) }} h attended</span>
+				<span class="text-sm text-ink-gray-6"><strong class="text-ink-gray-8">{{ duration(course.attended_hours) }}</strong> of {{ duration(course.class_hours) }} attended</span>
 			</div>
 			<div
 				class="relative mt-2 h-2 rounded-full bg-surface-gray-3"
@@ -30,8 +30,8 @@
 					<dt class="text-xs text-ink-gray-5">Shortfall</dt>
 					<dd class="font-semibold" :class="course.shortfall > 0 ? 'text-sp-danger' : 'text-ink-gray-8'">{{ course.shortfall > 0 ? `${course.shortfall}%` : "None" }}</dd>
 				</div>
-				<div v-if="course.office_hours > 0"><dt class="text-xs text-ink-gray-5">Office Hours</dt><dd class="font-semibold text-ink-gray-8">{{ hours(course.office_hours) }}h</dd></div>
-				<div v-if="course.condonation_hours > 0"><dt class="text-xs text-ink-gray-5">Condoned</dt><dd class="font-semibold text-ink-gray-8">{{ hours(course.condonation_hours) }}h</dd></div>
+				<div v-if="course.office_hours > 0"><dt class="text-xs text-ink-gray-5">Office Hours</dt><dd class="font-semibold text-ink-gray-8">{{ duration(course.office_hours) }}</dd></div>
+				<div v-if="course.condonation_hours > 0"><dt class="text-xs text-ink-gray-5">Condoned</dt><dd class="font-semibold text-ink-gray-8">{{ duration(course.condonation_hours) }}</dd></div>
 			</dl>
 		</div>
 
@@ -48,7 +48,7 @@ import { computed } from "vue";
 import StatusBadge from "../common/StatusBadge.vue";
 import { session } from "../../stores/session";
 import { attendanceBand, TONE_BAR } from "../../utils/attendance";
-import { percent } from "../../utils/format";
+import { duration, percent } from "../../utils/format";
 
 const props = defineProps({
 	// { term, course_name, course_code, credits, pct (null = no classes held), minimum, shortfall,
@@ -63,5 +63,4 @@ const barWidth = computed(() => Math.max(0, Math.min(100, Number(props.course.pc
 const meta = computed(() => [props.course.course_code, props.course.credits ? `${props.course.credits} credits` : ""].filter(Boolean).join(" · "));
 
 // 7.5 → "7.5", 7 → "7" (the old page cut 7.5 h to 7)
-const hours = (h) => String(Number((Number(h) || 0).toFixed(1)));
 </script>

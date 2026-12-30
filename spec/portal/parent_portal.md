@@ -42,20 +42,20 @@ payments and downloads are turned off.
 |---|---|
 | Portal Title / Subtitle, Navbar Brand Text, Show Logo, Portal Logo | Navbar brand. Logo falls back to Website Settings > Banner Image; title is also the browser tab title |
 | Portal Favicon | Browser tab icon |
-| Font Family | Inter (bundled) or Poppins / Roboto / Merriweather (Google Fonts) / system |
-| Font Size | Scales the whole portal: Small 93 %, Normal 100 %, Large 107 % |
-| Primary Color | Buttons, active menu item, links, highlights, brand name; lifted automatically in dark mode |
-| Secondary Color | Account avatar |
-| Page Background, Card Background, Sidebar Background / Text | As named (light mode) |
-| Navbar Text / Icon Color | Brand name and navbar icons; a colour unreadable on the light navbar (e.g. white) falls back to the Primary Color |
-| Success / Warning / Danger / Info | Status badges, alerts, amounts owed |
-| Grading Colors + labels | A grade takes the colour of the band whose label lists it (e.g. "A+ / A / S"); failing grades (course grading schema) take the fail colour; others the general Grade Color. A legend shows on the Grades page |
+| Grading labels | A grade takes the colour of the band whose label lists it (e.g. "A+ / A / S"); failing grades (course grading schema) take the fail colour; others the general Grade Color. A legend shows on the Grades page |
 | Attendance Thresholds + labels | Good / Low / Critical bands and their names on the Attendance page, dashboard and alerts |
-| Sidebar Width, Navbar Height, Corner Style, Layout Density | Layout sizes, card corner radius, padding |
 | Dashboard Features | Fee Summary Card, **Attendance Overview Panel** (new card), Latest Result Card |
 | Menu Visibility | Hides the section everywhere (menu, phone tabs, dashboard tiles) and refuses its API; with Dashboard off, the first section still on is the home page |
 | Custom CSS | Added after the portal's own styles. Hooks: `pp-nav`, `pp-sidebar`, `pp-main`, `pp-card`, `pp-card-header`, `pp-stat-card`, `pp-ward-banner` |
 | Enable Google Login / Allowed Domain | Sign-in page (unchanged) |
+
+**Theme = the student portal's.** Colours (primary, secondary, page / card / navbar / sidebar,
+status and grade colours), Font Family, Font Size, Sidebar Position / Width, Navbar Height, Corner
+Style and Layout Density are read from **Student Portal Settings**
+(`get_parent_portal_settings` → `_apply_student_theme`, keys in `THEME_FROM_STUDENT`), and
+`parent_portal/utils/theme.js` applies them with the same rules as the student portal's
+`theme.js`. Those fields in Parent Portal Settings are no longer used; the form shows a note
+linking to Student Portal Settings.
 
 Dark mode: the moon button in the navbar (remembered per device, key `pp-dark`).
 
@@ -63,10 +63,19 @@ Dark mode: the moon button in the navbar (remembered per device, key `pp-dark`).
 
 - **Dashboard**: student banner (+ hostel), status notice, key figures (courses, attendance,
   grades, fees, last gate swipe), attendance overview, fee summary, time table (7 days), entry /
-  exit swipes, latest grades.
+  exit (latest 5 swipes, **View all** opens Entry / exit), latest grades.
+- **Entry / exit** (`/parent-portal/entry-exit`, follows the Dashboard's menu switch): **every**
+  RFID swipe of the ward, newest first, 50 at a time with **Load more**, optional From / To date
+  range. Each swipe shows time (with seconds), day and date, gate (terminal alias), location,
+  device, the class it marked (if any) and the source. API: `get_swipes(ward, start,
+  page_length ≤ 100, from_date, to_date)` → `{total, start, has_more, items}`; builder
+  `slcm/parent_portal/swipes.py`.
 - **Attendance**: below-threshold alert, average / courses / below / eligible tiles, course-wise
-  bars, course table (attended / total, %, status label, shortfall, exam eligibility), calendar
-  for **any month** (loaded on demand) with a day-details dialog.
+  bars, course table (hours attended of hours conducted, e.g. "6 h 30 min of 9 h 50 min", %,
+  status label, shortfall, exam eligibility), calendar for **any month** (loaded on demand) with a
+  day-details dialog (each session's time in hours and minutes, and the day's total time).
+  "Attended" is the summary's counted hours (`attended_classes`) and "of" its conducted hours
+  (`total_class_hours`); before, it was shown against the session count (`total_classes`).
 - **Grades**: totals, assessment cards (Term %, SGPA and CGPA when the publish setting allows
   SGPA), Term % trend, course grades as cards or a list with search / assessment / status filters,
   marks dialog (components, re-exam, improvement exam, updated final grade, MFA / R / RR / I).
@@ -140,10 +149,11 @@ returns to the app after signing in on Android/desktop Chrome.
 
 - `bench --site <site> run-tests --module slcm.tests.test_parent_portal`: access rules (own wards
   only, non-parent, portal role, switched-off section), month validation, guest redirect and public
-  PWA files, and regression tests for the fixes above.
+  PWA files, and regression tests for the fixes above (incl. full swipe history, theme from Student
+  Portal Settings, attended hours of conducted hours).
 - `slcm/tests/parent_portal/ui/parent_portal.spec.js` (Playwright): sign-in page and PWA, every page
   without errors, phone width without sideways scrolling, ward safety, dark mode, alerts, Grades and
-  Attendance screens. See the file header for how to run it.
+  Attendance screens (hours in minutes), Entry / exit (View all, Load more, date range). See the file header for how to run it.
 
 ## Deployment
 

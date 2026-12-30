@@ -85,6 +85,11 @@ const PP_FALLBACK_PRIMARY = "#920c24";
 // ── Form event handlers ───────────────────────────────────────────────
 frappe.ui.form.on("Parent Portal Settings", {
     refresh(frm) {
+        frm.set_intro(
+            __("The parent portal uses the same theme as the student portal: colours, font, navbar, sidebar, corners and density are set in {0}. Logo, title, labels, thresholds, menus and Custom CSS are still set here.",
+                [`<a href="/app/student-portal-settings">${__("Student Portal Settings")}</a>`]),
+            "blue"
+        );
         _add_action_buttons(frm);
         _render_preset_bar(frm);
         _render_all_previews(frm);

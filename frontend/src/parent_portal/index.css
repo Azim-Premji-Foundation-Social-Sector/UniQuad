@@ -17,7 +17,7 @@
 	--pp-secondary: var(--pp-secondary-base);
 	--pp-bg: var(--pp-bg-light);
 	--pp-card: var(--pp-card-light);
-	--pp-nav-bg: #fafafa;
+	--pp-nav-bg: var(--pp-nav-bg-light);
 	--pp-nav-text: var(--pp-nav-text-light);
 	--pp-sidebar-bg: var(--pp-sidebar-bg-light);
 	--pp-sidebar-text: var(--pp-sidebar-text-light);
@@ -127,6 +127,17 @@
 	.slcm-fui .pp-main {
 		margin-left: var(--pp-sidebar-w);
 	}
+	/* Sidebar Position: Right (Student Portal Settings, shared with the student portal) */
+	.slcm-fui.pp-right-sidebar .pp-sidebar {
+		left: auto;
+		right: 0;
+		border-right: none;
+		border-left: 1px solid var(--pp-border);
+	}
+	.slcm-fui.pp-right-sidebar .pp-main {
+		margin-left: 0;
+		margin-right: var(--pp-sidebar-w);
+	}
 }
 .slcm-fui .pp-main-inner {
 	padding: var(--pp-main-pad);
@@ -207,4 +218,24 @@
 	--nt-accent: var(--pp-accent);
 	--nt-accent-soft: var(--pp-accent-soft);
 	--nt-on-accent: var(--pp-on-accent);
+}
+
+/* ── Feels like an installed app on phones (mobile-native), as on the student portal ── */
+html:has(body.pp-app) {
+	-webkit-tap-highlight-color: transparent; /* no grey flash on tap */
+	-webkit-text-size-adjust: 100%;
+	overscroll-behavior-y: none; /* pull-to-refresh can't fight the drawer and dialogs */
+}
+.slcm-fui.pp-app button,
+.slcm-fui.pp-app a,
+.slcm-fui.pp-app [role="button"] {
+	touch-action: manipulation; /* no 300 ms double-tap wait */
+}
+.slcm-fui.pp-app button,
+.slcm-fui.pp-app [role="button"],
+.slcm-fui .pp-tabbar a,
+.slcm-fui .pp-stat-card {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none; /* long-press doesn't select a control's label */
 }

@@ -16,7 +16,7 @@ const SID = process.env.PARENT_PORTAL_SID || "";
 const USER = process.env.PARENT_PORTAL_USER || "";
 const PASSWORD = process.env.PARENT_PORTAL_PASSWORD || "";
 const signedIn = !!(SID || (USER && PASSWORD));
-const PAGES = ["/parent-portal", "/parent-portal/attendance", "/parent-portal/results", "/parent-portal/fees"];
+const PAGES = ["/parent-portal", "/parent-portal/attendance", "/parent-portal/entry-exit", "/parent-portal/results", "/parent-portal/fees"];
 
 async function signIn(context, page, baseURL) {
 	if (SID) {
@@ -175,13 +175,79 @@ test.describe("Parent Portal pages", () => {
 		await page.goto("/parent-portal/attendance");
 		await expect(page.getByRole("table", { name: "Attendance by course" }).getByText("Law of Contracts")).toBeVisible();
 		await expect(page.getByText("2 courses below")).toBeVisible();
+		// Hours attended of hours conducted, in hours and minutes (was "6 / 9 sessions", hours of sessions)
+		await expect(page.getByRole("table", { name: "Attendance by course" }).getByText("6 h 30 min")).toBeVisible();
 		await page.getByRole("gridcell", { name: /present.*Show details/ }).first().click();
 		await expect(page.getByRole("dialog")).toContainText("Present");
+		await expect(page.getByRole("dialog")).toContainText("50 min");
 		await page.keyboard.press("Escape");
 		await page.getByRole("button", { name: "Previous month" }).click();
 		await page.getByRole("button", { name: "Previous month" }).click();
 		await expect.poll(() => months.length).toBe(2);
 		expect(months[1]).toMatch(/^\d{4}-\d{2}$/);
+	});
+
+	test("Entry / exit: the dashboard links to every swipe, paged and filtered by date", async ({ page }) => {
+		const problems = watch(page);
+		const calls = [];
+		await page.route("**/api/method/slcm.api.parent_portal.get_swipes**", (route) => {
+			const q = new URL(route.request().url()).searchParams;
+			calls.push(Object.fromEntries(q));
+			const start = Number(q.get("start") || 0);
+			const ranged = !!q.get("from_date");
+			const total = ranged ? 2 : 60;
+			const count = Math.min(50, total - start);
+			route.fulfill({ json: { message: { ward: "", total, start, has_more: start + count < total, items: Array.from({ length: count }, (_, i) => SWIPE(start + i)) } } });
+		});
+		await page.goto("/parent-portal");
+		await page.getByRole("link", { name: "View all entry and exit swipes" }).click();
+		await expect(page).toHaveURL(/\/parent-portal\/entry-exit\?ward=/);
+		await expect(page.getByRole("heading", { name: "Entry / exit", level: 1 })).toBeVisible();
+		await expect(page.getByText("Showing 50 of 60 swipes")).toBeVisible();
+		await expect(page.getByText("Device DEV-7").first()).toBeVisible();
+		await page.getByRole("button", { name: "Load more" }).click();
+		await expect(page.getByText("Showing 60 of 60 swipes")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+		expect(calls[1].start).toBe("50");
+
+		await page.getByLabel("From date").fill("2026-12-01");
+		await page.getByLabel("To date").fill("2026-12-02");
+		await page.getByRole("button", { name: "Apply" }).click();
+		await expect(page.getByText("Showing 2 of 2 swipes")).toBeVisible();
+		expect(calls.at(-1)).toMatchObject({ from_date: "2026-12-01", to_date: "2026-12-02", start: "0" });
+		expect(problems).toEqual([]);
+	});
+
+	test("dashboard is aligned: KPI rows line up and paired cards share a height", async ({ page }) => {
+		await page.setViewportSize({ width: 1366, height: 900 });
+		await page.goto("/parent-portal");
+		const tiles = page.locator(".pp-stat-card");
+		await expect(tiles.first()).toBeVisible();
+		const boxes = await tiles.evaluateAll((els) => els.map((el) => {
+			const r = el.getBoundingClientRect();
+			return { top: Math.round(r.top), height: Math.round(r.height) };
+		}));
+		// Tiles on one row: same top and same height (a wrapping label used to push one down)
+		const rows = Object.values(boxes.reduce((acc, b) => ((acc[b.top] ||= []).push(b), acc), {}));
+		for (const row of rows) expect(new Set(row.map((b) => b.height)).size, "tile heights in a row").toBe(1);
+		// Cards side by side in a grid row (Attendance + Fees, Time table + Entry / exit) are equally tall
+		const pairs = await page.locator(".pp-card[aria-labelledby]").evaluateAll((els) => {
+			const byTop = {};
+			for (const el of els) {
+				const r = el.getBoundingClientRect();
+				(byTop[Math.round(r.top)] ||= []).push(Math.round(r.height));
+			}
+			return Object.values(byTop).filter((h) => h.length > 1);
+		});
+		for (const heights of pairs) expect(new Set(heights).size, "card heights in a row").toBe(1);
+	});
+
+	test("no sideways scrolling on Entry / exit at phone width", async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 780 });
+		await page.goto("/parent-portal/entry-exit");
+		await expect(page.getByRole("heading", { name: "Entry / exit", level: 1 })).toBeVisible();
+		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+		expect(overflow).toBeLessThanOrEqual(1);
 	});
 });
 
@@ -203,15 +269,18 @@ const RESULTS = {
 		{ exam_plan: "EP-1", exam_name: "Term I Exams", term: "Term I", published_on: "2026-03-10", term_gpa: null, term_percentage: 68, cumulative_gpa: null, cumulative_percentage: null, show_sgpa: false, show_total: true, has_any_fail: true, pass_count: 1, fail_count: 1, pending_count: 0, courses: [course("Contracts", "B", "Pass", false), course("Criminal Law", "F", "Fail", true)] },
 	],
 };
+function SWIPE(i) {
+	return { id: `LOG-${i}`, date: "01 Dec 2026", day: "Tue", clock: `09:${String(i % 60).padStart(2, "0")}:05 AM`, iso: "", place: "Main Gate", location: "Block A", device: "DEV-7", source: "RFID", course: i % 2 ? "Torts" : "" };
+}
 function ATTENDANCE() {
 	const now = new Date();
 	const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-	const s = (st) => ({ course_name: "Torts", session_type: "Lecture", from_time: "9:00 AM", to_time: "10:00 AM", instructor: "", venue: "", status: st, in_time: "", out_time: "", hours: 1 });
+	const s = (st) => ({ course_name: "Torts", session_type: "Lecture", from_time: "9:00 AM", to_time: "9:50 AM", instructor: "", venue: "", status: st, in_time: "", out_time: "", hours: 0.83 });
 	return {
 		avg: 70, total: 3, below: 2, eligible: 1, labels: { good: "Good", warn: "Low", danger: "Critical" },
 		courses: [
 			{ course_name: "Torts", faculty: "", term: "", pct: 90, band: "good", status_label: "Good", attended: 9, total: 10, required: 75, shortfall: 0, eligible: true },
-			{ course_name: "Law of Contracts", faculty: "", term: "", pct: 66, band: "warn", status_label: "Low", attended: 6, total: 9, required: 75, shortfall: 9, eligible: false },
+			{ course_name: "Law of Contracts", faculty: "", term: "", pct: 66, band: "warn", status_label: "Low", attended: 6.5, total: 9.83, required: 75, shortfall: 9, eligible: false },
 			{ course_name: "Jurisprudence", faculty: "", term: "", pct: 50, band: "danger", status_label: "Critical", attended: 5, total: 10, required: 75, shortfall: 25, eligible: false },
 		],
 		calendar: { month: ym, today: `${ym}-01`, days: { [`${ym}-03`]: { has_present: true, has_absent: false, has_scheduled: false, is_holiday: false, holiday_name: "", holiday_type: "", sessions: [s("Present")] } } },

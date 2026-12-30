@@ -19,6 +19,7 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [RFID Attendance API Contract](attendance/attendance_api_contract.md)
 - [RFID SQL Agent — Setup, Connection & Verification Guide](attendance/rfid_sql_agent_guide.md)
 - [Plan: OH, Class Participation and Small-Group Attendance](attendance/oh_cp_small_group_attendance_plan.md)
+- [Class duration and attendance hours](attendance/class_duration_hours.md)
 
 ## Programme Management
 - [Programme Management: User Guide](programme_management/programme_management_guide.md)

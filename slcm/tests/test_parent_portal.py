@@ -19,6 +19,11 @@ Regressions:
   R1  A failed Fees build is reported as an error, not as "no fee records".
   R2  A course left out of SGPA (consider_for_sgpa = 0) stays out.
   R3  A course with no attendance percentage is not counted as below the threshold.
+  R4  Entry / exit shows every swipe (paged, optional date range); the dashboard the latest 5,
+      and only for the parent's own ward.
+  R5  The parent portal's theme (colours, font, layout) comes from Student Portal Settings.
+  R6  A course's "attended of total" is hours of hours (total_class_hours), not hours of
+      sessions (total_classes).
 """
 
 from unittest.mock import patch
@@ -148,3 +153,84 @@ class TestParentPortal(IntegrationTestCase):
 		self.assertEqual(stats.below, 1)
 		self.assertEqual(stats.eligible, 1)
 		self.assertEqual(stats.total, 3)
+
+	# R4
+	def test_swipes_show_full_history(self):
+		frappe.set_user("Administrator")
+		for i in range(14):
+			frappe.get_doc(
+				{
+					"doctype": "Attendance Log",
+					"name": f"PP-TEST-SWIPE-{i:02d}",
+					"student": self.ward,
+					"swipe_time": f"2031-01-{1 + i:02d} 09:{i:02d}:30",
+					"terminal_alias": "Main Gate",
+					"device_id": "DEV-1",
+					"source": "RFID",
+				}
+			).db_insert()
+		frappe.set_user(PARENT)
+
+		dash = api.get_dashboard()
+		self.assertEqual(len(dash["rfid_logs"]), 5)
+		self.assertEqual(dash["rfid_logs"][0]["date"], "14 Jan 2031")
+
+		# Another student's id falls back to the parent's own ward
+		first = api.get_swipes(ward=self.other, page_length=5, from_date="2031-01-01", to_date="2031-01-31")
+		self.assertEqual(first["ward"], self.ward)
+		self.assertEqual(first["total"], 14)
+		self.assertTrue(first["has_more"])
+		self.assertEqual(len(first["items"]), 5)
+		self.assertEqual(first["items"][0]["clock"], "09:13:30 AM")
+		self.assertEqual(first["items"][0]["place"], "Main Gate")
+		self.assertEqual(first["items"][0]["device"], "DEV-1")
+
+		last = api.get_swipes(start=10, page_length=5, from_date="2031-01-01", to_date="2031-01-31")
+		self.assertFalse(last["has_more"])
+		self.assertEqual(len(last["items"]), 4)
+
+		ranged = api.get_swipes(from_date="2031-01-03", to_date="2031-01-04")
+		self.assertEqual([i["date"] for i in ranged["items"]], ["04 Jan 2031", "03 Jan 2031"])
+
+		with self.assertRaises(frappe.ValidationError):
+			api.get_swipes(from_date="2031-01-05", to_date="2031-01-01")
+
+	# R5
+	def test_theme_follows_student_portal(self):
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value("Student Portal Settings", {
+			"primary_color": "#123456", "nav_bg_color": "#0f172a", "nav_text_color": "#ffffff",
+			"sidebar_position": "Right", "font_family": "Roboto",
+		})
+		frappe.db.set_single_value("Parent Portal Settings", {"primary_color": "#abcdef", "portal_title": "PP Test Title"})
+		frappe.set_user(PARENT)
+		theme = api.get_boot()["settings"]
+		self.assertEqual(theme["primary_color"], "#123456")
+		self.assertEqual(theme["nav_bg_color"], "#0f172a")
+		self.assertEqual(theme["sidebar_position"], "Right")
+		self.assertEqual(theme["font_family"], "Roboto")
+		self.assertIn("Roboto", theme["font_family_css"])
+		# Branding stays the parent portal's own
+		self.assertEqual(theme["portal_title"], "PP Test Title")
+
+	# R6
+	def test_attended_of_total_is_hours(self):
+		frappe.set_user("Administrator")
+		frappe.db.delete("Attendance Summary", {"student": self.ward})
+		frappe.get_doc(
+			{
+				"doctype": "Attendance Summary",
+				"name": "PP-TEST-ASU",
+				"student": self.ward,
+				"class_name": "PP-TEST-CLASS",
+				"total_classes": 2,
+				"total_class_hours": 1.67,
+				"attended_classes": 0.83,
+				"attendance_percentage": 49.7,
+			}
+		).db_insert()
+		frappe.set_user(PARENT)
+		course = api.get_attendance()["courses"][0]
+		self.assertEqual(course["attended"], 0.83)
+		self.assertEqual(course["total"], 1.67)
+		self.assertEqual(course["sessions"], 2)

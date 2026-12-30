@@ -160,6 +160,37 @@ def _darken_hex(hex_color, factor=0.82):
     )
 
 
+# The parent portal looks exactly like the student portal: its colours, font and layout come
+# from Student Portal Settings, so one form controls both. Branding (title, logo, favicon),
+# grade/attendance labels, thresholds, menus and Custom CSS stay in Parent Portal Settings.
+THEME_FROM_STUDENT = (
+    "primary_color", "secondary_color", "background_color", "card_background",
+    "nav_bg_color", "nav_text_color", "sidebar_bg_color", "sidebar_text_color",
+    "success_color", "warning_color", "danger_color", "info_color",
+    "grade_excellent_color", "grade_good_color", "grade_average_color",
+    "grade_color", "grade_fail_color",
+    "font_family", "font_size",
+    "sidebar_position", "sidebar_width", "nav_height", "corner_style", "layout_density",
+)
+
+
+def _apply_student_theme(raw):
+    try:
+        from slcm.slcm.doctype.student_portal_settings.student_portal_settings import (
+            get_student_portal_settings,
+        )
+
+        student = get_student_portal_settings()
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), "Parent Portal Settings: student theme")
+        return
+    for k in THEME_FROM_STUDENT:
+        if student.get(k) not in (None, ""):
+            raw[k] = student[k]
+    raw.setdefault("nav_bg_color", "#ffffff")
+    raw.setdefault("sidebar_position", "Left")
+
+
 # ── Public API ────────────────────────────────────────────────────────
 
 @frappe.whitelist()
@@ -193,6 +224,8 @@ def get_parent_portal_settings():
                 raw[k] = v if v not in (None, "") else default_val
     except Exception:
         raw = dict(_DEFAULTS)
+
+    _apply_student_theme(raw)
 
     # A stored colour that isn't valid hex (e.g. saved before validation
     # existed) must not break every portal page — use the default instead.
