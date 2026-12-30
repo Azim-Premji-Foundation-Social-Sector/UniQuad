@@ -19,6 +19,14 @@ DETAILS = ("payment_date", "utr", "amount", "account_holder_name", "bank_name", 
 CANDIDATE = "CLAT Admission Candidate"
 # a fee is complete when the transfers reach it; paise rounding must not leave a balance of ₹0.004
 TOLERANCE = 0.5
+# Fee Component (office) -> the candidate's fee field: a transfer can be for one component only if the
+# candidate is charged it; "University Fee" is the fee as a whole
+COMPONENT_FIELDS = {
+	"Admission Fee": "admission_fee",
+	"Tuition and Facilities Fee": "tuition_fee",
+	"Housing Fee": "housing_fee",
+	"Refundable Deposit": "refundable_deposit",
+}
 
 
 def offline_totals(candidate: str, exclude: str | None = None) -> dict:
@@ -71,6 +79,7 @@ class CLATOfflinePayment(Document):
 			frappe.throw(_("This Transaction ID / UTR number has already been submitted."))
 		if not self.submitted_on:
 			self.submitted_on = now_datetime()
+		self._validate_component()
 		self._guard_decided_details()
 		self._guard_accepted_amount()
 		if self.status == "Accepted" and not self.receipt_number:
@@ -79,6 +88,19 @@ class CLATOfflinePayment(Document):
 			from slcm.admission.clat.receipt import next_receipt_number
 
 			self.receipt_number = next_receipt_number()
+
+	def _validate_component(self):
+		self.fee_component = self.fee_component or "University Fee"
+		self.receipt_remarks = (self.receipt_remarks or "").strip()
+		field = COMPONENT_FIELDS.get(self.fee_component)
+		if not field or not self.candidate or not (self.is_new() or self.has_value_changed("fee_component")):
+			return
+		if flt(frappe.db.get_value(CANDIDATE, self.candidate, field)) <= 0:
+			frappe.throw(
+				_("{0} is not charged to this candidate: pick another Fee Component.").format(
+					_(self.fee_component)
+				)
+			)
 
 	def on_update(self):
 		# a new proof file is linked to this payment by Frappe (attach_files_to_document)

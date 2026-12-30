@@ -27,6 +27,15 @@
 			:bottom-offset="isPhone ? '4.25rem' : '0.75rem'"
 			:enabled="!session.isPreview && !session.viewAs && !!session.settings.show_install_app"
 		/>
+		<PushPrompt
+			portal="faculty"
+			:user="session.user.email"
+			app-name="Faculty Portal"
+			blurb="approvals, announcements and class updates."
+			:brand="session.settings.primary_color || '#920c24'"
+			:bottom-offset="isPhone ? '4.25rem' : '0.75rem'"
+			:enabled="!session.isPreview && !session.viewAs"
+		/>
 	</div>
 </template>
 
@@ -37,6 +46,7 @@ import SideNav from "../components/layout/SideNav.vue";
 import MobileTabs from "../components/layout/MobileTabs.vue";
 import PreviewBar from "../components/layout/PreviewBar.vue";
 import InstallPrompt from "../../shared/InstallPrompt.vue";
+import PushPrompt from "../../shared/notifications/PushPrompt.vue";
 import ViewAsBanner from "../../shared/ViewAsBanner.vue";
 import { exitFacultyView } from "../composables/useSignOut";
 import { session } from "../stores/session";

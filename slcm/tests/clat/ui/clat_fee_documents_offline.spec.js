@@ -194,6 +194,7 @@ test.describe("Portal → Fee", () => {
 		});
 		await page.goto("/clat-admission/fee");
 		const rows = page.locator("table").first().getByRole("row");
+		await expect(rows.filter({ hasText: /Net Fee Payable/ })).toHaveCount(1); // allInnerTexts does not wait for the load
 		const text = await rows.allInnerTexts();
 		const at = (re) => text.findIndex((t) => re.test(t));
 		// each waiver sits right under the component it reduces
@@ -215,11 +216,20 @@ test.describe("Portal → Fee", () => {
 			body.message.fee = {
 				...FEE, status: "Paid", can_pay: false, can_submit_offline: false, receipt: true, paid_amount: 210000, paid_on: "2026-12-12 10:00:00",
 				attempts: [{ reference: "PR-2", on: "2026-12-12 10:00:00", amount: 210000, status: "Paid", payment_id: "pay_ABC" }, { reference: "PR-1", on: "2026-12-11 10:00:00", amount: 210000, status: "Failed", payment_id: null }],
-				offline_payments: [{ name: "OP-9", payment_date: "2026-12-01", utr: "UTR900", amount: 210000, bank_name: "HDFC", status: "Rejected", remarks: "Not in the statement" }],
+				offline_payments: [
+					{ name: "OP-9", payment_date: "2026-12-01", utr: "UTR900", amount: 210000, bank_name: "HDFC", status: "Rejected", remarks: "Not in the statement" },
+					{ name: "OP-8", payment_date: "2026-12-02", utr: "UTR800", amount: 2000, bank_name: "HDFC", status: "Accepted", receipt_number: "NLS-RPT-T8" },
+				],
 			};
 			route.fulfill({ response: res, json: body });
 		});
 		await page.goto("/clat-admission/fee");
+		// 2026-12-29: the fee table has a Particulars / Amount header
+		await expect(page.getByRole("columnheader", { name: "Particulars" })).toBeVisible();
+		// an approved transfer's row has its E-Receipt only (the Fee Receipt is the button above)
+		const transfer = page.locator("div.rounded-4", { hasText: "UTR UTR800" });
+		await expect(transfer.getByRole("link", { name: "E-Receipt" })).toBeVisible();
+		await expect(transfer.getByRole("link", { name: "Fee Receipt" })).toHaveCount(0);
 		const history = page.locator("table").nth(1);
 		await expect(history.getByRole("row", { name: /Paid.*pay_ABC.*Fee Receipt/ })).toBeVisible();
 		await expect(history.getByRole("link", { name: "Fee Receipt" })).toHaveCount(1); // not on the failed attempt

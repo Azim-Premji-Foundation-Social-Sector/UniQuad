@@ -28,6 +28,12 @@ export const officeApi = {
 	ticketFilterFields: () => callMethod("slcm.admission.clat.helpdesk.office_ticket_filter_fields"),
 	logout: () => callMethod("logout", {}, { post: true }),
 	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),
+	// who changed a programme's Fee Structure and what, with the fee recalculations that followed
+	// Settings → Wording on fee documents: the standard wording, and the text for one candidate (not saved)
+	documentWordingDefaults: () => callMethod(OFFICE + "get_document_wording_defaults"),
+	previewDocumentWording: (fieldname, template) =>
+		callMethod(OFFICE + "preview_document_wording", { fieldname, template: template || "" }, { post: true }),
+	feeStructureLog: (programme) => callMethod("slcm.admission.doctype.clat_programme.clat_programme.get_fee_structure_log", { programme }),
 
 	candidates: (opts) => getList(CANDIDATE, { fields: LIST_FIELDS, ...opts }),
 	countCandidates: (filters) => getCount(CANDIDATE, filters),

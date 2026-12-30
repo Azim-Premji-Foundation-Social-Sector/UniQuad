@@ -184,3 +184,9 @@ slcm.patches.v2_0.clat_llm_annexure_declaration
 slcm.patches.v2_0.clat_class_xii_marksheet_per_programme
 slcm.patches.v2_0.clat_helpdesk_useful_links
 slcm.patches.v2_0.clat_class_x_marksheet_per_programme
+slcm.patches.v2_0.clat_programme_helpdesk_teams
+slcm.patches.v2_0.clat_portal_quick_links
+slcm.patches.v2_0.clat_portal_session_limits
+slcm.patches.v2_0.clat_allotment_permlevel
+slcm.patches.v2_0.clat_counselling_fee_from_structure
+slcm.patches.v2_0.clat_prefill_receipt_remarks

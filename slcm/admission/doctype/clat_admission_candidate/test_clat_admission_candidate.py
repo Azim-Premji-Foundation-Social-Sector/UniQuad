@@ -280,6 +280,10 @@ def cleanup_test_data():
 		frappe.delete_doc("CLAT Admission Round", n, force=1, ignore_permissions=True)
 	for n in frappe.get_all("CLAT Programme", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("CLAT Programme", n, force=1, ignore_permissions=True)
+	# the Helpdesk team a test programme got on insert ("CLAT _Test CLAT ... Team")
+	if frappe.db.exists("DocType", "HD Team"):
+		for n in frappe.get_all("HD Team", {"name": ["like", "CLAT _Test CLAT%"]}, pluck="name"):
+			frappe.delete_doc("HD Team", n, force=1, ignore_permissions=True)
 	for n in frappe.get_all("Email Template", {"name": ["like", "_Test CLAT%"]}, pluck="name"):
 		frappe.delete_doc("Email Template", n, force=1, ignore_permissions=True)
 	_restore_site_fees()
@@ -294,6 +298,7 @@ def _cleanup_candidates(cands: list[str]):
 		"SLCM Payment Request", {"reference_doctype": CANDIDATE, "reference_name": ["in", cands]}
 	)
 	frappe.db.delete("CLAT Offline Payment", {"candidate": ["in", cands]})
+	frappe.db.delete("CLAT Portal Session", {"candidate": ["in", cands]})
 	requests = frappe.get_all("CLAT Field Change Request", {"candidate": ["in", cands]}, pluck="name")
 	for n in (
 		frappe.get_all(
@@ -371,19 +376,19 @@ def approve_corrections(cand, **kw):
 
 
 def _drop_agents(*users: str) -> None:
-	"""Undo test agents completely: CLAT team membership (through the team, so its assignment rule
+	"""Undo test agents completely: CLAT teams membership (through the team, so its assignment rule
 	follows), the rule's last user, HD Agent, assignments and the user (Helpdesk commits during the tests)."""
-	from slcm.admission.clat.helpdesk import TEAM
+	from slcm.admission.clat.helpdesk import clat_teams
 
 	frappe.set_user("Administrator")
 	if not frappe.db.exists("DocType", "HD Team"):
 		return
-	if frappe.db.exists("HD Team", TEAM):
-		team = frappe.get_doc("HD Team", TEAM)
+	for name in clat_teams():  # the CLAT Admission Team and the programmes' teams
+		team = frappe.get_doc("HD Team", name)
 		if any(m.user in users for m in team.users):
 			team.users = [m for m in team.users if m.user not in users]
 			team.save(ignore_permissions=True)
-		rule = frappe.db.get_value("HD Team", TEAM, "assignment_rule")
+		rule = frappe.db.get_value("HD Team", name, "assignment_rule")
 		if rule and frappe.db.get_value("Assignment Rule", rule, "last_user") in users:
 			frappe.db.set_value("Assignment Rule", rule, "last_user", None, update_modified=False)
 	for user in users:
@@ -398,6 +403,7 @@ class TestCLATAdmission(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
+		cls._started = frappe.utils.now_datetime()
 		apply_defaults()
 		# settings the tests change; a Student Master hook commits mid-run, so put them back at the end
 		cls._saved_settings = {
@@ -419,6 +425,12 @@ class TestCLATAdmission(IntegrationTestCase):
 		for f, v in cls._saved_settings.items():
 			frappe.db.set_single_value("CLAT Admission Settings", f, v)
 		cleanup_test_data()
+		# test fee structure edits: their log entries (Versions, recalculation notes) get committed by the
+		# hook above, and the recalculation jobs run on cleanup_test_data's commit: remove them after it
+		since = {"creation": [">=", cls._started]}
+		frappe.db.delete("Comment", {"reference_doctype": "CLAT Programme", "comment_type": "Info", **since})
+		frappe.db.delete("Version", {"ref_doctype": "CLAT Programme", **since})
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- test cleanup of rows the jobs above committed
 		# CLAT Admin test users become Helpdesk agents (User hook, background job): remove them
 		_drop_agents(*frappe.get_all("User", {"name": ["like", "clat-admin-%@example.com"]}, pluck="name"))
 		super().tearDownClass()
@@ -632,6 +644,21 @@ class TestCLATAdmission(IntegrationTestCase):
 		pwd = make_candidate(self.round.name, "900000022", horizontal_category="PWD*")
 		self.assertEqual(pwd.fee_category_group, "OBC/BC/EWS/PwD")
 
+	def test_counselling_deduction_follows_fee_category_group(self):
+		"""2026-12-29: the Counselling Registration Fee taken off is the fee structure row's, not the
+		Consortium list's Counselling Fee Paid (an SC/ST candidate imported with the General 30,000)."""
+		sc = make_candidate(
+			self.round.name, "900000029", category="ST", allotted_category="ST", counselling_fee_paid=30000
+		)
+		self.assertEqual(sc.fee_category_group, "SC/ST")
+		self.assertEqual(sc.less_counselling_fee, 20000)
+		self.assertEqual(sc.net_fee_payable, (315000 - 60000) - 20000 - 20000)
+		# the category changes in the office: the deduction follows the new group on save
+		sc.category = sc.allotted_category = "General"
+		sc.save(ignore_permissions=True)
+		self.assertEqual((sc.fee_category_group, sc.less_counselling_fee), ("General", 30000))
+		self.assertEqual(sc.net_fee_payable, (320000 - 60000) - 30000 - 20000)
+
 	def test_fee_comes_from_settings_fee_structure(self):
 		"""Rounds carry no fee table: every round of a programme uses the Settings fee structure."""
 		self.assertFalse(frappe.get_meta("CLAT Admission Round").has_field("fees"))
@@ -679,6 +706,77 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.reload()
 		self.assertEqual(cand.tuition_fee, 250000)
 		self.assertEqual(cand.total_fee, 320000 - 60000 + 50000)
+
+	def test_fee_structure_log(self):
+		"""2026-12-29: every saved Fee Structure change is in the programme's log (who, when, old -> new),
+		with the candidate recalculation that followed; only users who read the programme see it."""
+		from slcm.admission.doctype.clat_programme.clat_programme import (
+			get_fee_structure_log,
+			refresh_candidate_fees,
+		)
+
+		ug = programme_for_level("UG")
+		programme = frappe.get_doc("CLAT Programme", ug)
+		sc = next(r for r in programme.fee_structure if r.fee_category == "SC/ST")
+		# one amount changed in a row
+		sc.refundable_deposit = 7000
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+
+		def last_edit():
+			# the recalculation job runs at once in tests, so its note can sit above the edit
+			return next(e for e in get_fee_structure_log(ug) if e["kind"] == "edit")
+
+		top = last_edit()
+		self.assertEqual((top["kind"], top["user"]), ("edit", "Administrator"))
+		self.assertEqual([(r["action"], r["label"]) for r in top["rows"]], [("changed", "SC/ST")])
+		changes = {c["field"]: (c["old"], c["new"]) for c in top["rows"][0]["changes"]}
+		self.assertEqual(changes["refundable_deposit"], (5000, 7000))
+		self.assertNotIn("total_fee", changes)  # calculated columns are left out: the log stays short
+		self.assertNotIn("idx", changes)
+		label = next(c["label"] for c in top["rows"][0]["changes"] if c["field"] == "refundable_deposit")
+		self.assertEqual(label, "Student Refundable Deposit")
+		# a row added, then removed
+		programme.reload()
+		programme.append(
+			"fee_structure", {"fee_category": "SC/ST", "allotted_category": "KA-Students", "tuition_fee": 1}
+		)
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(
+			[(r["action"], r["label"]) for r in last_edit()["rows"]],
+			[("added", "SC/ST on a KA-Students seat")],
+		)
+		programme.reload()
+		programme.fee_structure = [r for r in programme.fee_structure if r.allotted_category != "KA-Students"]
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(last_edit()["rows"][0]["action"], "removed")
+		# the whole table replaced (rows removed and added again): same category rows show as changed
+		programme.reload()
+		programme.set(
+			"fee_structure",
+			[{**r, "tuition_fee": 210000} if r["fee_category"] == "General" else r for r in TEST_FEES],
+		)
+		programme.save(ignore_permissions=True, ignore_version=False)
+		rows = last_edit()["rows"]
+		self.assertIn("General", [r["label"] for r in rows if r["action"] == "changed"])
+		self.assertNotIn("added", {r["action"] for r in rows})
+		# a save that changes no fee adds no entry
+		before = last_edit()["at"]
+		programme = frappe.get_doc("CLAT Programme", ug)
+		programme.save(ignore_permissions=True, ignore_version=False)  # tests skip Versions by default
+		self.assertEqual(last_edit()["at"], before)
+		# the recalculation job's outcome
+		make_candidate(self.round.name, "900000031")
+		refresh_candidate_fees(ug)
+		top = get_fee_structure_log(ug)[0]
+		self.assertEqual(top["kind"], "recalc")
+		self.assertIn("recalculated for", top["text"])
+		# no read access to CLAT Programme: refused
+		frappe.set_user(_user("clat-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				get_fee_structure_log(ug)
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_new_programme_needs_no_code_change(self):
 		"""A third programme is a CLAT Programme record: its rounds use its level, fees, mails and name."""
@@ -1260,8 +1358,8 @@ class TestCLATAdmission(IntegrationTestCase):
 			self.assertEqual(rows[0].guidance or "", expected)
 
 	def test_llm_deceased_parent_and_class_xii_guidance(self):
-		"""2026-12-21, LL.M. only: a deceased parent's mobile and email are optional (name still needed);
-		BA LLB candidates are not asked and their answer is ignored. The Class XII Marksheet guidance
+		"""A deceased parent's mobile and email are optional, name still needed (LL.M. 2026-12-21, BA LLB
+		2026-12-28: the BA LLB form now asks too). The Class XII Marksheet guidance
 		about the Class XII year is for BA LLB only; the patch splits the old row for both programmes."""
 		from slcm.patches.v2_0 import clat_class_xii_marksheet_per_programme as patch
 
@@ -1314,15 +1412,21 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError) as e:
 			portal.save_form(tok, {}, 1)
 		self.assertIn("Father's Mobile", str(e.exception))
-		# BA LLB: not asked; a sent answer is dropped and the father's contact is still needed
+		# BA LLB (2026-12-28): the same rule; the answer is kept and the father's contact is not needed
 		tok_ug = _tok(ug)
-		form = full_form(**no_father_contact, father_deceased="Yes")
-		portal.save_form(tok_ug, form, 0)
+		portal.save_form(tok_ug, full_form(**no_father_contact, father_deceased="No"), 0)
 		with self.assertRaises(frappe.ValidationError) as e:
 			portal.save_form(tok_ug, {}, 1)
 		self.assertIn("Father's Mobile", str(e.exception))
+		portal.save_form(tok_ug, {"father_deceased": "Yes", "mother_mobile": ""}, 0)
+		with self.assertRaises(frappe.ValidationError) as e:
+			portal.save_form(tok_ug, {}, 1)
+		msg = str(e.exception)
+		self.assertIn("Mother's Mobile", msg)
+		self.assertNotIn("Father's Mobile", msg)
+		self.assertNotIn("Father's Email", msg)
 		frappe.set_user("Administrator")
-		self.assertIsNone(frappe.db.get_value(CANDIDATE, ug.name, "father_deceased"))
+		self.assertEqual(frappe.db.get_value(CANDIDATE, ug.name, "father_deceased"), "Yes")
 
 	def test_staff_download_candidate_forms(self):
 		"""Office app (2026-12-21): staff with read access download the same filled Annexure-I / admit card
@@ -1538,6 +1642,224 @@ class TestCLATAdmission(IntegrationTestCase):
 		frappe.set_user("Guest")
 		self.assertTrue(portal.login("900000261", "Bulk2027x")["token"])
 		self.assertTrue(portal.login("900000262", "Pw900000261")["token"])
+
+	def test_portal_session_outlives_the_cache(self):
+		"""2026-12-28: portal logins were cache-only, so `bench build` (it empties Redis) and Redis restarts
+		logged every candidate out ("Your session has ended"). The session now also lives in CLAT Portal
+		Session (named by the token's hash). The idle and total limits come from CLAT Admission Settings
+		(default 24 hours / 7 days) and apply at once, to sessions in the cache and in the database."""
+		settings = "CLAT Admission Settings"
+		limits = ("portal_session_idle_hours", "portal_session_max_days")
+		before = {f: frappe.db.get_single_value(settings, f) for f in limits}
+		self.addCleanup(
+			lambda: frappe.db.set_single_value(settings, before) or frappe.clear_document_cache(settings)
+		)
+
+		def set_limits(idle=None, days=None):
+			frappe.db.set_single_value(settings, {limits[0]: idle, limits[1]: days})
+			frappe.clear_document_cache(settings)
+
+		set_limits()  # empty -> the defaults
+		self.assertEqual(portal.session_limits(), (24 * 3600, 7))
+		set_limits(1000, 0)  # out of range -> clamped, never a lock-out
+		self.assertEqual(portal.session_limits(), (168 * 3600, 7))
+		set_limits(24, 7)
+
+		c = make_candidate(self.round.name, "900000311")
+		tok = _tok(c)
+		key = portal._token_hash(tok)
+		self.assertNotEqual(key, tok)
+		self.assertFalse(frappe.db.exists(portal.SESSION, {"session_key": tok}))  # raw token never stored
+		self.assertEqual(frappe.db.get_value(portal.SESSION, key, "candidate"), c.name)
+
+		def flush():  # what bench build / a Redis restart does to the session's cache entry
+			frappe.cache.delete_value(portal._session_key(tok))
+
+		def age(**kw):  # move the login back in time, keeping it newer than the password
+			frappe.db.set_value(portal.SESSION, key, kw)
+			frappe.db.set_value(
+				CANDIDATE, c.name, "portal_password_set_on", add_to_date(now_datetime(), days=-60)
+			)
+
+		flush()
+		self.assertEqual(portal._candidate(tok).name, c.name)  # still logged in
+		self.assertTrue(frappe.cache.get_value(portal._session_key(tok)))  # and back in the cache
+
+		# idle for longer than the limit (from the database after a flush) -> ended
+		age(
+			issued_on=add_to_date(now_datetime(), hours=-30), last_seen=add_to_date(now_datetime(), hours=-25)
+		)
+		flush()
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok)
+		self.assertFalse(frappe.db.exists(portal.SESSION, key))  # ended for good
+
+		# the admin raises the idle limit: the same idle login is fine again
+		tok = _tok(c)
+		key = portal._token_hash(tok)
+		age(
+			issued_on=add_to_date(now_datetime(), hours=-30), last_seen=add_to_date(now_datetime(), hours=-25)
+		)
+		flush()
+		set_limits(48, 7)
+		self.assertEqual(portal._candidate(tok).name, c.name)
+		# the admin lowers it: a login in the cache, unused for 3 hours, ends at once
+		sess = frappe.cache.get_value(portal._session_key(tok))
+		frappe.cache.set_value(
+			portal._session_key(tok), {**sess, "seen": str(add_to_date(now_datetime(), hours=-3))}
+		)
+		set_limits(2, 7)
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok)
+
+		# past the total limit, even when active (in the cache) -> ended
+		set_limits(24, 7)
+		tok = _tok(c)
+		key = portal._token_hash(tok)
+		age(issued_on=add_to_date(now_datetime(), days=-3), last_seen=now_datetime())
+		sess = frappe.cache.get_value(portal._session_key(tok))
+		frappe.cache.set_value(
+			portal._session_key(tok), {**sess, "issued": str(add_to_date(now_datetime(), days=-3))}
+		)
+		self.assertEqual(portal._candidate(tok).name, c.name)  # 3 days < 7
+		set_limits(24, 2)
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok)
+
+		# daily cleanup: rows past the total or idle limit go, a fresh one stays
+		set_limits(24, 7)
+		old, idle_row, fresh = _tok(c), _tok(c), _tok(c)
+		frappe.db.set_value(
+			portal.SESSION, portal._token_hash(old), "issued_on", add_to_date(now_datetime(), days=-8)
+		)
+		frappe.db.set_value(
+			portal.SESSION, portal._token_hash(idle_row), "last_seen", add_to_date(now_datetime(), hours=-25)
+		)
+		portal.delete_expired_sessions()
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(old)))
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(idle_row)))
+		self.assertTrue(frappe.db.exists(portal.SESSION, portal._token_hash(fresh)))
+
+		# logout and a new password end the stored session too
+		tok2 = _tok(c)
+		portal.logout(tok2)
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(tok2)))
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok2)
+		tok3 = _tok(c)
+		portal._set_password(c.admit_card_number, PORTAL_PWD)
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(tok3)))
+		frappe.cache.delete_value(portal._session_key(tok3))
+		with self.assertRaises(frappe.PermissionError):
+			portal._candidate(tok3)
+
+		# deleting the candidate removes its logins (the Link would otherwise block the delete)
+		tok4 = _tok(c)
+		frappe.delete_doc(CANDIDATE, c.name, ignore_permissions=True)
+		self.assertFalse(frappe.db.exists(portal.SESSION, portal._token_hash(tok4)))
+
+	def test_portal_session_limits_in_settings(self):
+		"""The Settings page refuses out-of-range login limits and fills empty ones with the defaults."""
+		doc = frappe.get_single("CLAT Admission Settings")
+		before = (doc.portal_session_idle_hours, doc.portal_session_max_days)
+		self.addCleanup(
+			lambda: frappe.db.set_single_value(
+				"CLAT Admission Settings",
+				{"portal_session_idle_hours": before[0], "portal_session_max_days": before[1]},
+			)
+		)
+		# above the range, and more idle hours than the total limit allows
+		for idle, days in ((169, 30), (24, 31), (72, 2)):
+			doc.portal_session_idle_hours, doc.portal_session_max_days = idle, days
+			with self.assertRaises(frappe.ValidationError, msg=(idle, days)):
+				doc.validate()
+		doc.portal_session_idle_hours, doc.portal_session_max_days = 0, None
+		doc.validate()
+		self.assertEqual((doc.portal_session_idle_hours, doc.portal_session_max_days), (24, 7))
+		doc.portal_session_idle_hours, doc.portal_session_max_days = 12, 30
+		doc.validate()  # in range: kept
+		self.assertEqual((doc.portal_session_idle_hours, doc.portal_session_max_days), (12, 30))
+
+		from slcm.patches.v2_0 import clat_portal_session_limits as patch
+
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", {"portal_session_idle_hours": 0, "portal_session_max_days": 3}
+		)
+		patch.execute()
+		patch.execute()  # safe to run again
+		self.assertEqual(
+			frappe.db.get_single_value("CLAT Admission Settings", "portal_session_idle_hours"), 24
+		)
+		self.assertEqual(frappe.db.get_single_value("CLAT Admission Settings", "portal_session_max_days"), 3)
+
+	def test_portal_quick_links(self):
+		"""Overview cards (2026-12-28): the candidate's programme pages (Admission, Fees), the financial aid
+		form once the office sets it (programme first, then Settings) and the aid policy and FAQs."""
+		from slcm.admission.clat.defaults import DEFAULT_AID_LINKS
+
+		ug = make_candidate(self.round.name, "900000041")
+		pg_round = make_round(round_title="_Test CLAT 2027 PG Quick Links", programme_level="PG")
+		pg = make_candidate(pg_round.name, "900000042")
+		self.assertNotEqual(ug.clat_programme, pg.clat_programme)
+		# the module's cleanup commits: put the real links back, or they would stay on the site
+		fields = ("admission_info_url", "fee_details_url", "financial_aid_form_url")
+		kept = {
+			p: frappe.db.get_value("CLAT Programme", p, fields, as_dict=True)
+			for p in (ug.clat_programme, pg.clat_programme)
+		}
+		kept_settings = {
+			f: frappe.db.get_single_value("CLAT Admission Settings", f)
+			for f in ("financial_aid_form_url", *DEFAULT_AID_LINKS)
+		}
+
+		def restore():
+			for p, values in kept.items():
+				frappe.db.set_value("CLAT Programme", p, values, update_modified=False)
+			frappe.db.set_single_value("CLAT Admission Settings", kept_settings)
+
+		self.addCleanup(restore)
+		for c, slug in ((ug, "ug"), (pg, "pg")):
+			frappe.db.set_value(
+				"CLAT Programme",
+				c.clat_programme,
+				{
+					"admission_info_url": f"https://example.com/{slug}#admission",
+					"fee_details_url": f"https://example.com/{slug}#fees",
+					"financial_aid_form_url": None,
+				},
+			)
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", {"financial_aid_form_url": None, **DEFAULT_AID_LINKS}
+		)
+
+		frappe.set_user("Guest")
+		for c, slug in ((ug, "ug"), (pg, "pg")):
+			q = portal.get_portal_data(_tok(c))["quick_links"]
+			self.assertEqual(q["admission_info_url"], f"https://example.com/{slug}#admission")
+			self.assertEqual(q["fee_details_url"], f"https://example.com/{slug}#fees")
+			self.assertEqual(
+				q["programme_name"], frappe.db.get_value("CLAT Programme", c.clat_programme, "programme_name")
+			)
+			self.assertEqual(q["aid_form_url"], "")  # not final yet: the card says it opens soon
+			self.assertEqual(q["aid_policy_url"], DEFAULT_AID_LINKS["aid_policy_url"])
+			self.assertEqual(q["aid_faq_url"], DEFAULT_AID_LINKS["aid_faq_url"])
+
+		frappe.set_user("Administrator")
+		frappe.db.set_single_value(
+			"CLAT Admission Settings", "financial_aid_form_url", "https://example.com/aid-form"
+		)
+		frappe.db.set_value(
+			"CLAT Programme", pg.clat_programme, "financial_aid_form_url", "https://example.com/pg-aid"
+		)
+		# a programme without its own admission page falls back to the Settings' Admission Notifications URL
+		frappe.db.set_value("CLAT Programme", ug.clat_programme, "admission_info_url", None)
+		faq = frappe.db.get_single_value("CLAT Admission Settings", "faq_url") or ""
+		frappe.set_user("Guest")
+		q_ug = portal.get_portal_data(_tok(ug))["quick_links"]
+		q_pg = portal.get_portal_data(_tok(pg))["quick_links"]
+		self.assertEqual(q_ug["aid_form_url"], "https://example.com/aid-form")
+		self.assertEqual(q_pg["aid_form_url"], "https://example.com/pg-aid")
+		self.assertEqual(q_ug["admission_info_url"], faq)
 
 	def test_portal_form_and_upload_flow(self):
 		cand = make_candidate(self.round.name, "900000030")
@@ -2803,6 +3125,9 @@ class TestCLATAdmission(IntegrationTestCase):
 		fields = {f["fieldname"]: f for f in meta["fields"]}
 		self.assertTrue(fields["utr"].get("read_only"))
 		self.assertTrue(fields["office_remarks"].get("read_only"))
+		# the rejection reason is not a second "Remarks" box next to Receipt Remarks: shown once rejected
+		self.assertEqual(fields["office_remarks"]["label"], "Rejection Reason")
+		self.assertEqual(fields["office_remarks"]["depends_on"], "eval:doc.status=='Rejected'")
 		self.assertTrue(meta["can"]["write"])  # Accept / Reject
 		self.assertFalse(meta["can"]["create"] or meta["can"]["delete"] or meta["can"]["bulk_edit"])
 		doc = frappe.get_doc("CLAT Offline Payment", name)
@@ -2950,6 +3275,75 @@ class TestCLATAdmission(IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "already Rejected"):
 			rej.save()
 
+	def test_document_wording_preview(self):
+		"""Settings → Wording on fee documents: the standard wording, a preview filled in for a candidate,
+		a mistake in plain words, an unknown field refused, and no access without Settings read."""
+		from slcm.admission.clat import office
+		from slcm.admission.clat.receipt import DEFAULT_FEE_STRUCTURE_BANK_NOTE
+
+		cand = make_candidate(self.round.name, "900000777", candidate_name="Wording Test")
+		defaults = office.get_document_wording_defaults()
+		self.assertEqual(defaults["fee_structure_bank_note"], DEFAULT_FEE_STRUCTURE_BANK_NOTE)
+		self.assertEqual(
+			set(defaults),
+			{
+				"e_receipt_remarks",
+				"fee_receipt_remarks",
+				"fee_structure_intro",
+				"fee_structure_bank_note",
+				"fee_structure_note",
+			},
+		)
+
+		out = office.preview_document_wording(
+			"fee_structure_intro", "Dear {{ candidate_name }}, AY {{ academic_year }}.", cand.name
+		)
+		self.assertEqual(out["error"], "")
+		self.assertIn("Dear Wording Test, AY ", out["text"])
+		self.assertNotIn("{{", out["text"])
+		# empty: the standard wording
+		out = office.preview_document_wording("fee_structure_bank_note", "", cand.name)
+		self.assertEqual(out["text"], DEFAULT_FEE_STRUCTURE_BANK_NOTE)
+		# a mistake comes back in plain words, nothing breaks
+		out = office.preview_document_wording("e_receipt_remarks", "Hello {{ candidate_name", cand.name)
+		self.assertIn("is not closed", out["error"])
+		with self.assertRaises(frappe.ValidationError):
+			office.preview_document_wording("receipt_series", "x", cand.name)
+
+		# a user who may not read CLAT Admission Settings gets neither
+		frappe.set_user(_user("clat-wording-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				office.get_document_wording_defaults()
+			with self.assertRaises(frappe.PermissionError):
+				office.preview_document_wording("e_receipt_remarks", "x", cand.name)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_prefill_receipt_remarks_patch(self):
+		"""The patch fills empty E-Receipt / Fee Receipt Remarks with the default wording, keeps the office's
+		own wording, and is safe to run twice."""
+		from slcm.admission.clat.receipt import DEFAULT_E_RECEIPT_REMARKS, DEFAULT_FEE_RECEIPT_REMARKS
+		from slcm.patches.v2_0 import clat_prefill_receipt_remarks
+
+		settings = "CLAT Admission Settings"
+		fields = ("e_receipt_remarks", "fee_receipt_remarks")
+		# CLAT tests commit mid-run (Student Master hook): put the site's own wording back afterwards
+		before = {f: frappe.db.get_single_value(settings, f) or "" for f in fields}
+		self.addCleanup(frappe.db.set_single_value, settings, before)
+		frappe.db.set_single_value(
+			settings, {"e_receipt_remarks": "", "fee_receipt_remarks": "Our own note."}
+		)
+		clat_prefill_receipt_remarks.execute()
+		clat_prefill_receipt_remarks.execute()
+		self.assertEqual(frappe.db.get_single_value(settings, "e_receipt_remarks"), DEFAULT_E_RECEIPT_REMARKS)
+		self.assertEqual(frappe.db.get_single_value(settings, "fee_receipt_remarks"), "Our own note.")
+		frappe.db.set_single_value(settings, "fee_receipt_remarks", "")
+		clat_prefill_receipt_remarks.execute()
+		self.assertEqual(
+			frappe.db.get_single_value(settings, "fee_receipt_remarks"), DEFAULT_FEE_RECEIPT_REMARKS
+		)
+
 	def test_offline_payment_receipt_number(self):
 		"""Each approved bank transfer is a payment with its own receipt number and Electronic Fee Receipt,
 		part payments included: mailed when approved, downloadable from the portal history and the office;
@@ -3005,9 +3399,32 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn(f"Electronic-Fee-Receipt-{one.receipt_number}", mails()[0].message)
 		self.assertTrue(cand.offline_payment_accepted_mail_sent_on)
 		page = html(one)
-		for text in (one.receipt_number, "RCPTUTR0001", "(part payment)", "Received so far"):
+		for text in (one.receipt_number, "RCPTUTR0001", "University Fee, AY", "(part payment)"):
 			self.assertIn(text, page)
-		self.assertIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)  # balance
+		# 2026-12-29: no "Net Fee Payable | Received so far | Balance" line on the e-receipt
+		self.assertNotIn("Received so far", page)
+		self.assertNotIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)
+		# the office picks what the transfer pays for and writes its remarks: both printed on its receipt
+		one.fee_component = "Tuition and Facilities Fee"
+		one.receipt_remarks = "Instalment 1 of the education loan."
+		one.save(ignore_permissions=True)
+		page = html(one)
+		self.assertIn("Tuition and Facilities Fee, AY", page)
+		self.assertIn("Instalment 1 of the education loan.", page)
+		self.assertNotIn("adjusted against the Tuition", page)  # the Settings / default remarks give way
+		# a component the candidate is not charged is refused (here: no Refundable Deposit)
+		frappe.db.set_value(CANDIDATE, cand.name, "refundable_deposit", 0, update_modified=False)
+		one.fee_component = "Refundable Deposit"
+		with self.assertRaisesRegex(frappe.ValidationError, "not charged"):
+			one.save(ignore_permissions=True)
+		frappe.db.set_value(
+			CANDIDATE, cand.name, "refundable_deposit", cand.refundable_deposit, update_modified=False
+		)
+		one.reload()
+		# remarks cleared: back to the Settings template / default
+		one.receipt_remarks = ""
+		one.save(ignore_permissions=True)
+		self.assertNotIn("Instalment 1", html(one))
 		self.assertTrue(receipt.payment_receipt_pdf(cand, one).startswith(b"%PDF"))
 
 		# portal: in the history, downloadable; not a rejected or another candidate's transfer
@@ -3847,7 +4264,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertNotIn("Housing Fee", r)
 		# the waiver against its component, in brackets (Finance, 2026-12-15)
 		self.assertIn(
-			f'Less: University Scholarship \u2013 Tuition and Facilities fee</td><td class="n">({amt(50000)})',
+			f'Less: University Financial Aid \u2013 Tuition and Facilities fee</td><td class="n">({amt(50000)})',
 			r,
 		)
 		# rows add up: admission + (tuition - CLAT fees) + deposit + CLAT fees - aid = total - aid

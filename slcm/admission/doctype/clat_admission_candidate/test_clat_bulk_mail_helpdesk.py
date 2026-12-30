@@ -32,6 +32,11 @@ def _drop_other_team_tickets() -> None:
 		frappe.delete_doc("HD Team", "_Test Other Team", force=1, ignore_permissions=True)
 
 
+def _programme_team(c) -> str:
+	"""The Helpdesk team of the candidate's programme (set up by helpdesk.setup)."""
+	return frappe.db.get_value("CLAT Programme", c.clat_programme, "helpdesk_team")
+
+
 def _attachment(n: int = 0) -> str:
 	"""A private file uploaded by the current user, as the office's Attach files does (n: a distinct
 	file; Frappe gives files with the same content the same URL)."""
@@ -184,7 +189,7 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 			files=[{"filename": "proof.pdf", "filedata": PDF}],
 		)
 		t = frappe.get_doc("HD Ticket", res["ticket"])
-		self.assertEqual(t.agent_group, helpdesk.TEAM)
+		self.assertEqual(t.agent_group, _programme_team(a))
 		self.assertEqual(t.get(helpdesk.LINK_FIELD), a.name)
 		self.assertEqual(t.raised_by, a.email)
 		self.assertEqual(t.custom_type_of_issue, "CLAT Admission-Fee and Payment")
@@ -398,7 +403,7 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 		row = next(r for r in res["rows"] if r["name"] == ticket)
 		self.assertEqual((row["candidate"], row["admit_card_number"]), (a.name, "900000771"))
 		self.assertEqual(row["issue"], "Documents")
-		self.assertEqual(row["team"], helpdesk.TEAM)
+		self.assertEqual(row["team"], _programme_team(a))
 		self.assertEqual(res["counts"]["all"], len(names))
 
 		# search: admit card, name, #ID; nothing → empty, never everything
@@ -495,7 +500,10 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 		frappe.get_doc(
 			{"doctype": "HD Agent", "user": agent, "agent_name": "CLAT Agent", "is_active": 1}
 		).insert(ignore_permissions=True)
-		team = frappe.get_doc("HD Team", helpdesk.TEAM)
+		# the candidate's ticket goes to the BA LLB programme team: the agent works there
+		team_name = frappe.db.get_value("CLAT Programme", self.round.clat_programme, "helpdesk_team")
+		self.assertTrue(team_name)
+		team = frappe.get_doc("HD Team", team_name)
 		team.append("users", {"user": agent})
 		team.save(ignore_permissions=True)
 
@@ -505,10 +513,9 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 		helpdesk.ensure_clat_admin_agent(admin)
 		helpdesk.ensure_clat_admin_agent(admin)  # idempotent
 		self.assertTrue(frappe.db.exists("HD Agent", admin))
-		self.assertEqual(frappe.db.count("HD Team Member", {"parent": helpdesk.TEAM, "user": admin}), 1)
-		rule = frappe.get_doc(
-			"Assignment Rule", frappe.db.get_value("HD Team", helpdesk.TEAM, "assignment_rule")
-		)
+		for name in helpdesk.clat_teams():  # every CLAT team, once
+			self.assertEqual(frappe.db.count("HD Team Member", {"parent": name, "user": admin}), 1, name)
+		rule = frappe.get_doc("Assignment Rule", frappe.db.get_value("HD Team", team_name, "assignment_rule"))
 		rotation = [r.user for r in rule.users] + [r.user for r in rule.weighted_users]
 		self.assertNotIn(admin, rotation)
 		self.assertIn(agent, rotation)
@@ -567,6 +574,87 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 				},
 			)
 		)
+
+	def _raise(self, c) -> str:
+		tok = _tok(c)
+		frappe.set_user("Guest")
+		try:
+			return helpdesk.create_ticket(tok, issue="Other", subject="Question", description="Hello")[
+				"ticket"
+			]
+		finally:
+			frappe.set_user("Administrator")
+
+	def _keep_programme_team(self, programme: str) -> None:
+		"""Helpdesk commits mid-test: put back the programme's team and its enabled state."""
+		team = frappe.db.get_value("CLAT Programme", programme, "helpdesk_team")
+		disabled = frappe.db.get_value("HD Team", team, "disabled") if team else None
+
+		def restore():
+			frappe.db.set_value("CLAT Programme", programme, "helpdesk_team", team, update_modified=False)
+			if team:
+				frappe.db.set_value("HD Team", team, "disabled", disabled, update_modified=False)
+
+		self.addCleanup(restore)
+
+	def test_ticket_goes_to_the_programme_team(self):
+		"""BA LLB and LLM candidates' tickets go to their programme's own team; a programme without a team,
+		or with a disabled one, falls back to the CLAT Admission Team."""
+		ug = make_candidate(self.round.name, admit="900000781")
+		pg_round = make_round(round_title=f"_Test CLAT {self._testMethodName} PG", programme_level="PG")
+		pg = make_candidate(pg_round.name, admit="900000782")
+		self.assertNotEqual(ug.clat_programme, pg.clat_programme)
+		for c in (ug, pg):
+			team = _programme_team(c)
+			self.assertEqual(team, helpdesk.programme_team_name(c.clat_programme))
+			self.assertNotEqual(team, helpdesk.TEAM)
+			self.assertEqual(frappe.db.get_value("HD Ticket", self._raise(c), "agent_group"), team)
+
+		self._keep_programme_team(ug.clat_programme)
+		team = _programme_team(ug)
+		frappe.db.set_value("HD Team", team, "disabled", 1)
+		c = make_candidate(self.round.name, admit="900000783")
+		self.assertEqual(frappe.db.get_value("HD Ticket", self._raise(c), "agent_group"), helpdesk.TEAM)
+		frappe.db.set_value("HD Team", team, "disabled", 0)
+		frappe.db.set_value("CLAT Programme", ug.clat_programme, "helpdesk_team", None)
+		c = make_candidate(self.round.name, admit="900000784")
+		self.assertEqual(frappe.db.get_value("HD Ticket", self._raise(c), "agent_group"), helpdesk.TEAM)
+
+	def test_new_programme_gets_its_own_team(self):
+		"""A new programme gets "CLAT <short name> Team" with the CLAT Admission Team's agents; a team the
+		office picked is kept; setting up twice changes nothing."""
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import _user
+
+		agent = "clat-programme-team-agent@example.com"
+		_drop_agents(agent)
+		self.addCleanup(_drop_agents, agent)
+		_user(agent, "Agent")
+		frappe.get_doc({"doctype": "HD Agent", "user": agent, "agent_name": "Agent", "is_active": 1}).insert(
+			ignore_permissions=True
+		)
+		base = frappe.get_doc("HD Team", helpdesk.TEAM)
+		base.append("users", {"user": agent})
+		base.save(ignore_permissions=True)
+
+		p = frappe.get_doc(
+			{
+				"doctype": "CLAT Programme",
+				"short_name": "_Test CLAT Team Programme",
+				"programme_name": "Test Programme",
+				"programme_level": "UG",
+			}
+		).insert(ignore_permissions=True)
+		name = "CLAT _Test CLAT Team Programme Team"
+		self.assertEqual(frappe.db.get_value("CLAT Programme", p.name, "helpdesk_team"), name)
+		self.assertIn(agent, [m.user for m in frappe.get_doc("HD Team", name).users])
+		self.assertIn(name, helpdesk.clat_teams())
+
+		self.assertEqual(helpdesk.ensure_programme_team(p.name), name)
+		helpdesk.setup()
+		self.assertEqual(frappe.db.count("HD Team", {"name": ["like", "CLAT _Test CLAT Team Programme%"]}), 1)
+
+		frappe.db.set_value("CLAT Programme", p.name, "helpdesk_team", helpdesk.TEAM)
+		self.assertEqual(helpdesk.ensure_programme_team(p.name), helpdesk.TEAM)  # the office's pick stays
 
 	def test_user_without_clat_admin_is_not_made_agent(self):
 		user = "clat-helpdesk-norole@example.com"

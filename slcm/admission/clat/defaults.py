@@ -849,6 +849,24 @@ DEFAULT_PROGRAMMES = {
 	"BA LLB": {"programme_name": "B.A., LL.B. (Hons.)", "programme_level": "UG"},
 	"LLM": {"programme_name": "LL.M.", "programme_level": "PG"},
 }
+# The programme's own pages on the NLSIU website (2026-12-28), cards on the portal Overview: Admission
+# (notifications, FAQs on admission documents, University housing) and Fees.
+DEFAULT_PROGRAMME_LINKS = {
+	"BA LLB": {
+		"admission_info_url": "https://www.nls.ac.in/programme/ba-llb-hons/#admission",
+		"fee_details_url": "https://www.nls.ac.in/programme/ba-llb-hons/#fees",
+	},
+	"LLM": {
+		"admission_info_url": "https://www.nls.ac.in/programme/llm/#admission",
+		"fee_details_url": "https://www.nls.ac.in/programme/llm/#fees",
+	},
+}
+# Financial aid, the same for every programme (CLAT Admission Settings), also cards on the Overview
+DEFAULT_AID_LINKS = {
+	"aid_policy_url": "https://www.nls.ac.in/information/students/financial-aid-for-students/financial-aid-policy/",
+	"aid_faq_url": "https://www.nls.ac.in/information/students/financial-aid-for-students/"
+	"frequently-asked-questions-faqs-university-financial-aid/",
+}
 # Finance's CLAT fee sheet (2026-12-18): the default Fee Structure of BA LLB and LLM, editable on the
 # programme. (Category, Allotted Category, Admission, Tuition and Facilities, Housing, Student
 # Refundable Deposit, Less: Counselling Registration, Less: Confirmation); totals fill in on save.
@@ -913,6 +931,31 @@ def apply_programme_defaults():
 			and not frappe.db.get_value("CLAT Programme", programme, field)
 		):
 			frappe.db.set_value("CLAT Programme", programme, field, template)
+	apply_portal_links()
+
+
+def apply_portal_links():
+	"""The Overview cards' links: the default programmes' Admission and Fees pages and the financial aid
+	policy and FAQs. Fills only empty fields: a link the office set or cleared on purpose is kept once
+	saved (an empty programme field is filled again, as the programme's mails are)."""
+	if frappe.db.table_exists("CLAT Programme"):
+		meta = frappe.get_meta("CLAT Programme")
+		for programme, links in DEFAULT_PROGRAMME_LINKS.items():
+			if not frappe.db.exists("CLAT Programme", programme):
+				continue
+			for field, url in links.items():
+				if meta.has_field(field) and not frappe.db.get_value("CLAT Programme", programme, field):
+					# set directly: saving the programme would re-run its fee and level syncs
+					frappe.db.set_value("CLAT Programme", programme, field, url, update_modified=False)
+	settings_meta = frappe.get_meta("CLAT Admission Settings")
+	saved = {
+		r[0]
+		for r in frappe.db.sql("select field from `tabSingles` where doctype=%s", "CLAT Admission Settings")
+	}
+	for field, url in DEFAULT_AID_LINKS.items():
+		# only a field never saved: a link the office cleared stays cleared
+		if settings_meta.has_field(field) and field not in saved:
+			frappe.db.set_single_value("CLAT Admission Settings", field, url)
 
 
 def apply_defaults():

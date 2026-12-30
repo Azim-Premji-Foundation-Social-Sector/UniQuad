@@ -6,6 +6,7 @@ import re
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import cint
 
 HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 DEFAULT_APP_NAME = "CLAT Admissions"
@@ -18,12 +19,37 @@ class CLATAdmissionSettings(Document):
 		self._validate_gateway()
 		self._validate_receipt_remarks()
 		self._validate_appearance()
+		self._validate_portal_sessions()
 
 	def on_update(self):
 		from slcm.admission.clat.documents import attach_child_files
 
 		# portal documents uploaded into a row by staff: attach them here, else only the uploader can open them
 		attach_child_files(self)
+
+	def _validate_portal_sessions(self):
+		"""Candidate portal login limits: empty means the default; out of range is refused, so a typo
+		cannot log every candidate out after a minute or keep a login open for months."""
+		from slcm.admission.clat.portal import SESSION_IDLE_HOURS, SESSION_MAX_DAYS
+
+		for field, (default, low, high) in (
+			("portal_session_idle_hours", SESSION_IDLE_HOURS),
+			("portal_session_max_days", SESSION_MAX_DAYS),
+		):
+			if not cint(self.get(field)):
+				self.set(field, default)
+			elif not low <= cint(self.get(field)) <= high:
+				frappe.throw(
+					_("{0} must be between {1} and {2}.").format(_(self.meta.get_label(field)), low, high),
+					title=_("Candidate portal login"),
+				)
+		if cint(self.portal_session_idle_hours) > cint(self.portal_session_max_days) * 24:
+			frappe.throw(
+				_("The hours without use cannot be more than the days after logging in ({0} hours).").format(
+					cint(self.portal_session_max_days) * 24
+				),
+				title=_("Candidate portal login"),
+			)
 
 	def _validate_appearance(self):
 		"""The office app's name, logo and colour are shown to every staff user: keep them usable."""

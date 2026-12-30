@@ -7,6 +7,7 @@
 			:value="modelValue"
 			:readonly="readonly"
 			spellcheck="false"
+			:aria-label="ariaLabel || undefined"
 			class="code-layer code-input relative block w-full resize-y"
 			:style="{ height }"
 			@input="$emit('update:modelValue', $event.target.value)"
@@ -24,6 +25,7 @@ const props = defineProps({
 	modelValue: { type: String, default: "" },
 	readonly: { type: Boolean, default: false },
 	height: { type: String, default: "520px" },
+	ariaLabel: { type: String, default: "" }, // names the text box (not the wrapper)
 });
 defineEmits(["update:modelValue", "focus"]);
 const box = ref(null);

@@ -15,11 +15,17 @@
   "portal_base_url",
   "meeting_platform",
   "interview_slot_capacity",
+  "portal_login_section",
+  "portal_session_idle_hours",
+  "cb_portal_login",
+  "portal_session_max_days",
   "links_section",
   "faq_url",
   "cb_links",
   "financial_aid_policy_url",
   "financial_aid_form_url",
+  "aid_policy_url",
+  "aid_faq_url",
   "pm_vidyalaxmi_url",
   "admit_card_undertaking_url",
   "portal_documents_section",
@@ -39,6 +45,7 @@
   "fee_doc_footer",
   "cb_fee_documents",
   "fee_doc_signature",
+  "fee_wording_section",
   "receipts_help",
   "e_receipt_remarks",
   "fee_receipt_remarks",
@@ -183,6 +190,33 @@
    "non_negative": 1
   },
   {
+   "collapsible": 0,
+   "description": "How long a candidate stays logged in to the CLAT admission portal. A change applies at once, also to candidates already logged in. Closing the browser tab always logs out.",
+   "fieldname": "portal_login_section",
+   "fieldtype": "Section Break",
+   "label": "Candidate portal login"
+  },
+  {
+   "default": "24",
+   "description": "1 to 168 (7 days). Each action on the portal starts the count again.",
+   "fieldname": "portal_session_idle_hours",
+   "fieldtype": "Int",
+   "label": "Log out after this many hours without use",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "cb_portal_login",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "7",
+   "description": "1 to 30. Counted from the login, even if the candidate stays active.",
+   "fieldname": "portal_session_max_days",
+   "fieldtype": "Int",
+   "label": "Log out this many days after logging in",
+   "non_negative": 1
+  },
+  {
    "fieldname": "links_section",
    "fieldtype": "Section Break",
    "label": "Links used in mails and the portal"
@@ -207,7 +241,21 @@
    "fieldname": "financial_aid_form_url",
    "fieldtype": "Data",
    "label": "Financial Aid Application Form URL",
-   "description": "Used for every programme whose CLAT Programme has no form URL of its own."
+   "description": "Used for every programme whose CLAT Programme has no form URL of its own. In the mails, and a card on the portal Overview once set (until then the card says the form opens soon)."
+  },
+  {
+   "fieldname": "aid_policy_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid Policy URL",
+   "options": "URL",
+   "description": "NLSIU's Financial Aid Policy. A card on the portal Overview for every candidate."
+  },
+  {
+   "fieldname": "aid_faq_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid FAQs URL",
+   "options": "URL",
+   "description": "FAQs on University Financial Aid. A card on the portal Overview for every candidate."
   },
   {
    "default": "https://pmvidyalaxmi.co.in",
@@ -313,6 +361,12 @@
    "fieldtype": "Attach Image",
    "label": "Signature and seal (Chief Finance Officer)",
    "description": "Printed on the Fee Structure and the Fee Receipt. Upload it as a private file. Empty = the CFO signature and seal in Fee Certificate Settings; with neither, the designation is printed to sign by hand."
+  },
+  {
+   "fieldname": "fee_wording_section",
+   "fieldtype": "Section Break",
+   "label": "Wording on fee documents",
+   "description": "Printed on each candidate's fee documents, filled in for that candidate. An empty box prints Finance's standard wording."
   },
   {
    "fieldname": "receipts_help",
@@ -740,7 +794,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-22 12:00:00.000000",
+ "modified": "2026-12-29 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Admission Settings",

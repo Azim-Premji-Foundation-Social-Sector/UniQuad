@@ -25,6 +25,8 @@
   "review_section",
   "settlement_date",
   "university_bank_account",
+  "fee_component",
+  "receipt_remarks",
   "office_remarks",
   "cb_3",
   "reviewed_by",
@@ -180,9 +182,24 @@
    "default": "HDFC Bank General 50100508244465"
   },
   {
+   "fieldname": "fee_component",
+   "fieldtype": "Select",
+   "label": "Fee Component",
+   "default": "University Fee",
+   "options": "University Fee\nAdmission Fee\nTuition and Facilities Fee\nHousing Fee\nRefundable Deposit",
+   "description": "What this transfer pays for, printed on its Electronic Fee Receipt when it is a part payment. University Fee: the fee as a whole."
+  },
+  {
+   "fieldname": "receipt_remarks",
+   "fieldtype": "Small Text",
+   "label": "Receipt Remarks",
+   "description": "Printed under Remarks on this transfer's Electronic Fee Receipt. Empty: the E-Receipt Remarks in CLAT Admission Settings."
+  },
+  {
+   "depends_on": "eval:doc.status=='Rejected'",
    "fieldname": "office_remarks",
    "fieldtype": "Small Text",
-   "label": "Remarks",
+   "label": "Rejection Reason",
    "description": "The reason sent to the candidate with Reject.",
    "read_only": 1
   },
@@ -215,7 +232,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 12:00:00",
+ "modified": "2026-12-29 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Offline Payment",

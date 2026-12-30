@@ -21,7 +21,6 @@
 				<div class="flex items-center gap-3">
 					<!-- every approved transfer, part payments included, has its own Electronic Fee Receipt -->
 					<a v-if="p.status === 'Accepted' && p.receipt_number && eReceiptUrl" :href="eReceiptUrl(p.name)" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />E-Receipt</a>
-					<a v-if="paid && receiptUrl && p.status === 'Accepted'" :href="receiptUrl" class="inline-flex items-center gap-1 font-medium text-clat-accent underline"><span class="lucide-file-down size-4" aria-hidden="true" />Fee Receipt</a>
 					<span v-if="p.status === 'Pending Verification'" class="awaiting rounded-full px-3 py-1 text-base font-bold">Awaiting Approval</span>
 					<Badge v-else :theme="tone(p.status)" size="lg" :label="label(p.status)" />
 				</div>
@@ -74,7 +73,6 @@ const props = defineProps({
 	amount: { type: Number, default: 0 }, // what is still to be covered, as the default amount
 	position: { type: Object, default: null }, // { accepted, pending, balance, can_send }
 	paid: { type: Boolean, default: false }, // fee paid: only the history, no notes or form
-	receiptUrl: { type: String, default: "" }, // the Fee Receipt, once the fee is paid
 	eReceiptUrl: { type: Function, default: null }, // (payment name) => an approved transfer's Electronic Fee Receipt
 });
 const today = new Date().toISOString().slice(0, 10);

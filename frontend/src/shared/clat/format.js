@@ -27,6 +27,22 @@ export function timeAgo(d) {
 	return fmtDate(d);
 }
 export const money = (v) => "₹ " + Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+// Short rupee amount for cards (₹ 1.07 Cr, ₹ 18.9 L); the full amount goes in a tooltip
+// unit: "L" or "Cr" to put several amounts in one unit side by side (see moneyUnit)
+export const moneyShort = (v, unit = "") => {
+	const n = Number(v || 0);
+	if (!n) return "₹ 0";
+	if (unit === "Cr") return `₹ ${(n / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 2 })} Cr`;
+	if (unit === "L") return `₹ ${(n / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 1 })} L`;
+	if (Math.abs(n) >= 1e7) return `₹ ${(n / 1e7).toLocaleString("en-IN", { maximumFractionDigits: 2 })} Cr`;
+	if (Math.abs(n) >= 1e5) return `₹ ${(n / 1e5).toLocaleString("en-IN", { maximumFractionDigits: 2 })} L`;
+	return money(n);
+};
+// One unit for amounts shown together: lakh when the largest is from 1 lakh to 100 crore
+export const moneyUnit = (...amounts) => {
+	const top = Math.max(0, ...amounts.map((a) => Math.abs(Number(a || 0))));
+	return top >= 1e9 ? "Cr" : top >= 1e5 ? "L" : "";
+};
 
 function to12(t) {
 	if (!t) return "";

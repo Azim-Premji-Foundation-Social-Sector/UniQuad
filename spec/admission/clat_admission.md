@@ -191,8 +191,9 @@ see the Admission folder and the CLAT Admission sidebar.
   `slcm/tests/clat/ui/clat_karnataka_study_one_pdf.spec.js`.
 - **Fee**: the category group is SC/ST if the candidate's category or allotted category is
   SC/ST. It is OBC/BC/EWS/PwD for OBC, EWS or PwD, and General otherwise.
-  **Net = Total − Counselling Registration Fee − Confirmation Fee.** The candidate's own *Counselling Fee
-  Paid* from the Consortium list is used when present, otherwise the fee structure's figure.
+  **Net = Total − Counselling Registration Fee − Confirmation Fee.** The Counselling Registration Fee
+  is the fee structure row's figure for the candidate's group and seat (since 2026-12-29; before, the
+  Consortium list's *Counselling Fee Paid* won when present). *Counselling Fee Paid* is kept for reference.
   Fees follow the CLAT Programme's fee structure until paid (a background job recalculates
   unpaid candidates of rounds that are not Closed when it changes).
 - **Accommodation**: not eligible when the Admit Card address is in Bengaluru.
@@ -201,11 +202,13 @@ see the Admission folder and the CLAT Admission sidebar.
   candidate answers *Are the details of both your parents unavailable?* (`parents_unavailable`,
   No / Yes, blank counts as No). With Yes, the guardian's name, mobile and email are required instead
   and the parents' fields become optional; the guardian fields are shown on the portal only then.
-  **LL.M. only** (2026-12-21): *Is your father deceased?* / *Is your mother deceased?*
+  **Both programmes** (LL.M. 2026-12-21; BA LLB 2026-12-28, at the Admissions Office's request):
+  *Is your father deceased?* / *Is your mother deceased?*
   (`father_deceased` / `mother_deceased`, No / Yes, shown as No until answered). Each is on a line of
   its own above that parent's details (`WIDE_FIELDS` in the portal schema). Yes makes that parent's
-  mobile and email optional; the name is still required. BA LLB candidates are not asked, and the controller clears
-  the fields for them. Browser test (with the LL.B. *Awaiting Result* path, the Class XII hint and the
+  mobile and email optional; the name is still required. Until 2026-12-28 BA LLB candidates were not
+  asked and the controller cleared the fields; now the form, the section note, the submit check
+  (`portal._validate_submission`) and the controller treat both programmes the same. Browser test (with the LL.B. *Awaiting Result* path, the Class XII hint and the
   accommodation disclaimer): `slcm/tests/clat/ui/clat_form_declarations.spec.js`.
   The "local guardian" fields are now just **Guardian** (`guardian_name`, `guardian_mobile`,
   `guardian_email`; Student Master relation "Guardian" as before). The local guardian's address
@@ -256,7 +259,10 @@ see the Admission folder and the CLAT Admission sidebar.
   The portal shows the disclaimer "The applicable accommodation fee must be paid along with the
   university fee. This amount will be refunded if the University is unable to allot accommodation."
   under the question (form and submitted view; 2026-12-21, replacing "Housing fee once paid is
-  non-refundable." from 2026-12-11).
+  non-refundable." from 2026-12-11). Since 2026-12-28 that wording is for **LL.M.** only; **BA LLB** candidates see "The applicable
+  accommodation fee must be paid along with the university fee. Please note that as the housing fees
+  go to a third-party vendor, it will not be refunded in case of withdrawal." (the Admissions Office's
+  wording; `FIELD_HINTS.hostel_required` in `frontend/src/clat_portal/config/schema.js`).
 
 - **Payment window**: only between *University Fee opens* and the *fee deadline*, and only while
   Fee Pending.
@@ -450,8 +456,8 @@ interview verifier or the document verifier. Give that role to every interview a
 | **CLAT Admin** (2026-12-17) | full | full (all candidates) | edit |
 | AAD | create / edit | create / edit | read |
 | Admission Officer | read | create / edit | read |
-| **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only) | — |
-| CLAT Correction Reviewer | read | edit (approve / reject correction requests) | — |
+| **CLAT Document Verifier** (interview and document verifiers, 2026-12-21) | read | edit (assigned candidates only); allotment fields read only | — |
+| CLAT Correction Reviewer | read | edit (approve / reject correction requests); allotment fields read only | — |
 | slcm_FINO Officer (Finance) | read | edit (offline payments) | — |
 | **CLAT Finance** (2026-12-22) | read | edit (offline payments) | — |
 
@@ -539,7 +545,7 @@ child-table row was never attached, so only the uploader could open it and every
 *403 Not Permitted*. `documents.attach_child_files` (Candidate and Settings `on_update`) now attaches
 such a file, but only an unattached file uploaded by the person saving (as Frappe does for parent
 fields): a pasted URL of someone else's file gives no access. Patch `clat_admin_access` attaches the
-files already stuck. On the portal, a View link opened after the session ended (4 hours idle, or a
+files already stuck. On the portal, a View link opened after the session ended (24 hours idle since 2026-12-28, or a
 password reset) now goes to the login page instead of the bare 403 page. Tests:
 `test_staff_upload_in_document_row_opens_for_other_staff`, `test_view_document_after_session_ended_goes_to_login`.
 
@@ -623,7 +629,8 @@ link-only portal before). The mails link to this login page; the link alone open
 - Passwords are hashed in `__Auth` (as Frappe's user passwords), on every record of the admit
   card, so a candidate allotted again in a later round keeps the same password.
 - A login gives a random 256-bit session token, kept in the browser tab's `sessionStorage`
-  (closing the tab logs out). Sessions last 4 hours, renewed on use, and end at a password reset.
+  (closing the tab logs out). Sessions end after 24 hours without use (renewed on use), 7 days after
+  the login, at logout or at a password reset (see *Portal sessions survive deploys* below).
 - Five failed attempts on one admit card lock it for 15 minutes. Every auth method is also
   rate-limited per IP. Error messages and the reset reply never reveal whether an admit card exists.
 - The candidate record shows **Portal Password Set On** and **Portal Last Login** (read-only;
@@ -1492,3 +1499,356 @@ Below 1024px the candidate portal works like the Student, Faculty and Parent por
   the short site name in the top bar.
 - Desktop is unchanged: the sidebar lists the steps and the tab bar is hidden.
 - Playwright: `slcm/tests/clat/ui/clat_portal_mobile_tabs.spec.js` (iPhone 13 and desktop).
+
+## Payment Approval page: bulk actions on top (2026-12-23)
+
+`/clat-office/offline-approval` (`OfflineApprovalPage.vue`) now looks like the other office lists:
+
+- Search in the same white card as Records and Candidates.
+- **Bulk actions above the table**, in the grey strip the Records list uses: "N selected · ₹ total",
+  **Clear selection**, **Reject N**, **Approve N** (green, as Accept on a single payment; the confirm
+  button too). The strip is always there; Reject and Approve stay
+  off until something is ticked, so the table does not jump on the first tick. The old bar at the
+  bottom of the screen is gone.
+- frappe-ui checkboxes, as on the Records list; the header box ticks every row shown.
+- A click anywhere on a row ticks or unticks it. Links, buttons, the checkbox and the UTR keep their
+  own click; one click on the UTR selects it to copy, for the bank statement search. The UTR is shown
+  at normal size. The second card reads **Total amount**.
+- Playwright: `slcm/tests/clat/ui/clat_office_offline_approval.spec.js` (read-only).
+
+## Helpdesk team per programme (2026-12-23)
+
+Each CLAT programme has its own Helpdesk team: **CLAT BA LLB Team** and **CLAT LLM Team**.
+
+- **CLAT Programme > Helpdesk > Helpdesk Team** (`helpdesk_team`, Link HD Team). A ticket a candidate
+  raises on the portal goes to their programme's team (`agent_group` set before insert, so Helpdesk
+  assigns it in that team's rotation). Empty, or the team disabled: the ticket type's team, the
+  **CLAT Admission Team**, as before.
+- With *Restrict tickets by team* on, only that team's agents see the ticket, plus CLAT Admins.
+- **CLAT Admins** are members of every CLAT team (CLAT Admission Team and each programme team), out
+  of their auto-assignment rotation, so they still see and hand out every CLAT ticket.
+- **Setup:** patch `v2_0.clat_programme_helpdesk_teams` creates "CLAT <short name> Team" for every
+  programme without a team and sets it on the programme. A new team starts with the CLAT Admission
+  Team's agents (so tickets keep being assigned); the office then removes, on each HD Team form, the
+  agents who do not work on that programme. A team the office already picked is left alone.
+- A **new programme** gets its team on insert (`CLATProgramme.after_insert`).
+- Tickets raised before the change stay in the CLAT Admission Team.
+- Tests: `test_clat_bulk_mail_helpdesk` (`test_ticket_goes_to_the_programme_team`,
+  `test_new_programme_gets_its_own_team`, and the CLAT Admin tests over every CLAT team).
+
+## Overview quick links (2026-12-28)
+
+The portal Overview (the landing page after login) shows clickable cards below the status card. Each
+card is one link that opens in a new tab.
+
+**Your programme** (from the candidate's CLAT Programme):
+
+| Card | Field | Default |
+|---|---|---|
+| Admission notifications (notifications, FAQs on admission documents, University housing) | CLAT Programme `admission_info_url` (new); empty = Settings `faq_url` | BA LLB: `…/programme/ba-llb-hons/#admission`, LLM: `…/programme/llm/#admission` |
+| Fee notifications (the Fees tab; the component-wise breakdown follows once approved) | CLAT Programme `fee_details_url` | BA LLB: `…/ba-llb-hons/#fees`, LLM: `…/llm/#fees` |
+
+**Financial aid** (every programme):
+
+| Card | Field | Default |
+|---|---|---|
+| Financial aid application form | CLAT Programme `financial_aid_form_url`, else Settings `financial_aid_form_url` | empty: the card shows "Opens soon" until the office sets the link |
+| Financial Aid Policy | Settings `aid_policy_url` (new) | `…/financial-aid-for-students/financial-aid-policy/` |
+| Financial aid FAQs | Settings `aid_faq_url` (new) | `…/financial-aid-for-students/frequently-asked-questions-faqs-university-financial-aid/` |
+
+- A card without a link is not shown (except the application form card).
+- The portal payload carries them as `quick_links`; the Helpdesk's Useful links are unchanged.
+- The financial aid form link now reaches the portal once set (before: mails only), as the office asked.
+- When the fee notification file is approved, upload it under Documents & notices (Public Documents)
+  for UG or PG, or point Fee Details URL at it.
+- Patch `v2_0.clat_portal_quick_links` fills the defaults where empty (also `apply_defaults`).
+- Tests: `test_portal_quick_links`; Playwright `slcm/tests/clat/ui/clat_portal_quick_links.spec.js`.
+
+## Address note and accommodation disclaimer for BA LLB (2026-12-28)
+
+The note at the top of the form's **Address** section now depends on the programme
+(`frontend/src/clat_portal/config/schema.js`):
+
+- **BA LLB:** "The university has arranged housing for all BA LLB (Hons) students in university
+  accommodation across surrounding areas such as Rajarajeshwari Nagar and Pattanagere. All students
+  of the BA LLB (Hons.) programmes are eligible to apply for this university accommodation and all
+  outstation students will be allocated these residences at the time of registration." This is the Admissions Office's wording.
+- **LL.M.:** unchanged. The Housing Fee is part of the University Fee only if the candidate opts for
+  accommodation, and candidates whose CLAT Admit Card shows a Bengaluru address are not given
+  University accommodation.
+
+The note shows only while the form is editable. The read-only view after the deadline hides
+section notes. The text is in the code, so changing it needs a code change and `bench build --app slcm`.
+
+The disclaimer under "Do you want to opt for University arranged accommodation?" is also split: BA LLB
+says the housing fee goes to a third-party vendor and is not refunded on withdrawal; LL.M. keeps "refunded
+if the University is unable to allot accommodation" (see University accommodation above). Unlike the
+section note, this disclaimer shows in the read-only view too.
+
+Test: `slcm/tests/clat/ui/clat_form_declarations.spec.js` checks both texts for each programme. It needs editable
+test candidates; when both are past the form deadline, every test in that spec fails before reaching these checks.
+
+## Portal sessions survive deploys (2026-12-28)
+
+Candidates were logged out in the middle of their form ("Your session has ended. Please log in
+again."). Portal sessions lived only in the Redis cache. `persistent_cache_keys` already protected
+them from `frappe.clear_cache()`, but `bench build` empties the whole cache when it finishes
+(`frappe.cache.flushdb()` in Frappe's bundler), and so does a Redis restart. Every frontend deploy
+therefore logged out every candidate. On top of that, the idle limit was 4 hours.
+
+Now (`slcm/admission/clat/portal.py`):
+
+- A login also writes a **CLAT Portal Session** row (new DocType, module Admission): candidate,
+  logged-in time, last seen. The row is named by the SHA-256 of the token; the token itself
+  is never stored, so the table cannot be used to log in. The cache stays the fast path; when it has
+  no entry, `_candidate` reads the row and puts the session back in the cache.
+- Limits, set by the office in **Settings → General → Candidate portal login** (CLAT Admission Settings):
+  - *Log out after this many hours without use* (`portal_session_idle_hours`): default 24, allowed 1–168;
+    sliding, so each action resets it. The old limit was 4 hours.
+  - *Log out this many days after logging in* (`portal_session_max_days`): default 7, allowed 1–30.
+  - Saving the Settings page refuses values outside these ranges, and idle hours above the total limit.
+    An empty value means the default. The portal also clamps whatever is stored (`portal.session_limits`),
+    so a bad value can never lock every candidate out.
+  - A change applies at once to every login, in the cache and in the database. Both limits are checked
+    on every request against the login time and the last use (`_expired`).
+  - Patch `clat_portal_session_limits` fills 24 / 7 where they were never saved.
+- Portal actions are POST requests; `last_seen` is written at most every 10 minutes and only on POST
+  (GET requests, the file downloads, do not commit). The cache entry records every use.
+- Logout, a new password (by the candidate or the office) and deleting the candidate remove the rows.
+  The scheduler's daily CLAT job (`delete_expired_sessions`) drops expired and idle rows.
+- Access: System Manager and CLAT Admin may read and delete rows (no create or write); everyone else,
+  Guest included, is refused.
+- The browser still keeps the token in `sessionStorage`, so closing the tab still logs out.
+
+Tests: `test_portal_session_outlives_the_cache` and `test_portal_session_limits_in_settings`, which cover:
+- the session surviving a cache flush;
+- the idle and total limits, and a Settings change applying to logins already in the cache;
+- the Settings range checks and the defaults patch;
+- logout and a new password removing the row;
+- deleting the candidate removing its rows;
+- the daily cleanup.
+
+Checked by hand: a token minted before `bench build` still opened the portal after the build.
+
+Deployment: `bench migrate` (new DocType, new Settings fields, patch). Candidates logged in before this deploy have no row, so
+the deploy's own `bench build` logs them out one last time.
+
+## Overview after the Reporting Day (2026-12-28)
+
+Found in the role-by-role end-to-end run of 2026-12-28. The portal Overview kept showing
+"Reporting Day: <date>. Report at <venue> with at least one parent and the originals of all
+documents" to candidates who had already reported (Admission Confirmed, Enrolled).
+
+- Once the office has recorded the reporting (`reporting.reported_on` in the portal payload), the
+  Overview shows a green **"Admission confirmed. You reported on <date>."** with the Student ID when one
+  exists: the same words as the Reporting tab. Before that (Fee Paid) the blue Reporting Day notice
+  stays as it was. Withdrawn / cancelled candidates see only the closed notice.
+- Code: `frontend/src/clat_portal/components/common/OverviewAlerts.vue` (frontend only, no API change).
+- Test: Playwright `slcm/tests/clat/ui/clat_portal_reporting_overview.spec.js` (a Fee Paid and a
+  reported candidate's portal tokens).
+
+## Office Link pickers list every option again after a pick (2026-12-28)
+
+In the office record forms (New Round → Programme, and every other Link field that uses
+`components/records/LinkInput.vue`), the picked label became the search text. Opening the list
+again then showed only the picked option (for example only *BA LLB*, no *LLM*) until the user cleared
+the box. Now, while the box holds the picked value's own label, the picker lists everything; typing
+anything else still searches as before.
+
+- Code: `frontend/src/clat_office/components/records/LinkInput.vue`.
+- Test: Playwright `clat_round_fetch_from.spec.js` → "after a pick, opening the list again still offers
+  every programme".
+- Deployment for both: `bench build --app slcm` (no migrate).
+
+## Allotment fields read only for verifiers: permission level 2 (2026-12-28)
+
+The Consortium's allotment data on a candidate drives fees and seats, so verifiers check it but no
+longer change it. The fields sit at **permission level 2** of CLAT Admission Candidate:
+
+Round, CLAT Admit Card Number, CLAT Application Number, CLAT Rank (AIR), Category, Allotted Category,
+Horizontal Category, PwD Candidate, Karnataka Student.
+
+| Level 2 | Read | Write |
+|---|---|---|
+| System Manager, NLSIU Admin, Admission Admin, Admission Manager, Admission Officer, AAD, CLAT Admin, CLAT Finance, slcm_FINO Officer | yes | yes |
+| CLAT Document Verifier, CLAT Correction Reviewer | yes | no |
+
+- Standard Frappe permissions, no role names in code: the office app shows a level-2 field as plain
+  text when the user has no write at level 2 (`office.get_record_meta`), and Frappe itself keeps the
+  saved value when such a user saves the form or calls the API (`validate_higher_perm_levels`).
+- **To change who edits them later:** Role Permissions Manager → CLAT Admission Candidate → the role's
+  rule at **Level 2** → tick or untick Write (or add a Level 2 rule for a new role). No deploy needed.
+- Level 1 (fee amounts) is unchanged; the Consortium fee fields (counselling fee paid, confirmation fee)
+  stay at level 0.
+- Patch `v2_0.clat_allotment_permlevel`: a site whose candidate permissions were customised (Custom
+  DocPerm) ignores the JSON rules, so the patch adds the level-2 rules there (read for every role that
+  reads the candidate, write for those that write it, except the two verifier roles); a level-2 rule the
+  site already has is left alone.
+- Tests: `slcm/tests/test_clat_allotment_permlevel.py` (verifier vs CLAT Admin save, office meta, patch).
+- Deployment: `bench migrate` (DocType JSON + patch).
+
+## Master page filters (2026-12-28)
+
+The Master page (`/clat-office/rounds`, the round cards) has a filter card above the cards, styled
+like the other office lists, so the office can find a round among many test and live rounds:
+
+- **Search**: part of the round name (e.g. `12281608`, `LLM`).
+- **Programme**, **CLAT year**, **Allotment list** (First … Special, in list order), **Status**
+  (Draft / Active / Closed). Each offers only the values the rounds have; years newest first.
+- A count (`17 of 41 rounds`), **Clear filters**, and "No rounds match these filters." when none match.
+- The filters stay in the address (`?q=&programme=LLM&year=2027&list=First&status=Active`), so Back from
+  a round and shared links keep them.
+- No extra request: it filters the rounds the office boot already sends (the user's permitted rounds,
+  newest 200, `office._rounds`), which now include `allotment_list`.
+- Code: `frontend/src/clat_office/pages/RoundsPage.vue`, `slcm/admission/clat/office.py` (`_rounds`).
+- Test: Playwright `slcm/tests/clat/ui/clat_office_master_filters.spec.js` (pickers narrow the cards,
+  address kept over a reload, Clear filters, search and no-match message).
+- Deployment: `bench build --app slcm`, restart (no migrate).
+
+## Office app Dashboard redesign (2026-12-29)
+
+`/clat-office/` (frontend only; data still comes from `get_overview`, which reads through
+`frappe.get_list` and so respects the user's permissions). Every number is a link to
+**Candidates** with the same round plus the clicked statuses.
+
+- **Header:** "N candidates in M rounds · Updated hh:mm", the **Round** picker and **Refresh**.
+  Errors show a message with **Try again**; the first load shows skeletons.
+- **KPI strip (one panel, 4 figures):** *Candidates*; *Office to-do* (every status where the office
+  acts next: Form Submitted, Interview Scheduled, Correction Review, Fee Paid — `OFFICE_TODO`; the only
+  amber tile, hint "24 to verify · 2 to review · 3 to mark reported"; equals the *For the office* total below); *Fee due* (₹ in lakh/crore, full amount as
+  tooltip and screen-reader label); *Fee received* (progress bar, "31 of 38 paid (82%)").
+- **Needs attention:** statuses by who acts next. *For the office*: Forms submitted (assign an
+  interview slot), Interviews scheduled (record the verification), Corrections to review (second
+  check), Fee paid (mark reported on Reporting Day). *Waiting on candidates*: Form not submitted
+  (send a reminder), Returned for correction, University fee not paid. Lines with candidates are links
+  with an amber (office) or grey count; empty lines are plain text with a muted 0. The panel subtitle totals both groups; the footer links to all candidates. "Nothing is waiting" when all are 0. Comes first on screens below 1280px.
+- **Admission pipeline:** one row per stage that holds candidates (Form, Verification, Acceptance,
+  University Fee, Admitted, Closed) with count, share of all candidates, a bar, and the statuses
+  holding candidates; empty stages share one "Empty stages" line at the end. University Fee is teal so amber only means "the office acts next".
+- **Rounds (all rounds only):** active rounds first, then the most to verify; columns Round, Stages
+  (one stacked bar with a colour legend; its length is the round's size against the
+  largest round), To verify, Fee due, Admitted, Total; zeros are a muted "–". Below 1280px rounds are cards (two per row on tablet) showing only non-zero numbers. The first
+  10 with **Show all**, a search box and **Manage rounds**.
+- Stage colours (`STAGES[].theme`, `THEME_FILL` in `config/statuses.js`) use mid shades (≥ 3:1 on
+  white). Components: `components/dashboard/` (DashPanel, KpiTile, AttentionCard, PipelineCard,
+  RoundsTable).
+- Test: `slcm/tests/clat/ui/clat_office_dashboard.spec.js` (Playwright, read-only).
+
+## Office Fees tab: University Fee as a table; counselling deduction by Fee Category Group (2026-12-29)
+
+- **Table layout.** The office candidate page's Fees tab shows the University Fee section as a table,
+  the same rows as the candidate portal's Fee page: Admission, Tuition and Facilities (with its fee
+  waiver), Housing (or "Not opted" / "Not chosen yet" / "Not eligible"), Refundable Deposit, Total
+  Fee, Less: Counselling Registration Fee, Less: Confirmation Fee, Net Fee Payable (paid or part paid
+  by bank transfer: Net Fee, Amount Paid / Received, Balance Payable). The Fee Category Group sits
+  above it and a **Payment** table (status, received, paid, date, mode, reference, receipt no., bank,
+  payment request) beside it. Rows show only fields the user can read (permlevels).
+- **Edit fee by hand** turns the amounts into inputs inside the table. Total and Net Fee Payable update
+  as you type, using the server's rule (`_total_manual_fee` / `_set_net_fee`, waivers capped). The
+  server works the fee out again on Save. Users who cannot write permlevel 1 see the table only.
+- **Code.** `RecordForm` has a new slot, `section-body-<section>`: a page lays out a section's fields
+  itself inside the same card (gets `doc`, the section's shown `fields` and `editable(field)`).
+  `components/candidate/UniversityFeeTable.vue` fills it for `university_fee_section`.
+- **Fix: the counselling deduction follows the Fee Category Group.** `compute_fee` deducted the
+  Consortium list's *Counselling Fee Paid* whenever it was set, so an SC/ST candidate imported with
+  the General 30,000 kept 30,000 instead of the SC/ST row's 20,000 (UAT CLAT-2026-00007: Net 3,00,900
+  instead of 3,10,900). It now always uses the matched Fee Structure row. Fees set by hand are unchanged.
+- **Patch** `clat_counselling_fee_from_structure` recalculates unpaid candidates in open rounds (not set by
+  hand) whose deduction changes. Paid fees and closed rounds are left alone. Safe to run twice.
+- **Tests:** `test_counselling_deduction_follows_fee_category_group` (fails on the old rule);
+  browser test `slcm/tests/clat/ui/clat_office_fee_table.spec.js` (table, live totals, Discard,
+  restricted user without inputs).
+
+Deployment: `bench migrate` (patch), `bench build --app slcm`, restart.
+
+## Programme Fee Structure: edit in the table, change log (2026-12-29)
+
+- **Edit in the table.** On *Programmes → a programme*, the Fee Structure is edited in its cells:
+  Category Group and Allotted Category are dropdowns, the amounts are number inputs. Net Tuition and
+  Facilities Fee, Total Fee and Net Fee Payable to the University work themselves out as you type
+  (the same sums as `CLATProgramme._validate_fees` on save). Two rows with the same Category Group
+  and Allotted Category are flagged before saving; the server still refuses them. Add row adds an
+  empty row in the table; the bin removes one. Nothing changes until Save; Discard puts it back.
+  Users who cannot write the programme see the table without inputs. Code: `ChildTable.vue`, `INLINE`
+  (per child DocType, only `CLAT Round Fee` for now); other child tables still open a row dialog.
+- **Fee Structure log.** A *Fee Structure log* button in the programme's save bar opens a popup:
+  who saved a change, when, and per row *Changed* (the amounts typed, old → new), *Added* or *Removed*.
+  Calculated columns are left out to keep it short. After a change, the fee recalculation of
+  unpaid candidates adds a line ("fee recalculated for N unpaid candidate(s) in open rounds", with
+  the candidates that failed, if any).
+  - Source: the programme's Frappe Versions (`track_changes` was already on), so every save is
+    logged, desk saves included, and the log can't be edited. The recalculation line is an *Info*
+    Comment on the programme written by `refresh_candidate_fees`.
+  - API: `slcm.admission.doctype.clat_programme.clat_programme.get_fee_structure_log` (GET; needs read
+    permission on the programme). Versions store changed amounts as formatted text
+    (`"₹ 3,18,200.00"`); they are read back with the site's number format. A table replaced wholesale
+    (rows removed and added for the same category and seat) shows as those rows changed.
+- **Tests no longer queue the fee refresh.** `CLATProgramme.on_update` skips the enqueue under
+  `frappe.in_test`: the job ran on the site's worker after the test, outside its rollback, and
+  re-saved the site's real candidates. Tests call `refresh_candidate_fees` directly.
+- **Tests:** `test_fee_structure_log` (changed / added / removed / replaced rows, nothing for a save
+  without fee changes, the recalculation line, refused without programme read). Browser test:
+  `slcm/tests/clat/ui/clat_programme_fee_structure.spec.js`.
+
+Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
+
+## Electronic Fee Receipt and portal Fee page changes (2026-12-29)
+
+- **E-Receipt of a bank transfer: no balance line.** The line "Net Fee Payable | Received so far (with
+  this payment) | Balance" is removed from the Electronic Fee Receipt. The portal Fee page still shows
+  the fee, what was received and the balance.
+- **Fee Component per transfer (office).** CLAT Offline Payment → Office check → *Fee Component*:
+  University Fee (default), Admission Fee, Tuition and Facilities Fee, Housing Fee or Refundable
+  Deposit. A part payment's E-Receipt line reads "<component>, AY 2027-28 (part payment)". A transfer
+  that is the whole fee still lists every component. A component the candidate is not charged (its
+  fee is 0, e.g. Housing without accommodation) is refused on save. Finance reports
+  (Component-wise Fee, Fee Collection) are unchanged: they still count transfers against the
+  University Fee as a whole.
+- **Receipt Remarks per transfer (office).** CLAT Offline Payment → *Receipt Remarks* prints under
+  Remarks on that transfer's E-Receipt (plain text). Empty: Settings → E-Receipt Remarks, else the
+  default wording. Both fields can be changed after approval; the receipt is made again on each
+  download.
+- **Settings remarks prefilled.** Patch `clat_prefill_receipt_remarks` fills empty Settings →
+  *E-Receipt Remarks* and *Fee Receipt Remarks* (General tab, "Fee documents") with the default
+  wording, so the office edits the sentence that prints. Receipts print the same text until it is
+  changed; wording the office already wrote is kept.
+- **Settings → General → Wording on fee documents** (new section, split from "Fee documents"): the
+  five texts (E-Receipt Remarks, Fee Receipt note, Fee Structure opening paragraph / bank transfer line /
+  note) in one full-width card each, with a *Standard wording* / *Custom* badge, a box with coloured
+  `{{ }}` parts, and a live preview for a recent candidate. Chips insert a candidate detail at the
+  cursor (*Programme* only in the Fee Structure texts). *Edit* starts an empty text from the standard
+  wording; *Use standard* puts it back; a broken template shows the mistake in plain words. Endpoints
+  `office.get_document_wording_defaults` (GET) and `office.preview_document_wording` (POST, nothing
+  saved), both need read on CLAT Admission Settings. Desk keeps the plain fields.
+- **Rejection Reason.** The read-only *Remarks* on CLAT Offline Payment (the reason sent with Reject,
+  `office_remarks`) is now labelled *Rejection Reason* and shows only on a rejected transfer, so it is
+  not mistaken for a second receipt remarks box.
+- **Footer 15 mm higher.** The "computer generated receipt" line and the footer image sit 15 mm higher
+  (`min-height` 243 mm, 323 mm on the unpatched wkhtmltopdf; was 258 / 343).
+- **Portal → Fee → Bank transfers.** An approved transfer's row shows its *E-Receipt* only; the *Fee
+  Receipt* stays the button above (and in the online payment history).
+- **Portal → Fee → University Fee table** has a header row: *Particulars* | *Amount*.
+- **Tests:** `test_offline_payment_receipt_number` (no balance line, component and remarks printed,
+  uncharged component refused, empty remarks fall back), `test_prefill_receipt_remarks_patch`
+  (fills empty only, keeps own wording, runs twice), `test_document_wording_preview` (defaults, preview,
+  mistake, unknown field, no Settings read refused), `test_fee_structure_and_receipt_finance_changes`
+  (243 mm); browser `clat_fee_documents_offline.spec.js` (header row, E-Receipt only on a transfer row),
+  `clat_settings_wording.spec.js` (cards, preview, Edit, insert a detail, mistake, Use standard, Discard).
+
+- **Fee Structure layout (Finance, 2026-12-29).** *Less: University Financial Aid – …* (was University
+  Scholarship). Every fee component is listed even at 0 (Housing fee too), and both aid rows (Tuition
+  and Facilities, Housing) are always printed, 0 when there is no aid. The signature matches the Fee
+  Receipt: 56px above it, 34 mm signature, 30 mm seal. Particulars is wider for both programmes:
+  66% beside the single LL.M year column, 50% beside the five BA LLB years (both were 40%).
+  Sl. No. is 8% (was 6%). Test:
+  `test_fee_structure_and_receipt_finance_changes`.
+- **Fee Receipt layout (Finance).** The aid rows read *Less: University Financial Aid – …* (was
+  University Scholarship; the Fee Structure keeps its wording) and are printed only for a component
+  with aid: no aid, no row (they were printed at 0; the Fee Structure still prints them at 0). The payments table has a *Payment
+  Details* title with 16px above it. The note and the signature have 56px between them (was 6px).
+  The signature is 34 mm high (was 24 mm), the seal 30 mm (was 22 mm). Tests:
+  `test_fee_structure_and_receipt_finance_changes`, `test_aid_on_portal_pdfs_zoho_and_outstanding`.
+
+Deployment: `bench migrate` (CLAT Offline Payment fields, CLAT Electronic Fee Receipt print format,
+remarks prefill patch),
+`bench build --app slcm`, restart.

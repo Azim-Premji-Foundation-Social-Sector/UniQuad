@@ -29,7 +29,12 @@ export const FIELD_HINTS = {
 			: `Candidates who are yet to write their Class XII Examination or have not received their marksheet are required to submit a Declaration to the effect that the Class XII Examination Marksheet shall be submitted on or before ${declarationDeadline(s)} and that the admission shall remain provisional until the submission of the certificate and the marksheet indicating that the candidate has met the eligibility criteria (see Annexure-I under Documents). Candidates who have written their Class XII examination in ${s.round?.clat_year ? s.round.clat_year - 1 : "the previous year"} or earlier must submit their Class XII Marksheet.`,
 	llb_status: (s) =>
 		`Candidates who are yet to receive their Degree Certificate or Marksheet shall submit a Declaration to the effect that the LLB Examination Marksheet and Certificate shall be submitted on or before ${declarationDeadline(s)}, and that admission will remain provisional until the submission of the certificate and the marksheet, indicating that the candidate has met the eligibility criteria (see Annexure-I under Documents).`,
-	hostel_required: "The applicable accommodation fee must be paid along with the university fee. This amount will be refunded if the University is unable to allot accommodation.",
+	// BA LLB (2026-12-28, the Admissions Office's wording): housing fees go to a third-party vendor, so no
+	// refund on withdrawal; LL.M. keeps the refund-if-not-allotted disclaimer
+	hostel_required: (s) =>
+		s.profile?.programme_level === "PG"
+			? "The applicable accommodation fee must be paid along with the university fee. This amount will be refunded if the University is unable to allot accommodation."
+			: "The applicable accommodation fee must be paid along with the university fee. Please note that as the housing fees go to a third-party vendor, it will not be refunded in case of withdrawal.",
 };
 
 /** Fields on a line of their own in the two-column form (each parent's "deceased?" question starts that parent's details). */
@@ -68,7 +73,11 @@ export function formSchema(profile) {
 		},
 		{
 			title: "Address",
-			note: "The Housing Fee is part of the University Fee only if you opt for accommodation. Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation.",
+			// BA LLB (2026-12-28, the Admissions Office's wording): University housing for every BA LLB
+			// student; LL.M. keeps the Housing Fee / Bengaluru address note
+			note: pg
+				? "The Housing Fee is part of the University Fee only if you opt for accommodation. Candidates whose CLAT Admit Card shows a Bengaluru address are not given University accommodation."
+				: "The university has arranged housing for all BA LLB (Hons) students in university accommodation across surrounding areas such as Rajarajeshwari Nagar and Pattanagere. All students of the BA LLB (Hons.) programmes are eligible to apply for this university accommodation and all outstation students will be allocated these residences at the time of registration.",
 			fields: [
 				["address", "Address", "textarea", null, 1],
 				["city", "City", "text", null, 1],
@@ -81,15 +90,15 @@ export function formSchema(profile) {
 		},
 		{
 			title: "Parents and guardian",
-			note: `Give the name, mobile number and email of your father and mother.${pg ? " If a parent is deceased, choose Yes above their details: their mobile and email are then not needed." : ""} Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.`,
-			// LL.M. only (2026-12-21): a deceased parent's mobile and email are optional ("father" / "mother")
+			note: "Give the name, mobile number and email of your father and mother. If a parent is deceased, choose Yes above their details: their mobile and email are then not needed. Only if the details of both parents are unavailable, choose Yes below and give your guardian's details instead.",
+			// Both programmes (LL.M. 2026-12-21, BA LLB 2026-12-28): a deceased parent's mobile and email are optional ("father" / "mother")
 			fields: [
-				pg ? ["father_deceased", "Is your father deceased?", "select", ["No", "Yes"]] : null,
+				["father_deceased", "Is your father deceased?", "select", ["No", "Yes"]],
 				["father_name", "Father's name", "text", null, "parents"],
 				["father_mobile", "Father's mobile", "text", null, "father"],
 				["father_email", "Father's email", "email", null, "father"],
 				["father_occupation", "Father's occupation", "text"],
-				pg ? ["mother_deceased", "Is your mother deceased?", "select", ["No", "Yes"]] : null,
+				["mother_deceased", "Is your mother deceased?", "select", ["No", "Yes"]],
 				["mother_name", "Mother's name", "text", null, "parents"],
 				["mother_mobile", "Mother's mobile", "text", null, "mother"],
 				["mother_email", "Mother's email", "email", null, "mother"],

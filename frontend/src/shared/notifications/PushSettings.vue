@@ -138,7 +138,7 @@ const intro = computed(
 	() =>
 		({
 			on: "You'll get alerts on this device even when the portal is closed.",
-			off: "Turn on to get alerts on this device, even when the portal is closed. Your browser will ask for permission.",
+			off: "Push is on by default, but this device isn't getting notifications. Turn on to get alerts here even when the portal is closed. Your browser may ask for permission.",
 			denied: "Notifications are blocked for this site. You'll still see everything on the bell and on the Notifications page.",
 			"needs-install": "On iPhone and iPad, only apps added to the Home Screen can get notifications.",
 			insecure: "Browsers only allow push notifications on a secure (https) address.",
@@ -232,7 +232,7 @@ async function test() {
 		if (outcome === "Sent") say("Test sent. It should appear on this device in a few seconds.");
 		else if (outcome === "Expired") {
 			say("This device's subscription has expired. Press Turn on again.", "error");
-			await pushUnsubscribe(props.portal, props.user);
+			await pushUnsubscribe(props.portal, props.user, { optOut: false });
 		} else say("The push service didn't accept the test. Please try again later.", "error");
 	} catch (e) {
 		say(e.message, "error");

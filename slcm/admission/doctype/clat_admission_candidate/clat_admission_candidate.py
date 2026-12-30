@@ -205,9 +205,6 @@ class CLATAdmissionCandidate(Document):
 				self.llb_status = "Completed"
 			if self.llb_status == LLB_AWAITING:
 				self.llb_certificate_type = None
-		else:
-			# "Is your father / mother deceased?" is asked of LL.M. candidates only (2026-12-21)
-			self.father_deceased = self.mother_deceased = None
 		self._validate_concentration_preferences()
 		if self.get("interview_verifiers"):
 			self.verifier = self.interview_verifiers[0].user
@@ -363,6 +360,10 @@ class CLATAdmissionCandidate(Document):
 		for h in lost:
 			self.append("document_history", h.as_dict(no_default_fields=True))
 
+	def on_trash(self):
+		# the candidate's portal logins go with the record (CLAT Portal Session links to it)
+		frappe.db.delete("CLAT Portal Session", {"candidate": self.name})
+
 	def on_update(self):
 		from slcm.admission.clat.documents import attach_child_files
 
@@ -510,7 +511,9 @@ class CLATAdmissionCandidate(Document):
 		self.tuition_fee = flt(row.tuition_fee)
 		self.refundable_deposit = flt(row.refundable_deposit)
 		self.total_fee = flt(row.total_fee) - (0 if opted else flt(row.housing_fee))
-		self.less_counselling_fee = flt(self.counselling_fee_paid) or flt(row.counselling_registration_fee)
+		# 2026-12-29: the fee structure's figure for the candidate's row (Fee Category Group on the
+		# allotted seat), not the Consortium list's Counselling Fee Paid, which is kept for reference only
+		self.less_counselling_fee = flt(row.counselling_registration_fee)
 		self.less_confirmation_fee = flt(row.confirmation_fee)
 		self._set_net_fee()
 
@@ -1048,8 +1051,7 @@ class CLATAdmissionCandidate(Document):
 			frappe.throw(
 				_(
 					"Net Fee Payable is zero: Total Fee {0} minus Counselling Registration Fee {1} minus Confirmation Fee {2}. "
-					"Check the {3} row of the Fee Structure in CLAT Admission Settings (the counselling fee is what the candidate paid "
-					"the Consortium, from the allotment list)."
+					"Check the {3} row of the Fee Structure on the CLAT Programme."
 				).format(
 					money(self.total_fee),
 					money(self.less_counselling_fee),

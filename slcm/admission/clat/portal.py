@@ -16,6 +16,7 @@ The guest endpoints below carry `# nosemgrep` (guest-whitelisted-method) after t
 """
 
 import base64
+import hashlib
 import os
 import re
 import secrets
@@ -23,7 +24,7 @@ import secrets
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, flt, get_datetime, getdate, now_datetime
+from frappe.utils import add_to_date, cint, flt, get_datetime, getdate, now_datetime
 from frappe.utils.password import check_password, remove_encrypted_password, update_password
 
 from slcm.admission.clat import (
@@ -158,7 +159,15 @@ XII_FINAL = "__class_xii_final__"
 # ---------------------------------------------------------------------- helpers
 
 
-SESSION_TTL = 4 * 3600
+# A login ends after the idle limit without use (sliding) or the total limit after it began, whichever
+# comes first. 2026-12-28: was 4 hours idle and cache-only, so `bench build` (which empties the cache)
+# and Redis restarts logged every candidate out; the session now also lives in CLAT Portal Session.
+# Both limits are set in CLAT Admission Settings (Candidate portal login); these are the defaults and
+# the allowed ranges, also used by the Settings controller.
+SESSION_IDLE_HOURS = (24, 1, 168)  # default, min, max
+SESSION_MAX_DAYS = (7, 1, 30)
+SESSION = "CLAT Portal Session"
+LAST_SEEN_EVERY = 10 * 60  # write last_seen at most this often (POST requests only)
 RESET_TTL = 3600
 LOCK_AFTER = 5
 LOCK_SECONDS = 15 * 60
@@ -171,20 +180,82 @@ def _session_key(token: str) -> str:
 	return f"clat_portal_session:{token}"
 
 
+def _token_hash(token: str) -> str:
+	"""The CLAT Portal Session name: the token's SHA-256, so the table holds nothing to log in with."""
+	return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _end_session(token: str):
+	frappe.cache.delete_value(_session_key(token))
+	frappe.db.delete(SESSION, {"name": _token_hash(token)})
+
+
+def _limit(value, default_min_max: tuple) -> int:
+	default, low, high = default_min_max
+	return min(max(cint(value) or default, low), high)
+
+
+def session_limits() -> tuple[int, int]:
+	"""(idle limit in seconds, total limit in days) from CLAT Admission Settings, within the allowed ranges
+	(an empty or out-of-range value falls back / is clamped, so a bad value can never lock everyone out)."""
+	s = get_settings()
+	return (
+		_limit(s.get("portal_session_idle_hours"), SESSION_IDLE_HOURS) * 3600,
+		_limit(s.get("portal_session_max_days"), SESSION_MAX_DAYS),
+	)
+
+
+def _stored_session(token: str) -> dict | None:
+	"""The session from the database when the cache lost it (bench build, Redis restart).
+	Internal lookup: the caller proved the token; _candidate checks the limits."""
+	row = frappe.db.get_value(
+		SESSION, _token_hash(token), ["candidate", "issued_on", "last_seen"], as_dict=True
+	)
+	if not row:
+		return None
+	seen = str(row.last_seen or row.issued_on)
+	return {"name": row.candidate, "issued": str(row.issued_on), "seen": seen, "saved": seen}
+
+
+def _expired(sess: dict) -> bool:
+	"""Past the idle or the total limit, as set now in Settings (a change applies to every session)."""
+	idle, max_days = session_limits()
+	now = now_datetime()
+	issued = get_datetime(sess["issued"])
+	seen = get_datetime(sess.get("seen") or sess["issued"])
+	return (now - seen).total_seconds() >= idle or now >= add_to_date(issued, days=max_days)
+
+
+def _touch(token: str, sess: dict):
+	"""Sliding expiry: "seen" in the cache entry on every request; the database row (last_seen) at most
+	every LAST_SEEN_EVERY, and only on POST requests, which commit (GET requests do not)."""
+	now = now_datetime()
+	sess = {**sess, "seen": str(now)}
+	if frappe.request and frappe.request.method == "POST":
+		saved = get_datetime(sess.get("saved") or sess["issued"])
+		if (now - saved).total_seconds() >= LAST_SEEN_EVERY:
+			frappe.db.set_value(SESSION, _token_hash(token), "last_seen", now, update_modified=False)
+			sess["saved"] = str(now)
+	frappe.cache.set_value(_session_key(token), sess, expires_in_sec=session_limits()[0])
+
+
 def _candidate(token: str):
 	"""The candidate of a live portal session (token = the session token from a login)."""
 	ended = _("Your session has ended. Please log in again.")
 	if not isinstance(token, str) or not TOKEN_RE.match(token or ""):
 		frappe.throw(ended, frappe.PermissionError)
-	sess = frappe.cache.get_value(_session_key(token))
+	sess = frappe.cache.get_value(_session_key(token)) or _stored_session(token)
 	if not sess or not frappe.db.exists(CANDIDATE, sess.get("name")):
+		frappe.throw(ended, frappe.PermissionError)
+	if _expired(sess):
+		_end_session(token)
 		frappe.throw(ended, frappe.PermissionError)
 	c = frappe.get_doc(CANDIDATE, sess["name"])
 	# a password reset (by the candidate or the office) ends every older session
 	if not c.portal_password_set_on or get_datetime(sess["issued"]) < get_datetime(c.portal_password_set_on):
-		frappe.cache.delete_value(_session_key(token))
+		_end_session(token)
 		frappe.throw(ended, frappe.PermissionError)
-	frappe.cache.set_value(_session_key(token), sess, expires_in_sec=SESSION_TTL)  # sliding expiry
+	_touch(token, sess)
 	return c
 
 
@@ -243,13 +314,26 @@ def _set_password(admit: str, pwd: str):
 		update_password(r.name, pwd, doctype=CANDIDATE, fieldname=PASSWORD_FIELD)
 		# system action from the Guest portal: stamp only, no controller run
 		frappe.db.set_value(CANDIDATE, r.name, "portal_password_set_on", stamp, update_modified=False)
+		frappe.db.delete(SESSION, {"candidate": r.name})  # their cache entries fail the issued check
 
 
 def _start_session(name: str) -> dict:
 	token = secrets.token_urlsafe(32)
 	now = now_datetime()
+	# system action from the Guest portal (login / password set): candidates have no desk access
+	frappe.get_doc(
+		{
+			"doctype": SESSION,
+			"session_key": _token_hash(token),
+			"candidate": name,
+			"issued_on": now,
+			"last_seen": now,
+		}
+	).insert(ignore_permissions=True)
 	frappe.cache.set_value(
-		_session_key(token), {"name": name, "issued": str(now)}, expires_in_sec=SESSION_TTL
+		_session_key(token),
+		{"name": name, "issued": str(now), "seen": str(now), "saved": str(now)},
+		expires_in_sec=session_limits()[0],
 	)
 	frappe.db.set_value(CANDIDATE, name, "portal_last_login", now, update_modified=False)
 	return {"token": token}
@@ -403,8 +487,17 @@ def reset_password(reset_token: str, new_password: str):
 @rate_limit(limit=30, seconds=60)
 def logout(token: str):
 	if isinstance(token, str) and TOKEN_RE.match(token):
-		frappe.cache.delete_value(_session_key(token))
+		_end_session(token)
 	return True
+
+
+def delete_expired_sessions():
+	"""Daily (scheduler.daily): drop logins past the total limit, or idle for longer than the idle limit
+	(last_seen is written at most every LAST_SEEN_EVERY, so it can lag the cache by that much)."""
+	idle, max_days = session_limits()
+	now = now_datetime()
+	frappe.db.delete(SESSION, {"issued_on": ["<", add_to_date(now, days=-max_days)]})
+	frappe.db.delete(SESSION, {"last_seen": ["<", add_to_date(now, seconds=-(idle + LAST_SEEN_EVERY))]})
 
 
 def _is_open(candidate, round_doc) -> bool:
@@ -466,6 +559,18 @@ def _can_change_form(candidate) -> bool:
 def _require_open(candidate):
 	if not _is_open(candidate, frappe.get_cached_doc(ROUND, candidate.admission_round)):
 		frappe.throw(_("The form is closed. Please write to the Admissions Office if you need a change."))
+
+
+def _quick_links(c, s) -> dict:
+	p = programme_of(c) or frappe._dict()
+	return {
+		"programme_name": p.programme_name or "",
+		"admission_info_url": p.get("admission_info_url") or s.faq_url or "",
+		"fee_details_url": p.fee_details_url or "",
+		"aid_form_url": p.financial_aid_form_url or s.financial_aid_form_url or "",
+		"aid_policy_url": s.get("aid_policy_url") or "",
+		"aid_faq_url": s.get("aid_faq_url") or "",
+	}
 
 
 def _file_name(url):
@@ -630,6 +735,9 @@ def get_portal_data(token: str):
 			"financial_aid_url": s.financial_aid_policy_url,
 			"fee_details_url": (programme_of(c) or frappe._dict()).fee_details_url,
 		},
+		# Overview → Quick links: the candidate's programme pages and financial aid (empty = no card,
+		# except the aid form, whose card says it opens soon until the office sets it)
+		"quick_links": _quick_links(c, s),
 		"upload": {
 			"max_mb": cint(s.max_upload_size_mb) or 5,
 			"types": [
@@ -728,13 +836,12 @@ def _validate_submission(c):
 	if c.class_xii_status == "Passed" and not c.class_xii_board:
 		missing.append(c.meta.get_label("class_xii_board"))
 	family = GUARDIAN_FIELDS if c.parents_unavailable == "Yes" else PARENT_FIELDS
-	if c.programme_level == "PG":
-		# LL.M.: a deceased parent's mobile and email are not asked, only the name (2026-12-21)
-		family = tuple(
-			f
-			for f in family
-			if not (f.endswith(("_mobile", "_email")) and c.get(f"{f.split('_')[0]}_deceased") == "Yes")
-		)
+	# A deceased parent's mobile and email are not asked, only the name (LL.M. 2026-12-21, BA LLB 2026-12-28)
+	family = tuple(
+		f
+		for f in family
+		if not (f.endswith(("_mobile", "_email")) and c.get(f"{f.split('_')[0]}_deceased") == "Yes")
+	)
 	missing += [c.meta.get_label(f) for f in family if not c.get(f)]
 	if missing:
 		frappe.throw(_("Please fill: {0}").format(", ".join(missing)))
