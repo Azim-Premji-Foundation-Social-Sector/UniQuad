@@ -2,9 +2,10 @@
 // For license information, please see license.txt
 
 /* --------------------------------------------------------------------
-   Time Slots & Schedule editor shared by Bulk Time Table, Create Time
-   Table (Classes form) and Combine Class: weekday chips, one or more time
-   slots per day, an optional venue per slot. Server side:
+   Time Slots & Schedule editor of Create Time Table (Classes form):
+   weekday chips, one or more time slots per day, an optional venue per
+   slot. Time Table Creation and Combine Class have a frappe-ui version
+   (frontend/src/schedule_dialogs). Server side:
    slcm.slcm.doctype.time_table.slot_schedule
 -------------------------------------------------------------------- */
 frappe.provide("slcm.timetable");

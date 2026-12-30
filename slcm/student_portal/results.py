@@ -18,7 +18,7 @@ from slcm.slcm.utils.result_access import grade_marker, grade_markers, is_improv
 
 PAID = ("Paid", "Captured")
 RETRY = ("Payment Cancelled", "Payment Failed")
-FALLBACK_FAIL_GRADES = {"F", "FF", "FAIL", "AB", "I", "W", "U", "E"}
+FALLBACK_FAIL_GRADES = {"F", "FF", "FAIL", "AB", "AS", "I", "W", "U", "E"}
 
 
 def build(student: str, settings: dict | None = None) -> dict:

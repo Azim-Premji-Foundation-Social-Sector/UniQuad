@@ -126,15 +126,9 @@ doctype_list_js = {
     "Faculty": ["public/js/profile_images/common.js", "public/js/profile_images/upload.js", "public/js/profile_images/export.js"],
     # Create Class → Courses table (with faculty) and Add / Remove Students
     "Student Enrollment": ["public/js/class_course_table.js", "public/js/class_student_picker.js"],
-    # Time Table Creation and Combine Class dialogs (also loaded by the Time Table page),
-    # and the slot editor / week preview they share
-    "Classes": [
-        "public/js/bulk_time_table_dialog.js",
-        "public/js/combine_class_dialog.js",
-        "public/js/slot_schedule_editor.js",
-        "public/js/slot_venue_availability.js",
-        "public/js/timetable_week_preview.js",
-    ],
+    # Time Table Creation and Combine Class: loads the frappe-ui dialogs
+    # (frontend/src/schedule_dialogs); also loaded by the Time Table page
+    "Classes": "public/js/bulk_time_table_dialog.js",
 }
 
 doctype_calendar_js = {

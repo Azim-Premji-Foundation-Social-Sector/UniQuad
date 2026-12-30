@@ -18,7 +18,7 @@ from frappe.utils.file_manager import get_file_path
 
 DIGII_TERM_RE = re.compile(r"^AY\s*(\d{4})-(\d{2}),\s*(1st|2nd|3rd)\s+Trimester$")
 TRIMESTER_ROMAN = {"1st": "I", "2nd": "II", "3rd": "III"}
-FAIL_GRADES = {"F", "AB", "FA", "MFA", "FAIL", "WH"}
+FAIL_GRADES = {"F", "AB", "AS", "FA", "MFA", "FAIL", "WH"}
 
 
 class DigiiMarksImporter:
