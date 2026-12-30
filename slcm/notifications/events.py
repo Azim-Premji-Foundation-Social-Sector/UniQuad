@@ -142,6 +142,51 @@ def on_faculty_announcement(doc, method=None):
 	)
 
 
+def send_due_announcement_reminders():
+	"""Every 5 minutes: Student Announcement reminders whose time has come. Each reminder row has
+	its own event key, so a row processed twice still reaches each person once. A reminder for an
+	announcement that is no longer live (inactive or expired) is marked Skipped."""
+	from frappe.utils import now_datetime
+
+	for row in frappe.get_all(
+		"Announcement Reminder",
+		filters={
+			"parenttype": "Student Announcement",
+			"status": "Scheduled",
+			"remind_at": ["<=", now_datetime()],
+		},
+		fields=["name", "parent"],
+		order_by="remind_at asc",
+	):
+		# One reminder failing must not undo the others (the scheduler commits at the end)
+		frappe.db.savepoint("slcm_announcement_reminder")
+		try:
+			doc = frappe.get_doc("Student Announcement", row.parent)
+			queued, count = (False, 0)
+			if _live(doc):
+				queued, count = send_student_announcement(doc, f"ANN:{doc.name}:REM:{row.name}")
+			sent = bool(queued and count)
+			frappe.db.set_value(
+				"Announcement Reminder",
+				row.name,
+				{
+					"status": "Sent" if sent else "Skipped",
+					"sent_on": now_datetime(),
+					"recipients": count if sent else 0,
+				},
+				update_modified=False,
+			)
+			doc.add_comment(
+				"Info",
+				_("Reminder sent to {0} student(s).").format(count)
+				if sent
+				else _("Reminder skipped: the announcement isn't live or no one matches its audience."),
+			)
+		except Exception:
+			frappe.db.rollback(save_point="slcm_announcement_reminder")
+			frappe.log_error(title=f"Portal notification: announcement reminder {row.name}")
+
+
 def publish_due_announcements():
 	"""Daily: announcements whose publish date is today (saved earlier with a future date)."""
 	today = nowdate()

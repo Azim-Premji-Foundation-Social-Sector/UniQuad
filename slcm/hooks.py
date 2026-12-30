@@ -857,6 +857,8 @@ scheduler_events = {
             # Portal notifications: retries, scheduled Portal Push Messages, delivery counts
             "slcm.notifications.tasks.retry_push_deliveries",
             "slcm.notifications.tasks.send_scheduled_messages",
+            # Student Announcement reminders (Announcement Reminder rows) whose time has come
+            "slcm.notifications.events.send_due_announcement_reminders",
             "slcm.slcm.doctype.portal_push_message.portal_push_message.finalize_stale",
         ],
         "*/15 * * * *": [

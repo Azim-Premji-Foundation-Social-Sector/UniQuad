@@ -134,6 +134,19 @@ sessions and condonation requests; Student: the existing live feed).
   unsaved changes must be saved first; a second send within 2 minutes is refused (double clicks);
   each send leaves a timeline comment ("Notification sent again to N student(s)").
   Server: `slcm.slcm.doctype.student_announcement.student_announcement.send_again` (POST).
+- **Student Announcement › Set reminder** (form button) and the **Reminders** table: send the
+  announcement's notification again at a chosen date and time, to its audience at that moment.
+  Each row (child DocType **Announcement Reminder**: Remind At, Status Scheduled / Sent / Skipped,
+  Sent On, Recipients) is sent by `slcm.notifications.events.send_due_announcement_reminders`
+  (every 5 minutes, so up to 5 minutes late), with its own event key `ANN:<name>:REM:<row>`: a row
+  processed twice still reaches each person once. Rules (`StudentAnnouncement.validate_reminders`):
+  a new or changed time must be in the future, on/after the Publish Date and on/before the Expiry
+  Date; a sent or skipped reminder can't be moved; no two waiting reminders at the same time; at
+  most 10 waiting. Status, Sent On and Recipients are set only by the server (a form left open
+  while a reminder went out can't turn it back into Scheduled). An announcement that is inactive
+  or expired when its reminder is due gets the row marked **Skipped**. Remove a Scheduled row to
+  cancel it. Each sent / skipped reminder leaves a timeline comment. The button calls
+  `...student_announcement.add_reminder` (POST, write permission); a refused time changes nothing.
 - **Portal Notification Category**: switch categories, push and lock-screen text.
 - **Portal Push Subscription**: see devices; set a device to Revoked to stop it.
 - **Portal Push Delivery Log**: delivery per device, with errors.

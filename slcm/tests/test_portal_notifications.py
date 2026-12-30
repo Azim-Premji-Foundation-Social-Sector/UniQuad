@@ -519,6 +519,98 @@ class TestPortalNotifications(IntegrationTestCase):
 		self.assertEqual(len(self.logs(STUDENT, type="Announcement")), 2)
 		frappe.cache.delete_value(lock)
 
+	# R4: Student Announcement reminders: validated times, sent once by the scheduler, skipped when
+	# the announcement is no longer live, and the server owns status / sent on / recipients
+	def test_student_announcement_reminders(self):
+		def announcement(**extra):
+			return frappe.get_doc(
+				{
+					"doctype": "Student Announcement",
+					"title": "Fee due Friday",
+					"announcement_type": "Administrative",
+					"content": "<p>Pay the tuition fee by Friday</p>",
+					"priority": "Normal",
+					"publish_date": nowdate(),
+					"expiry_date": add_days(nowdate(), 5),
+					"is_active": 1,
+					"target_audience": "Specific Student(s)",
+					"target_students": [{"student": self.ward}],
+					**extra,
+				}
+			)
+
+		for bad in (add_to_date(now_datetime(), hours=-2), add_to_date(now_datetime(), days=10)):
+			with self.assertRaises(frappe.ValidationError):  # in the past / after the expiry date
+				announcement(reminders=[{"remind_at": bad}]).insert()
+
+		ann = announcement(
+			reminders=[
+				{"remind_at": add_to_date(now_datetime(), hours=1), "status": "Sent", "recipients": 99},
+				{"remind_at": add_to_date(now_datetime(), hours=2)},
+			]
+		).insert()
+		first, second = ann.reminders
+		self.assertEqual((first.status, first.recipients), ("Scheduled", 0))  # the browser can't set these
+		self.assertEqual(len(self.logs(STUDENT, type="Announcement")), 1)  # published now
+
+		# Not due yet: nothing happens
+		events.send_due_announcement_reminders()
+		self.assertEqual(frappe.db.get_value("Announcement Reminder", first.name, "status"), "Scheduled")
+
+		# Due: sent once, even when the job runs twice
+		frappe.db.set_value(
+			"Announcement Reminder", first.name, "remind_at", add_to_date(now_datetime(), minutes=-1)
+		)
+		events.send_due_announcement_reminders()
+		events.send_due_announcement_reminders()
+		row = frappe.db.get_value(
+			"Announcement Reminder", first.name, ["status", "recipients", "sent_on"], as_dict=True
+		)
+		self.assertEqual((row.status, row.recipients), ("Sent", 1))
+		self.assertTrue(row.sent_on)
+		self.assertEqual(len(self.logs(STUDENT, type="Announcement")), 2)
+		self.assertTrue(
+			frappe.db.exists(
+				"Comment", {"reference_name": ann.name, "content": ["like", "%Reminder sent to 1 student%"]}
+			)
+		)
+
+		# A form left open while it went out still says Scheduled: saving keeps it Sent
+		ann.reminders[0].remind_at = frappe.db.get_value("Announcement Reminder", first.name, "remind_at")
+		self.assertEqual(ann.reminders[0].status, "Scheduled")
+		ann.save()
+		self.assertEqual(frappe.db.get_value("Announcement Reminder", first.name, "status"), "Sent")
+		# ...and a sent reminder can't be moved
+		ann.reload()
+		ann.reminders[0].remind_at = add_to_date(now_datetime(), hours=3)
+		with self.assertRaises(frappe.ValidationError):
+			ann.save()
+
+		# The form's "Set reminder" (add_reminder): write permission, and a refused time adds nothing
+		from slcm.slcm.doctype.student_announcement.student_announcement import add_reminder
+
+		frappe.set_user(STUDENT)
+		with self.assertRaises(frappe.PermissionError):
+			add_reminder(ann.name, str(add_to_date(now_datetime(), hours=4)))
+		frappe.set_user("Administrator")
+		with self.assertRaises(frappe.ValidationError):
+			add_reminder(ann.name, str(add_to_date(now_datetime(), hours=-4)))
+		self.assertEqual(frappe.db.count("Announcement Reminder", {"parent": ann.name}), 2)
+		add_reminder(ann.name, str(add_to_date(now_datetime(), hours=4)))
+		self.assertEqual(
+			frappe.db.count("Announcement Reminder", {"parent": ann.name, "status": "Scheduled"}), 2
+		)
+
+		# No longer live: the reminder is skipped, nothing sent
+		ann.reload()
+		frappe.db.set_value("Student Announcement", ann.name, "is_active", 0)
+		frappe.db.set_value(
+			"Announcement Reminder", second.name, "remind_at", add_to_date(now_datetime(), minutes=-1)
+		)
+		events.send_due_announcement_reminders()
+		self.assertEqual(frappe.db.get_value("Announcement Reminder", second.name, "status"), "Skipped")
+		self.assertEqual(len(self.logs(STUDENT, type="Announcement")), 2)
+
 	# N7
 	def test_push_end_to_end(self):
 		phone = self.subscribe(PARENT, "parent", "/phone")
