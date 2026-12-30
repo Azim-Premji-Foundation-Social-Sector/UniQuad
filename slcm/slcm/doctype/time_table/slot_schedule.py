@@ -535,8 +535,17 @@ def _describe_conflicts(sessions):
 		"Time Table",
 		filters={"name": ["in", list(names)]},
 		fields=[
-			"name", "course", "class_name", "section", "instructor_name", "academic_term",
-			"schedule_date", "from_time", "to_time", "based_on", "title",
+			"name",
+			"course",
+			"class_name",
+			"section",
+			"instructor_name",
+			"academic_term",
+			"schedule_date",
+			"from_time",
+			"to_time",
+			"based_on",
+			"title",
 		],
 	)
 	courses = _course_names({r.course for r in rows})
