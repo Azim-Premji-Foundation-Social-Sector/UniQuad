@@ -471,6 +471,54 @@ class TestPortalNotifications(IntegrationTestCase):
 		self.assertEqual(frappe.db.count("Portal Push Subscription", {"endpoint_hash": h}), 1)
 		self.assertEqual(frappe.db.get_value("Portal Push Subscription", first.name, "user"), OTHER_PARENT)
 
+	# R3: "Send again" on a Student Announcement notifies the audience once more, instead of
+	# creating a new announcement (saving again sends nothing new: same event key)
+	def test_student_announcement_send_again(self):
+		from slcm.slcm.doctype.student_announcement.student_announcement import send_again
+
+		ann = frappe.get_doc(
+			{
+				"doctype": "Student Announcement",
+				"title": "Leave approved",
+				"announcement_type": "Administrative",
+				"content": "<p>Your leave request was <b>approved</b></p>",
+				"priority": "Normal",
+				"publish_date": nowdate(),
+				"is_active": 1,
+				"target_audience": "Specific Student(s)",
+				"target_students": [{"student": self.ward}],
+			}
+		).insert()
+		ann.save()  # saved again: still one
+		lock = f"slcm:student-announcement-resend:{ann.name}"
+		frappe.cache.delete_value(lock)
+		self.assertEqual(len(self.logs(STUDENT, type="Announcement")), 1)
+
+		self.assertEqual(send_again(ann.name), {"recipients": 1})
+		self.assertEqual([x.title for x in self.logs(STUDENT, type="Announcement")], ["Leave approved"] * 2)
+		self.assertTrue(
+			frappe.db.exists(
+				"Comment", {"reference_name": ann.name, "content": ["like", "%sent again to 1 student%"]}
+			)
+		)
+		# A double click doesn't send twice
+		with self.assertRaises(frappe.ValidationError):
+			send_again(ann.name)
+		frappe.cache.delete_value(lock)
+
+		# Students (no write on announcements) can't send it
+		frappe.set_user(STUDENT)
+		with self.assertRaises(frappe.PermissionError):
+			send_again(ann.name)
+		frappe.set_user("Administrator")
+
+		# Not live (inactive or expired): refused, nothing sent
+		ann.db_set("is_active", 0)
+		with self.assertRaises(frappe.ValidationError):
+			send_again(ann.name)
+		self.assertEqual(len(self.logs(STUDENT, type="Announcement")), 2)
+		frappe.cache.delete_value(lock)
+
 	# N7
 	def test_push_end_to_end(self):
 		phone = self.subscribe(PARENT, "parent", "/phone")

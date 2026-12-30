@@ -126,6 +126,14 @@ sessions and condonation requests; Student: the existing live feed).
   students), and All, Departments, Faculty Members, Users (Faculty Portal). *Count recipients*
   before sending; *Retry failed pushes* and *Delivery log* after. A scheduled message can be
   cancelled until it goes out.
+- **Student Announcement › Send again** (form button): sends a live announcement's
+  notification once more to its current audience (bell, push, and email when the portal's
+  settings have it on), instead of creating a new announcement. Saving an announcement again never
+  re-sends (same event key `ANN:<name>`); *Send again* uses a fresh one (`ANN:<name>:R<timestamp>`).
+  Needs write permission on the announcement; only active, published, not-expired announcements;
+  unsaved changes must be saved first; a second send within 2 minutes is refused (double clicks);
+  each send leaves a timeline comment ("Notification sent again to N student(s)").
+  Server: `slcm.slcm.doctype.student_announcement.student_announcement.send_again` (POST).
 - **Portal Notification Category**: switch categories, push and lock-screen text.
 - **Portal Push Subscription**: see devices; set a device to Revoked to stop it.
 - **Portal Push Delivery Log**: delivery per device, with errors.

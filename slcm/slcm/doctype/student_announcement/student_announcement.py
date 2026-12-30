@@ -16,6 +16,47 @@ class StudentAnnouncement(Document):
 			self.publish_date = today()
 
 
+# A second "Send again" for the same announcement within this window is refused (double clicks)
+RESEND_COOLDOWN_SECONDS = 120
+
+
+@frappe.whitelist(methods=["POST"])
+def send_again(name: str) -> dict:
+	"""Send the announcement's notification again to its current audience (bell, push, and email
+	when Student Portal Settings has it on), instead of creating a new announcement."""
+	from frappe import _
+	from frappe.utils import now_datetime
+
+	from slcm.notifications.events import _live, send_student_announcement
+
+	doc = frappe.get_doc("Student Announcement", name)
+	doc.check_permission("write")
+	if not _live(doc):
+		frappe.throw(
+			_("Only an active announcement whose publish date has come and which hasn't expired can be sent.")
+		)
+
+	lock = f"slcm:student-announcement-resend:{doc.name}"
+	if frappe.cache.get_value(lock):
+		frappe.throw(
+			_("This announcement was just sent. Please wait a couple of minutes before sending it again.")
+		)
+
+	queued, count = send_student_announcement(doc, f"ANN:{doc.name}:R{now_datetime():%Y%m%d%H%M%S}")
+	if not count:
+		frappe.throw(_("No students with a portal account match this announcement's audience."))
+	if not queued:
+		frappe.throw(
+			_(
+				"Nothing was sent: the announcement's category is switched off in Portal Notification Category."
+			)
+		)
+
+	frappe.cache.set_value(lock, 1, expires_in_sec=RESEND_COOLDOWN_SECONDS)
+	doc.add_comment("Info", _("Notification sent again to {0} student(s).").format(count))
+	return {"recipients": count}
+
+
 @frappe.whitelist(allow_guest=False)
 def get_active_announcements(student=None, limit=20):
 	"""Return announcements visible to the given student."""

@@ -88,22 +88,31 @@ def _announcement_students(doc):
 	return []
 
 
-@_safe
-def on_student_announcement(doc, method=None):
-	if not _live(doc):
-		return
-	notify(
+def send_student_announcement(doc, event_key: str) -> tuple[bool, int]:
+	"""Notify the announcement's audience. Returns (queued, number of users addressed).
+	Each event_key reaches a person once: saving again re-uses "ANN:<name>" (sends nothing new);
+	"Send again" passes a fresh key (slcm.slcm.doctype.student_announcement.send_again)."""
+	users = R.student_users(_announcement_students(doc))
+	queued = notify(
 		"student",
 		"Important Notice" if doc.priority == "Urgent" else "Announcement",
-		R.student_users(_announcement_students(doc)),
+		users,
 		doc.title,
 		_plain(doc.content) or doc.announcement_type,
 		path="announcements",
 		reference_doctype=doc.doctype,
 		reference_name=doc.name,
-		event_key=f"ANN:{doc.name}",
+		event_key=event_key,
 		priority=doc.priority,
 	)
+	return queued, len(users)
+
+
+@_safe
+def on_student_announcement(doc, method=None):
+	if not _live(doc):
+		return
+	send_student_announcement(doc, f"ANN:{doc.name}")
 
 
 @_safe
