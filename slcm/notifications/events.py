@@ -88,22 +88,31 @@ def _announcement_students(doc):
 	return []
 
 
-@_safe
-def on_student_announcement(doc, method=None):
-	if not _live(doc):
-		return
-	notify(
+def send_student_announcement(doc, event_key: str) -> tuple[bool, int]:
+	"""Notify the announcement's audience. Returns (queued, number of users addressed).
+	Each event_key reaches a person once: saving again re-uses "ANN:<name>" (sends nothing new);
+	"Send again" passes a fresh key (slcm.slcm.doctype.student_announcement.send_again)."""
+	users = R.student_users(_announcement_students(doc))
+	queued = notify(
 		"student",
 		"Important Notice" if doc.priority == "Urgent" else "Announcement",
-		R.student_users(_announcement_students(doc)),
+		users,
 		doc.title,
 		_plain(doc.content) or doc.announcement_type,
 		path="announcements",
 		reference_doctype=doc.doctype,
 		reference_name=doc.name,
-		event_key=f"ANN:{doc.name}",
+		event_key=event_key,
 		priority=doc.priority,
 	)
+	return queued, len(users)
+
+
+@_safe
+def on_student_announcement(doc, method=None):
+	if not _live(doc):
+		return
+	send_student_announcement(doc, f"ANN:{doc.name}")
 
 
 @_safe
@@ -131,6 +140,51 @@ def on_faculty_announcement(doc, method=None):
 		event_key=f"FANN:{doc.name}",
 		priority=doc.priority,
 	)
+
+
+def send_due_announcement_reminders():
+	"""Every 5 minutes: Student Announcement reminders whose time has come. Each reminder row has
+	its own event key, so a row processed twice still reaches each person once. A reminder for an
+	announcement that is no longer live (inactive or expired) is marked Skipped."""
+	from frappe.utils import now_datetime
+
+	for row in frappe.get_all(
+		"Announcement Reminder",
+		filters={
+			"parenttype": "Student Announcement",
+			"status": "Scheduled",
+			"remind_at": ["<=", now_datetime()],
+		},
+		fields=["name", "parent"],
+		order_by="remind_at asc",
+	):
+		# One reminder failing must not undo the others (the scheduler commits at the end)
+		frappe.db.savepoint("slcm_announcement_reminder")
+		try:
+			doc = frappe.get_doc("Student Announcement", row.parent)
+			queued, count = (False, 0)
+			if _live(doc):
+				queued, count = send_student_announcement(doc, f"ANN:{doc.name}:REM:{row.name}")
+			sent = bool(queued and count)
+			frappe.db.set_value(
+				"Announcement Reminder",
+				row.name,
+				{
+					"status": "Sent" if sent else "Skipped",
+					"sent_on": now_datetime(),
+					"recipients": count if sent else 0,
+				},
+				update_modified=False,
+			)
+			doc.add_comment(
+				"Info",
+				_("Reminder sent to {0} student(s).").format(count)
+				if sent
+				else _("Reminder skipped: the announcement isn't live or no one matches its audience."),
+			)
+		except Exception:
+			frappe.db.rollback(save_point="slcm_announcement_reminder")
+			frappe.log_error(title=f"Portal notification: announcement reminder {row.name}")
 
 
 def publish_due_announcements():

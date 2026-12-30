@@ -17,6 +17,8 @@
   "target_programmes",
   "target_batch_years",
   "target_students",
+  "section_reminders",
+  "reminders",
   "section_content",
   "content"
  ],
@@ -103,6 +105,20 @@
    "options": "Announcement Student Target"
   },
   {
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:(doc.reminders || []).length",
+   "description": "Send this announcement's notification again at these times (portal, push, and email when on). Remove a scheduled row to cancel it.",
+   "fieldname": "section_reminders",
+   "fieldtype": "Section Break",
+   "label": "Reminders"
+  },
+  {
+   "fieldname": "reminders",
+   "fieldtype": "Table",
+   "label": "Reminders",
+   "options": "Announcement Reminder"
+  },
+  {
    "fieldname": "section_content",
    "fieldtype": "Section Break",
    "label": "Content"
@@ -115,7 +131,7 @@
   }
  ],
  "links": [],
- "modified": "2026-04-20 00:00:00.000000",
+ "modified": "2026-12-30 10:01:06.227516",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Student Announcement",
