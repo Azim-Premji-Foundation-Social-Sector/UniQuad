@@ -2,8 +2,8 @@
 // For license information, please see license.txt
 
 /* --------------------------------------------------------------------
-   Week calendar for the scheduling previews (Bulk Time Table, Create Time
-   Table, Combine Class). Read-only: it lays the
+   Week calendar for the Create Time Table preview (Classes form; the
+   frappe-ui dialogs have their own). Read-only: it lays the
    planned sessions on a Mon–Sat (Sun when used) grid, one week at a time,
    with prev / next through the date range.
 -------------------------------------------------------------------- */

@@ -16,7 +16,6 @@ frappe.listview_settings["Classes"] = {
 				() => new slcm.classes.BulkTimeTableDialog(listview.get_checked_items(true)).show(),
 				__("Action")
 			);
-			slcm.classes.inject_btt_style();
 		}
 		if (frappe.model.can_get_report("Classes")) {
 			listview.page.add_inner_button(

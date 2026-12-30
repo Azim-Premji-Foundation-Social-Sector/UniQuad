@@ -15,7 +15,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, date_diff, getdate, nowdate
 
-from slcm.slcm.page.timetable.session_query import SessionQuery, matching_classes
+from slcm.slcm.page.timetable.session_query import SessionQuery, matching_classes, series_roots
 from slcm.utils.vite_assets import get_entry_assets
 
 BUNDLE_ENTRY = "src/timetable/main.js"  # key in slcm/public/frontend/manifest.json
@@ -93,7 +93,7 @@ def get_sessions(filters: str | dict) -> list[dict]:
 	"""The term's sessions that match the filters, one dict per calendar event.
 
 	filters: academic_term (required), programme, year_no, section, course,
-	faculty, combined_only."""
+	faculty, combined_only, series (first sessions of the series to show)."""
 	_check_access()
 	f = _parse_filters(filters)
 	rows = frappe.get_list(
@@ -253,6 +253,9 @@ def _build_filtered_events(f: frappe._dict, rows: list[frappe._dict]) -> list[di
 	combined = _child_values("Time Table Combined Class", names, "class_name")
 	faculty = _child_values("Class Faculty", names, "faculty")
 
+	roots = set(series_roots(f))
+	if roots:
+		rows = [r for r in rows if r.name in roots or r.parent_schedule in roots]
 	wanted = matching_classes(f)
 	if wanted is not None:
 		rows = [r for r in rows if wanted & ({r.class_name} | set(combined.get(r.name, [])))]

@@ -24,6 +24,7 @@ const entries = {
 	student_portal: "src/student_portal/main.js", // web page /student-portal (slcm/www/student_portal.py)
 	timetable: "src/timetable/main.js", // desk page /desk/timetable
 	calendar_impact: "src/calendar_impact/main.js", // Institutional Calendar form: classes on its dates
+	schedule_dialogs: "src/schedule_dialogs/main.js", // Classes list and Time Table page: Time Table Creation, Combine Class
 	clat_portal: "src/clat_portal/main.js", // web page /clat-admission (slcm/www/clat-admission/index.py)
 	clat_office: "src/clat_office/main.js", // web page /clat-office (slcm/www/clat_office.py), CLAT staff
 };

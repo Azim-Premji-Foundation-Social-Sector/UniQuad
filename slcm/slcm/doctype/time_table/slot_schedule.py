@@ -93,6 +93,7 @@ class SlotSchedule:
 			self._session(slot, day) for slot in self.sched.slots for day in slot_dates(self.sched, slot)
 		]
 		sessions.sort(key=lambda s: (s["date"], s["from_time"]))
+		_describe_conflicts(sessions)
 		return {"summary": self._summary(sessions), "sessions": sessions}
 
 	def create(self, plan, base, on_root=None) -> dict:
@@ -126,6 +127,9 @@ class SlotSchedule:
 		return {
 			"name": root_names[0],
 			"roots": root_names,
+			# Where the Time Table page opens to show what was created
+			"academic_term": frappe.db.get_value("Time Table", root_names[0], "academic_term"),
+			"first_date": str(to_create[0]["date"]),
 			"created": total,
 			"sessions": total,
 			"skipped": summary["skipped"],
@@ -181,9 +185,10 @@ class SlotSchedule:
 
 	def _session(self, slot, day):
 		status, reason, conflict = self._skip_reason(slot, day)
+		conflicts = [conflict] if conflict else []
 		holiday = self.non_teaching.get(day)
 		if status == OK:
-			notes = self._faculty_notes(slot, day)
+			notes, conflicts = self._faculty_notes(slot, day)
 			if holiday:
 				notes.append(_("On a non-teaching day: {0}").format(holiday))
 			if notes:
@@ -207,6 +212,9 @@ class SlotSchedule:
 			"reason": reason,
 			# The record a skip clashes with ({doctype, name}), so it can be opened
 			"conflict": conflict,
+			# Every session it overlaps (the skip's clash, or the faculty's other
+			# classes), described by _describe_conflicts
+			"conflicts": conflicts,
 		}
 
 	def _skip_reason(self, slot, day):
@@ -244,7 +252,8 @@ class SlotSchedule:
 		return OK, "", None
 
 	def _faculty_notes(self, slot, day):
-		notes = []
+		"""(notes, conflicts): a note and the clashing session per busy faculty."""
+		notes, conflicts = [], []
 		for fid in self.faculty:
 			busy = _first_clash(self.by_faculty.get((fid, day)), slot.from_time, slot.to_time)
 			if busy:
@@ -253,7 +262,8 @@ class SlotSchedule:
 						self.faculty_names.get(fid, fid), busy.course
 					)
 				)
-		return notes
+				conflicts.append(_conflict(busy))
+		return notes, conflicts
 
 	def _summary(self, sessions):
 		s = self.sched
@@ -512,7 +522,58 @@ def _booked_by(row):
 
 
 def _conflict(row):
-	return {"doctype": row.get("doctype") or "Time Table", "name": row.name}
+	return {"doctype": row.get("doctype") or "Time Table", "name": row.name, "course": row.course or ""}
+
+
+def _describe_conflicts(sessions):
+	"""Add the course, class, section, faculty, date and time of each clashing
+	Time Table session, so the preview says what a session overlaps."""
+	names = {c["name"] for s in sessions for c in s["conflicts"] if c["doctype"] == "Time Table"}
+	if not names:
+		return
+	rows = frappe.get_all(
+		"Time Table",
+		filters={"name": ["in", list(names)]},
+		fields=[
+			"name",
+			"course",
+			"class_name",
+			"section",
+			"instructor_name",
+			"academic_term",
+			"schedule_date",
+			"from_time",
+			"to_time",
+			"based_on",
+			"title",
+		],
+	)
+	courses = _course_names({r.course for r in rows})
+	faculty = {}
+	for f in frappe.get_all(
+		"Class Faculty",
+		filters={"parenttype": "Time Table", "parent": ["in", list(names)]},
+		fields=["parent", "faculty_name"],
+		order_by="idx asc",
+	):
+		if f.faculty_name:
+			faculty.setdefault(f.parent, []).append(f.faculty_name)
+	info = {}
+	for r in rows:
+		info[r.name] = {
+			"course": courses.get(r.course) or r.course or r.title or "",
+			"class_name": r.class_name or (_("Combined Class") if r.based_on == "Combined Class" else ""),
+			"section": r.section or "",
+			"faculty": ", ".join(faculty.get(r.name) or [r.instructor_name or ""]),
+			"academic_term": r.academic_term or "",
+			"date": str(r.schedule_date),
+			"from_time": str(r.from_time),
+			"to_time": str(r.to_time),
+		}
+	for s in sessions:
+		s["conflicts"] = [{**c, **info.get(c["name"], {})} for c in s["conflicts"]]
+		if s["conflict"]:
+			s["conflict"] = s["conflicts"][0]
 
 
 def _first_clash(rows, from_time, to_time):

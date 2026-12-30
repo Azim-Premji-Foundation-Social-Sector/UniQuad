@@ -13,6 +13,9 @@ const portalTargetKey = Symbol.for("frappe-ui:portal-target");
  * @param {{ api: string, boot: object, actions: object }} options
  *   server method prefix, get_bootstrap() result, and the desk dialogs
  *   (timetable.js `deskActions`) for creating and changing sessions
+ * @returns {{ app: object, showCreated: (created: object) => void }}
+ *   the Vue app, and a call that shows only the sessions just created
+ *   (App.vue showCreated)
  */
 export function mount(el, { api, boot, actions }) {
 	// frappe-ui's fetcher reads the CSRF token from window.csrf_token.
@@ -29,6 +32,6 @@ export function mount(el, { api, boot, actions }) {
 
 	const app = createApp(App, { api, boot, actions });
 	app.provide(portalTargetKey, portal);
-	app.mount(el);
-	return app;
+	const root = app.mount(el);
+	return { app, showCreated: (created) => root.showCreated(created) };
 }

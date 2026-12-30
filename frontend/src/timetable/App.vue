@@ -50,6 +50,21 @@
 			@retry-options="options.reload()"
 		/>
 
+		<!-- Only the sessions just created (Open in Time Table after a create) -->
+		<div
+			v-if="created && applied?.series"
+			class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline-gray-2 bg-surface-gray-1 px-4 py-2.5 text-p-sm text-ink-gray-8"
+			role="status"
+		>
+			<div class="flex min-w-0 items-center gap-2">
+				<span class="lucide-sparkles size-4 shrink-0 text-ink-gray-6" aria-hidden="true" />
+				<span class="min-w-0">
+					Showing only the sessions just created<template v-if="created.label">: <b class="font-medium text-ink-gray-9">{{ created.label }}</b></template>
+				</span>
+			</div>
+			<Button label="Show all sessions" size="sm" variant="outline" icon-left="lucide-list" @click="showAll" />
+		</div>
+
 		<!-- Success feedback after actions -->
 		<div
 			v-if="statusMessage && !loadError"
@@ -291,6 +306,7 @@ onUnmounted(() => {
 
 function search() {
 	if (!term.value) return;
+	created.value = null;
 	applied.value = { ...filters, academic_term: term.value, combined_only: filters.combined_only ? 1 : 0 };
 	load({ jump: true, fresh: true });
 }
@@ -298,7 +314,7 @@ function search() {
 /** Read for the applied filters. jump: show the term on the calendar (today
  * when it falls in the term, else its first day). fresh: new filters, so
  * clear what is shown; otherwise it stays until the new data arrives. */
-async function load({ jump = false, fresh = false, successText = "" } = {}) {
+async function load({ jump = false, jumpTo = "", fresh = false, successText = "" } = {}) {
 	if (!applied.value) return;
 	const seq = ++searchSeq;
 	searching.value = true;
@@ -306,13 +322,49 @@ async function load({ jump = false, fresh = false, successText = "" } = {}) {
 	const done = loader.reload(applied.value, { fresh });
 	if (jump) {
 		await nextTick();
-		calendar.value?.goTo(startDate(applied.value.academic_term));
+		calendar.value?.goTo(jumpTo || startDate(applied.value.academic_term));
 	}
 	await done;
 	if (seq !== searchSeq) return;
 	searching.value = false;
 	if (successText && !loadError.value) notifySuccess(successText);
 }
+
+// ---- Sessions just created: Time Table Creation and Combine Class send the
+// first session of each series they made (timetable.js show_created)
+const created = ref(null); // { academic_term, series, first_date, label }
+
+function showCreated(c) {
+	const t = termInfo(c?.academic_term);
+	if (!t || !c.series?.length) return;
+	year.value = t.academic_year;
+	term.value = t.value;
+	clearFilters();
+	created.value = c;
+	applied.value = { ...EMPTY_FILTERS, academic_term: t.value, combined_only: 0, series: c.series };
+	load({ jump: true, jumpTo: c.first_date, fresh: true });
+}
+
+function showAll() {
+	created.value = null;
+	search();
+}
+
+defineExpose({ showCreated });
+
+// The filter bar no longer matches the last Search
+const stale = computed(() => {
+	const a = applied.value;
+	if (!a || a.series) return false;
+	if (a.academic_term !== term.value) return true;
+	return Object.keys(EMPTY_FILTERS).some((k) => filterKey(k, a[k]) !== filterKey(k, filters[k]));
+});
+// One spelling per filter value: Combined only is 0/1 when applied, false/true in the bar
+const filterKey = (k, v) => (k === "combined_only" ? (Number(v) ? "1" : "0") : String(v ?? ""));
+const hasAppliedNarrowFilters = computed(() => {
+	const a = applied.value;
+	return !!a && (!!a.series || Object.keys(EMPTY_FILTERS).some((k) => k !== "combined_only" ? !!a[k] : !!Number(a[k])));
+});
 
 const dayEvents = computed(() => (days.data || []).map(dayToEvent));
 const eventOf = new WeakMap(); // session -> calendar event, so unchanged sessions keep theirs
@@ -361,6 +413,7 @@ const byDateChips = computed(() => {
 	const o = options.data || {};
 	const label = (list, v) => (list || []).find((x) => String(x.value) === String(v))?.label || v;
 	const chips = [`Term: ${termLabel(f.academic_term)}`];
+	if (f.series) chips.push(`Just created${created.value?.label ? `: ${created.value.label}` : ""}`);
 	if (f.programme) chips.push(`Programme: ${label(o.programmes, f.programme)}`);
 	if (f.year_no) chips.push(`Year ${f.year_no}`);
 	if (f.section) chips.push(`Section ${label(o.sections, f.section)}`);
