@@ -42,6 +42,7 @@ payments and downloads are turned off.
 |---|---|
 | Portal Title / Subtitle, Navbar Brand Text, Show Logo, Portal Logo | Navbar brand. Logo falls back to Website Settings > Banner Image; title is also the browser tab title |
 | Portal Favicon | Browser tab icon |
+| App Icon (installed app) | Icon of the installed app (home screen, Android, iPhone, notifications); six sizes generated on save, built-in icon when blank. See [portal_app_icon.md](portal_app_icon.md) |
 | Grading labels | A grade takes the colour of the band whose label lists it (e.g. "A+ / A / S"); failing grades (course grading schema) take the fail colour; others the general Grade Color. A legend shows on the Grades page |
 | Attendance Thresholds + labels | Good / Low / Critical bands and their names on the Attendance page, dashboard and alerts |
 | Dashboard Features | Fee Summary Card, **Attendance Overview Panel** (new card), Latest Result Card |
@@ -105,7 +106,7 @@ portal (not in a preview): one-click Install where the browser offers it (Chrome
 otherwise the steps (iPhone / iPad: Share → Add to Home Screen). "Not now" hides it for the visit;
 the account menu's **Install app** brings it back. The worker never caches pages, API calls or
 PDFs (no student data on the device); it caches only the hashed build files and icons, and shows
-an offline page when there is no connection. App icons: `slcm/public/pwa/parent/`.
+an offline page when there is no connection. App icons: App Icon in Parent Portal Settings, else built-in `slcm/public/pwa/parent/`.
 
 ## Notifications
 

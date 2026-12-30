@@ -128,9 +128,19 @@ class StudentPortalSettings(Document):
         self._validate_colors()
         self._validate_contrast()
         self._validate_thresholds()
+        if self.has_value_changed("pwa_icon"):
+            # App Icon: refuse an image that can't be an icon before it is saved
+            from slcm.portal_pwa.icons import validate_upload
+
+            validate_upload(self.pwa_icon)
 
     def on_update(self):
         frappe.clear_document_cache(self.doctype, self.name)
+
+        # App Icon: (re)generate the installed app's icon files, or drop them when cleared
+        from slcm.portal_pwa.icons import sync
+
+        sync("student", self.pwa_icon)
 
     def _validate_contrast(self):
         """Text identical to its background would make the navbar/sidebar unreadable."""

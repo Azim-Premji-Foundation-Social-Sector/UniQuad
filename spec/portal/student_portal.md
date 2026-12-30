@@ -63,6 +63,7 @@ website users. They now live in `slcm/api/student_portal_*.py`. Existing endpoin
 | Setting | Effect |
 |---|---|
 | Portal Title / Subtitle, Navbar Brand Text, Show Logo, Portal Logo, Favicon | Navbar brand (logo falls back to Website Settings > Banner Image); title names the browser tab and the installed app |
+| App Icon (installed app) | Icon of the installed app (home screen, Android, iPhone, notifications); six sizes generated on save, built-in icon when blank. See [portal_app_icon.md](portal_app_icon.md) |
 | Font Family / Size | Merriweather, Poppins, Roboto (Google Fonts), Inter (bundled), System; size scales the portal (93 / 100 / 107 %) |
 | Primary / Secondary Colour, Page / Card Background | Buttons, links, active menu item, highlights; account avatar; backgrounds. Lifted automatically in dark mode |
 | Navbar Background / Text, Sidebar Background / Text | As named; an unreadable text colour falls back to a readable one |
