@@ -22,6 +22,9 @@ transcript fee "Pay" button in the portal accent.
 Deep links: `?ticket=<id>` opens a ticket; `?new=1` opens the new-ticket form; `?new=1&payment_ref=<txn>`
 (return from a transcript checkout) hands `payment_ref` to the Helpdesk form, which checks the payment.
 The frame's route is kept as `?hd=<path>` so refresh reopens it; `payment_ref` is never kept.
+In View as Student the page stays in the menu and the phone tab bar (as the student sees it) but
+shows a notice instead of the frame: the frame would open as the signed-in desk user and list their
+own tickets (boot sends no `helpdesk_path`).
 
 ## Hostel
 `GET get_hostel` → resident or not (Student Master *Is Hosteller* or an Active Student Hostel Profile).

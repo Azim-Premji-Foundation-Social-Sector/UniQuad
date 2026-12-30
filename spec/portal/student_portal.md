@@ -133,7 +133,8 @@ notifications. Signing out unsubscribes this browser from push.
 
 ## Screen sizes and phones
 
-Phones (< 768 px) get a bottom tab bar (Home, Courses, Attendance, Fees, More → the menu drawer) and
+Phones (< 768 px) get a bottom tab bar (Home, Courses, Attendance, Fees, Helpdesk, also in View as
+Student; when the Helpdesk menu is off or the helpdesk app is missing the last tab is More → the menu drawer, which the top-bar menu button also opens) and
 card layouts instead of wide tables; tablets (768–1023 px) the icon sidebar; from 1024 px the full
 sidebar, collapsible to icons. Built to the `mobile-native` rules: no tap flash, no pull-to-refresh over
 the app, 16 px inputs on touch screens (no iOS zoom), instant taps (`touch-action: manipulation`), no

@@ -216,6 +216,6 @@ def _apply_view_as(boot: dict, student: dict):
 	}
 	boot["user"]["email"] = portal_user()
 	boot["can_open"] = True
-	# Helpdesk opens as the signed-in desk user, so it would show their tickets, not the student's
+	# Helpdesk opens as the signed-in desk user, so it would show their tickets, not the student's:
+	# the page stays in the menu (as the student sees it) but shows a notice instead of the frame
 	boot["helpdesk_path"] = ""
-	boot["menu"]["support"] = False
