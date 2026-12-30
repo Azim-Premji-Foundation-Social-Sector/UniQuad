@@ -108,7 +108,9 @@ def render(source, size: int, kind: str):
 	logo.thumbnail((box, box), Image.Resampling.LANCZOS)
 	if logo.width < box and logo.height < box:  # small source: scale up to fill the box
 		scale = box / max(logo.width, logo.height)
-		logo = logo.resize((max(1, round(logo.width * scale)), max(1, round(logo.height * scale))), Image.Resampling.LANCZOS)
+		logo = logo.resize(
+			(max(1, round(logo.width * scale)), max(1, round(logo.height * scale))), Image.Resampling.LANCZOS
+		)
 	canvas.alpha_composite(logo, ((size - logo.width) // 2, (size - logo.height) // 2))
 	return canvas if kind == "any" else canvas.convert("RGB")
 
@@ -125,16 +127,16 @@ def _open(file_url: str):
 	try:
 		img = Image.open(io.BytesIO(content))
 		if img.width * img.height > MAX_PIXELS:
-			frappe.throw(_("The App Icon image is too large. Use an image of at most 4000 × 4000 pixels."))
+			frappe.throw(_("The App Icon image is too large. Use an image of at most 4000 × 4000 pixels."))  # noqa: RUF001
 		img = ImageOps.exif_transpose(img)
 		img.load()
 	except (UnidentifiedImageError, OSError):
 		frappe.throw(_("The App Icon must be a PNG, JPG or WebP image (SVG is not supported)."))
 	if min(img.width, img.height) < MIN_SIDE:
 		frappe.throw(
-			_("The App Icon must be at least {0} × {0} pixels; this one is {1} × {2}. A square image of 512 × 512 or more works best.").format(
-				MIN_SIDE, img.width, img.height
-			)
+			_(
+				"The App Icon must be at least {0} × {0} pixels; this one is {1} × {2}. A square image of 512 × 512 or more works best."  # noqa: RUF001
+			).format(MIN_SIDE, img.width, img.height)
 		)
 	return img.convert("RGBA")
 
