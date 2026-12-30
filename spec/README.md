@@ -104,6 +104,8 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 ## Platform
 - [Uniquad Platform: Cross-cutting Guide](platform/platform_guide.md)
 - [Role and Module Profiles shipped by SLCM: sync on migrate, no fixture locks](platform/role_and_module_profiles.md)
+- [Package layout: where code goes in `slcm/` (and the 2026-12-30 clean-up)](platform/package_layout.md)
+- [Glossary: Portal viewer, Ward, View as, ...](GLOSSARY.md)
 
 ## User Manuals
 - [Uniquad User Manual](../docs/manuals/README.md) — end-user manual, one file per module (in `docs/manuals/`)

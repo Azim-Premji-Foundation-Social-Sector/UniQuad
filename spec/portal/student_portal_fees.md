@@ -87,6 +87,7 @@ dialog with payment id) / dismiss `cancel_payment_attempt` (back to the summary)
 | Transcript fee shown as ₹300/1000/500/150 when 0 in settings, plus a tax line never charged — audit M6 | the fee shown is the server's `_get_fee_for_type` | `test_transcript_fee_is_the_charged_fee` |
 | N+1 queries per invoice / payment / course — audit M9 | batched | parity check below |
 | Trust modal and transcript text always said "Razorpay" | gateway-neutral wording | — |
+| Transcript-request and fee-certificate actions (create, pay, download) ran their own student lookup and skipped the Student Portal role check — audit S1 (fixed 2026-12-30) | both use the Portal viewer (`slcm/student_portal/access.py`) like every other student API | `slcm.tests.test_portal_viewer` |
 
 ## Settings honoured
 `menu_fees` (Fees, Fee Certificate), `menu_transcript_request`, `enable_counter_payment_fees`, Student

@@ -7,7 +7,7 @@ The chosen Faculty is kept in the cache against the desk user's session, one at 
 Every request checks again that the desk user is a System User who may edit that Faculty.
 The faculty member's own account settings (password, portal preferences) stay closed.
 
-`viewed_faculty()` is read by slcm.utils.faculty_portal.get_faculty_name, so every portal API
+`viewed_faculty()` is read by slcm.faculty_portal.identity.get_faculty_name, so every portal API
 resolves the viewed faculty member.
 """
 

@@ -28,6 +28,10 @@ from frappe.utils import flt, today, getdate, add_days
 from slcm.slcm.doctype.academic_term.academic_term import get_current_term
 from slcm.slcm.doctype.student_enrollment.student_enrollment import get_current_log
 from slcm.slcm.fee import payment_gateway as gw
+# Who the student / parent is comes from the Portal viewer (spec/GLOSSARY.md), not a lookup of
+# its own. Kept under the old private names: other modules and tests import them.
+from slcm.parent_portal.access import require_parent_of as _require_parent_for_student
+from slcm.student_portal.access import require_student as _require_student
 
 # ── Internal helpers ───────────────────────────────────────────────────────
 
@@ -176,33 +180,6 @@ def _pick_gateway_group(demands, re_exams, payment_gateway):
             "items":                 [{"label": i["label"], "amount": "₹{:,.0f}".format(i["amount"])} for i in items],
         })
     return None, {"status": "split", "groups": split}
-
-def _require_student():
-    """Return the Student Master name for the current session user.
-    Raises AuthenticationError if the user is a guest or has no student record.
-    """
-    if frappe.session.user == "Guest":
-        frappe.throw(_("Please log in to continue."), frappe.AuthenticationError)
-
-    from slcm.student_portal.view_as import viewed_student
-
-    # View as Student: the student a desk user chose (slcm.student_portal.view_as)
-    if viewed_student():
-        return viewed_student()
-
-    # The Student Portal role (Roles & Permissions > Portals) closes the APIs too, not only the pages
-    from slcm.utils.portal_access import require_portal_access
-
-    require_portal_access("student")
-
-    user = frappe.session.user
-    for field in ("user", "email", "official_email_id"):
-        name = frappe.db.get_value("Student Master", {field: user}, "name")
-        if name:
-            return name
-
-    frappe.throw(_("No student record found for your account."), frappe.PermissionError)
-
 
 def _get_owned_invoice(invoice_name, student_name):
     """Fetch a Fee Invoice that belongs to *student_name*.
@@ -2941,37 +2918,6 @@ def parent_mark_demand_payment_failed(fee_demand_names, student_name,
 # user is a parent/guardian of the target student instead of the student
 # themselves. They live in this module (not a separate file) so they share
 # the module's whitelist registration and are always available.
-
-
-def _require_parent_for_student(student_name):
-    """Validate caller is a logged-in parent of *student_name*.
-    Returns student_name on success, raises PermissionError otherwise.
-    """
-    if frappe.session.user == "Guest":
-        frappe.throw(_("Please log in to continue."), frappe.AuthenticationError)
-
-    from slcm.parent_portal.view_as import viewed_parent
-
-    # View as Parent: the parent a desk user chose (slcm.parent_portal.view_as)
-    user = viewed_parent() or frappe.session.user
-    linked = frappe.db.sql(
-        """
-        SELECT sm.name
-        FROM `tabStudent Master` sm
-        INNER JOIN `tabStudent Parent` sp
-               ON sp.parent = sm.name AND sp.parenttype = 'Student Master'
-        WHERE sp.email = %s AND sm.name = %s
-        LIMIT 1
-        """,
-        (user, student_name),
-        as_dict=True,
-    )
-    if not linked:
-        frappe.throw(
-            _("You do not have permission to make payments for this student."),
-            frappe.PermissionError,
-        )
-    return student_name
 
 
 @frappe.whitelist(methods=["POST"])

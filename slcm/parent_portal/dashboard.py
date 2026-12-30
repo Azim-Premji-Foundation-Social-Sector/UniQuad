@@ -8,7 +8,7 @@ import frappe
 from frappe.utils import flt
 
 from slcm.parent_portal.common import attendance_stats, class_course_names, course_names, fmt_time
-from slcm.slcm.utils.parent_portal import get_parent_context
+from slcm.parent_portal.access import get_parent_context
 
 
 def get_context(context, ward=None):

@@ -127,7 +127,7 @@ returns to the app after signing in on Android/desktop Chrome.
 | Page shell, boot data | `slcm/www/parent-portal.html`, `parent_portal.py` |
 | API | `slcm/api/parent_portal.py` |
 | Data builders | `slcm/parent_portal/` (`dashboard`, `attendance`, `results`, `fees`, `common`) |
-| Ward / preview resolution | `slcm/slcm/utils/parent_portal.py` (`get_parent_context(context, ward)`) |
+| Ward / preview resolution | `slcm/parent_portal/access.py` (`get_parent_context(context, ward)`) |
 | Vue app | `frontend/src/parent_portal/` |
 | Shared install popup | `frontend/src/shared/` (also used by `/parent`) |
 

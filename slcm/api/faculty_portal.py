@@ -990,7 +990,7 @@ def drilldown_pending_attendance() -> dict:
     import urllib.parse
 
     from slcm.slcm.utils.class_participation import get_session_task_flags
-    from slcm.utils.faculty_portal import fmt_time
+    from slcm.faculty_portal.identity import fmt_time
 
     faculty_name = require_faculty()
     co_names = _get_faculty_class_names(faculty_name)

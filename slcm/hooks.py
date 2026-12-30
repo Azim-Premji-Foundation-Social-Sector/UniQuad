@@ -597,7 +597,7 @@ doc_events = {
         ]
     },
     "Foundations for a Legal Education": {
-        "before_save": "slcm.lms_automation.handle_payment_paid"
+        "before_save": "slcm.slcm.doctype.foundations_for_a_legal_education.lms_automation.handle_payment_paid"
     },
     "File": {
         "before_insert": "slcm.security.files.make_applicant_upload_private",

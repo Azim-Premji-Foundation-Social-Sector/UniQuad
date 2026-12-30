@@ -4,30 +4,11 @@
 import frappe
 from frappe import _
 from frappe.utils import add_days, flt, cint, today, nowdate, getdate
-from slcm.api.student_payment import _require_parent_for_student
+from slcm.parent_portal.access import require_parent_of as _require_parent_for_student
+# The Student Portal viewer (spec/GLOSSARY.md): the view-as student, else the signed-in user's
+# Student Master when they hold the Student Portal role (audit S1), else None
+from slcm.student_portal.access import current_student as _get_student
 from slcm.slcm.utils.exam_schedule import get_student_programme
-
-
-def _get_student():
-    """Return the Student Master name for the currently logged-in user, or None.
-
-    None also when the account lacks the Student Portal role (Roles & Permissions > Portals): before,
-    removing the role closed the pages but every student API here kept answering (audit S1)."""
-    from slcm.student_portal.view_as import viewed_student
-    from slcm.utils.portal_access import has_portal_access
-
-    # View as Student: the student a desk user chose (slcm.student_portal.view_as)
-    if viewed_student():
-        return viewed_student()
-    user = frappe.session.user
-    if not user or user == "Guest" or not has_portal_access("student"):
-        return None
-    name = frappe.db.get_value("Student Master", {"user": user}, "name")
-    if not name:
-        name = frappe.db.get_value("Student Master", {"email": user}, "name")
-    if not name:
-        name = frappe.db.get_value("Student Master", {"official_email_id": user}, "name")
-    return name
 
 
 # ─────────────────────────────────────────────────────────────────────────────

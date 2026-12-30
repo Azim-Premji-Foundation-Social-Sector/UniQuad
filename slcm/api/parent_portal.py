@@ -18,7 +18,7 @@ from frappe.utils import flt
 from slcm.parent_portal import attendance, dashboard, fees, results, swipes
 from slcm.parent_portal.common import class_course_names
 from slcm.slcm.doctype.parent_portal_settings.parent_portal_settings import get_parent_portal_settings
-from slcm.slcm.utils.parent_portal import get_parent_context
+from slcm.parent_portal.access import get_parent_context
 from slcm.parent_portal.view_as import viewed_parent
 from slcm.utils.portal_access import require_portal_access
 
