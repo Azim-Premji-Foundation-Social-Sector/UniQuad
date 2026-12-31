@@ -1389,7 +1389,7 @@ Changes Finance asked for after UAT, and why the scholarship line and the signat
 - **Fee Receipt: payment details as a table, one row per payment.** The one-line "Receipt No. · Payment
   Date · Mode · Reference · Bank" summary (which joined part payments' UTRs and banks with commas) is
   replaced by a table in Finance's format: Sl No, Receipt No, Payment Date, Payment mode, Payment
-  Reference No, Bank Name (no amount column). Every row carries the candidate's receipt number (one
+  Reference No, Bank Name (an Amount column since 2026-12-31). Every row carries the candidate's receipt number (one
   receipt per fee). `clat_fee_payment_rows(doc)` (Jinja method, receipt.py) builds the rows: offline =
   each accepted CLAT Offline Payment (oldest first), then the balance Finance recorded directly, if any
   (its reference and bank are those not taken by a transfer; dated `fee_paid_on`); online = the single
@@ -1808,6 +1808,22 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   `test_document_wording_preview`, `test_prefill_receipt_remarks_patch`; browser
   `clat_settings_wording.spec.js`.
 
+## Fee Structure and Fee Receipt: date, aid, footer, payment amounts (2026-12-31)
+
+- **Date**: space above and below the date on the Fee Structure and the Fee Receipt (it sat right under the
+  letterhead).
+- **University Financial Aid on the Fee Structure** is shown for every year of the programme, the same as in
+  the first year, and comes off each year's *Net Fee payable* (it was the first year only). One-time fees
+  (Admission, Refundable Deposit) stay in the first year.
+- **Payment Details on the Fee Receipt** has an *Amount* column: what each payment brought in.
+- Paragraphs keep 1 mm (the small note 3 mm) free on the right: the patched build cut the last letter of a justified line.
+- **Footer** lower on all three fee documents: it ends about 9 mm above the edge of the page. The page
+  margins are no longer repeated around the content, because the two wkhtmltopdf builds treated that
+  differently and Frappe Cloud placed the footer 10 mm higher than an unpatched build. The box is now 278 mm
+  at true size, 363 mm on the unpatched build, and both give the same page.
+- **Tests:** `test_fee_structure_and_receipt_finance_changes`, `test_fee_receipt_lists_each_payment`. Printed
+  with both builds (0.12.6 unpatched, 0.12.6.1 with patched Qt).
+
 ## Offline payments: fee components table (2026-12-31)
 
 - CLAT Offline Payment → **Fee Components** (child table *CLAT Offline Payment Component*: component,
@@ -1838,7 +1854,7 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
 ## Electronic Fee Receipt: footer position (2026-12-31)
 
 - The footer image sits at the foot of the page again, level with the Fee Receipt and Fee Structure
-  (`min-height` 258 mm; 343 mm on the unpatched wkhtmltopdf). The "computer generated receipt" line stays
+  (`min-height` 258 mm; 343 mm on the unpatched wkhtmltopdf; 278 / 363 since the change above). The "computer generated receipt" line stays
   where it was, about 15 mm above the footer. Long remarks still keep clear of both.
 - **Tests:** `test_fee_structure_and_receipt_finance_changes`.
 

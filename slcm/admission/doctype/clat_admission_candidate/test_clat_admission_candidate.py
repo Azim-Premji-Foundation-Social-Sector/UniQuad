@@ -4401,7 +4401,11 @@ class TestCLATAdmission(IntegrationTestCase):
 			paid_total, cand.fee_paid_amount + cand.less_counselling_fee + cand.less_confirmation_fee
 		)
 		self.assertIn(f'<td>Total</td><td class="n">{amt(paid_total)}</td>', r)
-		self.assertIn('<td class="c">Offline</td><td class="ref">UTR900000072</td><td>Canara</td></tr>', r)
+		self.assertIn(
+			'<td class="c">Offline</td><td class="ref">UTR900000072</td><td>Canara</td>'
+			f'<td class="n">{amt(cand.fee_paid_amount)}</td></tr>',
+			r,
+		)
 		self.assertNotIn("computer generated", r)  # signed by the CFO (Finance, 2026-12-18)
 		self.assertIn('class="nf-sign"', r)
 		self.assertIn("These amounts will be transferred to the University from CLAT", r)  # default remarks
