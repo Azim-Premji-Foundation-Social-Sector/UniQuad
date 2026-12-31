@@ -193,7 +193,7 @@
    "fieldname": "receipt_remarks",
    "fieldtype": "Small Text",
    "label": "Receipt Remarks",
-   "description": "Printed under Remarks on this transfer's Electronic Fee Receipt. Empty: the E-Receipt Remarks in CLAT Admission Settings."
+   "description": "Printed under Remarks on this transfer's Electronic Fee Receipt. Empty: no Remarks line."
   },
   {
    "depends_on": "eval:doc.status=='Rejected'",
@@ -232,7 +232,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-29 15:00:00.000000",
+ "modified": "2026-12-31 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Admission",
  "name": "CLAT Offline Payment",

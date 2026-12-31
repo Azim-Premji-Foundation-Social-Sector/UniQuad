@@ -66,18 +66,17 @@ class CLATAdmissionSettings(Document):
 		"""Refuse a remarks template that can't be read, so a receipt never prints a broken one."""
 		from jinja2 import TemplateSyntaxError
 
-		for field in ("e_receipt_remarks", "fee_receipt_remarks"):
-			template = (self.get(field) or "").strip()
-			if not template:
-				continue
-			try:
-				frappe.get_jenv().parse(template)
-			except TemplateSyntaxError as e:
-				frappe.throw(
-					_("{0}: the template has a mistake on line {1}: {2}").format(
-						_(self.meta.get_label(field)), e.lineno, e.message
-					)
+		template = (self.fee_receipt_remarks or "").strip()
+		if not template:
+			return
+		try:
+			frappe.get_jenv().parse(template)
+		except TemplateSyntaxError as e:
+			frappe.throw(
+				_("{0}: the template has a mistake on line {1}: {2}").format(
+					_(self.meta.get_label("fee_receipt_remarks")), e.lineno, e.message
 				)
+			)
 
 	def _validate_gateway(self):
 		from slcm.slcm.fee.payment_gateway import EASEBUZZ, RAZORPAY, is_ready

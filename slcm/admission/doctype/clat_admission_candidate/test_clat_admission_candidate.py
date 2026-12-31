@@ -3287,7 +3287,6 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertEqual(
 			set(defaults),
 			{
-				"e_receipt_remarks",
 				"fee_receipt_remarks",
 				"fee_structure_intro",
 				"fee_structure_bank_note",
@@ -3305,7 +3304,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		out = office.preview_document_wording("fee_structure_bank_note", "", cand.name)
 		self.assertEqual(out["text"], DEFAULT_FEE_STRUCTURE_BANK_NOTE)
 		# a mistake comes back in plain words, nothing breaks
-		out = office.preview_document_wording("e_receipt_remarks", "Hello {{ candidate_name", cand.name)
+		out = office.preview_document_wording("fee_receipt_remarks", "Hello {{ candidate_name", cand.name)
 		self.assertIn("is not closed", out["error"])
 		with self.assertRaises(frappe.ValidationError):
 			office.preview_document_wording("receipt_series", "x", cand.name)
@@ -3316,33 +3315,27 @@ class TestCLATAdmission(IntegrationTestCase):
 			with self.assertRaises(frappe.PermissionError):
 				office.get_document_wording_defaults()
 			with self.assertRaises(frappe.PermissionError):
-				office.preview_document_wording("e_receipt_remarks", "x", cand.name)
+				office.preview_document_wording("fee_receipt_remarks", "x", cand.name)
 		finally:
 			frappe.set_user("Administrator")
 
 	def test_prefill_receipt_remarks_patch(self):
-		"""The patch fills empty E-Receipt / Fee Receipt Remarks with the default wording, keeps the office's
-		own wording, and is safe to run twice."""
-		from slcm.admission.clat.receipt import DEFAULT_E_RECEIPT_REMARKS, DEFAULT_FEE_RECEIPT_REMARKS
+		"""The patch fills an empty Fee Receipt Remarks with the default wording, keeps the office's own
+		wording, and is safe to run twice."""
+		from slcm.admission.clat.receipt import DEFAULT_FEE_RECEIPT_REMARKS
 		from slcm.patches.v2_0 import clat_prefill_receipt_remarks
 
-		settings = "CLAT Admission Settings"
-		fields = ("e_receipt_remarks", "fee_receipt_remarks")
+		settings, field = "CLAT Admission Settings", "fee_receipt_remarks"
 		# CLAT tests commit mid-run (Student Master hook): put the site's own wording back afterwards
-		before = {f: frappe.db.get_single_value(settings, f) or "" for f in fields}
-		self.addCleanup(frappe.db.set_single_value, settings, before)
-		frappe.db.set_single_value(
-			settings, {"e_receipt_remarks": "", "fee_receipt_remarks": "Our own note."}
-		)
+		before = frappe.db.get_single_value(settings, field) or ""
+		self.addCleanup(frappe.db.set_single_value, settings, field, before)
+		frappe.db.set_single_value(settings, field, "Our own note.")
+		clat_prefill_receipt_remarks.execute()
+		self.assertEqual(frappe.db.get_single_value(settings, field), "Our own note.")
+		frappe.db.set_single_value(settings, field, "")
 		clat_prefill_receipt_remarks.execute()
 		clat_prefill_receipt_remarks.execute()
-		self.assertEqual(frappe.db.get_single_value(settings, "e_receipt_remarks"), DEFAULT_E_RECEIPT_REMARKS)
-		self.assertEqual(frappe.db.get_single_value(settings, "fee_receipt_remarks"), "Our own note.")
-		frappe.db.set_single_value(settings, "fee_receipt_remarks", "")
-		clat_prefill_receipt_remarks.execute()
-		self.assertEqual(
-			frappe.db.get_single_value(settings, "fee_receipt_remarks"), DEFAULT_FEE_RECEIPT_REMARKS
-		)
+		self.assertEqual(frappe.db.get_single_value(settings, field), DEFAULT_FEE_RECEIPT_REMARKS)
 
 	def test_offline_payment_receipt_number(self):
 		"""Each approved bank transfer is a payment with its own receipt number and Electronic Fee Receipt,
@@ -3403,6 +3396,7 @@ class TestCLATAdmission(IntegrationTestCase):
 			self.assertIn(text, page)
 		# 2026-12-29: no "Net Fee Payable | Received so far | Balance" line on the e-receipt
 		self.assertNotIn("Received so far", page)
+		self.assertNotIn("Remarks", page)  # no Receipt Remarks on the transfer: no Remarks line
 		self.assertNotIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)
 		# the office picks what the transfer pays for and writes its remarks: both printed on its receipt
 		one.fee_component = "Tuition and Facilities Fee"
@@ -3410,8 +3404,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		one.save(ignore_permissions=True)
 		page = html(one)
 		self.assertIn("Tuition and Facilities Fee, AY", page)
-		self.assertIn("Instalment 1 of the education loan.", page)
-		self.assertNotIn("adjusted against the Tuition", page)  # the Settings / default remarks give way
+		self.assertIn("<b>Remarks:</b> Instalment 1 of the education loan.", page)
 		# a component the candidate is not charged is refused (here: no Refundable Deposit)
 		frappe.db.set_value(CANDIDATE, cand.name, "refundable_deposit", 0, update_modified=False)
 		one.fee_component = "Refundable Deposit"
@@ -3421,10 +3414,10 @@ class TestCLATAdmission(IntegrationTestCase):
 			CANDIDATE, cand.name, "refundable_deposit", cand.refundable_deposit, update_modified=False
 		)
 		one.reload()
-		# remarks cleared: back to the Settings template / default
+		# remarks cleared: no Remarks line again
 		one.receipt_remarks = ""
 		one.save(ignore_permissions=True)
-		self.assertNotIn("Instalment 1", html(one))
+		self.assertNotIn("Remarks", html(one))
 		self.assertTrue(receipt.payment_receipt_pdf(cand, one).startswith(b"%PDF"))
 
 		# portal: in the history, downloadable; not a rejected or another candidate's transfer
@@ -3592,7 +3585,12 @@ class TestCLATAdmission(IntegrationTestCase):
 		html = frappe.get_print(
 			CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1
 		)
-		self.assertIn("University Financial Aid", html)
+		# tuition net of the CLAT fees and the waiver it was paid with (50,000, not the later 80,000)
+		net = cand.tuition_fee - cand.less_counselling_fee - cand.less_confirmation_fee - 50000
+		self.assertIn(
+			f'Tuition and Facilities fee</td><td class="n">{frappe.utils.fmt_money(net, precision=0, currency=None)}',
+			html,
+		)
 
 	def test_offline_payment_from_portal(self):
 		"""Finance: the candidate enters bank transfer details + proof; the office accepts or rejects."""
@@ -4170,13 +4168,10 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.reload()
 		return cand
 
-	def test_e_receipt_layout_and_remarks(self):
+	def test_e_receipt_layout_and_no_general_remarks(self):
 		"""Electronic Fee Receipt: Payment Reference / Payment Date, no row for a fee not charged, the
-		computer-generated line at the bottom, and remarks from Settings (default when empty or broken)."""
-		key = "e_receipt_remarks"
-		saved = frappe.db.get_single_value("CLAT Admission Settings", key)
-		self.addCleanup(frappe.db.set_single_value, "CLAT Admission Settings", key, saved)
-		frappe.db.set_single_value("CLAT Admission Settings", key, "")
+		computer-generated line at the bottom, and no Remarks line for a payment that is not a bank transfer
+		(only a transfer's own Receipt Remarks are printed; there are no general ones in Settings)."""
 		cand = self._accepted("900000071")
 		cand.hostel_required = "No"  # no Housing Fee
 		cand.save()
@@ -4202,36 +4197,17 @@ class TestCLATAdmission(IntegrationTestCase):
 			"*** This is a computer generated receipt, hence it does not require signature/seal. ***", e
 		)
 		self.assertIn('class="nf-foot"', e)  # at the bottom of the page
-		# default remarks: worked out for the candidate
-		self.assertIn("Allotment List), AY 2027-28.", e)
-		self.assertIn("are adjusted against the Tuition and Facilities fee.", e)
-		# the old Jinja name still works (a format cached by a running worker during a deploy)
+		self.assertNotIn("Remarks", e)
+		self.assertNotIn("Allotment List)", e)
+		self.assertFalse(frappe.get_meta("CLAT Admission Settings").has_field("e_receipt_remarks"))
+		# a print format cached during a deploy (or a custom one) that still asks for them prints none
 		from slcm.admission.clat import receipt as receipts
 
 		self.assertIn(
 			"slcm.admission.clat.receipt.clat_e_receipt_remarks", frappe.get_hooks("jinja")["methods"]
 		)
-		self.assertEqual(
-			receipts.clat_e_receipt_remarks(cand), receipts.clat_receipt_remarks(cand, "e_receipt")
-		)
-
-		# the office's own wording, with the candidate's values
-		frappe.db.set_single_value(
-			"CLAT Admission Settings",
-			key,
-			"Fee for AY {{ academic_year }} received from {{ candidate_name }} by {{ payment_mode }}.",
-		)
-		e = receipt()
-		self.assertIn(f"Fee for AY 2027-28 received from {cand.candidate_name} by Offline.", e)
-		self.assertNotIn("Allotment List)", e)
-		# a template that fails when printed: the receipt still prints, with the default remarks
-		frappe.db.set_single_value("CLAT Admission Settings", key, "{{ 1 / 0 }}")
-		self.assertIn("Allotment List), AY 2027-28.", receipt())
-		# a template with a mistake is refused on save
-		settings = frappe.get_doc("CLAT Admission Settings")
-		settings.e_receipt_remarks = "{% if clat_fees %}no end"
-		with self.assertRaisesRegex(frappe.ValidationError, "E-Receipt Remarks"):
-			settings.save()
+		self.assertEqual(receipts.clat_e_receipt_remarks(cand), "")
+		self.assertEqual(receipts.clat_receipt_remarks(cand, "e_receipt"), "")
 
 	def test_fee_receipt_aid_total_layout_and_remarks(self):
 		"""Fee Receipt: rows only for charged fees, financial aid (University Scholarship) comes off so the

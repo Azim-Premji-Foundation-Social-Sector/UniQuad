@@ -210,7 +210,7 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 			flt(cand.admission_fee) + tuition_net + housing_net + flt(cand.refundable_deposit),
 			cand.fee_paid_amount,
 		)
-		self.assertIn("adjusted against the Housing fee", e)
+		self.assertNotIn("Remarks", e)  # 2026-12-31: no general remarks on the e-receipt
 		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
 		# Finance 2026-12-29: "University Financial Aid" on the Fee Receipt (was University Scholarship)
 		self.assertIn(f"Less: University Financial Aid {DASH} Tuition and Facilities fee", r)
@@ -713,7 +713,9 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		self.assertIn("This is to certify that&nbsp;<b>", r)
 		e = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1)
 		self.assertIn("computer generated receipt", e)
-		self.assertIn("min-height:243mm", e)  # 2026-12-29: footer line 15mm higher (was 258mm)
+		# 2026-12-31: footer line at the foot of the page, the computer-generated line 15mm above it
+		self.assertIn("min-height:258mm", e)
+		self.assertIn("margin:0 0 16.5mm", e)
 
 	def test_fee_receipt_lists_each_payment(self):
 		"""Finance: the Fee Receipt shows the payment details as a table in Finance's format (Sl No, Receipt No,

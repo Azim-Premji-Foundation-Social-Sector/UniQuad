@@ -173,18 +173,6 @@ def receipt_pdf(candidate, kind: str = "e_receipt") -> bytes:
 		frappe.flags.ignore_print_permissions = previous
 
 
-# Electronic Fee Receipt remarks when Settings → E-Receipt Remarks is empty (Finance's wording)
-DEFAULT_E_RECEIPT_REMARKS = (
-	"University Fee, CLAT {{ clat_year }} counselling ({{ allotment_list }} Allotment List), AY {{ academic_year }}."
-	"{% if clat_fees %} Confirmation Fee and Counselling Registration Fee paid to CLAT ({{ amt(clat_fees) }})"
-	" are adjusted against the Tuition and Facilities fee.{% endif %}"
-	"{% if aid_tuition %} University Financial Aid Fee Waiver ({{ amt(aid_tuition) }}) is adjusted against"
-	" the Tuition and Facilities fee.{% endif %}"
-	"{% if aid_housing %} University Financial Aid Fee Waiver ({{ amt(aid_housing) }}) is adjusted against"
-	" the Housing fee.{% endif %}"
-)
-
-
 def _amt(v) -> str:
 	return frappe.utils.fmt_money(v or 0, precision=0, currency=None)
 
@@ -243,7 +231,6 @@ DEFAULT_FEE_STRUCTURE_NOTE = (
 )
 # template kind → (Settings field, default template)
 REMARKS = {
-	"e_receipt": ("e_receipt_remarks", DEFAULT_E_RECEIPT_REMARKS),
 	"receipt": ("fee_receipt_remarks", DEFAULT_FEE_RECEIPT_REMARKS),
 	"structure_intro": ("fee_structure_intro", DEFAULT_FEE_STRUCTURE_INTRO),
 	"structure_bank": ("fee_structure_bank_note", DEFAULT_FEE_STRUCTURE_BANK_NOTE),
@@ -337,6 +324,10 @@ def clat_receipt_remarks(candidate, kind: str = "e_receipt") -> str:
 	"""Jinja method for the CLAT fee documents: the Settings template of this kind (REMARKS) rendered for
 	this candidate.
 	A template that fails never breaks the receipt (or the fee received mail): the default is used."""
+	if kind == "e_receipt":
+		# no general remarks on the Electronic Fee Receipt any more (2026-12-31): only the transfer's own
+		# Receipt Remarks. A print format cached during a deploy, or a custom one, may still ask for them.
+		return ""
 	field, default = REMARKS[kind]
 	template = (frappe.db.get_single_value("CLAT Admission Settings", field) or "").strip()
 	if template:
@@ -349,7 +340,7 @@ def clat_receipt_remarks(candidate, kind: str = "e_receipt") -> str:
 
 def clat_e_receipt_remarks(candidate) -> str:
 	"""Old name of clat_receipt_remarks(candidate, "e_receipt"), kept so a print format still cached by a
-	running worker during a deploy (or copied into a custom format) keeps printing."""
+	running worker during a deploy (or copied into a custom format) keeps printing. Always empty."""
 	return clat_receipt_remarks(candidate, "e_receipt")
 
 
