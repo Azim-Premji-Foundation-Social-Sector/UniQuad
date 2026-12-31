@@ -98,8 +98,8 @@ export const officeApi = {
 
 export const officeLinks = {
 	slotSheet: (round) => fileUrl(SLOTS + "download_slot_sheet", { round_name: round }),
-	pdf: (name, format) =>
-		fileUrl("frappe.utils.print_format.download_pdf", { doctype: CANDIDATE, name, format, no_letterhead: 1 }),
+	// a fee PDF, always one page; kind: e_receipt / receipt / certificate (receipt.py FORMATS)
+	feePdf: (candidate, kind) => fileUrl("slcm.admission.clat.receipt.download_fee_document", { candidate, kind }),
 	// an approved bank transfer's own Electronic Fee Receipt (part payments included)
 	paymentReceipt: (payment) => fileUrl("slcm.admission.clat.receipt.download_payment_receipt", { payment }),
 	// the filled form the candidate downloads on the portal (kind: annexure / admit_card_undertaking)

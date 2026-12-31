@@ -122,20 +122,49 @@ def payment_receipt_file_name(candidate, payment) -> str:
 	return f"Electronic-Fee-Receipt-{payment.receipt_number or payment.name}-{candidate.admit_card_number or candidate.name}.pdf"
 
 
+# how much smaller a document that runs over one page is printed, tried in turn (1 = as designed)
+PAGE_FITS = (1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.5, 0.4)
+
+
+def _one_page_pdf(candidate, kind: str) -> bytes:
+	"""The fee document as a PDF of one page, always (NLSIU, 2026-12-31): one that runs over (many payments,
+	long remarks, a long name) is printed again a little smaller until it fits. The print format reads
+	`doc.flags.page_fit`: the text shrinks, the letterhead, width and footer stay as they are.
+	Internal: callers check access; printing runs without Frappe's print permission check, because
+	candidates are Guest users."""
+	from io import BytesIO
+
+	from pypdf import PdfReader
+
+	previous = frappe.flags.ignore_print_permissions
+	frappe.flags.ignore_print_permissions = True
+	try:
+		for fit in PAGE_FITS:
+			candidate.flags.page_fit = fit
+			pdf = frappe.get_print(
+				CANDIDATE, candidate.name, FORMATS[kind][0], doc=candidate, as_pdf=True, no_letterhead=1
+			)
+			if len(PdfReader(BytesIO(pdf)).pages) == 1:
+				break
+		else:
+			frappe.log_error(
+				title="CLAT fee document over one page", message=f"{candidate.name}: {FORMATS[kind][0]}"
+			)
+		return pdf
+	finally:
+		frappe.flags.ignore_print_permissions = previous
+		candidate.flags.pop("page_fit", None)
+
+
 def payment_receipt_pdf(candidate, payment) -> bytes:
 	"""The Electronic Fee Receipt of one accepted bank transfer (CLAT Offline Payment), part payments
 	included. Callers check who may see it (as receipt_pdf)."""
 	if payment.candidate != candidate.name or payment.status != "Accepted" or not payment.receipt_number:
 		frappe.throw(_("This bank transfer has no receipt: only an approved transfer has one."))
 	candidate.flags.receipt_payment = payment_context(candidate, payment)
-	previous = frappe.flags.ignore_print_permissions
-	frappe.flags.ignore_print_permissions = True
 	try:
-		return frappe.get_print(
-			CANDIDATE, candidate.name, FORMATS["e_receipt"][0], doc=candidate, as_pdf=True, no_letterhead=1
-		)
+		return _one_page_pdf(candidate, "e_receipt")
 	finally:
-		frappe.flags.ignore_print_permissions = previous
 		candidate.flags.pop("receipt_payment", None)
 
 
@@ -155,9 +184,8 @@ def download_payment_receipt(payment: str):
 
 
 def receipt_pdf(candidate, kind: str = "e_receipt") -> bytes:
-	"""One of the fee PDFs. Callers check who may see it (the portal session, or read permission
-	for staff); printing then runs without Frappe's print permission check, because candidates are
-	Guest users."""
+	"""One of the fee PDFs, on one page. Callers check who may see it (the portal session, or read
+	permission for staff)."""
 	if kind not in FORMATS:
 		frappe.throw(_("Unknown fee document."))
 	if kind == "certificate":
@@ -165,14 +193,20 @@ def receipt_pdf(candidate, kind: str = "e_receipt") -> bytes:
 			frappe.throw(_("The fee is not worked out yet for this candidate."))
 	elif candidate.university_fee_status != "Paid":
 		frappe.throw(_("The University Fee has not been paid yet."))
-	previous = frappe.flags.ignore_print_permissions
-	frappe.flags.ignore_print_permissions = True
-	try:
-		return frappe.get_print(
-			CANDIDATE, candidate.name, FORMATS[kind][0], doc=candidate, as_pdf=True, no_letterhead=1
-		)
-	finally:
-		frappe.flags.ignore_print_permissions = previous
+	return _one_page_pdf(candidate, kind)
+
+
+@frappe.whitelist(methods=["GET"])
+def download_fee_document(candidate: str, kind: str = "receipt"):
+	"""Staff (office app, desk): one of the candidate's fee PDFs, opened in the browser. Not Frappe's own
+	download_pdf, which prints what runs over on a second page."""
+	if not isinstance(candidate, str) or not candidate:
+		frappe.throw(_("Choose a candidate."))
+	doc = frappe.get_doc(CANDIDATE, candidate)
+	doc.check_permission("read")
+	frappe.response.filecontent = receipt_pdf(doc, kind)
+	frappe.response.filename = receipt_file_name(doc, kind)
+	frappe.response.type = "pdf"
 
 
 def _amt(v) -> str:
