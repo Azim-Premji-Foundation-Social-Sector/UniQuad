@@ -33,7 +33,7 @@
 		<template v-else-if="d">
 			<div v-if="next.length" class="flex flex-wrap items-center gap-2 rounded-xl border border-outline-gray-2 bg-surface-base p-4 shadow-sm">
 				<span class="mr-1 text-xs font-medium uppercase tracking-wide text-ink-gray-5">Next step</span>
-				<Button v-for="a in next" :key="a.key" :variant="a.variant || 'subtle'" :icon-left="a.icon" :label="a.label" :loading="record.busy === a.method && !a.dialog" @click="start(a)" />
+				<Button v-for="a in next" :key="a.key" :variant="a.variant || 'subtle'" :theme="a.theme || 'gray'" :icon-left="a.icon" :label="a.label" :loading="record.busy === a.method && !a.dialog" @click="start(a)" />
 			</div>
 
 			<!-- The page is the candidate's form: documents, application, verification, fees … are its tabs -->

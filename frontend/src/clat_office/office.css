@@ -15,27 +15,134 @@
 	font-size: 12.5px;
 }
 
-/* Pathways look: maroon primary buttons (frappe-ui's solid gray), bold grey table headers */
-.slcm-fui.clat-office button.bg-surface-gray-10,
-.slcm-fui.clat-office a.bg-surface-gray-10 {
+/* Buttons in the University's maroon (Settings → Appearance), all of them: frappe-ui's grey Button in
+   its four looks. .inline-flex.justify-center is the Button itself: select boxes share its grey but
+   are not buttons. Two colours say what a button does, everywhere: green approves (Approve, Accept,
+   Verify; theme="green"), red refuses or removes (Reject, Return, Delete; theme="red"). A dialog that
+   can do both (Complete review, Apply decisions) stays maroon. Disabled buttons stay grey. */
+/* solid: the page's main action */
+.slcm-fui.clat-office :is(button, a).bg-surface-gray-10 {
 	background-color: var(--clat-accent);
 	color: var(--clat-on-accent);
 }
-.slcm-fui.clat-office button.bg-surface-gray-10:hover,
-.slcm-fui.clat-office a.bg-surface-gray-10:hover {
-	background-color: var(--clat-accent-strong);
+/* subtle and outline: the other actions, maroon on a pale maroon */
+.slcm-fui.clat-office :is(button, a).inline-flex.justify-center.text-ink-gray-8:is(.bg-surface-gray-2, .bg-surface-gray-4, .bg-surface-base) {
+	background-color: var(--clat-accent-soft);
+	color: var(--clat-accent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--clat-accent) 35%, transparent);
+}
+/* the green and red ones that are not solid: the same outline, in their own colour */
+.slcm-fui.clat-office :is(button, a).inline-flex.justify-center:is(.bg-surface-green-2.text-ink-green-8, .bg-surface-red-2.text-ink-red-7) {
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+}
+/* ghost: Clear filters, Clear selection, row icons */
+.slcm-fui.clat-office :is(button, a).inline-flex.justify-center.bg-transparent.text-ink-gray-8 {
+	color: var(--clat-accent);
+}
+/* hover only where there is a mouse: a tap must not leave a button looking hovered */
+@media (hover: hover) and (pointer: fine) {
+	.slcm-fui.clat-office :is(button, a).bg-surface-gray-10:hover {
+		background-color: var(--clat-accent-strong);
+	}
+	.slcm-fui.clat-office :is(button, a).inline-flex.justify-center.text-ink-gray-8:is(.bg-surface-gray-2, .bg-surface-gray-4, .bg-surface-base):hover {
+		background-color: var(--clat-accent);
+		color: var(--clat-on-accent);
+	}
+	.slcm-fui.clat-office :is(button, a).inline-flex.justify-center.bg-transparent.text-ink-gray-8:hover {
+		background-color: var(--clat-accent-soft);
+	}
+}
+
+/* Table / Grid switch: the chosen one in maroon */
+.slcm-fui.clat-office [data-slot="tab-button"][data-state="active"],
+.slcm-fui.clat-office [data-slot="tab-button"][data-state="active"] * {
+	color: var(--clat-accent);
+}
+
+/* Field titles (filters, forms, dialogs) and table headings in bold; .clat-label: titles written
+   outside a frappe-ui field */
+.slcm-fui.clat-office [data-slot="label"],
+.slcm-fui.clat-office .clat-label {
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--ink-gray-8, #383838);
 }
 .slcm-fui.clat-office thead th {
-	font-weight: 600;
+	font-weight: 700;
 	letter-spacing: 0.01em;
-	color: var(--ink-gray-7, #374151);
+	color: var(--ink-gray-8, #383838);
 }
 .slcm-fui.clat-office .clat-heading { letter-spacing: -0.01em; }
 
+/* one tick box on every list */
+.slcm-fui.clat-office input[type="checkbox"] {
+	width: 1rem;
+	height: 1rem;
+	border-radius: 4px;
+}
 /* Ticked checkboxes keep their fill in every browser: frappe-ui's bg-surface-base otherwise outranks
    the forms plugin's :checked fill (Firefox shows only the focused box as ticked) */
 .slcm-fui.clat-office input[type="checkbox"]:checked,
 .slcm-fui.clat-office input[type="checkbox"]:indeterminate {
 	background-color: var(--clat-accent) !important;
 	border-color: var(--clat-accent) !important;
+}
+
+/* ------------------------------------------------------------------ moving between pages */
+
+/* a page's file is on its way: a thin bar at the top, after a moment so quick switches show nothing */
+.slcm-fui.clat-office .clat-nav-progress {
+	position: sticky;
+	top: 0;
+	z-index: 30;
+	height: 3px;
+	margin-bottom: -3px;
+	background: linear-gradient(90deg, transparent, var(--clat-accent), transparent) 0 0 / 40% 100% no-repeat;
+	opacity: 0;
+	animation: clat-nav-show 0s linear 150ms forwards, clat-nav-slide 1s ease-in-out 150ms infinite;
+}
+@keyframes clat-nav-show {
+	to { opacity: 1; }
+}
+@keyframes clat-nav-slide {
+	from { background-position: -70% 0; }
+	to { background-position: 170% 0; }
+}
+/* rows being loaded again fade only when it takes a while, so a fast answer does not flicker */
+.slcm-fui.clat-office :is(table, ul)[aria-busy="true"] {
+	opacity: 0.55;
+	transition: opacity 150ms linear 250ms;
+}
+@media (prefers-reduced-motion: reduce) {
+	.slcm-fui.clat-office .clat-nav-progress {
+		background: var(--clat-accent);
+		animation: clat-nav-show 0s linear 150ms forwards;
+	}
+}
+
+/* ------------------------------------------------------------------ phones: notch and home indicator
+   (viewport-fit=cover in www/clat-office.html): the bars fill them, the content keeps clear */
+.slcm-fui.clat-office .clat-office-topbar {
+	padding-top: env(safe-area-inset-top, 0px);
+	padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+	padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 640px) {
+	.slcm-fui.clat-office .clat-office-topbar {
+		padding-left: max(1rem, env(safe-area-inset-left, 0px));
+		padding-right: max(1rem, env(safe-area-inset-right, 0px));
+	}
+}
+.slcm-fui.clat-office .clat-office-drawer {
+	padding-top: env(safe-area-inset-top, 0px);
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.slcm-fui.clat-office .clat-office-page {
+	padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+}
+@media (pointer: coarse) {
+	/* fingers need about 40px: the 28px buttons and boxes grow on touch screens */
+	.slcm-fui.clat-office :is(button, a).inline-flex.justify-center.h-7 { min-height: 2.5rem; }
+	.slcm-fui.clat-office :is(input:not([type="checkbox"]):not([type="radio"]), select, button[role="combobox"]) { min-height: 2.5rem; }
+	.slcm-fui.clat-office :is(button, a).inline-flex.justify-center.h-7.w-7 { min-width: 2.5rem; }
 }

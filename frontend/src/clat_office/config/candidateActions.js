@@ -96,9 +96,9 @@ export function nextActions(d, can) {
 		dialog: { title: "Cancel the interview", confirmLabel: "Cancel interview", fields: [{ name: "reason", label: "Reason", type: "textarea" }], build: (v) => v },
 	});
 	if (s === "Provisionally Verified") out.push({
-		key: "accept", label: "Mark Provisionally Accepted", icon: "lucide-badge-check", variant: "solid", method: "action_mark_provisionally_accepted", done: "Provisionally accepted.",
+		key: "accept", label: "Mark Provisionally Accepted", icon: "lucide-badge-check", variant: "solid", theme: "green", method: "action_mark_provisionally_accepted", done: "Provisionally accepted.",
 		dialog: {
-			title: "Mark Provisionally Accepted", confirmLabel: "Mark accepted",
+			title: "Mark Provisionally Accepted", confirmLabel: "Mark accepted", theme: "green",
 			message: "Check on the Consortium portal that the candidate has paid the Confirmation Fee. This records the fee as paid; no mail is sent.",
 			fields: [{ name: "paid_on", label: "Consortium fee paid on", type: "date", default: today() }],
 			build: (v) => v,

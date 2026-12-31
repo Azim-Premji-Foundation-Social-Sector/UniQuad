@@ -409,11 +409,14 @@ test.describe("Office", () => {
 		await dialog.getByRole("button", { name: "Cancel" }).click(); // nothing accepted
 	});
 
-	test("Offline Payments list: no New, no bulk select", async ({ page }) => {
+	test("Offline Payments list: no New; ticked rows can not be edited or deleted in bulk", async ({ page }) => {
 		await page.goto("/clat-office/records/offline-payments");
 		await expect(page.getByRole("heading", { name: "Offline Payments" })).toBeVisible();
 		await expect(page.getByRole("button", { name: /New Offline Payment/ })).toHaveCount(0);
-		await expect(page.getByRole("checkbox", { name: "Select all on this page" })).toHaveCount(0);
+		// ticking is for Export and Approve or reject (2026-12-31)
+		await page.getByRole("checkbox", { name: "Select all on this page" }).click();
+		await expect(page.getByText(/^\d+ selected$/)).toBeVisible();
+		await expect(page.getByRole("button", { name: /^(Edit field|Delete)$/ })).toHaveCount(0);
 	});
 
 	test("Offline Payments: Approve from Excel dialog (download, upload, preview)", async ({ page }) => {

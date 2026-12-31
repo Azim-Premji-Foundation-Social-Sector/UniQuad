@@ -1,86 +1,66 @@
 <template>
-	<!-- Any office record type: search, filters, paging, select → edit field / delete, New, CSV -->
+	<!-- Any office record type: search, filters, sort, paging, tick → export / edit field / delete, New, CSV -->
 	<div>
-		<PageHeader :title="section.label" :subtitle="`${section.description || ''}${total !== null ? `${section.description ? ' · ' : ''}${total} in all` : ''}`">
+		<PageHeader :title="section.label" :subtitle="`${section.description || ''}${list.data ? `${section.description ? ' · ' : ''}${list.data.total} in all` : ''}`">
 			<template #actions>
-				<Button v-if="meta?.can.export && rows.length" icon-left="lucide-download" label="Export CSV" :loading="exporting" @click="exportCsv" />
+				<Button v-if="meta?.can.export && rows.length" icon-left="lucide-download" label="Export CSV" :loading="exporting === 'all'" @click="exportCsv()" />
 				<!-- Finance: approve / reject bank transfers in bulk from a sheet -->
-				<Button v-if="recordKey === 'offline-payments' && meta?.can.write" icon-left="lucide-list-checks" label="Approve in bulk" :route="{ name: 'offline-approval' }" />
-				<Button v-if="recordKey === 'offline-payments' && meta?.can.write" icon-left="lucide-file-spreadsheet" label="Approve from Excel" @click="bulkReview = true" />
+				<Button v-if="decides" theme="green" icon-left="lucide-list-checks" label="Approve in bulk" :route="{ name: 'offline-approval' }" />
+				<Button v-if="decides" theme="green" icon-left="lucide-file-spreadsheet" label="Approve from Excel" @click="bulkReview = true" />
 				<Button v-if="meta?.can.create" variant="solid" icon-left="lucide-plus" :label="`New ${section.singular}`" :route="{ name: 'record', params: { recordKey, name: 'new' } }" />
 			</template>
 		</PageHeader>
 		<div class="space-y-4">
-		<ErrorMessage v-if="metaError" :message="metaError" />
-		<div v-if="!meta && !metaError" class="space-y-3"><Skeleton class="h-10 w-64" /><Skeleton class="h-80 w-full rounded-6" /></div>
-		<template v-if="meta">
-			<div class="flex flex-wrap items-end gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4 shadow-sm">
-				<FormControl v-model="search" class="w-full sm:w-64" type="search" placeholder="Search" :debounce="300">
-					<template #prefix><span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" /></template>
-				</FormControl>
-				<ListFilters v-model:custom="customRows" :fields="filters" :values="filterValues" :custom-fields="customFields" :active="activeFilters" @clear="clearFilters" />
-			</div>
+			<ErrorMessage v-if="metaError" :message="metaError" />
+			<div v-if="!meta && !metaError" class="space-y-3"><Skeleton class="h-10 w-64" /><Skeleton class="h-80 w-full rounded-6" /></div>
+			<template v-if="meta">
+				<FilterCard :active="activeFilters">
+					<template #search>
+						<FormControl v-model="search" class="w-full sm:w-64" type="search" label="Search" :placeholder="titleLabel" :debounce="300">
+							<template #prefix><span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" /></template>
+						</FormControl>
+					</template>
+					<ListFilters v-model:custom="customRows" :fields="filters" :values="filterValues" :custom-fields="customFields" :active="activeFilters" @clear="clearFilters" />
+				</FilterCard>
 
-			<div v-if="selected.length" class="flex flex-wrap items-center justify-between gap-2 rounded-6 bg-surface-gray-2 px-3 py-2">
-				<span class="text-sm-medium text-ink-gray-8">{{ selected.length }} selected</span>
-				<div class="flex flex-wrap gap-2">
-					<BulkBar :record-key="recordKey" :meta="meta" :names="selected" @done="afterBulk" />
-					<Button variant="ghost" label="Clear selection" @click="selected = []" />
-				</div>
-			</div>
-
-			<div class="overflow-x-auto rounded-xl border border-outline-gray-2 bg-surface-base shadow-sm">
-				<table class="w-full min-w-[640px] text-sm">
-					<thead class="bg-surface-gray-1 text-left text-xs text-ink-gray-5">
-						<tr>
-							<th v-if="canSelect" class="w-10 px-3 py-2.5"><Checkbox :model-value="allSelected" aria-label="Select all on this page" @update:model-value="toggleAll" /></th>
-							<th v-for="c in leadColumns" :key="c.fieldname" class="px-3 py-2.5 font-normal">{{ c.label }}</th>
-							<th class="px-3 py-2.5 font-normal">{{ meta.title_field ? titleLabel : "Name" }}</th>
-							<th v-for="c in restColumns" :key="c.fieldname" class="px-3 py-2.5 font-normal">{{ c.label }}</th>
-							<th class="px-3 py-2.5 text-right font-normal">Last changed</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr v-if="loading && !rows.length"><td :colspan="columns.length + 3" class="p-3"><Skeleton class="h-24 w-full" /></td></tr>
-						<tr v-for="r in rows" :key="r.name" class="cursor-pointer border-t border-outline-gray-1 hover:bg-surface-gray-1" @click="open(r)">
-							<td v-if="canSelect" class="px-3 py-2.5" @click.stop><Checkbox :model-value="selected.includes(r.name)" :aria-label="`Select ${r.name}`" @update:model-value="(v) => toggle(r.name, v)" /></td>
-							<td v-for="c in leadColumns" :key="c.fieldname" class="max-w-[240px] truncate px-3 py-2.5 text-ink-gray-7">{{ display(c, r[c.fieldname]) }}</td>
-							<td class="max-w-[320px] px-3 py-2.5">
-								<div class="truncate text-ink-gray-9">{{ r[meta.title_field] || r.name }}</div>
-								<div v-if="meta.title_field && r[meta.title_field] !== r.name" class="truncate text-xs text-ink-gray-5">{{ r.name }}</div>
-							</td>
-							<td v-for="c in restColumns" :key="c.fieldname" class="max-w-[240px] truncate px-3 py-2.5 text-ink-gray-7">{{ display(c, r[c.fieldname]) }}</td>
-							<td class="whitespace-nowrap px-3 py-2.5 text-right text-xs text-ink-gray-5">{{ fmtDT(r.modified) }}</td>
-						</tr>
-						<tr v-if="!loading && !rows.length">
-							<td :colspan="columns.length + 3" class="px-3 py-12 text-center text-p-sm text-ink-gray-4">{{ activeFilters ? "Nothing matches these filters." : `No ${section.label.toLowerCase()} yet.` }}</td>
-						</tr>
-					</tbody>
-				</table>
-			</div>
-			<ErrorMessage v-if="listError" :message="listError" />
-			<div class="flex items-center justify-between text-sm text-ink-gray-5">
-				<span>{{ rows.length ? `${start + 1}–${start + rows.length}` : "" }}<template v-if="total !== null && rows.length"> of {{ total }}</template></span>
-				<div class="flex gap-2">
-					<Button :disabled="!start" icon-left="lucide-chevron-left" label="Previous" @click="page(-1)" />
-					<Button :disabled="!hasNext" icon-right="lucide-chevron-right" label="Next" @click="page(1)" />
-				</div>
-			</div>
-		</template>
+				<ErrorMessage v-if="list.error" :message="list.error" />
+				<DataTable
+					v-model:selected="selected"
+					v-model:page="page"
+					v-model:sort="sort"
+					:columns="columns"
+					:rows="rows"
+					:total="list.data?.total || 0"
+					:loading="list.loading"
+					:selectable="canSelect"
+					:row-to="rowTo"
+					:empty-text="activeFilters ? 'Nothing matches these filters.' : `No ${section.label.toLowerCase()} yet.`"
+				>
+					<template v-if="selected.length" #toolbar>
+						<!-- ticked transfers open ticked on Payment Approval, which shows what each does to the fee -->
+						<Button v-if="decides" variant="solid" theme="green" icon-left="lucide-list-checks" label="Approve or reject" :route="{ name: 'offline-approval', query: { tick: selected.join(',') } }" />
+						<Button v-if="meta.can.export" icon-left="lucide-download" label="Export selected" :loading="exporting === 'selected'" @click="exportCsv(selected)" />
+						<BulkBar :record-key="recordKey" :meta="meta" :names="selected" @done="afterBulk" />
+					</template>
+				</DataTable>
+			</template>
 		</div>
-		<OfflineBulkReviewDialog v-if="recordKey === 'offline-payments'" v-model:open="bulkReview" @done="load" />
+		<OfflineBulkReviewDialog v-if="recordKey === 'offline-payments'" v-model:open="bulkReview" @done="list.reload()" />
 	</div>
 </template>
 
 <script setup>
 import PageHeader from "../components/layout/PageHeader.vue";
-import { Button, Checkbox, ErrorMessage, FormControl, Skeleton } from "frappe-ui";
+import { Button, ErrorMessage, FormControl, Skeleton, toast } from "frappe-ui";
 import { computed, reactive, ref, watch } from "vue";
-import { useRouter } from "vue-router";
 import { fmtDT } from "../../shared/clat/format";
 import { errorMessage } from "../../shared/clat/notify";
+import DataTable from "../components/common/DataTable.vue";
+import FilterCard from "../components/common/FilterCard.vue";
 import BulkBar from "../components/records/BulkBar.vue";
 import OfflineBulkReviewDialog from "../components/candidate/OfflineBulkReviewDialog.vue";
+import { useAsync } from "../composables/useAsync";
+import { usePageSize } from "../composables/usePageSize";
 import { sectionFor } from "../config/sections";
 import { recordsApi } from "../services/records";
 import { loadMeta } from "../stores/meta";
@@ -90,36 +70,43 @@ import ListFilters from "../components/records/ListFilters.vue";
 import { buildCustomFilters, buildFieldFilters, customFilterFields, emptyValue, filterFields, isEmpty } from "../utils/listFilters";
 
 const props = defineProps({ recordKey: { type: String, required: true } });
-const router = useRouter();
-const PAGE = 50;
 const section = computed(() => sectionFor(props.recordKey));
 
 const meta = ref(null);
 const metaError = ref("");
-const rows = ref([]);
-const total = ref(null);
-const hasNext = ref(false);
-const start = ref(0);
-const loading = ref(false);
-const listError = ref("");
 const search = ref("");
 const filterValues = reactive({});
 const customRows = ref([]); // Custom filter rows (any field)
 const selected = ref([]);
-const exporting = ref(false);
+const page = ref(1);
+const pageSize = usePageSize();
+const sort = ref({ key: "modified", asc: false });
+const exporting = ref(""); // "all" | "selected"
 const bulkReview = ref(false);
+// who may approve or reject bank transfers (the server checks each payment again)
+const decides = computed(() => props.recordKey === "offline-payments" && !!meta.value?.can.write);
+// tick boxes where there is something to do with the ticked rows
+const canSelect = computed(() => !!meta.value && (meta.value.can.export || meta.value.can.bulk_edit || meta.value.can.delete || decides.value));
 
-const columns = computed(() => (meta.value ? listColumns(meta.value.fields, meta.value.title_field) : []));
+const fields = computed(() => (meta.value ? listColumns(meta.value.fields, meta.value.title_field) : []));
+const titleLabel = computed(() => meta.value?.fields.find((f) => f.fieldname === meta.value.title_field)?.label || "Name");
 // section.leadColumns: list columns shown before the title column, in that order (the rest follow it)
-const leadColumns = computed(() => (section.value.leadColumns || []).map((fn) => columns.value.find((c) => c.fieldname === fn)).filter(Boolean));
-const restColumns = computed(() => columns.value.filter((c) => !leadColumns.value.includes(c)));
+const columns = computed(() => {
+	if (!meta.value) return [];
+	const column = (f) => ({ key: f.fieldname, label: f.label, format: (r) => display(f, r[f.fieldname]) });
+	const lead = (section.value.leadColumns || []).map((fn) => fields.value.find((f) => f.fieldname === fn)).filter(Boolean);
+	const title = meta.value.title_field;
+	return [
+		...lead.map(column),
+		{ key: title || "name", label: titleLabel.value, primary: true, class: "max-w-[320px]", format: (r) => r[title] || r.name, sub: (r) => (title && r[title] !== r.name ? r.name : "") },
+		...fields.value.filter((f) => !lead.includes(f)).map(column),
+		{ key: "modified", label: "Last changed", align: "right", phone: false, class: "whitespace-nowrap text-xs", format: (r) => fmtDT(r.modified) },
+	];
+});
 // the DocType's "In Standard Filter" fields, as in Desk (utils/listFilters.js)
 const filters = computed(() => (meta.value ? filterFields(meta.value.fields) : []));
 const customFields = computed(() => (meta.value ? customFilterFields(meta.value.fields) : []));
-const titleLabel = computed(() => meta.value?.fields.find((f) => f.fieldname === meta.value.title_field)?.label || "Name");
-const canSelect = computed(() => !!(meta.value?.can.delete || meta.value?.can.bulk_edit));
 const activeFilters = computed(() => !!search.value || customRows.value.length > 0 || Object.values(filterValues).some((v) => !isEmpty(v)));
-const allSelected = computed(() => rows.value.length > 0 && rows.value.every((r) => selected.value.includes(r.name)));
 
 function buildFilters() {
 	const out = [...(meta.value.filters || [])];
@@ -127,52 +114,42 @@ function buildFilters() {
 	if (search.value.trim()) out.push([meta.value.title_field || "name", "like", `%${search.value.trim()}%`]);
 	return out;
 }
+// name last: rows that tie keep one order, so none shows on two pages
+const orderBy = () => `${sort.value.key} ${sort.value.asc ? "asc" : "desc"}, name asc`;
+const query = () => ({
+	fields: ["name", "modified", ...new Set([meta.value.title_field, ...fields.value.map((f) => f.fieldname)].filter(Boolean))],
+	filters: buildFilters(),
+	orderBy: orderBy(),
+	start: (page.value - 1) * pageSize.value,
+	limit: pageSize.value,
+});
 
-let seq = 0;
-async function load() {
-	if (!meta.value) return;
-	const mine = ++seq;
-	loading.value = true;
-	listError.value = "";
-	try {
-		const f = buildFilters();
-		const fields = ["name", "modified", ...new Set([meta.value.title_field, ...columns.value.map((c) => c.fieldname)].filter(Boolean))];
-		const [page, count] = await Promise.all([
-			recordsApi.list(meta.value.doctype, { fields, filters: f, orderBy: "modified desc", start: start.value, limit: PAGE }),
-			recordsApi.count(meta.value.doctype, f),
-		]);
-		if (mine !== seq) return;
-		rows.value = page.rows;
-		hasNext.value = page.hasNext;
-		total.value = count;
-	} catch (err) {
-		if (mine === seq) listError.value = errorMessage(err);
-	} finally {
-		if (mine === seq) loading.value = false;
-	}
-}
+const list = useAsync(
+	async () => {
+		const q = query();
+		const [res, total] = await Promise.all([recordsApi.list(meta.value.doctype, q), recordsApi.count(meta.value.doctype, q.filters)]);
+		return { rows: res.rows, total };
+	},
+	{ immediate: false, cacheKey: () => `records:${props.recordKey}:${JSON.stringify(query())}` },
+);
+const rows = computed(() => list.data?.rows || []);
 
 loadMeta(props.recordKey)
 	.then((m) => {
 		meta.value = m;
-		load();
+		list.reload();
 	})
 	.catch((err) => (metaError.value = errorMessage(err)));
 
 watch([search, filterValues, customRows], () => {
-	start.value = 0;
 	selected.value = [];
-	load();
+	if (page.value !== 1) page.value = 1; // loads through the watch below
+	else if (meta.value) list.reload();
 }, { deep: true });
+watch([page, pageSize, sort], () => meta.value && list.reload());
 
-const page = (dir) => {
-	start.value = Math.max(0, start.value + dir * PAGE);
-	load();
-};
-const open = (r) =>
-	router.push(section.value.detail ? { name: section.value.detail, params: { name: r.name }, query: { tab: "edit" } } : { name: "record", params: { recordKey: props.recordKey, name: r.name } });
-const toggle = (name, on) => (selected.value = on ? [...new Set([...selected.value, name])] : selected.value.filter((n) => n !== name));
-const toggleAll = (on) => (selected.value = on ? rows.value.map((r) => r.name) : []);
+const rowTo = (r) =>
+	section.value.detail ? { name: section.value.detail, params: { name: r.name }, query: { tab: "edit" } } : { name: "record", params: { recordKey: props.recordKey, name: r.name } };
 function clearFilters() {
 	search.value = "";
 	for (const f of filters.value) filterValues[f.fieldname] = emptyValue(f);
@@ -180,23 +157,29 @@ function clearFilters() {
 }
 function afterBulk() {
 	selected.value = [];
-	load();
+	list.reload();
 }
 
-async function exportCsv() {
-	exporting.value = true;
+/** Every row the filters match, or only the ticked ones (`names`). */
+async function exportCsv(names) {
+	exporting.value = names ? "selected" : "all";
 	try {
-		const fields = ["name", "modified", ...meta.value.fields.filter((f) => f.fieldname && !["Table", "Table MultiSelect", "Section Break", "Column Break", "Tab Break", "HTML", "Button", "Code", "Text Editor"].includes(f.fieldtype)).map((f) => f.fieldname)];
-		const { rows: all } = await recordsApi.list(meta.value.doctype, { fields: [...new Set(fields)], filters: buildFilters(), orderBy: "modified desc", limit: 5000 });
-		const cols = fields.map((fn) => {
+		const wanted = ["name", "modified", ...meta.value.fields.filter((f) => f.fieldname && !["Table", "Table MultiSelect", "Section Break", "Column Break", "Tab Break", "HTML", "Button", "Code", "Text Editor"].includes(f.fieldtype)).map((f) => f.fieldname)];
+		const { rows: all } = await recordsApi.list(meta.value.doctype, {
+			fields: [...new Set(wanted)],
+			filters: names ? [...(meta.value.filters || []), ["name", "in", names]] : buildFilters(),
+			orderBy: orderBy(),
+			limit: 5000,
+		});
+		const cols = wanted.map((fn) => {
 			const f = meta.value.fields.find((x) => x.fieldname === fn);
 			return { label: f?.label || fn, get: (r) => r[fn] };
 		});
-		downloadCsv(`${section.value.label.toLowerCase().replace(/\s+/g, "-")}.csv`, cols, all);
+		downloadCsv(`${section.value.label.toLowerCase().replace(/\s+/g, "-")}${names ? "-selected" : ""}.csv`, cols, all);
 	} catch (err) {
-		listError.value = errorMessage(err);
+		toast.error(errorMessage(err));
 	} finally {
-		exporting.value = false;
+		exporting.value = "";
 	}
 }
 </script>

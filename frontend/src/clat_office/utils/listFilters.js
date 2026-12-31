@@ -72,3 +72,13 @@ export function buildCustomFilters(fields, rows) {
 	const byName = Object.fromEntries(fields.map((f) => [f.fieldname, f]));
 	return (rows || []).map((r) => customFilterTriple(byName[r.fieldname], r)).filter(Boolean);
 }
+
+/** Custom filter rows from the address (?cf=, JSON); anything else is no filter. */
+export function parseCustomRows(cf) {
+	try {
+		const rows = JSON.parse(cf || "[]");
+		return Array.isArray(rows) ? rows.filter((r) => r && typeof r.fieldname === "string" && typeof r.op === "string") : [];
+	} catch {
+		return [];
+	}
+}

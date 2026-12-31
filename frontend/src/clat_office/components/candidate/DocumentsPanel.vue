@@ -210,6 +210,7 @@ function verifySelected() {
 		title: `Verify ${docs.length} ${docs.length === 1 ? "document" : "documents"}?`,
 		message: `${docs.map((d) => d.document_type).join(", ")}. Verify only documents you have opened and checked.`,
 		confirmLabel: "Verify",
+		theme: "green",
 		onConfirm: async () => {
 			busy.value = "bulk";
 			try {

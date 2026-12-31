@@ -5,7 +5,7 @@
 	<div>
 		<PageHeader title="Offline payment approval" subtitle="Bank transfers awaiting approval: check them against the bank statement, tick and approve or reject them together">
 			<template #actions>
-				<Button icon-left="lucide-file-spreadsheet" label="Approve from Excel" @click="excelOpen = true" />
+				<Button theme="green" icon-left="lucide-file-spreadsheet" label="Approve from Excel" @click="excelOpen = true" />
 				<Button icon-left="lucide-refresh-cw" label="Refresh" :loading="list.loading" @click="list.reload()" />
 			</template>
 		</PageHeader>
@@ -34,9 +34,9 @@
 			</div>
 			<!-- bulk actions above the table, as on the other office lists: what is ticked and the two decisions -->
 			<!-- always shown (buttons off until something is ticked), so the table does not jump on the first tick -->
-			<div v-if="rows.length" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-6 bg-surface-gray-2 px-3 py-2">
+			<div v-if="rows.length" class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2" :class="selected.length ? 'bg-clat-accent-soft' : 'bg-surface-gray-2'">
 				<span class="text-sm-medium text-ink-gray-8" aria-live="polite">
-					<template v-if="selected.length">{{ selected.length }} selected · {{ money(sum(selected)) }}</template>
+					<b v-if="selected.length" class="text-clat-accent">{{ selected.length }} selected · {{ money(sum(selected)) }}</b>
 					<span v-else class="font-normal text-ink-gray-6">Tick the transfers you found in the bank statement</span>
 				</span>
 				<div class="flex flex-wrap gap-2">
@@ -66,15 +66,15 @@
 						<tr
 							v-for="r in rows"
 							:key="r.name"
-							class="cursor-pointer border-t border-outline-gray-1 align-top hover:bg-surface-gray-1"
-							:class="ticked.has(r.name) ? 'bg-surface-gray-1' : ''"
+							class="cursor-pointer border-t border-outline-gray-1 align-top"
+							:class="ticked.has(r.name) ? 'bg-clat-accent-soft' : 'hover:bg-surface-gray-1'"
 							@click="rowClick($event, r.name)"
 						>
 							<td class="px-3 py-2.5">
 								<Checkbox :model-value="ticked.has(r.name)" :aria-label="`Tick ${r.candidate_name} ${r.utr}`" @update:model-value="(on) => tick(r.name, on)" />
 							</td>
 							<td class="px-3 py-2.5">
-								<RouterLink :to="{ name: 'candidate', params: { name: r.candidate } }" class="font-medium text-ink-gray-9 hover:underline">{{ r.candidate_name }}</RouterLink>
+								<RouterLink :to="{ name: 'candidate', params: { name: r.candidate } }" class="font-bold text-ink-gray-9 hover:text-clat-accent">{{ r.candidate_name }}</RouterLink>
 								<p class="text-xs text-ink-gray-5">{{ r.admit_card_number }} · {{ r.admission_round }}</p>
 							</td>
 							<td class="whitespace-nowrap px-3 py-2.5 text-ink-gray-8">
@@ -141,6 +141,7 @@
 <script setup>
 import { Button, Checkbox, Dialog, ErrorMessage, FormControl, Skeleton } from "frappe-ui";
 import { computed, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import OfflineBulkReviewDialog from "../components/candidate/OfflineBulkReviewDialog.vue";
 import FormDialog from "../components/common/FormDialog.vue";
 import KpiCard from "../components/common/KpiCard.vue";
@@ -151,7 +152,7 @@ import { recordsApi } from "../services/records";
 import { fmtDate, fmtShort, money } from "../../shared/clat/format";
 
 const search = ref("");
-const list = useAsync(() => recordsApi.offlineAwaiting());
+const list = useAsync(() => recordsApi.offlineAwaiting(), { cacheKey: () => "offline-awaiting" });
 
 const rows = computed(() => {
 	const all = list.data?.rows || [];
@@ -162,7 +163,10 @@ const rows = computed(() => {
 const sum = (list) => list.reduce((t, r) => t + Number(r.amount || 0), 0);
 
 // ticked payments, kept across searches (only rows still awaiting approval count)
-const ticked = ref(new Set());
+// ?tick=a,b: the ones ticked on Offline Payments; read once, so a refresh or Back does not tick them again
+const route = useRoute();
+const ticked = ref(new Set(String(route.query.tick || "").split(",").filter(Boolean)));
+if (route.query.tick) useRouter().replace({ query: { ...route.query, tick: undefined } });
 const selected = computed(() => (list.data?.rows || []).filter((r) => ticked.value.has(r.name)));
 const allTicked = computed(() => rows.value.length > 0 && rows.value.every((r) => ticked.value.has(r.name)));
 function tick(name, on) {

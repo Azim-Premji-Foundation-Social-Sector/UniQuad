@@ -101,7 +101,9 @@ const filterFields = ref([]);
 const customRows = ref([]);
 const customOpen = ref(false);
 officeApi.ticketFilterFields().then((f) => (filterFields.value = f || [])).catch(() => {});
-const list = useAsync(() => officeApi.tickets(tab.value, search.value, start.value, buildCustomFilters(filterFields.value, customRows.value)));
+const list = useAsync(() => officeApi.tickets(tab.value, search.value, start.value, buildCustomFilters(filterFields.value, customRows.value)), {
+	cacheKey: () => `tickets:${JSON.stringify([tab.value, search.value, start.value, customRows.value])}`,
+});
 function clearFilters() {
 	search.value = "";
 	customRows.value = [];

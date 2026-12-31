@@ -12,6 +12,11 @@
 	{% if assets %}{% for href in assets.css %}<link rel="stylesheet" href="{{ href }}">{% endfor %}{% endif %}
 	<style>
 		html, body { margin: 0; min-height: 100%; } body { background: #f7f4f2; }
+		/* phones: no grey/blue flash over a tapped control (each has its own pressed look), no font inflation
+		   in landscape, and a pull past the top does not reload the page. Here, not in office.css: that is
+		   scoped to .slcm-fui, so an html selector there never matches. */
+		html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+		html, body { overscroll-behavior-y: none; }
 		.clat-boot { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #4b5563; font: 14px/1.4 Merriweather, Georgia, serif; }
 		.clat-boot-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(146, 12, 36, .15); border-top-color: #920C24; animation: clat-spin .8s linear infinite; }
 		@keyframes clat-spin { to { transform: rotate(360deg); } }

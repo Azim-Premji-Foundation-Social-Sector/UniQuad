@@ -1688,20 +1688,23 @@ Horizontal Category, PwD Candidate, Karnataka Student.
 
 ## Master page filters (2026-12-28)
 
-The Master page (`/clat-office/rounds`, the round cards) has a filter card above the cards, styled
-like the other office lists, so the office can find a round among many test and live rounds:
+The Master page (`/clat-office/rounds`) has a filter card above the rounds, styled like the other
+office lists, so the office can find a round among many test and live rounds. The rounds are a table
+since 2026-12-31 (they were cards), see *Office lists: one table, select, maroon buttons* below:
 
 - **Search**: part of the round name (e.g. `12281608`, `LLM`).
 - **Programme**, **CLAT year**, **Allotment list** (First … Special, in list order), **Status**
   (Draft / Active / Closed). Each offers only the values the rounds have; years newest first.
 - A count (`17 of 41 rounds`), **Clear filters**, and "No rounds match these filters." when none match.
-- The filters stay in the address (`?q=&programme=LLM&year=2027&list=First&status=Active`), so Back from
-  a round and shared links keep them.
-- No extra request: it filters the rounds the office boot already sends (the user's permitted rounds,
+- **Custom filter** (2026-12-31): any round field, as on the other lists. The server answers which
+  rounds match (permission-aware list); if that call fails no round is shown, with the error.
+- The filters stay in the address (`?q=&programme=LLM&year=2027&list=First&status=Active&cf=`), so Back
+  from a round and shared links keep them.
+- No extra request (except for a custom filter): it filters the rounds the office boot already sends (the user's permitted rounds,
   newest 200, `office._rounds`), which now include `allotment_list`.
 - Code: `frontend/src/clat_office/pages/RoundsPage.vue`, `slcm/admission/clat/office.py` (`_rounds`).
-- Test: Playwright `slcm/tests/clat/ui/clat_office_master_filters.spec.js` (pickers narrow the cards,
-  address kept over a reload, Clear filters, search and no-match message).
+- Test: Playwright `slcm/tests/clat/ui/clat_office_master_filters.spec.js` (pickers narrow the table,
+  address kept over a reload, Clear filters, search and no-match message, Custom filter, paging and sort, grid view).
 - Deployment: `bench build --app slcm`, restart (no migrate).
 
 ## Office app Dashboard redesign (2026-12-29)
@@ -1964,3 +1967,53 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
 Deployment: `bench migrate` (CLAT Offline Payment fields, CLAT Electronic Fee Receipt print format,
 remarks prefill patch),
 `bench build --app slcm`, restart.
+
+## Office lists: one table, select, maroon buttons (2026-12-31)
+
+Candidates, Master and every record list (Offline Payments, Payments, Programmes, Undertakings, Mail
+Templates, Reminder Log) use one table, `components/common/DataTable.vue`:
+
+- **Pages instead of scrolling.** *Show 10 / 25 / 50 / 100 entries* (10 by default, one choice for all
+  lists, remembered in the browser), *Showing 1 to 10 of 41 entries* and page buttons (also under the
+  reports: `TablePager.vue`). From 25 rows the table scrolls inside its box; headings and page buttons
+  stay in view.
+- **Sort** by any column heading. Rows that tie are ordered by ID, so no row shows on two pages.
+- **Select.** A tick box on every row and *Select all on this page*; ticks are kept across pages and
+  cleared when a filter changes. What ticked rows offer follows the user's permissions:
+  - *Export selected* (export permission): `<list>-selected.csv`;
+  - *Edit field* / *Delete* as before. Offline Payments still can't be edited or deleted in bulk;
+  - Offline Payments: **Approve or reject** opens Payment Approval with those transfers ticked
+    (`?tick=`, removed from the address at once). Nothing is decided on the list: Payment Approval shows
+    what each transfer does to the fee. Transfers already decided are ignored.
+  A list where the user can do none of these has no tick boxes.
+- **Master** is a table (Round, Programme, CLAT year, Allotment list, Status, Candidates, Admitted). Its
+  *List view* button is gone: the table does what that page did. `/clat-office/records/rounds` still opens.
+  A **Table / Grid** switch (top right, remembered in the browser) shows the rounds as cards instead, three
+  in a row, 12 / 24 / 48 / 96 a page, with the same filters, ticks and order. Phones always show cards, so
+  the switch is not there.
+- **Maroon buttons.** Every grey button follows the brand colour (Settings → Appearance, NLSIU maroon by
+  default): main action solid, the others maroon on pale maroon. Two colours mean the same everywhere:
+  **green approves** (Approve, Approve in bulk, Approve from Excel, Approve or reject, Accept, Verify, Mark
+  Provisionally Accepted, and the button in their dialogs) and **red refuses or removes** (Reject, Return for
+  correction, Delete). A disabled button is grey. Ticked rows are pale maroon on every list, Payment
+  Approval too. **Bold** field titles, table headings and the name column.
+  Code: `office.css`.
+- **Phones:** one card per row instead of a wide table, filters behind a *Filters* button, 40px controls,
+  no zoom or tap flash, bars clear of the notch and home indicator.
+
+**Menu switching.**
+
+- *Bug fixed:* going from one record list to another (Programmes → Undertakings → Mail Templates →
+  Reminder Log) changed the heading but kept the first list's rows until a refresh. These menus share one
+  route and the page was reused; `App.vue` now keys the page by `recordKey` too.
+- The other pages' files load while the browser is idle (`router/index.js` `preloadPages`), the clicked
+  item is marked at once and a thin bar shows if the page takes a moment.
+- A list opened before shows its last rows at once while it loads again (`services/cache.js`: in memory
+  only, emptied by every save, action or delete).
+- Link boxes fetch their options when first used, not all on opening the page.
+- Measured with 250 ms delay at 3 Mbit/s: first click on Candidates 1.4 s → 0.15 s to the page; a list
+  opened before shows its rows in about 0.1 s (was 0.3 to 0.9 s).
+
+Tests: `slcm/tests/clat/ui/clat_office_lists.spec.js` (each menu shows its own rows, item marked at once,
+rows at once on return, ticks across pages and export, ticked transfers on Payment Approval, colours and
+bold titles, phone cards). Deployment: `bench build --app slcm`, restart (no migrate).

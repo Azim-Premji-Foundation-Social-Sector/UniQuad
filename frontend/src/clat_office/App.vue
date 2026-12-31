@@ -12,7 +12,8 @@
 			</div>
 		</div>
 		<OfficeLayout v-else>
-			<RouterView :key="`${String($route.name)}:${$route.params.name || ''}`" />
+			<!-- recordKey: Programmes, Undertakings… share one route, and each is its own page -->
+			<RouterView :key="`${String($route.name)}:${$route.params.recordKey || ''}:${$route.params.name || ''}`" />
 		</OfficeLayout>
 	</FrappeUIProvider>
 </template>
@@ -22,7 +23,11 @@ import { Button, ErrorMessage, FrappeUIProvider } from "frappe-ui";
 import { onMounted } from "vue";
 import SectionCard from "./components/common/SectionCard.vue";
 import OfficeLayout from "./layouts/OfficeLayout.vue";
+import { preloadPages } from "./router";
 import { loadBoot, session } from "./stores/session";
 
-onMounted(loadBoot);
+onMounted(async () => {
+	await loadBoot();
+	if (session.ready) preloadPages();
+});
 </script>

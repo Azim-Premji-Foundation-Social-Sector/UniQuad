@@ -6,12 +6,12 @@
 			<p v-if="!rows.length" class="mb-3 text-p-sm text-ink-gray-5">No custom filters. Add one to filter on any field.</p>
 			<div v-for="(r, i) in rows" :key="r.id" class="mb-2 grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_10rem_1fr_auto]">
 				<div>
-					<span v-if="!i" class="mb-1.5 block text-xs text-ink-gray-5">Field</span>
+					<span v-if="!i" class="clat-label mb-1.5 block">Field</span>
 					<Combobox :model-value="r.fieldname || null" :options="fieldOptions" placeholder="Choose a field" :aria-label="`Filter ${i + 1} field`" @update:model-value="(v) => pickField(r, v)" />
 				</div>
 				<FormControl type="select" :label="i ? '' : 'Operator'" :options="ops(r)" :model-value="r.op" :disabled="!r.fieldname" @update:model-value="(v) => (r.op = v)" />
 				<div>
-					<span v-if="!i" class="mb-1.5 block text-xs text-ink-gray-5">Value</span>
+					<span v-if="!i" class="clat-label mb-1.5 block">Value</span>
 					<span v-if="!r.fieldname || ['is_set', 'not_set'].includes(r.op)" class="block h-7" />
 					<FormControl v-else-if="field(r).fieldtype === 'Check'" type="select" :options="['Yes', 'No']" :model-value="r.value || 'Yes'" @update:model-value="(v) => (r.value = v)" />
 					<FormControl v-else-if="field(r).fieldtype === 'Select' && ['=', '!='].includes(r.op)" type="select" :options="String(field(r).options || '').split('\n').filter(Boolean)" placeholder="Choose" :model-value="r.value" @update:model-value="(v) => (r.value = v)" />
