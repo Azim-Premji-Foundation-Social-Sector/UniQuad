@@ -5,7 +5,15 @@
 	     where the frame was, so a refresh reopens it. -->
 	<div class="sp-stack">
 		<PageHeader title="Helpdesk" description="Raise and follow your support tickets." />
-		<div class="sp-card relative overflow-hidden" :style="{ height: 'max(520px, calc(100dvh - var(--sp-nav-h, 62px) - 10rem))' }">
+		<!-- View as Student: the frame would open as the signed-in desk user (their tickets) -->
+		<div v-if="session.viewAs" class="sp-card">
+			<EmptyState
+				icon="lucide-headset"
+				title="Helpdesk isn't shown in student view"
+				description="The Helpdesk opens with the signed-in account, so it would list your own tickets, not the student's. Open the Helpdesk desk to see the student's tickets."
+			/>
+		</div>
+		<div v-else class="sp-card relative overflow-hidden" :style="{ height: 'max(520px, calc(100dvh - var(--sp-nav-h, 62px) - 10rem))' }">
 			<!-- Ticket-list placeholder until the Helpdesk frame has loaded -->
 			<div v-if="!ready" class="absolute inset-0 z-[1] overflow-hidden bg-sp-card p-3 sm:p-4">
 				<PageSkeleton :blocks="['toolbar', 'list-6']" what="Helpdesk" />
@@ -18,6 +26,7 @@
 <script setup>
 import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import EmptyState from "../components/common/EmptyState.vue";
 import PageHeader from "../components/common/PageHeader.vue";
 import PageSkeleton from "../components/common/PageSkeleton.vue";
 import { safeHelpdeskPath, useHelpdeskFrame } from "../composables/useHelpdeskFrame";
@@ -38,7 +47,7 @@ function startPath() {
 	}
 	return base;
 }
-const src = startPath();
+const src = session.viewAs ? "" : startPath();
 
 const frame = ref(null);
 const { ready, onLoad } = useHelpdeskFrame(frame, {

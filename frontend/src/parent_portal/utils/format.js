@@ -45,3 +45,13 @@ export function formatDate(value) {
 	if (!m) return "—";
 	return `${m[3]} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
+
+/** Decimal hours as hours and minutes: 0.83 → "50 min", 1.5 → "1 h 30 min", 2 → "2 h"; null → "—" */
+export function duration(hours) {
+	if (hours === null || hours === undefined || hours === "") return "—";
+	const total = Math.round((Number(hours) || 0) * 60);
+	const h = Math.floor(total / 60);
+	const m = total % 60;
+	if (!h) return `${m} min`;
+	return m ? `${h} h ${m} min` : `${h} h`;
+}

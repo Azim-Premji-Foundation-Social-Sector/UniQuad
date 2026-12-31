@@ -5,6 +5,8 @@ from frappe import _
 from frappe.utils import flt, fmt_money, getdate, now_datetime, today
 
 from slcm.slcm.doctype.fee_certificate_settings.fee_certificate_settings import get_purpose_options
+# The Student Portal viewer (spec/GLOSSARY.md): includes the Student Portal role check (audit S1)
+from slcm.student_portal.access import current_student as get_student_name
 
 
 @frappe.whitelist(methods=["POST"])
@@ -138,17 +140,3 @@ def default_academic_year(years):
 		if ay.year_start_date and ay.year_end_date and getdate(ay.year_start_date) <= now <= getdate(ay.year_end_date):
 			return ay.name
 	return years[0].name if years else ""
-
-
-def get_student_name():
-	from slcm.student_portal.view_as import viewed_student
-
-	# View as Student: the student a desk user chose (slcm.student_portal.view_as)
-	if viewed_student():
-		return viewed_student()
-	user = frappe.session.user
-	for field in ("user", "email", "official_email_id"):
-		name = frappe.db.get_value("Student Master", {field: user}, "name")
-		if name:
-			return name
-	return None

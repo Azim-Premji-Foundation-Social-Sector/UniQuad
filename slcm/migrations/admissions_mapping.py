@@ -5,10 +5,10 @@ READ-ONLY against the database: nothing is inserted/updated. It only reads Stude
 and writes Excel files.
 
 Run (local):
-    bench --site slcm.com execute slcm.scratch.admissions_mapping.run
-Run (production, after copying this file to apps/slcm/slcm/scratch/ and the
+    bench --site slcm.com execute slcm.migrations.admissions_mapping.run
+Run (production, after copying this file to apps/slcm/slcm/migrations/ and the
 "docs/Admissions Data" folder to the server):
-    bench --site <prod-site> execute slcm.scratch.admissions_mapping.run \
+    bench --site <prod-site> execute slcm.migrations.admissions_mapping.run \
         --kwargs "{'base': '/path/to/Admissions Data', 'tag': 'production'}"
 
 Outputs (in <base>/output/<tag>/):
@@ -1101,7 +1101,7 @@ def run(base=None, tag="local"):
         ["3_Student_Qualification_Update.xlsx", "Same. Only students whose UG/PG/Employment tables are currently empty."],
         ["4_Student_Documents_Update.xlsx", "OPTIONAL. Attach fields with external links (old S3 portal + Google Drive). Links are stored as-is (not downloaded); Drive links need sharing permission. Recommend downloading files first."],
         ["", ""],
-        ["PRODUCTION", "Student Master IDs (STUD-2026-xxxxx) are generated per site. Do NOT import the local files on production unless production is a copy of this database. Re-run the generator on production: bench --site <site> execute slcm.scratch.admissions_mapping.run --kwargs \"{'base': '<path to Admissions Data>', 'tag': 'production'}\""],
+        ["PRODUCTION", "Student Master IDs (STUD-2026-xxxxx) are generated per site. Do NOT import the local files on production unless production is a copy of this database. Re-run the generator on production: bench --site <site> execute slcm.migrations.admissions_mapping.run --kwargs \"{'base': '<path to Admissions Data>', 'tag': 'production'}\""],
         ["Before import", "Take a backup: bench --site <site> backup. Import file 1 first, then 2, 3, (4). Use 'Don't send emails' and check the Data Import log."],
     ]
 

@@ -118,6 +118,17 @@ def session_has_attendance(session):
     )
 
 
+
+def duration_in_hours(from_time, to_time):
+    """Decimal hours between two times: 50 min -> 0.83, 1 h 30 min -> 1.5.
+
+    It used to be hours + minutes / 100 (50 min -> 0.50, 1 h 30 min -> 1.30), which the
+    attendance hours and percentages then added up as if it were decimal hours.
+    """
+    seconds = (to_timedelta(to_time) - to_timedelta(from_time)).total_seconds()
+    return round(max(seconds, 0) / 3600, 2)
+
+
 class TimeTable(Document):
     def validate(self):
         """Validate the Time Table entry"""
@@ -408,8 +419,7 @@ class TimeTable(Document):
         """Keep duration_hours in sync with from_time/to_time (it's a plain
         read-only field with no fetch_from, so nothing else sets it)."""
         if self.from_time and self.to_time:
-            duration_seconds = (to_timedelta(self.to_time) - to_timedelta(self.from_time)).total_seconds()
-            hours, remainder = divmod(duration_seconds, 3600); self.duration_hours = hours + ((remainder // 60) / 100.0)
+            self.duration_hours = duration_in_hours(self.from_time, self.to_time)
 
     def validate_repeat_settings(self):
         """Validate repeat frequency and repeats_till"""
@@ -779,10 +789,7 @@ class TimeTable(Document):
         # Calculate duration in hours
         duration_hours = 0
         if self.from_time and self.to_time:
-            from_delta = to_timedelta(self.from_time)
-            to_delta = to_timedelta(self.to_time)
-            duration_seconds = (to_delta - from_delta).total_seconds()
-            hours, remainder = divmod(duration_seconds, 3600); duration_hours = hours + ((remainder // 60) / 100.0)
+            duration_hours = duration_in_hours(self.from_time, self.to_time)
 
         frappe.logger().info(f"Updating session {session_name}: from {self.from_time} to {self.to_time}, duration={duration_hours}")
 

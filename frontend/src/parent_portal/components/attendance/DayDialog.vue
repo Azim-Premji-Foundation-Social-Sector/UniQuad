@@ -31,7 +31,7 @@
 					<div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-gray-6">
 						<span class="rounded-full border border-pp-border bg-surface-gray-1 px-2 py-0.5">{{ s.session_type }}</span>
 						<span v-if="s.from_time" class="font-semibold text-pp-accent">{{ s.from_time }}<template v-if="s.to_time"> – {{ s.to_time }}</template></span>
-						<span v-if="s.hours > 0">{{ s.hours }} h</span>
+						<span v-if="s.hours > 0">{{ duration(s.hours) }}</span>
 						<span v-if="s.venue" class="inline-flex items-center gap-1"><span class="lucide-map-pin size-3.5" aria-hidden="true" />{{ s.venue }}</span>
 						<span v-if="s.instructor" class="inline-flex items-center gap-1"><span class="lucide-user size-3.5" aria-hidden="true" />{{ s.instructor }}</span>
 					</div>
@@ -53,6 +53,7 @@ import { Dialog } from "frappe-ui";
 import StatusBadge from "../common/StatusBadge.vue";
 import EmptyState from "../common/EmptyState.vue";
 import { statusTone } from "../../config/statuses";
+import { duration } from "../../utils/format";
 
 const props = defineProps({
 	open: { type: Boolean, default: false },
@@ -81,7 +82,7 @@ const stats = computed(() => {
 	const absent = list.filter((s) => s.status === "Absent").length;
 	return [
 		{ label: list.length === 1 ? "Session" : "Sessions", value: list.length, cls: "bg-surface-gray-1 text-pp-accent" },
-		...(hours > 0 ? [{ label: "Total hrs", value: `${hours.toFixed(1)}h`, cls: "bg-surface-gray-1 text-pp-accent" }] : []),
+		...(hours > 0 ? [{ label: "Total time", value: duration(hours), cls: "bg-surface-gray-1 text-pp-accent" }] : []),
 		...(present ? [{ label: "Present", value: present, cls: "bg-pp-success-soft text-pp-success" }] : []),
 		...(absent ? [{ label: "Absent", value: absent, cls: "bg-pp-danger-soft text-pp-danger" }] : []),
 	];

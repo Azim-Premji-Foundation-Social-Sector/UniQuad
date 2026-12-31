@@ -1,8 +1,6 @@
-// Parent Portal Settings → the page's look. Every appearance setting is applied here:
-// colours (CSS variables read by index.css and tailwind's `pp-*` colours), font family and size,
-// navbar height, sidebar width, corner style, density, logo/favicon/title and custom CSS.
-
-const NAV_BG_LIGHT = "#fafafa"; // the navbar stays light, as on the old portal
+// The page's look. Colours, font and layout come from Student Portal Settings (merged in by
+// get_parent_portal_settings), so the parent portal looks exactly like the student portal; these
+// rules mirror student_portal/utils/theme.js. Logo, favicon, title and Custom CSS stay the parent's.
 
 /** Apply the settings to <body> (the .slcm-fui scope). */
 export function applyTheme(s = {}) {
@@ -14,17 +12,20 @@ export function applyTheme(s = {}) {
 	set("--pp-secondary-base", hex(s.secondary_color, "#c9a84c"));
 	set("--pp-bg-light", hex(s.background_color, "#f0f2f5"));
 	set("--pp-card-light", hex(s.card_background, "#ffffff"));
-	set("--pp-sidebar-bg-light", hex(s.sidebar_bg_color, "#ffffff"));
-	// Text colours only when they are readable on their background (a white navbar text on the
-	// light navbar used to vanish); otherwise the brand colour / default grey.
-	set("--pp-nav-text-light", readable(s.nav_text_color, NAV_BG_LIGHT) ? hex(s.nav_text_color) : primary);
-	set(
-		"--pp-sidebar-text-light",
-		readable(s.sidebar_text_color, hex(s.sidebar_bg_color, "#ffffff")) ? hex(s.sidebar_text_color) : "#475569",
-	);
-	set("--pp-success-base", hex(s.success_color, "#008000"));
+
+	// Navbar and sidebar: a text colour that would be unreadable on its background falls back
+	const navBg = hex(s.nav_bg_color, "#ffffff");
+	const navText = hex(s.nav_text_color, primary);
+	set("--pp-nav-bg-light", navBg);
+	set("--pp-nav-text-light", readable(navText, navBg) ? navText : readable(primary, navBg) ? primary : "#ffffff");
+	const sideBg = hex(s.sidebar_bg_color, "#ffffff");
+	const menuText = hex(s.sidebar_text_color, "#475569");
+	set("--pp-sidebar-bg-light", sideBg);
+	set("--pp-sidebar-text-light", readable(menuText, sideBg) ? menuText : readable("#475569", sideBg) ? "#475569" : "#ffffff");
+
+	set("--pp-success-base", hex(s.success_color, "#16a34a"));
 	set("--pp-warning-base", hex(s.warning_color, "#d97706"));
-	set("--pp-danger-base", hex(s.danger_color, "#920c24"));
+	set("--pp-danger-base", hex(s.danger_color, "#dc2626"));
 	set("--pp-info-base", hex(s.info_color, "#0369a1"));
 	set("--pp-grade-excellent-base", hex(s.grade_excellent_color, "#16a34a"));
 	set("--pp-grade-good-base", hex(s.grade_good_color, "#0369a1"));
@@ -33,13 +34,14 @@ export function applyTheme(s = {}) {
 	set("--pp-grade-default-base", hex(s.grade_color, "#000000"));
 
 	set("--pp-nav-h", s.nav_height_css || "62px");
-	set("--pp-sidebar-w", s.sidebar_width_css || "256px");
-	set("--pp-radius", s.corner_radius_css || "16px");
-	set("--pp-font", fontStack(s));
+	set("--pp-sidebar-w", { Narrow: "210px", Wide: "290px" }[s.sidebar_width] || "260px");
+	set("--pp-radius", { Sharp: "6px", Pill: "20px" }[s.corner_style] || "14px");
+	set("--pp-font", s.font_family_css || "system-ui, sans-serif");
 	// frappe-ui sizes text in px, so "Font Size" scales the whole portal (like browser zoom)
 	set("--pp-zoom", { Small: "0.93", Large: "1.07" }[s.font_size] || "1");
 
 	body.classList.toggle("pp-compact", s.layout_density === "Compact");
+	body.classList.toggle("pp-right-sidebar", s.sidebar_position === "Right");
 	body.classList.add("pp-app");
 
 	setCustomCss(s.custom_css || "");
@@ -50,12 +52,6 @@ export function applyTheme(s = {}) {
 export function setTitle(page, settings = {}) {
 	const portal = settings.portal_title || "Parent Portal";
 	document.title = page ? `${page} · ${portal}` : portal;
-}
-
-function fontStack(s) {
-	// Inter is frappe-ui's own (InterVar, bundled); the others come from Google Fonts (page <head>)
-	if (!s.font_family || s.font_family === "Inter") return "InterVar, Inter, system-ui, -apple-system, sans-serif";
-	return s.font_family_css || "system-ui, sans-serif";
 }
 
 function setCustomCss(css) {

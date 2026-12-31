@@ -27,6 +27,7 @@ export const parentPortalApi = {
 	// imperative (store, event handlers)
 	boot: (ward) => getMethod(PP + "get_boot", { ward }),
 	attendanceMonth: (ward, month) => getMethod(PP + "get_attendance_month", { ward, month }),
+	swipes: (ward, params) => getMethod(PP + "get_swipes", { ward, ...params }),
 	logout: () => postMethod("logout"),
 	// View as Parent: back to the desk (returns the Student Master URL)
 	exitView: () => postMethod("slcm.parent_portal.view_as.stop"),

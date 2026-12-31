@@ -358,7 +358,7 @@ Named `FA-YYYY-#####`.
 | Topic | Where |
 |---|---|
 | Faculty DocType, Auto Create User | `slcm/slcm/doctype/faculty/faculty.py` |
-| Find the Faculty for the session user (7 lookups, back-fills User Account, admin preview) | `slcm/utils/faculty_portal.py` (`get_faculty_name`, `is_admin_preview`) |
+| Find the Faculty for the session user (7 lookups, back-fills User Account, admin preview) | `slcm/faculty_portal/identity.py` (`get_faculty_name`, `is_admin_preview`) |
 | Portal pages | `slcm/www/faculty-portal/` (`_base.html` = layout + menu) |
 | Portal API: attendance, condonation, venue booking, profile, password, dashboard drill-downs, calendar, notifications | `slcm/api/faculty_portal.py` |
 | Grades page API | `slcm/api/faculty_grades.py` (reuses `slcm/slcm/page/examination_result/examination_result.py`) |

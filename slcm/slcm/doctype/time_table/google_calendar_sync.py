@@ -145,15 +145,10 @@ def push_to_google_calendar(doc, raise_error=False):
 
 
 def _get_student_for_session_user():
-	from slcm.student_portal.view_as import viewed_student
+	# The Student Portal viewer (spec/GLOSSARY.md): the View as Student student, else the login's
+	from slcm.student_portal.access import get_student_name
 
-	user = frappe.session.user
-	# View as Student: the student a desk user chose (slcm.student_portal.view_as)
-	name = viewed_student() or (
-		frappe.db.get_value("Student Master", {"user": user}, "name")
-		or frappe.db.get_value("Student Master", {"email": user}, "name")
-		or frappe.db.get_value("Student Master", {"official_email_id": user}, "name")
-	)
+	name = get_student_name()
 	if not name:
 		frappe.throw("No student record found for your account.")
 	return frappe.get_doc("Student Master", name)

@@ -8,7 +8,7 @@ import frappe
 from slcm.faculty_portal.access import viewable_file_url
 from slcm.faculty_portal.view_as import portal_user, viewed_faculty
 from slcm.slcm.doctype.faculty_portal_settings.faculty_portal_settings import get_faculty_portal_settings
-from slcm.utils.faculty_portal import get_faculty_name, is_admin_preview
+from slcm.faculty_portal.identity import get_faculty_name, is_admin_preview
 from slcm.utils.portal_access import has_portal_access
 
 # Settings the app needs to draw itself. Google sign-in options stay on the server (login page).

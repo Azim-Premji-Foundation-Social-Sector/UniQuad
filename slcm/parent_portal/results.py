@@ -8,7 +8,7 @@ improvement markers). A failure sets `load_error` so the page says so instead of
 import frappe
 from frappe.utils import cint, flt
 
-from slcm.slcm.utils.parent_portal import get_parent_context
+from slcm.parent_portal.access import get_parent_context
 from slcm.slcm.utils.result_access import grade_marker, grade_markers, is_improved
 
 

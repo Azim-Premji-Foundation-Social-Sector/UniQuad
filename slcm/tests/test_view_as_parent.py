@@ -18,7 +18,7 @@ from slcm.api import portal_notifications
 from slcm.api.parent_portal import build_boot
 from slcm.api.student_payment import _require_parent_for_student
 from slcm.parent_portal import view_as
-from slcm.slcm.utils.parent_portal import get_parent_context, get_parent_wards
+from slcm.parent_portal.access import get_parent_context, get_parent_wards
 
 STAFF = "zz-viewas-pstaff@example.com"
 NO_PERM = "zz-viewas-pnoperm@example.com"

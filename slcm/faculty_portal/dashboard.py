@@ -9,7 +9,7 @@ import frappe
 from frappe.utils import add_days, formatdate, getdate, today
 
 from slcm.faculty_portal.tasks import task_counts
-from slcm.utils.faculty_portal import fmt_time
+from slcm.faculty_portal.identity import fmt_time
 
 
 def session_venue_map(sessions):

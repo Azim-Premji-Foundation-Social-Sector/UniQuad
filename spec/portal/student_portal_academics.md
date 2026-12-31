@@ -33,9 +33,9 @@ name: the student is always the signed-in user's own.
 - KPIs: ongoing courses, average, below the admin's "good" threshold, exam eligible (plain counts,
   no zero padding, matching the dashboard); alert line when any course is below.
 - Tabs (deep-linkable with `?tab=`): **Overview** — a box per Attendance Summary (term, course, code,
-  credits, band label from Student Portal Settings, %, credited hours / class hours, bar with the
+  credits, band label from Student Portal Settings, %, credited hours of class hours in hours and minutes (e.g. "18 h 15 min of 20 h 45 min"), bar with the
   minimum marker, minimum, shortfall, Office Hours and condoned hours, exam eligibility) and the month calendar
-  (any month; day dialog with holiday, session count, hours, present / absent, each session's
+  (any month; day dialog with holiday, session count, total time in hours and minutes, present / absent, each session's
   status, time, venue, RFID in / out; upcoming OH sessions show as Scheduled). **Office Hours** (tab
   key `oh`; the label is spelled out everywhere the student sees it) and **Class
   Participation** — course / week filters, a collapsible card per group with attended / participated

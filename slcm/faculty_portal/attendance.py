@@ -10,7 +10,7 @@ import frappe
 from frappe.utils import format_datetime, formatdate, getdate, now_datetime, to_timedelta
 
 from slcm.slcm.utils.attendance_lock import compute_lock_state, get_lock_hours
-from slcm.utils.faculty_portal import fmt_time
+from slcm.faculty_portal.identity import fmt_time
 
 # Sessions that didn't take place: not counted in the stats or the Session 1, 2, 3… numbering.
 NOT_HELD_STATUSES = ("Cancelled", "Postponed")

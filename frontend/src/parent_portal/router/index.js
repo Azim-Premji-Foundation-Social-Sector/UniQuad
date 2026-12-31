@@ -9,6 +9,7 @@ import { setTitle } from "../utils/theme";
 const routes = [
 	{ path: "/parent-portal", name: "dashboard", component: () => import("../pages/Dashboard.vue"), meta: { section: "dashboard", title: "Dashboard" } },
 	{ path: "/parent-portal/attendance", name: "attendance", component: () => import("../pages/Attendance.vue"), meta: { section: "attendance", title: "Attendance" } },
+	{ path: "/parent-portal/entry-exit", name: "swipes", component: () => import("../pages/Swipes.vue"), meta: { section: "dashboard", title: "Entry / exit" } },
 	{ path: "/parent-portal/results", name: "results", component: () => import("../pages/Results.vue"), meta: { section: "results", title: "Grades" } },
 	{ path: "/parent-portal/fees", name: "fees", component: () => import("../pages/Fees.vue"), meta: { section: "fees", title: "Fees & Payments" } },
 	// Portal notifications (shared with the other portals: src/shared/notifications)

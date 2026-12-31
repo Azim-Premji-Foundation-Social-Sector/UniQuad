@@ -539,7 +539,7 @@ class TestAccountKindsClassification(unittest.TestCase):
 			patch.object(lp.frappe, "get_roles", return_value=["All", "Guest", *roles]),
 			patch.object(lp, "get_faculty_for", return_value=faculty),
 			patch.object(lp, "get_student_for", return_value=student),
-			patch("slcm.slcm.utils.parent_portal.get_parent_wards", return_value=list(wards)),
+			patch("slcm.parent_portal.access.get_parent_wards", return_value=list(wards)),
 		):
 			return lp.get_account_kinds("u@example.com")
 

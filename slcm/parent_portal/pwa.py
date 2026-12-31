@@ -23,9 +23,15 @@ SW_PATH = "parent-portal-sw.js"
 
 APP_SCOPE = "/parent"
 START_URL = "/parent"
-ICON_DIR = "/assets/slcm/pwa/parent"
 DEFAULT_NAME = "Parent Portal"
 DEFAULT_COLOR = "#920C24"
+
+
+def icon_dir():
+	"""The App Icon set from Parent Portal Settings, or the built-in icons (slcm/portal_pwa/icons.py)."""
+	from slcm.portal_pwa.icons import icon_dir as _icon_dir
+
+	return _icon_dir("parent")
 
 
 def _appearance():
@@ -55,6 +61,7 @@ def app_names():
 
 
 def build_manifest():
+	icons = icon_dir()
 	name, short_name = app_names()
 	return {
 		"id": APP_SCOPE,
@@ -72,10 +79,10 @@ def build_manifest():
 		# (navigator.getInstalledRelatedApps), so the install popup can stay away.
 		"related_applications": [{"platform": "webapp", "url": get_url(f"/{MANIFEST_PATH}")}],
 		"icons": [
-			{"src": f"{ICON_DIR}/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-			{"src": f"{ICON_DIR}/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-			{"src": f"{ICON_DIR}/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
-			{"src": f"{ICON_DIR}/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+			{"src": f"{icons}/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+			{"src": f"{icons}/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+			{"src": f"{icons}/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+			{"src": f"{icons}/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
 		],
 	}
 
@@ -85,7 +92,7 @@ def head_tags():
 	return {
 		"manifest": f"/{MANIFEST_PATH}",
 		"theme_color": theme_color(),
-		"icon_dir": ICON_DIR,
+		"icon_dir": icon_dir(),
 		"sw_url": f"/{SW_PATH}",
 		"scope": APP_SCOPE,
 		"app_name": app_names()[1],
@@ -104,7 +111,7 @@ class ParentPortalPWAPage(BaseRenderer):
 			# deploy that changes it is picked up straight away.
 			from slcm.portal_pwa import render_service_worker
 
-			source = render_service_worker("parent", APP_SCOPE, "/parent-portal", ICON_DIR, app_names()[1], theme_color())
+			source = render_service_worker("parent", APP_SCOPE, "/parent-portal", icon_dir(), app_names()[1], theme_color())
 			return self.build_response(source, headers={"Cache-Control": "no-cache"})
 		return self.build_response(
 			frappe.as_json(build_manifest(), indent=None), headers={"Cache-Control": "public, max-age=600"}

@@ -4,10 +4,10 @@ in the database, which causes the "This is a background report" error and the
 TypeError: Cannot read properties of null (reading 'report_end_time') JS crash.
 
 Run on the cloud server after deployment:
-    bench execute slcm.api.fix_reports.reset_prepared_report_flags
+    bench execute slcm.setup.fix_reports.reset_prepared_report_flags
 
 Or call via API (System Manager only):
-    POST /api/method/slcm.api.fix_reports.reset_prepared_report_flags
+    POST /api/method/slcm.setup.fix_reports.reset_prepared_report_flags
 """
 
 import frappe
@@ -20,7 +20,7 @@ SCRIPT_REPORTS_TO_FIX = [
 ]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def reset_prepared_report_flags():
     """
     Resets prepared_report=0 for all live-API Script Reports in SLCM.

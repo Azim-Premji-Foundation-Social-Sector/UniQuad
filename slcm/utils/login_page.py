@@ -180,7 +180,7 @@ def get_account_kinds(user: str) -> dict:
 	- Non-System Users with ONLY slcm_parent (or Parent wards) -> parent only.
 	- Non-System Users mixing portal roles or holding extra roles -> extra_roles (must use Staff).
 	"""
-	from slcm.slcm.utils.parent_portal import get_parent_wards
+	from slcm.parent_portal.access import get_parent_wards
 
 	if is_staff(user):
 		return {"staff": True, "faculty": False, "student": False, "parent": False, "extra_roles": False}
@@ -586,7 +586,7 @@ def enforce_google_login(login_manager=None):
 	Faculty & Student or Parent). Non-System Users must belong exclusively to
 	one portal group (Faculty, Student, or Parent) and pass its portal settings.
 	"""
-	from slcm.slcm.utils.parent_portal import get_parent_wards
+	from slcm.parent_portal.access import get_parent_wards
 
 	user = getattr(login_manager, "user", None) or frappe.session.user
 	if not user or user == "Guest" or not _is_google_request():

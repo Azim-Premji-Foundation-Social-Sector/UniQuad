@@ -48,6 +48,10 @@ import frappe
 from frappe import _
 from frappe.utils import today, now_datetime
 
+# The Student Portal viewer (spec/GLOSSARY.md): raises unless the request may act as a student,
+# including the Student Portal role check (audit S1) this module used to skip
+from slcm.student_portal.access import require_student as _require_student
+
 
 # ── Razorpay gateway status → business payment_status map ─────────────────────
 # Mirrors GATEWAY_TO_SYSTEM_STATUS in slcm/payment.py
@@ -62,22 +66,6 @@ _RZ_TO_PAYMENT = {
 
 
 # ── Internal helpers ───────────────────────────────────────────────────────────
-
-def _require_student():
-    if frappe.session.user == "Guest":
-        frappe.throw(_("Please log in to continue."), frappe.AuthenticationError)
-    from slcm.student_portal.view_as import viewed_student
-
-    # View as Student: the student a desk user chose (slcm.student_portal.view_as)
-    if viewed_student():
-        return viewed_student()
-    user = frappe.session.user
-    for field in ("user", "email", "official_email_id"):
-        name = frappe.db.get_value("Student Master", {field: user}, "name")
-        if name:
-            return name
-    frappe.throw(_("No student record found for your account."), frappe.PermissionError)
-
 
 def _get_settings():
     if frappe.db.exists("DocType", "Transcript Fee Settings"):

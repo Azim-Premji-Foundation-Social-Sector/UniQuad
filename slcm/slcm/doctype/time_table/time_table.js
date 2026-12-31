@@ -519,7 +519,8 @@ frappe.ui.form.on('Time Table', {
 
             // Calculate difference in milliseconds and convert to hours
             const diff_ms = to_date - from_date;
-            const hours = Math.floor(diff_ms / (1000 * 60 * 60)); const minutes = Math.floor((diff_ms % (1000 * 60 * 60)) / (1000 * 60)); const duration_hours = hours + (minutes / 100);
+            // Decimal hours (50 min = 0.83), the same as TimeTable.calculate_duration on the server
+            const duration_hours = Math.max(diff_ms, 0) / (1000 * 60 * 60);
 
             // Set the duration field (rounded to 2 decimal places)
             frm.set_value('duration_hours', parseFloat(duration_hours.toFixed(2)));

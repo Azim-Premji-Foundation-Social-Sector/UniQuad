@@ -17,7 +17,7 @@ from frappe.tests import IntegrationTestCase
 from slcm.api import portal_notifications, student_payment
 from slcm.api import student_portal as legacy_portal
 from slcm.student_portal import access, view_as
-from slcm.student_portal.boot import build_boot
+from slcm.student_portal.boot import build_boot, menu
 
 STAFF = "zz-viewas-staff@example.com"
 NO_PERM = "zz-viewas-noperm@example.com"
@@ -83,7 +83,9 @@ class TestViewAsStudent(IntegrationTestCase):
 		self.assertEqual(boot["view_as"]["student"], self.student)
 		self.assertEqual(boot["student"]["name"], self.student)
 		self.assertEqual(boot["user"]["email"], self.student_login)
-		self.assertFalse(boot["menu"]["support"])
+		# Helpdesk stays in the menu as the student sees it, but no frame path (it would be the viewer's)
+		self.assertEqual(boot["menu"]["support"], menu()["support"])
+		self.assertEqual(boot["helpdesk_path"], "")
 
 		self.assertEqual(self._sent_to_student(), before)
 

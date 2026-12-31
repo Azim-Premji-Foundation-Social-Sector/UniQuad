@@ -74,7 +74,7 @@ def parent_users(students: list[str]) -> list[str]:
 
 def wards_of(user: str) -> list[str]:
 	"""Student Master names the parent `user` is listed on."""
-	from slcm.slcm.utils.parent_portal import get_parent_wards
+	from slcm.parent_portal.access import get_parent_wards
 
 	email = frappe.db.get_value("User", user, "email") or user
 	return get_parent_wards(email) or []

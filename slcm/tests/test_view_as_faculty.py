@@ -21,7 +21,7 @@ from slcm.faculty_portal import view_as
 from slcm.faculty_portal.access import require_faculty
 from slcm.faculty_portal.boot import build_boot
 from slcm.faculty_portal.venue import _mine
-from slcm.utils.faculty_portal import get_faculty_name, is_admin_preview
+from slcm.faculty_portal.identity import get_faculty_name, is_admin_preview
 
 STAFF = "zz-viewas-fac-staff@example.com"
 NO_PERM = "zz-viewas-fac-noperm@example.com"

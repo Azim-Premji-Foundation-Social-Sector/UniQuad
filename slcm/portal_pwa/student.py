@@ -18,9 +18,15 @@ MANIFEST_PATH = "student-portal.webmanifest"
 SW_PATH = "student-portal-sw.js"
 APP_SCOPE = "/student"
 START_URL = "/student-portal"
-ICON_DIR = "/assets/slcm/pwa/student"
 DEFAULT_NAME = "Student Portal"
 DEFAULT_COLOR = "#920C24"
+
+
+def icon_dir():
+	"""The App Icon set from Student Portal Settings, or the built-in icons (slcm/portal_pwa/icons.py)."""
+	from slcm.portal_pwa.icons import icon_dir as _icon_dir
+
+	return _icon_dir("student")
 
 
 def _appearance():
@@ -46,6 +52,7 @@ def app_names():
 
 
 def build_manifest():
+	icons = icon_dir()
 	name, short_name = app_names()
 	return {
 		"id": APP_SCOPE,
@@ -61,16 +68,16 @@ def build_manifest():
 		"categories": ["education"],
 		"related_applications": [{"platform": "webapp", "url": get_url(f"/{MANIFEST_PATH}")}],
 		"icons": [
-			{"src": f"{ICON_DIR}/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-			{"src": f"{ICON_DIR}/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+			{"src": f"{icons}/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+			{"src": f"{icons}/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
 			{
-				"src": f"{ICON_DIR}/maskable-192.png",
+				"src": f"{icons}/maskable-192.png",
 				"sizes": "192x192",
 				"type": "image/png",
 				"purpose": "maskable",
 			},
 			{
-				"src": f"{ICON_DIR}/maskable-512.png",
+				"src": f"{icons}/maskable-512.png",
 				"sizes": "512x512",
 				"type": "image/png",
 				"purpose": "maskable",
@@ -84,7 +91,7 @@ def head_tags():
 	return {
 		"manifest": f"/{MANIFEST_PATH}",
 		"theme_color": theme_color(),
-		"icon_dir": ICON_DIR,
+		"icon_dir": icon_dir(),
 		"sw_url": f"/{SW_PATH}",
 		"scope": APP_SCOPE,
 		"app_name": app_names()[1],
@@ -100,7 +107,7 @@ class StudentPortalPWAPage(BaseRenderer):
 			from slcm.portal_pwa import render_service_worker
 
 			source = render_service_worker(
-				"student", APP_SCOPE, START_URL, ICON_DIR, app_names()[1], theme_color()
+				"student", APP_SCOPE, START_URL, icon_dir(), app_names()[1], theme_color()
 			)
 			return self.build_response(source, headers={"Cache-Control": "no-cache"})
 		return self.build_response(

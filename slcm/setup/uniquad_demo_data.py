@@ -3,8 +3,8 @@
 
 """Demo data for the Uniquad Overall Dashboard — every card gets a number.
 
-	bench --site slcm.local execute slcm.uniquad_demo_data.create
-	bench --site slcm.local execute slcm.uniquad_demo_data.delete
+	bench --site slcm.local execute slcm.setup.uniquad_demo_data.create
+	bench --site slcm.local execute slcm.setup.uniquad_demo_data.delete
 
 Dev / demo sites only. Records are written with db_insert (no controllers, no
 emails, no ERPNext postings). Every record is tagged so ``delete`` removes
@@ -101,7 +101,7 @@ def create():
 	_promotion(rng, ctx, students)
 	frappe.db.commit()
 	frappe.clear_cache()
-	print("Demo data created. Remove it with: bench --site <site> execute slcm.uniquad_demo_data.delete")
+	print("Demo data created. Remove it with: bench --site <site> execute slcm.setup.uniquad_demo_data.delete")
 
 
 def _masters(rng):
