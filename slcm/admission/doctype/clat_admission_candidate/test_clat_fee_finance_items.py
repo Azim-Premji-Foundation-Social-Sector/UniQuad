@@ -744,7 +744,7 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 
 	def test_fee_receipt_lists_each_payment(self):
 		"""Finance: the Fee Receipt shows the payment details as a table in Finance's format (Sl No, Receipt No,
-		Payment Date, Payment mode, Payment Reference No, Bank Name, Amount), one row per part payment (each accepted
+		Payment Date, Payment mode, Payment Reference No, Fee Amount, Bank Name), one row per part payment (each accepted
 		bank transfer, then the balance recorded directly); the rows add up to the fee paid."""
 		from slcm.admission.clat.receipt import clat_fee_payment_rows
 
@@ -776,8 +776,8 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		self.assertIn(
 			'<tr><th style="width:7%">Sl No</th><th style="width:16%">Receipt No</th>'
 			'<th style="width:13%">Payment Date</th><th style="width:11%">Payment mode</th>'
-			'<th>Payment Reference No</th><th style="width:18%">Bank Name</th>'
-			'<th style="width:13%">Amount</th></tr>',
+			'<th>Payment Reference No</th><th style="width:13%">Fee Amount</th>'
+			'<th style="width:18%">Bank Name</th></tr>',
 			html,
 		)
 		# each transfer its own receipt (2026-12-20); the balance Finance recorded, the fee's own number
@@ -787,8 +787,9 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		for i, r in enumerate(rows, 1):
 			self.assertIn(
 				f'<tr><td class="c">{i}</td><td class="c">{r["receipt"]}</td><td class="c">{r["date"]}</td>'
-				f'<td class="c">Offline</td><td class="ref">{r["reference"]}</td><td>{r["bank"]}</td>'
-				f'<td class="n">{frappe.utils.fmt_money(r["amount"], precision=0, currency=None)}</td></tr>',
+				f'<td class="c">Offline</td><td class="ref">{r["reference"]}</td>'
+				f'<td class="n">{frappe.utils.fmt_money(r["amount"], precision=0, currency=None)}</td>'
+				f'<td>{r["bank"]}</td></tr>',
 				html,
 			)
 		self.assertNotIn("Payment Reference:", html)  # the one-line summary is replaced by the table

@@ -4402,8 +4402,8 @@ class TestCLATAdmission(IntegrationTestCase):
 		)
 		self.assertIn(f'<td>Total</td><td class="n">{amt(paid_total)}</td>', r)
 		self.assertIn(
-			'<td class="c">Offline</td><td class="ref">UTR900000072</td><td>Canara</td>'
-			f'<td class="n">{amt(cand.fee_paid_amount)}</td></tr>',
+			'<td class="c">Offline</td><td class="ref">UTR900000072</td>'
+			f'<td class="n">{amt(cand.fee_paid_amount)}</td><td>Canara</td></tr>',
 			r,
 		)
 		self.assertNotIn("computer generated", r)  # signed by the CFO (Finance, 2026-12-18)

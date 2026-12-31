@@ -1389,7 +1389,7 @@ Changes Finance asked for after UAT, and why the scholarship line and the signat
 - **Fee Receipt: payment details as a table, one row per payment.** The one-line "Receipt No. · Payment
   Date · Mode · Reference · Bank" summary (which joined part payments' UTRs and banks with commas) is
   replaced by a table in Finance's format: Sl No, Receipt No, Payment Date, Payment mode, Payment
-  Reference No, Bank Name (an Amount column since 2026-12-31). Every row carries the candidate's receipt number (one
+  Reference No, Fee Amount (since 2026-12-31), Bank Name. Every row carries the candidate's receipt number (one
   receipt per fee). `clat_fee_payment_rows(doc)` (Jinja method, receipt.py) builds the rows: offline =
   each accepted CLAT Offline Payment (oldest first), then the balance Finance recorded directly, if any
   (its reference and bank are those not taken by a transfer; dated `fee_paid_on`); online = the single
@@ -1815,7 +1815,8 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
 - **University Financial Aid on the Fee Structure** is shown for every year of the programme, the same as in
   the first year, and comes off each year's *Net Fee payable* (it was the first year only). One-time fees
   (Admission, Refundable Deposit) stay in the first year.
-- **Payment Details on the Fee Receipt** has an *Amount* column: what each payment brought in.
+- **Payment Details on the Fee Receipt** has a *Fee Amount* column after *Payment Reference No*: what each
+  payment brought in.
 - Paragraphs keep 1 mm (the small note 3 mm) free on the right: the patched build cut the last letter of a justified line.
 - **Footer** lower on all three fee documents: it ends about 9 mm above the edge of the page. The page
   margins are no longer repeated around the content, because the two wkhtmltopdf builds treated that
