@@ -22,6 +22,7 @@ from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candida
 	IGNORE_TEST_RECORD_DEPENDENCIES,  # read by the test runner
 	PDF,
 	_tok,
+	_user,
 	cleanup_test_data,
 	fill_and_submit,
 	make_candidate,
@@ -741,6 +742,60 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		# 2026-12-31: footer line at the foot of the page, the computer-generated line 15mm above it
 		self.assertIn("min-height:278mm", e)
 		self.assertIn("margin:0 0 16.5mm", e)
+
+	def test_fee_documents_are_one_page(self):
+		"""Every fee PDF is one page: one that runs over (here: long remarks, many payments) is printed again
+		smaller; the usual one keeps its size. Staff download them through the same code."""
+		from io import BytesIO
+		from unittest.mock import patch
+
+		from pypdf import PdfReader
+
+		from slcm.admission.clat import receipt
+
+		def pages(pdf):
+			return len(PdfReader(BytesIO(pdf)).pages)
+
+		cand = self._accepted("900000243")
+		cand.send_fee_link()
+		frappe.db.delete(OFFLINE, {"utr": ["like", "ONEPAGE%"]})
+		pay = self._transfer(cand, "ONEPAGE001", cand.net_fee_payable)
+		pay.accept(send_mail=0)
+		pay.reload()
+		cand.reload()
+
+		fits = []
+		get_print = frappe.get_print
+
+		def spy(*args, **kwargs):
+			fits.append(cand.flags.page_fit)
+			return get_print(*args, **kwargs)
+
+		with patch.object(frappe, "get_print", spy):
+			self.assertEqual(pages(receipt.payment_receipt_pdf(cand, pay)), 1)
+			self.assertEqual(fits, [1])  # as designed, printed once
+			pay.receipt_remarks = "Paid by education loan, instalment. " * 100
+			self.assertEqual(pages(receipt.payment_receipt_pdf(cand, pay)), 1)
+			self.assertGreater(len(fits), 2)  # ran over: again, smaller
+			self.assertLess(fits[-1], 1)
+			rows = receipt.clat_fee_payment_rows(cand) * 40
+			with patch.dict(frappe.utils.jinja.get_jenv().globals, clat_fee_payment_rows=lambda doc: rows):
+				self.assertEqual(pages(receipt.receipt_pdf(cand, "receipt")), 1)
+		self.assertNotIn("page_fit", cand.flags)
+		self.assertEqual(pages(receipt.receipt_pdf(cand, "certificate")), 1)
+
+		# the office's and the desk's buttons
+		receipt.download_fee_document(cand.name, "receipt")
+		self.assertEqual(frappe.response.type, "pdf")
+		self.assertEqual(pages(frappe.response.filecontent), 1)
+		with self.assertRaisesRegex(frappe.ValidationError, "Unknown fee document"):
+			receipt.download_fee_document(cand.name, "other")
+		frappe.set_user(_user("clat-fee-pdf-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				receipt.download_fee_document(cand.name, "receipt")
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_fee_receipt_lists_each_payment(self):
 		"""Finance: the Fee Receipt shows the payment details as a table in Finance's format (Sl No, Receipt No,

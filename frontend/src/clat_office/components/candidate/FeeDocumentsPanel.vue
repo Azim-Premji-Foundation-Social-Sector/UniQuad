@@ -2,8 +2,8 @@
 	<!-- Fees tab: the University Fee receipts and the fee structure as PDFs (Finance's print formats) -->
 	<SectionCard title="Receipts and fee structure" icon="lucide-receipt-text" :description="receiptNo ? `Receipt No. ${receiptNo}` : ''">
 		<div class="flex flex-wrap gap-2">
-			<template v-for="p in docs" :key="p.format">
-				<Button v-if="p.show" :href="officeLinks.pdf(doc.name, p.format)" target="_blank" icon-left="lucide-file-down" :label="p.label" />
+			<template v-for="p in docs" :key="p.kind">
+				<Button v-if="p.show" :href="officeLinks.feePdf(doc.name, p.kind)" target="_blank" icon-left="lucide-file-down" :label="p.label" />
 			</template>
 		</div>
 		<p v-if="!docs.some((p) => p.show)" class="text-p-sm text-ink-gray-5">The receipts appear once the University Fee is paid; the fee structure once a fee is set.</p>
@@ -58,8 +58,8 @@ const receiptNo = computed(() => props.doc.receipt_number || "");
 const byTransfers = computed(() => paid.value && !!receiptNo.value && offline.value.some((p) => p.status === "Accepted" && p.receipt_number === receiptNo.value));
 // same conditions as the desk form's Fee menu (clat_admission_candidate.js add_fee_buttons)
 const docs = computed(() => [
-	{ format: "CLAT Electronic Fee Receipt", label: "Electronic Fee Receipt", show: paid.value && !byTransfers.value },
-	{ format: "CLAT Fee Receipt", label: "Fee Receipt", show: paid.value },
-	{ format: "CLAT Fee Certificate", label: "Fee Structure", show: !!props.doc.total_fee },
+	{ kind: "e_receipt", label: "Electronic Fee Receipt", show: paid.value && !byTransfers.value },
+	{ kind: "receipt", label: "Fee Receipt", show: paid.value },
+	{ kind: "certificate", label: "Fee Structure", show: !!props.doc.total_fee },
 ]);
 </script>

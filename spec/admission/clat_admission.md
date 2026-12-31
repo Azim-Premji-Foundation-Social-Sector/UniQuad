@@ -1808,6 +1808,20 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   `test_document_wording_preview`, `test_prefill_receipt_remarks_patch`; browser
   `clat_settings_wording.spec.js`.
 
+## Fee documents: always one page (2026-12-31)
+
+- The Electronic Fee Receipt, Fee Receipt and Fee Structure PDFs are always **one page**. A document that
+  runs over (many payments, long Receipt Remarks, a long name) is printed again a little smaller, in steps,
+  until it fits (`receipt.py` `_one_page_pdf`, `PAGE_FITS`; the print formats read `doc.flags.page_fit`). The
+  letterhead, the width and the footer stay as they are; the usual documents print once, at full size.
+- Same rule for the portal, the mails, the office app and the desk's *Fee* menu. The last two now use
+  `slcm.admission.clat.receipt.download_fee_document` (GET, read on the candidate) instead of Frappe's
+  `download_pdf`. Frappe's own Print page (Menu → Print) does not go through it.
+- One that still does not fit at the smallest size is logged (Error Log "CLAT fee document over one page").
+- Deploy: `bench migrate`, `bench build --app slcm`, restart.
+- **Tests:** `test_fee_documents_are_one_page`; 139 real and made-up documents counted with both wkhtmltopdf
+  builds.
+
 ## Portal Fee page: University Fee table in Finance's layout (2026-12-31)
 
 - Three columns: *Particulars*, *Amount* (the working) and *Amount* (adds up to the fee). **Tuition and
