@@ -551,8 +551,20 @@ slcm.exam_ui.publish_results = function (main, opts) {
 	// ── Publish actions ───────────────────────────────────────────────────────
 	$body.find('#pr-pub-selected').on('click',   function () { var s = getSelected(); if (!s.length) { frappe.show_alert({message:'No students selected', indicator:'orange'}); return; } bulkPublish(s, 1); });
 	$body.find('#pr-unpub-selected').on('click', function () { var s = getSelected(); if (!s.length) { frappe.show_alert({message:'No students selected', indicator:'orange'}); return; } bulkPublish(s, 0); });
-	$body.find('#pr-pub-all').on('click',        function () { bulkPublish(S.students.map(function (s) { return s.student; }), 1); });
-	$body.find('#pr-unpub-all').on('click',      function () { bulkPublish(S.students.map(function (s) { return s.student; }), 0); });
+	$body.find('#pr-pub-all').on('click',        function () { publishAll(1); });
+	$body.find('#pr-unpub-all').on('click',      function () { publishAll(0); });
+
+	// Publish All / Unpublish All cover every student matching the filters, not just this page.
+	// The server runs it as a background job and reports back on this realtime event.
+	frappe.realtime.off('publish_result_bulk_done');
+	frappe.realtime.on('publish_result_bulk_done', function (data) {
+		if (!data || data.exam_plan !== S.exam_plan) return;
+		var msg = (data.publish ? 'Published ' : 'Unpublished ') + data.done + ' student(s)';
+		if (data.failed) msg += '; ' + data.failed + ' failed (see Error Log)';
+		frappe.show_alert({ message: msg, indicator: data.failed ? 'orange' : (data.publish ? 'green' : 'orange') }, 8);
+		loadStats();
+		loadStudents();
+	});
 
 	// ── Institutional Filter ──────────────────────────────────────────────────
 	$body.find('#pr-inst-filter-btn').on('click', function () {
@@ -847,6 +859,39 @@ slcm.exam_ui.publish_results = function (main, opts) {
 		var sel = [];
 		$tableBody.find('.pr-row-chk:checked').each(function () { sel.push($(this).data('student')); });
 		return sel;
+	}
+
+	function publishAll(publish) {
+		if (!S.exam_plan) { frappe.show_alert({message:'Select an Exam Plan first.', indicator:'orange'}); return; }
+		if (!S.total) { frappe.show_alert({message:'No students match the current filters', indicator:'orange'}); return; }
+		var action = publish ? 'Publish' : 'Unpublish';
+		frappe.confirm(
+			action + ' results for ' + S.total.toLocaleString() + ' student(s) matching the current filters? ' +
+				'Students already ' + (publish ? 'published' : 'unpublished') + ' are left as they are.',
+			function () {
+				frappe.call({
+					method: 'slcm.slcm.page.publish_result.publish_result.publish_all',
+					type: 'POST',
+					args: {
+						exam_plan:       S.exam_plan,
+						publish:         publish,
+						search:          S.search,
+						status_filter:   S.status_filter,
+						inst_programmes: JSON.stringify(S.inst_filter.programmes),
+						inst_batches:    JSON.stringify(S.inst_filter.batches),
+						programme:       S.programme || '',
+						course:          S.course || '',
+					},
+					freeze: true,
+					callback: function (r) {
+						var queued = (r.message && r.message.queued) || 0;
+						frappe.show_alert(queued
+							? { message: action + 'ing ' + queued.toLocaleString() + ' student(s) in the background…', indicator: 'blue' }
+							: { message: 'All matching students are already ' + (publish ? 'published' : 'unpublished'), indicator: 'orange' });
+					},
+				});
+			}
+		);
 	}
 
 	function bulkPublish(students, publish) {
