@@ -1808,6 +1808,18 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   `test_document_wording_preview`, `test_prefill_receipt_remarks_patch`; browser
   `clat_settings_wording.spec.js`.
 
+## Office Fees tab: the same fee table as the portal (2026-12-31)
+
+- The candidate's Fees tab shows the University Fee in Finance's layout (*Particulars*, *Amount* for the
+  working, *Amount*), with the same rows and amounts as the portal's Fee page: see the next sections. Both
+  pages build it with `frontend/src/shared/clat/feeRows.js` and `FeeTable.vue`. Only the words for "no
+  Housing Fee" differ: staff also see *Not eligible (Bengaluru resident)*.
+- Unchanged: the Payment table beside it (below it on screens under 1280 px), rows only for fields the user
+  can read, and *Edit fee by hand*. While editing, the full Tuition fee and the two CLAT fees are typed in the
+  inner column; Tuition after deductions, Total Fee payable and Net Fee payable follow as you type.
+- **Tests:** browser `clat_office_fee_table.spec.js` (amounts, typing, Discard, same table as the portal,
+  restricted user).
+
 ## Fee documents: always one page (2026-12-31)
 
 - The Electronic Fee Receipt, Fee Receipt and Fee Structure PDFs are always **one page**. A document that
@@ -1833,8 +1845,8 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   payable**. Once something is paid: *Less: Amount Paid* / *Received by bank transfer* and *Balance
   Payable*, as before. Deductions stay in brackets. The digits of a column end on the same
   line, with or without a closing bracket.
-- Layout only (`clat_portal/components/fee/UniversityFeeTable.vue`): amounts and the API are unchanged. The
-  office's Fees tab keeps its own table.
+- Layout only (`clat_portal/components/fee/UniversityFeeTable.vue`, rows in `shared/clat/feeRows.js`): amounts and the API are unchanged. The
+  office's Fees tab uses the same table (see above).
 - **Tests:** browser `clat_fee_documents_offline.spec.js` (every row and cell, paid, part paid, aid).
 
 ## Fee Structure and Fee Receipt: date, aid, footer, payment amounts (2026-12-31)

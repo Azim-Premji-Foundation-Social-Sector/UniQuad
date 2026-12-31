@@ -343,10 +343,10 @@ test.describe("Office", () => {
 		await expect(page.getByRole("link", { name: "Fee Structure" })).toBeVisible();
 		await expect(page.getByRole("link", { name: "Fee Certificate" })).toHaveCount(0);
 
-		const tuition = page.getByLabel("Tuition and Facilities Fee");
+		const tuition = page.getByRole("spinbutton", { name: "Tuition and Facilities fee - per annum" });
 		await expect(tuition).toHaveCount(0); // read-only until ticked: shown as text
 		await page.getByLabel("Edit fee by hand").check();
-		await expect(page.getByLabel("Tuition and Facilities Fee")).toBeEditable();
+		await expect(tuition).toBeEditable();
 		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-office-fee-edit.png"), fullPage: true });
 		expect(problems).toEqual([]); // not saved: the test leaves the record as it was
 	});
