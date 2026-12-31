@@ -1,0 +1,194 @@
+{
+ "actions": [],
+ "creation": "2024-05-21 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_wizard",
+  "wizard_html",
+  "section_filters",
+  "academic_year",
+  "program",
+  "column_break_filters",
+  "batch",
+  "section",
+  "get_students",
+  "section_students",
+  "student_list",
+  "section_template",
+  "id_card_template",
+  "issue_date",
+  "expiry_date",
+  "column_break_options",
+  "generate_front",
+  "generate_back",
+  "regenerate_existing",
+  "column_break_preview",
+  "preview_html",
+  "generate_cards",
+  "download_zip"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_wizard",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "wizard_html",
+   "fieldtype": "HTML",
+   "label": "Progress"
+  },
+  {
+   "fieldname": "section_filters",
+   "fieldtype": "Section Break",
+   "label": "1 · Select Students"
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year"
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme"
+  },
+  {
+   "fieldname": "column_break_filters",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "batch",
+   "fieldtype": "Link",
+   "label": "Batch",
+   "options": "SLCM Batch"
+  },
+  {
+   "fieldname": "section",
+   "fieldtype": "Link",
+   "options": "Section",
+   "label": "Section"
+  },
+  {
+   "fieldname": "get_students",
+   "fieldtype": "Button",
+   "hidden": 0,
+   "label": "Get Students"
+  },
+  {
+   "fieldname": "section_students",
+   "fieldtype": "Section Break",
+   "label": "Students"
+  },
+  {
+   "fieldname": "student_list",
+   "fieldtype": "Table",
+   "label": "Student List",
+   "options": "ID Card Generation Item"
+  },
+  {
+   "fieldname": "section_template",
+   "fieldtype": "Section Break",
+   "label": "2 · Template & Validity"
+  },
+  {
+   "fieldname": "id_card_template",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "ID Card Template",
+   "options": "ID Card Template",
+   "reqd": 1,
+   "description": "Only Student templates are listed."
+  },
+  {
+   "default": "Today",
+   "fieldname": "issue_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Issue Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "expiry_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Expiry Date",
+   "reqd": 0,
+   "description": "Leave empty to use each student's programme end date."
+  },
+  {
+   "fieldname": "column_break_options",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "generate_front",
+   "fieldtype": "Check",
+   "label": "Generate Front"
+  },
+  {
+   "default": "1",
+   "fieldname": "generate_back",
+   "fieldtype": "Check",
+   "label": "Generate Back"
+  },
+  {
+   "fieldname": "regenerate_existing",
+   "fieldtype": "Check",
+   "label": "Regenerate Existing Cards",
+   "default": "0",
+   "description": "Re-render cards for students who already have an active card (e.g. after changing the template)."
+  },
+  {
+   "fieldname": "column_break_preview",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "preview_html",
+   "fieldtype": "HTML",
+   "label": "Preview"
+  },
+  {
+   "fieldname": "generate_cards",
+   "fieldtype": "Button",
+   "hidden": 1,
+   "label": "Generate Cards"
+  },
+  {
+   "fieldname": "download_zip",
+   "fieldtype": "Button",
+   "hidden": 1,
+   "label": "Download ZIP"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-03 23:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "ID Card Generation Tool",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "slcm_Registrar",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

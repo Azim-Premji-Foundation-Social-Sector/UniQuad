@@ -1,0 +1,44 @@
+/* frappe-ui's typeface (see admission_dashboard/index.css for why it's imported by path). */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.slcm-fui {
+	color: var(--ink-gray-8);
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Keep portalled popovers, selects, and comboboxes above Frappe Desk's sidebar (z-index: 1020)
+   and below Desk dialogs/modals (z-index: 1050). */
+.slcm-fui-portal [data-reka-popper-content-wrapper] {
+	z-index: 1030 !important;
+}
+
+/* Override Desk/Bootstrap global label and checkbox margins so frappe-ui <Checkbox> aligns cleanly. */
+.slcm-timetable label {
+	margin-bottom: 0;
+}
+
+.slcm-timetable input[type="checkbox"] {
+	margin: 0 !important;
+	flex-shrink: 0;
+}
+
+/* frappe-ui dialogs (Delete Sessions) above Desk's sidebar and navbar, below the
+   portalled popovers above (date pickers inside the dialog). */
+.slcm-fui-portal .dialog-overlay,
+.slcm-fui-portal .dialog-scroll-container {
+	z-index: 1025 !important;
+}
+
+/* The same Desk/Bootstrap overrides for what is portalled out of the page. */
+.slcm-fui-portal label {
+	margin-bottom: 0;
+}
+
+.slcm-fui-portal input[type="checkbox"] {
+	margin: 0 !important;
+	flex-shrink: 0;
+}

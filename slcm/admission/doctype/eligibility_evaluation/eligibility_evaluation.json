@@ -1,0 +1,167 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-02-16 16:51:50.987241",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "context_information_section",
+  "applicant_name",
+  "academic_year",
+  "admission_cycle",
+  "column_break_bpot",
+  "campus",
+  "program",
+  "reservation_category",
+  "evaluation_result_section",
+  "exempts_entrance_test",
+  "exempts_interview",
+  "entrance_test",
+  "intereview",
+  "evaluation_status",
+  "column_break_pbte",
+  "program_eligibility_details",
+  "failure_message"
+ ],
+ "fields": [
+  {
+   "fieldname": "context_information_section",
+   "fieldtype": "Section Break",
+   "label": "Context Information"
+  },
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Admission Cycle",
+   "options": "Admission Cycle"
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year"
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme"
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus"
+  },
+  {
+   "fieldname": "reservation_category",
+   "fieldtype": "Table",
+   "label": "Reservation Category",
+   "options": "Applicant Category"
+  },
+  {
+   "fieldname": "evaluation_result_section",
+   "fieldtype": "Section Break",
+   "label": "Evaluation Result"
+  },
+  {
+   "fieldname": "evaluation_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Evaluation Status",
+   "options": "Eligible\nIneligible"
+  },
+  {
+   "fieldname": "failure_message",
+   "fieldtype": "Small Text",
+   "label": "Failure Message"
+  },
+  {
+   "fieldname": "applicant_name",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Applicant Id",
+   "unique": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "exempts_entrance_test",
+   "fieldtype": "Check",
+   "label": " Exempts Entrance Test"
+  },
+  {
+   "default": "0",
+   "fieldname": "exempts_interview",
+   "fieldtype": "Check",
+   "label": " Exempts Interview"
+  },
+  {
+   "default": "0",
+   "fieldname": "entrance_test",
+   "fieldtype": "Check",
+   "label": "Entrance Test"
+  },
+  {
+   "default": "0",
+   "fieldname": "intereview",
+   "fieldtype": "Check",
+   "label": "Interview"
+  },
+  {
+   "fieldname": "program_eligibility_details",
+   "fieldtype": "HTML",
+   "label": "Program Eligibility Details"
+  },
+  {
+   "fieldname": "column_break_bpot",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_pbte",
+   "fieldtype": "Column Break"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-05-18 18:35:04.910070",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Eligibility Evaluation",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Eligibility Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

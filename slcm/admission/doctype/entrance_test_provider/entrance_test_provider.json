@@ -1,0 +1,242 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "field:center_name",
+ "creation": "2026-02-22 22:04:12.131157",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_break_basic",
+  "provider_code",
+  "provider_type",
+  "column_break_qjww",
+  "campus",
+  "city",
+  "active",
+  "pwd_accessible",
+  "section_break_contact",
+  "contact_person",
+  "contact_number",
+  "column_break_xbyv",
+  "user",
+  "email",
+  "section_break_infra",
+  "column_break_snpz",
+  "center_name",
+  "programme_capacity",
+  "total_capacity",
+  "reserved_seats",
+  "available_capacity",
+  "location",
+  "center_address"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_break_basic",
+   "fieldtype": "Section Break",
+   "label": "Basic Information"
+  },
+  {
+   "fieldname": "provider_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Centre Code",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "provider_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Provider Type",
+   "options": "Internal\nExternal",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "City",
+   "options": "Entrance Test City",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "active",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Active"
+  },
+  {
+   "default": "0",
+   "fieldname": "pwd_accessible",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "PWD-accessible"
+  },
+  {
+   "fieldname": "section_break_contact",
+   "fieldtype": "Section Break",
+   "label": "Contact Information"
+  },
+  {
+   "fieldname": "contact_person",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Contact Person",
+   "reqd": 1
+  },
+  {
+   "fieldname": "contact_number",
+   "fieldtype": "Phone",
+   "label": "Contact Number"
+  },
+  {
+   "fetch_from": "user.email",
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Email",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_infra",
+   "fieldtype": "Section Break",
+   "label": "Infrastructure & Capacity"
+  },
+  {
+   "fieldname": "center_name",
+   "fieldtype": "Data",
+   "label": "Centre Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "center_address",
+   "fieldtype": "Small Text",
+   "label": "Centre Address",
+   "reqd": 1
+  },
+  {
+   "fieldname": "total_capacity",
+   "fieldtype": "Int",
+   "label": "Total Capacity",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reserved_seats",
+   "fieldtype": "Int",
+   "label": "Reserved Seats"
+  },
+  {
+   "fieldname": "available_capacity",
+   "fieldtype": "Int",
+   "label": "Available Capacity"
+  },
+  {
+   "fieldname": "programme_capacity",
+   "fieldtype": "Table",
+   "label": "Programme Capacity",
+   "options": "Programme Capacity"
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "User",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "location",
+   "fieldtype": "Geolocation",
+   "label": "Location"
+  },
+  {
+   "fieldname": "column_break_qjww",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_xbyv",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_snpz",
+   "fieldtype": "Column Break",
+   "in_standard_filter": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-10-31 13:15:59.066426",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Entrance Test Provider",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entrance Test Admin",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Applicant",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entrance Test Provider",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,42 @@
+{
+ "chart_name": "Primary Program Choice",
+ "chart_type": "Report",
+ "creation": "2026-02-27 18:14:38.154353",
+ "currency": "",
+ "custom_options": "{}",
+ "docstatus": 0,
+ "doctype": "Dashboard Chart",
+ "filters_json": "{\"admission_year\":\"2026-27\"}",
+ "group_by_type": "Count",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 0,
+ "modified": "2026-03-03 14:11:08.310244",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Primary Program Choice",
+ "number_of_groups": 0,
+ "owner": "Administrator",
+ "report_name": "Primary Program Choice",
+ "roles": [
+  {
+   "role": "Academic Admin"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Admission Admin"
+  },
+  {
+   "role": "Admission Officer"
+  }
+ ],
+ "show_values_over_chart": 0,
+ "time_interval": "Yearly",
+ "timeseries": 0,
+ "timespan": "Last Year",
+ "type": "Bar",
+ "use_report_chart": 1,
+ "y_axis": []
+}

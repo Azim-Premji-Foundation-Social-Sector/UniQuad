@@ -1,0 +1,39 @@
+/* Portal notification components (shared). Each portal maps its own colours onto these
+   variables in its index.css (--nt-accent from Parent / Faculty / Student Portal Settings). */
+.slcm-fui {
+	--nt-accent: #920c24;
+	--nt-accent-soft: color-mix(in srgb, var(--nt-accent) 9%, transparent);
+	--nt-on-accent: #ffffff;
+	--nt-danger: #c81e1e;
+	--nt-warning: #b45309;
+	--nt-success: #15803d;
+}
+[data-theme="dark"] .slcm-fui {
+	--nt-danger: #f87171;
+	--nt-warning: #fbbf24;
+	--nt-success: #4ade80;
+}
+
+.nt-tone-accent { background: var(--nt-accent-soft); color: var(--nt-accent); }
+.nt-tone-danger { background: color-mix(in srgb, var(--nt-danger) 12%, transparent); color: var(--nt-danger); }
+.nt-tone-warning { background: color-mix(in srgb, var(--nt-warning) 14%, transparent); color: var(--nt-warning); }
+.nt-tone-success { background: color-mix(in srgb, var(--nt-success) 13%, transparent); color: var(--nt-success); }
+
+.nt-accent-text { color: var(--nt-accent); }
+.nt-accent-bg { background: var(--nt-accent); color: var(--nt-on-accent); }
+.nt-accent-soft { background: var(--nt-accent-soft); }
+.nt-unread-row { background: color-mix(in srgb, var(--nt-accent) 4%, transparent); }
+.nt-dot { background: var(--nt-accent); }
+.nt-badge { background: var(--nt-accent); color: var(--nt-on-accent); }
+.nt-badge-warning { background: var(--nt-warning); color: #fff; }
+
+@keyframes nt-ring {
+	20% { transform: rotate(14deg); }
+	40% { transform: rotate(-12deg); }
+	60% { transform: rotate(8deg); }
+	80% { transform: rotate(-4deg); }
+}
+.nt-ring { animation: nt-ring 0.8s ease-in-out 1; transform-origin: 50% 10%; }
+@media (prefers-reduced-motion: reduce) {
+	.nt-ring { animation: none; }
+}

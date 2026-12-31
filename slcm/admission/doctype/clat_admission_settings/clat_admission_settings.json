@@ -1,0 +1,851 @@
+{
+ "actions": [],
+ "creation": "2026-12-05 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "general_tab",
+  "university_name",
+  "university_short_name",
+  "admissions_email",
+  "cc_admissions_on_mails",
+  "cb_general",
+  "sender_email_account",
+  "signature",
+  "portal_base_url",
+  "meeting_platform",
+  "interview_slot_capacity",
+  "portal_login_section",
+  "portal_session_idle_hours",
+  "cb_portal_login",
+  "portal_session_max_days",
+  "links_section",
+  "faq_url",
+  "cb_links",
+  "financial_aid_policy_url",
+  "financial_aid_form_url",
+  "aid_policy_url",
+  "aid_faq_url",
+  "pm_vidyalaxmi_url",
+  "admit_card_undertaking_url",
+  "portal_documents_section",
+  "portal_documents",
+  "receipts_section",
+  "receipt_series",
+  "bank_account_holder",
+  "bank_account_number",
+  "bank_account_type",
+  "cb_receipts",
+  "bank_ifsc",
+  "bank_name",
+  "bank_branch",
+  "zoho_bank_account",
+  "fee_documents_section",
+  "fee_doc_letterhead",
+  "fee_doc_footer",
+  "cb_fee_documents",
+  "fee_doc_signature",
+  "fee_wording_section",
+  "receipts_help",
+  "fee_receipt_remarks",
+  "fee_structure_intro",
+  "fee_structure_note",
+  "fee_structure_bank_note",
+  "rules_tab",
+  "upload_section",
+  "max_upload_size_mb",
+  "allowed_file_types",
+  "cb_upload",
+  "allow_edit_after_submit",
+  "field_change_section",
+  "field_change_approvers",
+  "verification_rules_section",
+  "ews_certificate_max_age_days",
+  "obc_certificate_max_age_days",
+  "cb_rules",
+  "karnataka_min_years",
+  "pwd_min_benchmark",
+  "checklist_section",
+  "verifier_checklist",
+  "document_section",
+  "document_requirements",
+  "automation_tab",
+  "auto_send_mails",
+  "notify_office_on_corrections",
+  "office_notification_emails",
+  "fee_reminder_days",
+  "auto_cancel_on_fee_default",
+  "cb_automation",
+  "xii_reminder_days_before",
+  "create_student_on_confirmation",
+  "reminders_section",
+  "reminders_help",
+  "reminder_rules",
+  "fees_tab",
+  "programmes_help",
+  "payment_section",
+  "payment_gateway",
+  "templates_tab",
+  "templates_help",
+  "tpl_stage1",
+  "tpl_form_reminder",
+  "cb_tpl1",
+  "tpl_interview",
+  "tpl_deficiency",
+  "tpl_form_received",
+  "tpl_corrections_received",
+  "tpl_stage2",
+  "cb_tpl2",
+  "tpl_fee_reminder",
+  "tpl_fee_received",
+  "tpl_offline_payment_rejected",
+  "tpl_offline_payment_accepted",
+  "tpl_cancellation",
+  "tpl_stage3",
+  "tpl_reporting",
+  "cb_tpl3",
+  "tpl_xii_reminder",
+  "tpl_change_requests",
+  "tpl_change_request_office",
+  "cb_tpl_change",
+  "tpl_change_request_decided",
+  "appearance_tab",
+  "appearance_section",
+  "appearance_editor",
+  "app_name",
+  "app_logo",
+  "brand_color",
+  "body_font",
+  "heading_font"
+ ],
+ "fields": [
+  {
+   "fieldname": "general_tab",
+   "fieldtype": "Tab Break",
+   "label": "General"
+  },
+  {
+   "default": "National Law School of India University",
+   "fieldname": "university_name",
+   "fieldtype": "Data",
+   "label": "University Name"
+  },
+  {
+   "default": "NLSIU",
+   "fieldname": "university_short_name",
+   "fieldtype": "Data",
+   "label": "Short Name"
+  },
+  {
+   "default": "admissions@nls.ac.in",
+   "fieldname": "admissions_email",
+   "fieldtype": "Data",
+   "label": "Admissions Email (Reply-To)",
+   "options": "Email"
+  },
+  {
+   "default": "0",
+   "fieldname": "cc_admissions_on_mails",
+   "fieldtype": "Check",
+   "label": "CC the Admissions Email on every candidate mail"
+  },
+  {
+   "fieldname": "cb_general",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Leave blank to use the default outgoing account.",
+   "fieldname": "sender_email_account",
+   "fieldtype": "Link",
+   "label": "Send Mails From",
+   "options": "Email Account"
+  },
+  {
+   "default": "Admissions Office\nNLSIU",
+   "fieldname": "signature",
+   "fieldtype": "Small Text",
+   "label": "Mail Signature"
+  },
+  {
+   "description": "Optional. Public URL of this site, e.g. https://app.nls.ac.in. Defaults to the site URL.",
+   "fieldname": "portal_base_url",
+   "fieldtype": "Data",
+   "label": "Portal Base URL"
+  },
+  {
+   "fieldname": "meeting_platform",
+   "fieldtype": "Select",
+   "label": "Interview Meeting Platform",
+   "options": "Zoom\nMicrosoft Teams\nGoogle Meet",
+   "default": "Zoom",
+   "description": "Named in the mails and the portal. Meetings are created in this platform by the office; only the link is pasted into Uniquad."
+  },
+  {
+   "default": "8",
+   "description": "At most this many candidates share one interview slot and its meeting link (the office plans 7–8). The Slot Sheet and Assign Interview Slots keep to it.",
+   "fieldname": "interview_slot_capacity",
+   "fieldtype": "Int",
+   "label": "Candidates per Interview Slot (max)",
+   "non_negative": 1
+  },
+  {
+   "collapsible": 0,
+   "description": "How long a candidate stays logged in to the CLAT admission portal. A change applies at once, also to candidates already logged in. Closing the browser tab always logs out.",
+   "fieldname": "portal_login_section",
+   "fieldtype": "Section Break",
+   "label": "Candidate portal login"
+  },
+  {
+   "default": "24",
+   "description": "1 to 168 (7 days). Each action on the portal starts the count again.",
+   "fieldname": "portal_session_idle_hours",
+   "fieldtype": "Int",
+   "label": "Log out after this many hours without use",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "cb_portal_login",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "7",
+   "description": "1 to 30. Counted from the login, even if the candidate stays active.",
+   "fieldname": "portal_session_max_days",
+   "fieldtype": "Int",
+   "label": "Log out this many days after logging in",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "links_section",
+   "fieldtype": "Section Break",
+   "label": "Links used in mails and the portal"
+  },
+  {
+   "description": "Admission Notifications and FAQs page. In mails (FAQ link) and on the portal Helpdesk (Useful links).",
+   "fieldname": "faq_url",
+   "fieldtype": "Data",
+   "label": "Admission Notifications and FAQs URL"
+  },
+  {
+   "fieldname": "cb_links",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Financial Aid for students page. In mails and on the portal Helpdesk (Useful links).",
+   "fieldname": "financial_aid_policy_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid for Students URL"
+  },
+  {
+   "fieldname": "financial_aid_form_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid Application Form URL",
+   "description": "Used for every programme whose CLAT Programme has no form URL of its own. In the mails, and a card on the portal Overview once set (until then the card says the form opens soon)."
+  },
+  {
+   "fieldname": "aid_policy_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid Policy URL",
+   "options": "URL",
+   "description": "NLSIU's Financial Aid Policy. A card on the portal Overview for every candidate."
+  },
+  {
+   "fieldname": "aid_faq_url",
+   "fieldtype": "Data",
+   "label": "Financial Aid FAQs URL",
+   "options": "URL",
+   "description": "FAQs on University Financial Aid. A card on the portal Overview for every candidate."
+  },
+  {
+   "default": "https://pmvidyalaxmi.co.in",
+   "fieldname": "pm_vidyalaxmi_url",
+   "fieldtype": "Data",
+   "label": "PM Vidyalaxmi URL"
+  },
+  {
+   "fieldname": "admit_card_undertaking_url",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Admit Card Undertaking Template URL",
+   "description": "Not used since 2026-12-21: the portal gives each candidate the undertaking filled with their name and admit card number."
+  },
+  {
+   "collapsible": 0,
+   "description": "Public files on the CLAT portal: shown on the login page to anyone, and under Helpdesk → Useful links after login. Only upload what may be public. Each Active round's Admission Notification is listed too.",
+   "fieldname": "portal_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Portal documents"
+  },
+  {
+   "fieldname": "portal_documents",
+   "fieldtype": "Table",
+   "label": "Portal documents",
+   "options": "CLAT Portal Document"
+  },
+  {
+   "fieldname": "receipts_section",
+   "fieldtype": "Section Break",
+   "label": "Fee receipts and fee certificate"
+  },
+  {
+   "fieldname": "receipt_series",
+   "fieldtype": "Data",
+   "label": "Receipt No. series",
+   "default": "NLS-RPT-.#####",
+   "description": "Numbering of University Fee receipts, e.g. NLS-RPT-.##### gives NLS-RPT-00001."
+  },
+  {
+   "fieldname": "bank_account_holder",
+   "fieldtype": "Data",
+   "label": "Bank: Account Holder Name"
+  },
+  {
+   "fieldname": "bank_account_number",
+   "fieldtype": "Data",
+   "label": "Bank: Account Number",
+   "description": "The University account printed on the Fee Structure. Empty = the bank account in Fee Certificate Settings."
+  },
+  {
+   "fieldname": "bank_account_type",
+   "fieldtype": "Data",
+   "label": "Bank: Account Type"
+  },
+  {
+   "fieldname": "cb_receipts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bank_ifsc",
+   "fieldtype": "Data",
+   "label": "Bank: IFSC"
+  },
+  {
+   "fieldname": "bank_name",
+   "fieldtype": "Data",
+   "label": "Bank: Bank Name"
+  },
+  {
+   "fieldname": "bank_branch",
+   "fieldtype": "Data",
+   "label": "Bank: Branch"
+  },
+  {
+   "fieldname": "zoho_bank_account",
+   "fieldtype": "Data",
+   "label": "Zoho Bank Account (bank transfers)",
+   "description": "The Zoho Books bank account name of this account, used for offline (bank transfer) CLAT fees in the Fee Payment Zoho Journal Upload. Empty = the NLSAT bank account in Zoho Journal Settings."
+  },
+  {
+   "fieldname": "fee_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Fee documents (letterhead and signature)",
+   "description": "Images on the Fee Certificate, Fee Receipt and Electronic Fee Receipt, as in Finance's templates."
+  },
+  {
+   "fieldname": "fee_doc_letterhead",
+   "fieldtype": "Attach Image",
+   "label": "Letterhead (top)"
+  },
+  {
+   "fieldname": "fee_doc_footer",
+   "fieldtype": "Attach Image",
+   "label": "Footer line (bottom)"
+  },
+  {
+   "fieldname": "cb_fee_documents",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fee_doc_signature",
+   "fieldtype": "Attach Image",
+   "label": "Signature and seal (Chief Finance Officer)",
+   "description": "Printed on the Fee Structure and the Fee Receipt. Upload it as a private file. Empty = the CFO signature and seal in Fee Certificate Settings; with neither, the designation is printed to sign by hand."
+  },
+  {
+   "fieldname": "fee_wording_section",
+   "fieldtype": "Section Break",
+   "label": "Wording on fee documents",
+   "description": "Printed on each candidate's fee documents, filled in for that candidate. An empty box prints Finance's standard wording."
+  },
+  {
+   "fieldname": "receipts_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>Shown on the Fee Certificate (fee structure) that every candidate can download from the portal, for remitting the fee (e.g. an education loan).</p>"
+  },
+  {
+   "fieldname": "fee_receipt_remarks",
+   "fieldtype": "Small Text",
+   "label": "Fee Receipt Remarks",
+   "description": "The note under the table of the Fee Receipt, worked out for each candidate. Empty = Finance's default wording: {% if clat_fees %}The Confirmation fee and Counselling registration fee are paid to CLAT directly. These amounts will be transferred to the University from CLAT once the admission process is completed.{% endif %} You can use: {{ clat_year }}, {{ academic_year }} (e.g. 2027-28), {{ allotment_list }}, {{ candidate_name }}, {{ payment_mode }}, {{ amt(clat_fees) }} (Confirmation + Counselling Registration Fee paid to CLAT), {{ amt(financial_aid) }} (University Financial Aid fee waiver in all), {{ amt(aid_tuition) }} / {{ amt(aid_housing) }} (the waiver on Tuition and Facilities / on Housing), {{ amt(amount_paid) }}, any candidate field as {{ doc.fieldname }}, and conditions such as {% if clat_fees %}…{% endif %}."
+  },
+  {
+   "fieldname": "rules_tab",
+   "fieldtype": "Tab Break",
+   "label": "Rules"
+  },
+  {
+   "fieldname": "upload_section",
+   "fieldtype": "Section Break",
+   "label": "Uploads"
+  },
+  {
+   "default": "5",
+   "fieldname": "max_upload_size_mb",
+   "fieldtype": "Int",
+   "label": "Max File Size (MB)"
+  },
+  {
+   "default": "pdf, jpg, jpeg, png",
+   "fieldname": "allowed_file_types",
+   "fieldtype": "Data",
+   "label": "Allowed File Types"
+  },
+  {
+   "fieldname": "cb_upload",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Off (recommended): a submitted form is read-only; the office reopens it with Ask for Documents or Allow Late Submission.",
+   "fieldname": "allow_edit_after_submit",
+   "fieldtype": "Check",
+   "label": "Let candidates edit the form after submitting, until the form deadline"
+  },
+  {
+   "fieldname": "verification_rules_section",
+   "fieldtype": "Section Break",
+   "label": "Verification rules"
+  },
+  {
+   "default": "365",
+   "fieldname": "ews_certificate_max_age_days",
+   "fieldtype": "Int",
+   "label": "EWS certificate: max age (days) as on the reference date"
+  },
+  {
+   "default": "365",
+   "fieldname": "obc_certificate_max_age_days",
+   "fieldtype": "Int",
+   "label": "OBC-NCL certificate without validity date: max age (days)"
+  },
+  {
+   "fieldname": "cb_rules",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "7",
+   "fieldname": "karnataka_min_years",
+   "fieldtype": "Int",
+   "label": "Karnataka Students: minimum years of schooling"
+  },
+  {
+   "default": "40",
+   "fieldname": "pwd_min_benchmark",
+   "fieldtype": "Int",
+   "label": "PwD: minimum benchmark disability (%)"
+  },
+  {
+   "fieldname": "checklist_section",
+   "fieldtype": "Section Break",
+   "label": "Verifier checklist"
+  },
+  {
+   "description": "Shown on the Verification tab of every candidate.",
+   "fieldname": "verifier_checklist",
+   "fieldtype": "Text Editor",
+   "label": "Interview Pointers and Things to Watch Out For"
+  },
+  {
+   "fieldname": "document_section",
+   "fieldtype": "Section Break",
+   "label": "Documents to upload"
+  },
+  {
+   "fieldname": "document_requirements",
+   "fieldtype": "Table",
+   "label": "Document Requirements",
+   "options": "CLAT Document Requirement"
+  },
+  {
+   "fieldname": "automation_tab",
+   "fieldtype": "Tab Break",
+   "label": "Automation"
+  },
+  {
+   "default": "1",
+   "fieldname": "auto_send_mails",
+   "fieldtype": "Check",
+   "label": "Send the stage mail automatically when an action is done"
+  },
+  {
+   "default": "1",
+   "fieldname": "notify_office_on_corrections",
+   "fieldtype": "Check",
+   "label": "Tell the Admissions Email when a candidate re-submits corrected documents"
+  },
+  {
+   "depends_on": "notify_office_on_corrections",
+   "description": "Comma-separated emails for office notifications (e.g. corrections received). Empty = the Admissions Email.",
+   "fieldname": "office_notification_emails",
+   "fieldtype": "Small Text",
+   "label": "Send office notifications to"
+  },
+  {
+   "default": "7, 3, 1",
+   "description": "Comma-separated. A reminder goes to every candidate whose University Fee is still pending.",
+   "fieldname": "fee_reminder_days",
+   "fieldtype": "Data",
+   "label": "Fee reminder: days before the fee deadline"
+  },
+  {
+   "default": "0",
+   "description": "Off: unpaid candidates are only marked Overdue and the office cancels them.",
+   "fieldname": "auto_cancel_on_fee_default",
+   "fieldtype": "Check",
+   "label": "Cancel provisional admission automatically when the fee deadline passes"
+  },
+  {
+   "fieldname": "cb_automation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "15",
+   "fieldname": "xii_reminder_days_before",
+   "fieldtype": "Int",
+   "label": "Class XII marksheet reminder: days before the Class XII deadline"
+  },
+  {
+   "default": "0",
+   "fieldname": "create_student_on_confirmation",
+   "fieldtype": "Check",
+   "label": "Create the Student Master automatically when admission is confirmed"
+  },
+  {
+   "fieldname": "reminders_section",
+   "fieldtype": "Section Break",
+   "label": "Stage reminders"
+  },
+  {
+   "fieldname": "reminders_help",
+   "fieldtype": "HTML",
+   "options": "<p class='text-muted small'>One row per reminder. Each day at 10:00 a candidate who is in the row's <b>Stage</b> gets the row's Email Template when the day matches: <b>Days after reaching the stage</b> counts from the day they entered the stage; <b>Days before a deadline</b> counts down to the chosen date (0 = on the day). Several days: 7, 3, 1. A candidate gets each reminder once. Rows that are off send nothing. The University Fee reminder above and the Class XII reminder keep working as before.</p>"
+  },
+  {
+   "fieldname": "reminder_rules",
+   "fieldtype": "Table",
+   "label": "Reminder Rules",
+   "options": "CLAT Reminder Rule"
+  },
+  {
+   "fieldname": "fees_tab",
+   "fieldtype": "Tab Break",
+   "label": "Fee Structure"
+  },
+  {
+   "fieldname": "programmes_help",
+   "fieldtype": "HTML",
+   "label": "Programmes",
+   "options": "<p class='text-muted small'>Each programme (BA LLB, LLM, ...) is a <b>CLAT Programme</b> record with its own fee structure, Admission Form / Provisional Acceptance / University Fee mails and fee links. Add a CLAT Programme to admit to a new programme.</p>"
+  },
+  {
+   "fieldname": "payment_section",
+   "fieldtype": "Section Break",
+   "label": "Online payment"
+  },
+  {
+   "default": "Razorpay",
+   "fieldname": "payment_gateway",
+   "fieldtype": "Select",
+   "label": "Payment Gateway",
+   "options": "Razorpay\nEasebuzz",
+   "description": "Gateway for the University Fee payment link. Easebuzz needs Easebuzz Settings enabled with its keys; a candidate whose last attempt used the other gateway simply starts a new one."
+  },
+  {
+   "fieldname": "templates_tab",
+   "fieldtype": "Tab Break",
+   "label": "Mail Templates"
+  },
+  {
+   "fieldname": "templates_help",
+   "fieldtype": "HTML",
+   "label": "Templates Help",
+   "options": "<p class='text-muted small'>Each mail is an <b>Email Template</b>. Use Jinja: <code>{{ doc.candidate_name }}</code>, <code>{{ round.fee_deadline }}</code>, <code>{{ portal_link }}</code>, <code>{{ settings.faq_url }}</code>, <code>{{ fmt_datetime(round.form_deadline) }}</code>, <code>{{ fmt_money(doc.net_fee_payable) }}</code>. The Admission Form, Provisional Acceptance and University Fee mails are set on each CLAT Programme; <code>{{ programme_name }}</code> is the candidate's programme.</p>"
+  },
+  {
+   "fieldname": "tpl_stage1",
+   "fieldtype": "Section Break",
+   "label": "Admission form and interview",
+   "description": "The Admission Form Mail is set on each CLAT Programme."
+  },
+  {
+   "fieldname": "tpl_form_reminder",
+   "fieldtype": "Link",
+   "label": "Form Reminder Mail",
+   "options": "Email Template",
+   "description": "Sent from Send Form Reminder to candidates who have not submitted the form."
+  },
+  {
+   "fieldname": "cb_tpl1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_interview",
+   "fieldtype": "Link",
+   "label": "Interview Schedule Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_deficiency",
+   "fieldtype": "Link",
+   "label": "Returned for Correction Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_form_received",
+   "fieldtype": "Link",
+   "label": "Application Form Received Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_corrections_received",
+   "fieldtype": "Link",
+   "label": "Corrected Documents Received Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_stage2",
+   "fieldtype": "Section Break",
+   "label": "Acceptance and fees",
+   "description": "The Provisional Acceptance and University Fee Payment Mails are set on each CLAT Programme."
+  },
+  {
+   "fieldname": "cb_tpl2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_fee_reminder",
+   "fieldtype": "Link",
+   "label": "Fee Reminder Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_fee_received",
+   "fieldtype": "Link",
+   "label": "Fee Received Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_offline_payment_rejected",
+   "fieldtype": "Link",
+   "label": "Offline Payment Not Accepted Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_offline_payment_accepted",
+   "fieldtype": "Link",
+   "label": "Part Payment Received Mail",
+   "options": "Email Template",
+   "description": "Sent with the Electronic Fee Receipt when the office approves a bank transfer that does not yet complete the fee (the transfer that completes it sends the Fee Received mail)"
+  },
+  {
+   "fieldname": "tpl_cancellation",
+   "fieldtype": "Link",
+   "label": "Admission Cancelled Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "tpl_stage3",
+   "fieldtype": "Section Break",
+   "label": "Reporting and compliance"
+  },
+  {
+   "fieldname": "tpl_reporting",
+   "fieldtype": "Link",
+   "label": "Reporting Day Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "cb_tpl3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_xii_reminder",
+   "fieldtype": "Link",
+   "label": "Class XII Marksheet Reminder Mail",
+   "options": "Email Template"
+  },
+  {
+   "fieldname": "fee_structure_intro",
+   "fieldtype": "Small Text",
+   "label": "Fee Structure Intro",
+   "description": "The paragraph under the heading on the Fee Structure, worked out for each candidate. Empty = the current wording (This is to certify that <name> … is required to pay following fee). Same placeholders as Fee Receipt Remarks, plus {{ programme }} (e.g. five years B.A., LL.B (Hons.))."
+  },
+  {
+   "fieldname": "fee_structure_note",
+   "fieldtype": "Small Text",
+   "label": "Fee Structure Note",
+   "description": "The note above the University's bank account on the Fee Structure. Empty = \"Note: The fees / charges are provisional and subject to ratification & revision by the governing authorities of the University.\" Same placeholders as Fee Structure Intro."
+  },
+  {
+   "fieldname": "fee_structure_bank_note",
+   "fieldtype": "Small Text",
+   "label": "Fee Structure Bank Transfer Note",
+   "description": "The sentence above the University's bank account on the Fee Structure. Empty = \"The amount sanctioned towards fees may be remitted to the University bank account provided below:\". Same placeholders as Fee Structure Intro."
+  },
+  {
+   "fieldname": "appearance_tab",
+   "fieldtype": "Tab Break",
+   "label": "Appearance"
+  },
+  {
+   "fieldname": "appearance_section",
+   "fieldtype": "Section Break",
+   "label": "Office app appearance",
+   "description": "The name, logo, colour and fonts of the CLAT office app (/clat-office)."
+  },
+  {
+   "fieldname": "appearance_editor",
+   "fieldtype": "HTML",
+   "label": "Appearance editor",
+   "options": "<p class='text-muted small'>Change the name, logo, colour and fonts in the CLAT office app: Settings → Appearance.</p>"
+  },
+  {
+   "fieldname": "app_name",
+   "fieldtype": "Data",
+   "label": "App name",
+   "default": "CLAT Admissions",
+   "hidden": 1,
+   "length": 60
+  },
+  {
+   "fieldname": "app_logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo",
+   "hidden": 1
+  },
+  {
+   "fieldname": "brand_color",
+   "fieldtype": "Data",
+   "label": "Brand colour",
+   "default": "#920C24",
+   "hidden": 1,
+   "length": 7
+  },
+  {
+   "fieldname": "body_font",
+   "fieldtype": "Select",
+   "label": "Body font",
+   "options": "Merriweather\nInter\nRoboto\nOpen Sans\nLato\nPoppins\nNoto Sans\nLora\nSource Serif 4\nPlayfair Display\nSystem Default",
+   "default": "Merriweather",
+   "hidden": 1
+  },
+  {
+   "fieldname": "heading_font",
+   "fieldtype": "Select",
+   "label": "Heading font",
+   "options": "Merriweather\nInter\nRoboto\nOpen Sans\nLato\nPoppins\nNoto Sans\nLora\nSource Serif 4\nPlayfair Display\nSystem Default",
+   "default": "Merriweather",
+   "hidden": 1
+  },
+  {
+   "fieldname": "field_change_section",
+   "fieldtype": "Section Break",
+   "label": "Requests to change locked fields",
+   "description": "Candidates can ask to change a field they cannot edit on the portal (given by the Consortium: gender, mobile numbers). Approving opens the field for them."
+  },
+  {
+   "fieldname": "field_change_approvers",
+   "fieldtype": "Table MultiSelect",
+   "label": "Who approves",
+   "options": "CLAT Verifier",
+   "description": "These users approve or reject the requests. Administrator and System Managers can always decide. Empty = only them."
+  },
+  {
+   "fieldname": "tpl_change_requests",
+   "fieldtype": "Section Break",
+   "label": "Requests to change locked fields"
+  },
+  {
+   "fieldname": "tpl_change_request_office",
+   "fieldtype": "Link",
+   "label": "Request Received Mail (to the approvers)",
+   "options": "Email Template",
+   "description": "Sent to the users in Rules → Who approves (or the office notification emails when no one is named) when a candidate asks."
+  },
+  {
+   "fieldname": "cb_tpl_change",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tpl_change_request_decided",
+   "fieldtype": "Link",
+   "label": "Request Decided Mail (to the candidate)",
+   "options": "Email Template",
+   "description": "Sent to the candidate when the request is approved or rejected."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-31 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Admission Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Admission Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "AAD",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "Admission Officer",
+   "share": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "CLAT Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

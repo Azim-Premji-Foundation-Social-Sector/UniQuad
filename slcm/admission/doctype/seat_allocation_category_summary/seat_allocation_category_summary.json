@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-05-13 10:20:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "category",
+  "total_seats",
+  "seats",
+  "multiplier",
+  "required",
+  "actually_allocated",
+  "allocated_seats",
+  "vacant_seats",
+  "waitlist_required",
+  "actually_waitlisted",
+  "actually_rejected"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "category",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Category",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_seats",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Total Seats",
+   "read_only": 1
+  },
+  {
+   "fieldname": "seats",
+   "fieldtype": "Int",
+   "label": "Seats",
+   "read_only": 1
+  },
+  {
+   "fieldname": "multiplier",
+   "fieldtype": "Float",
+   "label": "Multiplier",
+   "read_only": 1
+  },
+  {
+   "fieldname": "required",
+   "fieldtype": "Int",
+   "label": "Required",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actually_allocated",
+   "fieldtype": "Int",
+   "label": "Actually Allocated",
+   "read_only": 1
+  },
+  {
+   "fieldname": "allocated_seats",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Allocated Seats",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vacant_seats",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Vacant Seats",
+   "read_only": 1
+  },
+  {
+   "fieldname": "waitlist_required",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Waitlist Required",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actually_waitlisted",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Actually Waitlisted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actually_rejected",
+   "fieldtype": "Int",
+   "label": "Actually Rejected",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-07-28 09:50:58.406540",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Seat Allocation Category Summary",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

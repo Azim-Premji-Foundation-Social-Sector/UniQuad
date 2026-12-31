@@ -1,0 +1,305 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "ASU-.YYYY.-.#####",
+ "creation": "2026-02-06 10:52:45.032631",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "student_details_section",
+  "student",
+  "student_name",
+  "academic_year",
+  "department",
+  "programme",
+  "column_break_czfv",
+  "academic_term",
+  "section",
+  "class_name",
+  "course",
+  "attendance_details_section",
+  "total_scheduled_class_hours",
+  "total_scheduled_office_hours",
+  "total_classes",
+  "total_class_hours",
+  "total_attended_class_hours",
+  "total_office_hours",
+  "total_condonation_hours",
+  "total_fa_mfa_hours",
+  "attended_classes",
+  "eligible_for_exam",
+  "column_break_wvrw",
+  "attendance_percentage",
+  "minimum_required_percentage",
+  "last_updated",
+  "applications_section",
+  "condonation_list",
+  "fa_mfa_list"
+ ],
+ "fields": [
+  {
+   "fieldname": "student_details_section",
+   "fieldtype": "Section Break",
+   "label": "Student Details"
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Student",
+   "options": "Student Master",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "student.first_name",
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Student Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Department",
+   "options": "SLCM Department",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "class_name.programme",
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Section",
+   "options": "Section",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attendance_details_section",
+   "fieldtype": "Section Break",
+   "label": "Attendance Details"
+  },
+  {
+   "fieldname": "total_scheduled_class_hours",
+   "fieldtype": "Float",
+   "label": "Total Scheduled Class Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_scheduled_office_hours",
+   "fieldtype": "Float",
+   "label": "Total Scheduled Office Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "class_name",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Class",
+   "options": "Classes",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "class_name.course",
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "Course",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "class_name.academic_year",
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "class_name.academic_term",
+   "fieldname": "academic_term",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Academic Term",
+   "options": "Academic Term",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_classes",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Sessions",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_class_hours",
+   "fieldtype": "Float",
+   "label": "Total Class Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_office_hours",
+   "fieldtype": "Float",
+   "label": "Total Office Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_condonation_hours",
+   "fieldtype": "Float",
+   "label": "Total Condonation Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_fa_mfa_hours",
+   "fieldtype": "Float",
+   "label": "Total FA/MFA Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_attended_class_hours",
+   "fieldtype": "Float",
+   "label": "Total Attended Class Hours",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attended_classes",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Hours (Calculated)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attendance_percentage",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Attendance Percentage",
+   "read_only": 1
+  },
+  {
+   "default": "75",
+   "fieldname": "minimum_required_percentage",
+   "fieldtype": "Percent",
+   "label": "Minimum Required %",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "eligible_for_exam",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Eligible for Exam",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_updated",
+   "fieldtype": "Datetime",
+   "label": "Last Updated",
+   "read_only": 1
+  },
+  {
+   "fieldname": "applications_section",
+   "fieldtype": "Section Break",
+   "label": "Applications"
+  },
+  {
+   "fieldname": "condonation_list",
+   "fieldtype": "Table",
+   "label": "Condonation Applications",
+   "options": "Attendance Condonation Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fa_mfa_list",
+   "fieldtype": "Table",
+   "label": "FA / MFA Applications",
+   "options": "Attendance FA MFA Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_czfv",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_wvrw",
+   "fieldtype": "Column Break"
+  }
+ ],
+ "links": [],
+ "modified": "2026-11-02 14:26:53.094048",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Attendance Summary",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "read": 1,
+   "role": "slcm_Student"
+  },
+  {
+   "amend": 0,
+   "cancel": 0,
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "permlevel": 0,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Faculty",
+   "share": 0,
+   "submit": 0,
+   "write": 0
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "custom": 0
+}

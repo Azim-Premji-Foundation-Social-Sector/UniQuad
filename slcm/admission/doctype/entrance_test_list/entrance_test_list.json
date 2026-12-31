@@ -1,0 +1,150 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-02-22 12:02:18.292702",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "academic_year",
+  "campus",
+  "admission_cycle",
+  "column_break_hvlg",
+  "program_level",
+  "program",
+  "generated_on",
+  "entrance_test_city",
+  "status",
+  "allocation_status",
+  "section_break_rfvo",
+  "entrance_test_applicant"
+ ],
+ "fields": [
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year ",
+   "options": "Academic Year"
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "label": "Campus",
+   "options": "Campus"
+  },
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "label": "Admission Cycle",
+   "options": "Admission Cycle"
+  },
+  {
+   "fieldname": "entrance_test_city",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Entrance Test City",
+   "options": "Entrance Test City"
+  },
+  {
+   "fieldname": "program_level",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Programme Level",
+   "options": "Undergraduate\nPostgraduate\nResearch Course"
+  },
+  {
+   "depends_on": "program_level",
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Programme",
+   "options": "Programme",
+   "read_only": 1
+  },
+  {
+   "fieldname": "generated_on",
+   "fieldtype": "Datetime",
+   "label": "Generated On"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nGenerated"
+  },
+  {
+   "default": "Draft",
+   "fieldname": "allocation_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Allocation Status",
+   "options": "Draft\nPartially Completed\nCompleted"
+  },
+  {
+   "fieldname": "entrance_test_applicant",
+   "fieldtype": "Table",
+   "label": "Entrance Test Applicant",
+   "options": "Entrance Test Applicant"
+  },
+  {
+   "fieldname": "column_break_hvlg",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_rfvo",
+   "fieldtype": "Section Break"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-02 18:41:09.450240",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Entrance Test List",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entrance Test Admin",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Entrance Test Provider",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "entrance_test_city"
+}

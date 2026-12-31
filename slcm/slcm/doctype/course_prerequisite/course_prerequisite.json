@@ -1,0 +1,25 @@
+{
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "prerequisite_course"
+ ],
+ "fields": [
+  {
+   "fieldname": "prerequisite_course",
+   "fieldtype": "Link",
+   "label": "Prerequisite Course",
+   "options": "Course",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "module": "SLCM",
+ "name": "Course Prerequisite",
+ "row_format": "Dynamic",
+ "sort_field": "idx",
+ "sort_order": "ASC",
+ "links": [],
+ "modified": "2026-10-29 10:00:00.000000"
+}

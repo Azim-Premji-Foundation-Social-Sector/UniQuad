@@ -1,0 +1,22 @@
+{
+ "app": "slcm",
+ "bg_color": "gray",
+ "creation": "2026-09-21 10:53:29.119812",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 1,
+ "icon": "list",
+ "icon_image": "",
+ "icon_type": "Link",
+ "idx": 0,
+ "label": "Admission Eligibility",
+ "link_to": "Admission Eligibility",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-12-09 12:00:00.000000",
+ "modified_by": "Administrator",
+ "name": "Admission Eligibility",
+ "owner": "Administrator",
+ "restrict_removal": 0,
+ "roles": [],
+ "standard": 1
+}

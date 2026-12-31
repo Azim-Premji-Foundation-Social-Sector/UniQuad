@@ -1,0 +1,112 @@
+{
+ "cards": [
+  {
+   "card": "Total Applications Received"
+  },
+  {
+   "card": "Draft Applications"
+  },
+  {
+   "card": "Submitted Applications"
+  },
+  {
+   "card": "Awaiting Verification"
+  },
+  {
+   "card": "Applications Verified"
+  },
+  {
+   "card": "Fee Paid Applications"
+  },
+  {
+   "card": "Students Enrolled"
+  },
+  {
+   "card": "Returned For Correction"
+  },
+  {
+   "card": "Applications Rejected"
+  },
+  {
+   "card": "Withdrawn Application"
+  },
+  {
+   "card": "Application Fees Collected"
+  },
+  {
+   "card": "Course Fees Collected"
+  },
+  {
+   "card": "Total Fees Collected"
+  },
+  {
+   "card": "Assigned Documents"
+  },
+  {
+   "card": "Verified Documents"
+  },
+  {
+   "card": "Pending Documents"
+  },
+  {
+   "card": "Rejected Documents"
+  },
+  {
+   "card": "Return For Correction Documents"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Revenue by Programme",
+   "width": "Half"
+  },
+  {
+   "chart": "Daily Application Trend",
+   "width": "Half"
+  },
+  {
+   "chart": "Weekly Revenue Trend",
+   "width": "Half"
+  },
+  {
+   "chart": "Application Conversion Funnel",
+   "width": "Half"
+  },
+  {
+   "chart": "Marketing Source Analysis",
+   "width": "Half"
+  },
+  {
+   "chart": "Verifier Performance",
+   "width": "Half"
+  },
+  {
+   "chart": "Daily Processing Summary",
+   "width": "Full"
+  },
+  {
+   "chart": "PACE Applications by Geography",
+   "width": "Full"
+  },
+  {
+   "chart": "Application Statistics",
+   "width": "Full"
+  },
+  {
+   "chart": "PACE Daily Application Status Summary",
+   "width": "Full"
+  }
+ ],
+ "creation": "2026-04-17 16:42:15.217118",
+ "dashboard_name": "PACE",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 1,
+ "is_standard": 1,
+ "modified": "2026-09-04 16:13:19.923459",
+ "modified_by": "Administrator",
+ "module": "PACE",
+ "name": "PACE",
+ "owner": "Administrator"
+}

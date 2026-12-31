@@ -1,0 +1,387 @@
+{% extends "templates/web.html" %}
+
+{% block style %}
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&display=swap"
+    rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+<link rel="stylesheet" href="/fle/css/login.css?v=7">
+
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1279045953496223');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=1279045953496223&ev=PageView&noscript=1"
+/></noscript>
+
+<!-- End Meta Pixel Code -->
+
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-11282568347"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'AW-11282568347');
+</script> 
+
+<!-- Event snippet for Page view conversion page -->
+<script>
+  gtag('event', 'conversion', {
+      'send_to': 'AW-17781995890/Vs1zCLjBw8wbEPLyjp9C',
+      'value': 1.0,
+      'currency': 'INR'
+  });
+</script>
+
+<style>
+    .navbar,
+    .web-footer,
+    header.navbar,
+    .navbar-expand,
+    #navbar,
+    .container>.navbar {
+        display: none !important;
+    }
+
+    /* ── Phone picker ── */
+    .phone-input-group {
+        display: flex;
+        align-items: stretch;
+        position: relative;
+        width: 100%;
+    }
+
+    #cc-display {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 0.375rem 10px;
+        min-width: 115px;
+        border: 1px solid #ced4da;
+        border-right: 1px solid #dee2e6;
+        border-radius: 4px 0 0 4px;
+        background: #f8f9fa;
+        cursor: pointer;
+        white-space: nowrap;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        user-select: none;
+        box-sizing: border-box;
+        flex-shrink: 0;
+    }
+
+    #cc-display:hover {
+        background: #e9ecef;
+    }
+
+    #cc-display img.cc-flag {
+        width: 24px;
+        height: 16px;
+        object-fit: cover;
+        border-radius: 2px;
+        flex-shrink: 0;
+        display: block;
+    }
+
+    #cc-display .cc-dial {
+        font-size: 0.875rem;
+        color: #212529;
+    }
+
+    #cc-display .cc-arrow {
+        font-size: 0.6rem;
+        color: #6c757d;
+        margin-left: 2px;
+    }
+
+    /* Mobile input */
+    #mobile_number:focus {
+        border-color: #80bdff;
+        box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, .25) !important;
+    }
+
+    /* Dropdown panel */
+    #cc-dropdown {
+        display: none;
+        position: absolute;
+        top: calc(100% + 3px);
+        left: 0;
+        z-index: 1050;
+        width: 300px;
+        background: #fff;
+        border: 1px solid #ced4da;
+        border-radius: 6px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .13);
+        overflow: hidden;
+    }
+
+    #cc-dropdown.open {
+        display: block;
+    }
+
+    #cc-search-wrap {
+        padding: 8px;
+        border-bottom: 1px solid #e9ecef;
+    }
+
+    #cc-search {
+        width: 100%;
+        padding: 7px 10px 7px 34px;
+        border: 1.5px solid #dc3545;
+        border-radius: 4px;
+        font-size: 0.875rem;
+        outline: none;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236c757d' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E") no-repeat 11px center;
+        box-sizing: border-box;
+        color: #333;
+    }
+
+    #cc-search::placeholder {
+        color: #aaa;
+    }
+
+    #cc-list {
+        max-height: 240px;
+        overflow-y: auto;
+        padding: 4px 0;
+    }
+
+    .cc-option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 14px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        color: #333;
+        transition: background 0.1s;
+    }
+
+    .cc-option:hover {
+        background: #f1f3f5;
+    }
+
+    .cc-option img {
+        width: 26px;
+        height: 17px;
+        object-fit: cover;
+        border-radius: 2px;
+        flex-shrink: 0;
+    }
+
+    .cc-option .cc-name {
+        flex: 1;
+    }
+
+    .cc-option .cc-code {
+        color: #6c757d;
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+
+    .admissions-notice {
+        background: linear-gradient(135deg, #8B0000 0%, #b30000 100%);
+        border: 2px solid #ff4444;
+        border-radius: 8px;
+        padding: 14px 24px;
+        margin: 0 auto 20px auto;
+        max-width: 520px;
+        font-size: 1rem;
+        font-weight: 700;
+        text-align: center;
+        font-family: 'Merriweather', serif;
+        color: #ffffff;
+        letter-spacing: 0.3px;
+        box-shadow: 0 4px 14px rgba(139, 0, 0, 0.35);
+        animation: pulse-border 2s ease-in-out infinite;
+    }
+
+    .admissions-notice .fa {
+        margin-right: 8px;
+        color: #ffd700;
+        font-size: 1.1rem;
+    }
+
+    @keyframes pulse-border {
+        0%, 100% { box-shadow: 0 4px 14px rgba(139, 0, 0, 0.35); }
+        50%       { box-shadow: 0 4px 22px rgba(139, 0, 0, 0.65); }
+    }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+
+    <!-- ═══ HEADER ═══ -->
+    <header class="sticky-header">
+        <div class="header-top">
+            <div class="logo-container">
+                <a href="https://pace.nls.ac.in/" target="_blank" rel="noopener noreferrer" title="Visit NLS PACE">
+                    {% set logo = frappe.db.get_single_value("Institution Settings", "logo") %}
+                    <img src="{{ logo or '/files/nls_logo.png' }}" alt="University Logo" class="logo-img"
+                        onerror="this.onerror=null; this.closest('.logo-container').style.visibility='hidden';">
+                </a>
+            </div>
+            <div class="brand-text">
+                <h1 class="university-name">NATIONAL LAW SCHOOL OF INDIA UNIVERSITY, BENGALURU</h1>
+            </div>
+            <div class="header-spacer" aria-hidden="true"></div>
+        </div>
+        <nav class="navbar-navy" aria-label="Main navigation"></nav>
+    </header>
+
+    <!-- ═══ MAIN ═══ -->
+    <main class="main-content">
+        <div class="department-name page-department-name">Foundations for a Legal Education Certificate Course (FLE)</div>
+        <div class="admissions-notice">
+            <i class="fa fa-info-circle"></i> Admissions for FLE 2026 is closed now.
+        </div>
+        <div class="auth-card">
+
+            <!-- LOGIN FORM -->
+            <div id="login-form">
+                <h3>FLE Login</h3>
+                <div class="form-group mb-3">
+                    <label for="login_id">Email Address<span class="text-danger">*</span></label>
+                    <input type="text" id="login_id" class="form-control" autocomplete="username" maxlength="80">
+                </div>
+                <div class="form-group mb-4">
+                    <div class="d-flex justify-content-between">
+                        <label for="login_pwd">Password <span class="text-danger">*</span></label>
+                        <a href="/fle/forgot_password.html" class="small text-primary"
+                            style="text-decoration:none;">Forgot password?</a>
+                    </div>
+                    <div class="input-group">
+                        <input type="password" id="login_pwd" class="form-control" autocomplete="current-password"
+                            maxlength="15">
+                        <button class="btn btn-outline-secondary toggle-password" type="button" data-target="#login_pwd"
+                            title="Toggle Password Visibility">
+                            <i class="fa fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <p>Know more about the FLE programme
+                    <a href="https://pace.nls.ac.in/programmes/foundations-for-a-legal-education" target="_blank"
+                        rel="noopener noreferrer" style="color:#007bff; font-weight:600; text-decoration:none;">here</a>
+                </p>
+                <p><button class="btn btn-maroon" onclick="login_user()">Sign In</button></p>
+                <div class="text-center mt-3" style="display:none;">
+                    <span class="small">New user?</span>
+                    <!-- <span class="text-primary" style="cursor:pointer;" onclick="toggleForm()"> Register Here</span> -->
+                </div>
+            </div>
+
+            <!-- REGISTER FORM -->
+            <div id="reg-form" style="display:none;">
+                <h3>Create Account</h3>
+                <div class="form-group mb-4">
+                    <label for="reg_email">Email Address<span class="text-danger">*</span></label>
+                    <input type="email" id="reg_email" class="form-control" placeholder="" maxlength="80"
+                        autocomplete="email">
+                </div>
+                <div class="form-group mb-3">
+                    <label for="mobile_number">Mobile number<span class="text-danger">*</span></label>
+                    <input type="tel" id="mobile_number" class="form-control" placeholder="" maxlength="15"
+                        autocomplete="tel">
+                </div>
+                <p>Know more about the FLE programme
+                    <a href="https://pace.nls.ac.in/programmes/foundations-for-a-legal-education" target="_blank"
+                        rel="noopener noreferrer" style="color:#007bff; font-weight:600; text-decoration:none;">here</a>
+                </p>
+                <button class="btn btn-maroon" onclick="register_user()">Register</button>
+                <div class="text-center mt-3">
+                    <span class="small">Already have an account?</span>
+                    <span class="text-primary" style="cursor:pointer;" onclick="toggleForm()"> Login</span>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- ═══ FOOTER ═══ -->
+    <footer class="sticky-footer">
+        &copy; 2026 National Law School of India University, Bengaluru
+    </footer>
+
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+    // ── Form helpers ──────────────────────────────────────────────────────────
+    function toggleForm() {
+        $('#login-form').toggle();
+        $('#reg-form').toggle();
+    }
+
+    function login_user() {
+        var usr = $('#login_id').val();
+        var pwd = $('#login_pwd').val();
+        if (!usr || !pwd) { frappe.msgprint('Please fill all fields'); return; }
+        var $btn = $('#login-form .btn-maroon');
+        $btn.prop('disabled', true);
+        frappe.call({
+            method: "slcm.api.user.login_fle_user",
+            args: { usr: usr, pwd: pwd },
+            freeze: true, freeze_message: "Signing in…",
+            callback: function (r) {
+                if (r.message == "Logged In") {
+                    // Honour redirect_to query param (set when redirected from a protected page)
+                    var params = new URLSearchParams(window.location.search);
+                    var redirectTo = params.get('redirect_to');
+                    window.location.replace(redirectTo || r.home_page || "/foundations-for-a-legal-education");
+                } else if (r.message) { frappe.msgprint(r.message); }
+            },
+            error: function () { frappe.msgprint('Login failed. Please try again.'); },
+            always: function () { $btn.prop('disabled', false); }
+        });
+    }
+
+    function register_user() {
+        var email = $('#reg_email').val().trim();
+        var mobile_number = $('#mobile_number').val().trim();
+        if (!email || !mobile_number) { frappe.msgprint('Please fill all fields'); return; }
+        var $btn = $('#reg-form .btn-maroon');
+        $btn.prop('disabled', true);
+        frappe.call({
+            method: "slcm.api.user.register_fle_user",
+            args: { email: email, mobile_number: mobile_number },
+            freeze: true, freeze_message: "Registering…",
+            callback: function (r) {
+                if (r.message && r.message.status == "success") {
+                    frappe.msgprint(r.message.message);
+                }
+            },
+            error: function () { frappe.msgprint('Registration failed. Please try again.'); },
+            always: function () { $btn.prop('disabled', false); }
+        });
+    }
+
+    $(document).on('keydown', '#login_id, #login_pwd', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); login_user(); }
+    });
+    $(document).on('keydown', '#reg_email, #mobile_number', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); register_user(); }
+    });
+    $(document).on('click', '.toggle-password', function () {
+        var $btn = $(this), $t = $($btn.data('target')), $i = $btn.find('i');
+        if ($t.attr('type') === 'password') {
+            $t.attr('type', 'text'); $i.removeClass('fa-eye').addClass('fa-eye-slash');
+        } else {
+            $t.attr('type', 'password'); $i.removeClass('fa-eye-slash').addClass('fa-eye');
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,53 @@
+/* frappe-ui's typeface (see admission_dashboard/index.css for why it's imported by path). */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.slcm-fui {
+	color: var(--ink-gray-8);
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Above Desk's sidebar and navbar (z-index: 1020), below Desk dialogs (1050);
+   popovers (date pickers, selects) above the dialog. */
+.slcm-schedule-dialogs .dialog-overlay,
+.slcm-schedule-dialogs .dialog-scroll-container {
+	z-index: 1025 !important;
+}
+
+.slcm-schedule-dialogs [data-reka-popper-content-wrapper] {
+	z-index: 1030 !important;
+}
+
+/* Desk/Bootstrap global label, checkbox and table margins */
+.slcm-schedule-dialogs label {
+	margin-bottom: 0;
+}
+
+.slcm-schedule-dialogs input[type="checkbox"],
+.slcm-schedule-dialogs input[type="radio"] {
+	margin: 0 !important;
+	flex-shrink: 0;
+}
+
+.slcm-schedule-dialogs table {
+	margin-bottom: 0;
+}
+
+/* Desk ships `.border { border: 1px solid var(--outline-gray-2) !important }`,
+   which beats frappe-ui's scoped border utilities on the same element. */
+.slcm-schedule-dialogs .border.border-dashed {
+	border-style: dashed !important;
+}
+
+.slcm-schedule-dialogs .border.border-outline-gray-3 {
+	border-color: var(--outline-gray-3) !important;
+}
+
+/* A checked Radio: frappe-ui draws its dot as a thick ring */
+.slcm-schedule-dialogs .group[data-state="checked"] > .border.rounded-full {
+	border-width: 4px !important;
+	border-color: var(--surface-gray-10) !important;
+}

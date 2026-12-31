@@ -1,0 +1,93 @@
+{
+ "actions": [],
+ "creation": "2026-12-13 20:30:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "field_order": [
+  "document_type",
+  "decision",
+  "verifier_remarks",
+  "review_note",
+  "cb_people",
+  "requested_by",
+  "requested_on",
+  "reviewed_by",
+  "reviewed_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Data",
+   "label": "Document",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "decision",
+   "fieldtype": "Select",
+   "label": "Decision",
+   "read_only": 1,
+   "options": "Approved\nRejected",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "verifier_remarks",
+   "fieldtype": "Small Text",
+   "label": "Verifier's Comment",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "review_note",
+   "fieldtype": "Small Text",
+   "label": "Reviewer's Note",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cb_people",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "requested_by",
+   "fieldtype": "Link",
+   "label": "Asked By (Verifier)",
+   "read_only": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "requested_on",
+   "fieldtype": "Datetime",
+   "label": "Asked On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "read_only": 1,
+   "options": "User",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reviewed_on",
+   "fieldtype": "Datetime",
+   "label": "Reviewed On",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-13 20:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Correction Review",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,128 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "prompt",
+ "creation": "2026-02-15 12:04:23.155000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "eligibility_rule_mapping_section",
+  "program",
+  "rule",
+  "applicant_type",
+  "column_break_enee",
+  "admission_cycle",
+  "campus",
+  "is_active",
+  "section_break_uflx",
+  "reservation_category"
+ ],
+ "fields": [
+  {
+   "fieldname": "rule",
+   "fieldtype": "Table MultiSelect",
+   "label": "Rules",
+   "options": "Rule Mapping",
+   "reqd": 1
+  },
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Admission Cycle",
+   "options": "Admission Cycle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reservation_category",
+   "fieldtype": "Table",
+   "label": "Reservation Category",
+   "options": "Rule Mapping Category"
+  },
+  {
+   "default": "Domestic Applicants",
+   "fieldname": "applicant_type",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Applicant Type",
+   "options": "Domestic Applicants\nInternational Applicants\nBoth",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Is Active"
+  },
+  {
+   "fieldname": "column_break_enee",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "eligibility_rule_mapping_section",
+   "fieldtype": "Section Break",
+   "label": "Eligibility Rule Mapping"
+  },
+  {
+   "fieldname": "section_break_uflx",
+   "fieldtype": "Section Break"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-08-25 15:16:25.934943",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Eligibility Rule Mapping",
+ "naming_rule": "Set by user",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Eligibility Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

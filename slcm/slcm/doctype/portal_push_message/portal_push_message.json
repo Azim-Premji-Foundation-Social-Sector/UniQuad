@@ -1,0 +1,255 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "PPM-.YYYY.-.#####",
+ "creation": "2026-12-03 12:00:00.000000",
+ "description": "An announcement or alert sent to portal users. Submit to send.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "message",
+  "column_break_main",
+  "portal",
+  "category",
+  "priority",
+  "open_page",
+  "recipients_section",
+  "audience",
+  "targets",
+  "recipient_count",
+  "schedule_section",
+  "scheduled_at",
+  "column_break_schedule",
+  "status",
+  "sent_on",
+  "delivery_section",
+  "inapp_count",
+  "push_sent",
+  "column_break_delivery",
+  "push_retrying",
+  "push_failed",
+  "push_expired",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Title",
+   "length": 140,
+   "reqd": 1
+  },
+  {
+   "description": "Up to 500 characters. Plain text.",
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "portal",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Portal",
+   "options": "Parent\nFaculty\nStudent",
+   "reqd": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Link",
+   "label": "Category",
+   "options": "Portal Notification Category",
+   "reqd": 1
+  },
+  {
+   "default": "Normal",
+   "description": "Urgent stays on screen until dismissed.",
+   "fieldname": "priority",
+   "fieldtype": "Select",
+   "label": "Priority",
+   "options": "Normal\nImportant\nUrgent"
+  },
+  {
+   "description": "Page inside the portal, e.g. fees, attendance or announcements. Empty: the portal home.",
+   "fieldname": "open_page",
+   "fieldtype": "Data",
+   "label": "Opens"
+  },
+  {
+   "fieldname": "recipients_section",
+   "fieldtype": "Section Break",
+   "label": "Recipients"
+  },
+  {
+   "default": "All",
+   "description": "For the Parent Portal, programmes, batches, courses and students mean the parents of those students.",
+   "fieldname": "audience",
+   "fieldtype": "Select",
+   "label": "Send to",
+   "options": "All\nProgrammes\nBatches\nCourses\nAcademic Years\nDepartments\nStudents\nFaculty Members\nUsers",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.audience!='All'",
+   "fieldname": "targets",
+   "fieldtype": "Table",
+   "label": "Which ones",
+   "options": "Portal Push Message Target"
+  },
+  {
+   "fieldname": "recipient_count",
+   "fieldtype": "Int",
+   "label": "Recipients",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "schedule_section",
+   "fieldtype": "Section Break",
+   "label": "Schedule"
+  },
+  {
+   "description": "Empty: send when submitted.",
+   "fieldname": "scheduled_at",
+   "fieldtype": "Datetime",
+   "label": "Send at"
+  },
+  {
+   "fieldname": "column_break_schedule",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "Draft\nScheduled\nQueued\nSending\nSent\nPartially Failed\nCancelled",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "sent_on",
+   "fieldtype": "Datetime",
+   "label": "Sent on",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.docstatus==1",
+   "fieldname": "delivery_section",
+   "fieldtype": "Section Break",
+   "label": "Delivery"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "inapp_count",
+   "fieldtype": "Int",
+   "label": "In the portal",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "push_sent",
+   "fieldtype": "Int",
+   "label": "Pushes delivered",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_delivery",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "push_retrying",
+   "fieldtype": "Int",
+   "label": "Pushes being retried",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "push_failed",
+   "fieldtype": "Int",
+   "label": "Pushes failed",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "push_expired",
+   "fieldtype": "Int",
+   "label": "Devices expired",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Portal Push Message",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-03 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Portal Push Message",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 0,
+   "export": 1,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 0,
+   "export": 1,
+   "print": 0,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Notification Manager",
+   "share": 0,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "title",
+ "track_changes": 1
+}

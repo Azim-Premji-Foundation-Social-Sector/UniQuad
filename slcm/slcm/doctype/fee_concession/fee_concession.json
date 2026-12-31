@@ -1,0 +1,300 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "autoname": "CON-.YYYY.-.#####",
+ "creation": "2026-05-22 15:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "amended_from",
+  "section_student",
+  "student",
+  "registration_id",
+  "column_break_student",
+  "student_email",
+  "section_dues",
+  "fee_demand",
+  "fee_component",
+  "demand_date",
+  "column_break_dues",
+  "academic_year",
+  "due_date",
+  "remarks",
+  "section_amounts",
+  "original_amount",
+  "penalty_amount",
+  "waiver_amount",
+  "column_break_amounts",
+  "total_payable",
+  "paid_amount",
+  "pending_amount",
+  "section_concession",
+  "concession_type",
+  "waiver_value",
+  "column_break_2",
+  "concession_date",
+  "reason",
+  "status",
+  "approved_by",
+  "approved_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Fee Concession",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_student",
+   "fieldtype": "Section Break",
+   "label": "Student Details"
+  },
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Student",
+   "options": "Student Master",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "bold": 1,
+   "description": "From the selected student.",
+   "fieldname": "registration_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Registration ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_student",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "student_email",
+   "fieldtype": "Data",
+   "label": "Student Email Id",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_dues",
+   "fieldtype": "Section Break",
+   "label": "Dues Details"
+  },
+  {
+   "fieldname": "fee_demand",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Voucher Number",
+   "options": "Fee Demand",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "fee_demand.fee_component",
+   "fieldname": "fee_component",
+   "fieldtype": "Data",
+   "label": "Fee Component",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "fee_demand.demand_date",
+   "fieldname": "demand_date",
+   "fieldtype": "Date",
+   "label": "Date of creation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_dues",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "fee_demand.academic_year",
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "fee_demand.due_date",
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "label": "Due Date",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "fee_demand.remarks",
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remark",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_amounts",
+   "fieldtype": "Section Break",
+   "label": "Dues Amounts"
+  },
+  {
+   "fetch_from": "fee_demand.original_amount",
+   "fieldname": "original_amount",
+   "fieldtype": "Currency",
+   "label": "Original Amount",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "fee_demand.penalty_amount",
+   "fieldname": "penalty_amount",
+   "fieldtype": "Currency",
+   "label": "Penalty Amount",
+   "read_only": 1
+  },
+  {
+   "description": "Equal to Waiver Value; this is the waiver applied to the voucher.",
+   "fieldname": "waiver_amount",
+   "fieldtype": "Currency",
+   "label": "Scholarship / Waiver Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_amounts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "fee_demand.net_payable",
+   "fieldname": "total_payable",
+   "fieldtype": "Currency",
+   "label": "Total Payable",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "fee_demand.paid_amount",
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "label": "Paid Amount",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "fee_demand.outstanding_amount",
+   "fieldname": "pending_amount",
+   "fieldtype": "Currency",
+   "label": "Pending Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_concession",
+   "fieldtype": "Section Break",
+   "label": "Concession Details"
+  },
+  {
+   "fieldname": "concession_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Concession Type",
+   "options": "\nUniversity Financial Aid\nMukhyamantri Medhavi Vidyarthi Yojana (MMVY) Scholarship\nAditya Birla Schoalrship",
+   "reqd": 1
+  },
+  {
+   "description": "Waiver / scholarship amount (₹) applied to the fee demand.",
+   "fieldname": "waiver_value",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Waiver Value",
+   "options": "INR",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Today",
+   "fieldname": "concession_date",
+   "fieldtype": "Date",
+   "label": "Date of concession",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Reason",
+   "reqd": 1
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Status",
+   "options": "Draft\nApproved\nRejected\nReversed",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Date",
+   "hidden": 1,
+   "label": "Approved On",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-11-19 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Fee Concession",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "registration_id,fee_demand,concession_type",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "registration_id"
+}

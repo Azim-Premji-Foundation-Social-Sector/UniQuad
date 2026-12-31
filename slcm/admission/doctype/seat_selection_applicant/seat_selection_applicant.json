@@ -1,0 +1,178 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-05-06 15:50:11.423574",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "candidate_name",
+  "applicant_id",
+  "program",
+  "total_score",
+  "selection_status",
+  "overall_rank",
+  "remarks",
+  "actual_category",
+  "allocation_type",
+  "allocated_category",
+  "vertical_category",
+  "horizontal_categories",
+  "compartmentalized_category",
+  "percentile_score",
+  "nlsat_part_a_score",
+  "nlsat_part_b_score",
+  "shortlist_rank",
+  "admission_rank",
+  "category_rank"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fetch_from": "applicant_id.candidate_name",
+   "fieldname": "candidate_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Candidate Name",
+   "read_only": 1,
+   "sticky": 1
+  },
+  {
+   "columns": 3,
+   "fieldname": "applicant_id",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Applicant ID",
+   "options": "Applicant",
+   "reqd": 1,
+   "sticky": 1
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "total_score",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Score",
+   "precision": "2"
+  },
+  {
+   "columns": 2,
+   "fieldname": "selection_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Draft\nSelected\nWaitlisted\nOffer Issued\nOffer Accepted\nAccepted\nWithdrawn\nRejected\nOffer Declined\nOffer Expired"
+  },
+  {
+   "columns": 2,
+   "fieldname": "allocation_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Allocation Type",
+   "options": "Open\nReserved\nNot Allocated"
+  },
+  {
+   "columns": 2,
+   "fieldname": "overall_rank",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Overall Rank"
+  },
+  {
+   "fieldname": "actual_category",
+   "fieldtype": "Data",
+   "label": "Candidate Category",
+   "read_only": 1
+  },
+  {
+   "columns": 4,
+   "fieldname": "allocated_category",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Allocated Category"
+  },
+  {
+   "fieldname": "vertical_category",
+   "fieldtype": "Link",
+   "label": "Vertical Category",
+   "options": "Admission Category"
+  },
+  {
+   "fieldname": "horizontal_categories",
+   "fieldtype": "Data",
+   "label": "Horizontal Categories"
+  },
+  {
+   "fieldname": "compartmentalized_category",
+   "fieldtype": "Link",
+   "label": "Compartmentalized Category",
+   "options": "Admission Category"
+  },
+  {
+   "fieldname": "percentile_score",
+   "fieldtype": "Float",
+   "label": "Final Percentile",
+   "precision": "5"
+  },
+  {
+   "fieldname": "nlsat_part_a_score",
+   "fieldtype": "Float",
+   "label": "NLSAT Part A Score",
+   "precision": "2"
+  },
+  {
+   "fieldname": "nlsat_part_b_score",
+   "fieldtype": "Float",
+   "label": "NLSAT Part B Score",
+   "precision": "2"
+  },
+  {
+   "fieldname": "shortlist_rank",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Shortlisting Merit List Rank"
+  },
+  {
+   "fieldname": "admission_rank",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Final Admission Rank"
+  },
+  {
+   "fieldname": "category_rank",
+   "fieldtype": "Int",
+   "label": "Category Rank",
+   "read_only": 1
+  },
+  {
+   "columns": 4,
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Remarks",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-08-20 10:36:29.985403",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Seat Selection Applicant",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

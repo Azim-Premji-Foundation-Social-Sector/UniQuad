@@ -1,0 +1,247 @@
+{
+ "actions": [],
+ "autoname": "GA-.YYYY.-.#####",
+ "creation": "2026-04-20 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "student",
+  "exam_plan",
+  "course",
+  "academic_term",
+  "appeal_type",
+  "col_break_1",
+  "status",
+  "submitted_on",
+  "section_details",
+  "current_grade",
+  "current_marks",
+  "reason",
+  "supporting_remarks",
+  "section_fee",
+  "fee_amount",
+  "cb_fee",
+  "fee_demand",
+  "section_resolution",
+  "revised_grade",
+  "revised_marks",
+  "cb_resolution",
+  "resolution",
+  "resolved_by",
+  "resolved_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Student",
+   "options": "Student Master",
+   "reqd": 1
+  },
+  {
+   "fieldname": "exam_plan",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Exam Plan",
+   "options": "Exam Plan",
+   "reqd": 1
+  },
+  {
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Course",
+   "options": "Course",
+   "reqd": 1
+  },
+  {
+   "fieldname": "academic_term",
+   "fieldtype": "Link",
+   "label": "Academic Term",
+   "options": "Academic Term",
+   "fetch_from": "exam_plan.term",
+   "fetch_if_empty": 1
+  },
+  {
+   "fieldname": "appeal_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Appeal Type",
+   "options": "Re-evaluation\nMarks Correction\nGrade Change",
+   "reqd": 1
+  },
+  {
+   "fieldname": "col_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Submitted",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Submitted\nUnder Review\nResolved\nRejected",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Date",
+   "label": "Submitted On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_details",
+   "fieldtype": "Section Break",
+   "label": "Appeal Details"
+  },
+  {
+   "fieldname": "current_grade",
+   "fieldtype": "Data",
+   "label": "Current Grade",
+   "description": "Filled automatically from the student's marks if left blank."
+  },
+  {
+   "fieldname": "current_marks",
+   "fieldtype": "Float",
+   "label": "Current Marks",
+   "description": "Filled automatically from the student's marks if left blank."
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Text",
+   "label": "Reason for Appeal",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supporting_remarks",
+   "fieldtype": "Small Text",
+   "label": "Supporting Remarks"
+  },
+  {
+   "fieldname": "section_resolution",
+   "fieldtype": "Section Break",
+   "label": "Resolution",
+   "depends_on": "eval:!doc.__islocal"
+  },
+  {
+   "fieldname": "resolution",
+   "fieldtype": "Small Text",
+   "label": "Resolution Details",
+   "mandatory_depends_on": "eval:['Resolved','Rejected'].includes(doc.status)",
+   "description": "Shown to the student in the portal. Required when the appeal is Resolved or Rejected."
+  },
+  {
+   "fieldname": "resolved_by",
+   "fieldtype": "Link",
+   "label": "Resolved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "resolved_on",
+   "fieldtype": "Datetime",
+   "label": "Resolved On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_fee",
+   "fieldtype": "Section Break",
+   "label": "Revaluation Fee",
+   "depends_on": "eval:doc.fee_amount || doc.fee_demand"
+  },
+  {
+   "fieldname": "fee_amount",
+   "fieldtype": "Currency",
+   "label": "Fee Amount",
+   "read_only": 1,
+   "description": "Revaluation Fee per Paper from Examination Settings, for a Re-evaluation appeal."
+  },
+  {
+   "fieldname": "cb_fee",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fee_demand",
+   "fieldtype": "Link",
+   "label": "Fee Demand",
+   "options": "Fee Demand",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "revised_grade",
+   "fieldtype": "Data",
+   "label": "Grade After Review",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Read from the student's Course Results when the appeal is Resolved. Change marks there first."
+  },
+  {
+   "fieldname": "revised_marks",
+   "fieldtype": "Float",
+   "label": "Marks After Review",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cb_resolution",
+   "fieldtype": "Column Break"
+  }
+ ],
+ "links": [],
+ "modified": "2026-10-29 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Grade Appeal",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Academic Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "slcm_Student"
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Faculty",
+   "share": 0,
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Programme Chair",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "search_fields": "student,course,exam_plan"
+}

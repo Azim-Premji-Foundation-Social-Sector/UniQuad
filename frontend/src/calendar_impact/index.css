@@ -1,0 +1,32 @@
+/* frappe-ui's typeface (see admission_dashboard/index.css for why it's imported by path). */
+@import "../../node_modules/frappe-ui/src/fonts/Inter/inter.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.slcm-fui {
+	color: var(--ink-gray-8);
+	-webkit-font-smoothing: antialiased;
+}
+
+/* Above Desk's sidebar and navbar (z-index: 1020), below Desk dialogs (1050);
+   popovers (date pickers, selects) above the dialog. */
+.slcm-calendar-impact .dialog-overlay,
+.slcm-calendar-impact .dialog-scroll-container {
+	z-index: 1025 !important;
+}
+
+.slcm-calendar-impact [data-reka-popper-content-wrapper] {
+	z-index: 1030 !important;
+}
+
+/* Desk/Bootstrap global label and checkbox margins */
+.slcm-calendar-impact label {
+	margin-bottom: 0;
+}
+
+.slcm-calendar-impact input[type="checkbox"] {
+	margin: 0 !important;
+	flex-shrink: 0;
+}

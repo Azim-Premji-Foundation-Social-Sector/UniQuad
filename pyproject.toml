@@ -1,56 +1,66 @@
 [project]
 name = "slcm"
-authors = [
-    { name = "TFSS", email = "tech4socialsector@azimpremjifoundation.org"}
-]
 description = "Student Life Cycle Management"
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.15"
 readme = "README.md"
 dynamic = ["version"]
+
+authors = [
+    { name = "Nishanth", email = "nishanth.a@azimpremjifoundation.org" },
+    { name = "TFSS", email = "tech4socialsector@azimpremjifoundation.org" }
+]
+
 dependencies = [
-    # "frappe~=15.0.0" # Installed and managed by bench.
+    "qrcode[pil]>=7.4.2",
+    "python-docx>=1.1.0",
+    "Pillow>=10.2.0",
+    "pypdf>=3.0.0",
+    "pyodbc>=5.0.0",
+    "dnspython",
+    "xlsxwriter",
+    # Web Push (VAPID) for portal notifications: slcm/notifications/webpush.py
+    "pywebpush>=2.0.3,<3"
 ]
 
 [build-system]
 requires = ["flit_core >=3.4,<4"]
 build-backend = "flit_core.buildapi"
 
-# These dependencies are only installed when developer mode is enabled
+[deploy.dependencies.apt]
+packages = ["unixodbc", "unixodbc-dev", "tdsodbc"]
+
+[tool.bench.frappe-dependencies]
+frappe = ">=15,<18"
+payments = ">=0.0.1"
 [tool.bench.dev-dependencies]
 # package_name = "~=1.1.0"
-
+pytest = "~=8.3"
+ 
 [tool.ruff]
 line-length = 110
-target-version = "py310"
-
+target-version = "py312"
+ 
 [tool.ruff.lint]
-select = [
-    "F",
-    "E",
-    "W",
-    "I",
-    "UP",
-    "B",
-    "RUF",
-]
+select = ["F", "E", "W", "I", "UP", "B", "RUF"]
 ignore = [
-    "B017", # assertRaises(Exception) - should be more specific
-    "B018", # useless expression, not assigned to anything
-    "B023", # function doesn't bind loop variable - will have last iteration's value
-    "B904", # raise inside except without from
-    "E101", # indentation contains mixed spaces and tabs
-    "E402", # module level import not at top of file
-    "E501", # line too long
-    "E741", # ambiguous variable name
-    "F401", # "unused" imports
-    "F403", # can't detect undefined names from * import
-    "F405", # can't detect undefined names from * import
-    "F722", # syntax error in forward type annotation
-    "W191", # indentation contains tabs
+    "B017",
+    "B018",
+    "B023",
+    "B904",
+    "E101",
+    "E402",
+    "E501",
+    "E741",
+    "F401",
+    "F403",
+    "F405",
+    "F722",
+    "W191",
 ]
 typing-modules = ["frappe.types.DF"]
-
+ 
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "tab"
 docstring-code-format = true
+

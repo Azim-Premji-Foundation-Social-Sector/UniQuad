@@ -1,0 +1,275 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "RR-.YYYY.-.#####",
+ "creation": "2026-03-18 17:50:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_request_info",
+  "applicant",
+  "applicant_fee_assignment",
+  "applicant_payment_receipt",
+  "razorpay_payment_id",
+  "razorpay_refund_id",
+  "refund_reference",
+  "admission_cancellation",
+  "is_overpayment_refund",
+  "column_break_1",
+  "request_date",
+  "refund_date",
+  "status",
+  "section_refund_details",
+  "refund_type",
+  "refund_policy",
+  "amount_paid",
+  "refund_amount",
+  "failure_message",
+  "column_break_2",
+  "refund_reason",
+  "section_approval",
+  "approved_by",
+  "approval_date"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_request_info",
+   "fieldtype": "Section Break",
+   "label": "Request Information"
+  },
+  {
+   "fieldname": "applicant",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Applicant",
+   "options": "Applicant",
+   "reqd": 1
+  },
+  {
+   "fieldname": "applicant_fee_assignment",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Applicant Fee Assignment",
+   "options": "Applicant Fee Assignment"
+  },
+  {
+   "fieldname": "applicant_payment_receipt",
+   "fieldtype": "Link",
+   "label": "Payment Receipt",
+   "options": "Applicant Payment Receipt"
+  },
+  {
+   "fieldname": "razorpay_payment_id",
+   "fieldtype": "Data",
+   "label": "Razorpay Payment ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "razorpay_refund_id",
+   "fieldtype": "Data",
+   "label": "Razorpay Refund ID",
+   "read_only": 1
+  },
+  {
+   "description": "Bank / UTR reference for a refund made outside Razorpay.",
+   "fieldname": "refund_reference",
+   "fieldtype": "Data",
+   "label": "Manual Refund Reference",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Created by the system to return Application Fee paid above the fee for the applicant's current category.",
+   "fieldname": "is_overpayment_refund",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Application Fee Overpayment",
+   "read_only": 1
+  },
+  {
+   "fieldname": "admission_cancellation",
+   "fieldtype": "Link",
+   "label": "Admission Cancellation",
+   "options": "Admission Cancellation"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Now",
+   "fieldname": "request_date",
+   "fieldtype": "Datetime",
+   "label": "Request Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refund_date",
+   "fieldtype": "Datetime",
+   "label": "Refund Date",
+   "read_only": 1
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nUnder Review\nApproved\nRejected\nProcessing\nProcessed\nFailed",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_refund_details",
+   "fieldtype": "Section Break",
+   "label": "Refund Details"
+  },
+  {
+   "depends_on": "eval:doc.refund_type == 'Partial'",
+   "fieldname": "refund_policy",
+   "fieldtype": "Link",
+   "label": "Refund Policy",
+   "options": "Refund Policy"
+  },
+  {
+   "default": "Partial",
+   "fieldname": "refund_type",
+   "fieldtype": "Select",
+   "label": "Refund Type",
+   "options": "Full\nPartial\nNo Refund",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amount_paid",
+   "fieldtype": "Currency",
+   "label": "Amount Paid",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refund_amount",
+   "fieldtype": "Currency",
+   "label": "Refund Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "failure_message",
+   "fieldtype": "Small Text",
+   "label": "Failure Message",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "refund_reason",
+   "fieldtype": "Small Text",
+   "label": "Refund Reason",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Approval"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approval_date",
+   "fieldtype": "Datetime",
+   "label": "Approval Date",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-07 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Refund Request",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_FINO Officer",
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Gray",
+   "title": "Draft"
+  },
+  {
+   "color": "Yellow",
+   "title": "Under ReviewUnder Review"
+  },
+  {
+   "color": "Green",
+   "title": "Approved"
+  },
+  {
+   "color": "Red",
+   "title": "Rejected"
+  },
+  {
+   "color": "Pink",
+   "title": "Processing"
+  },
+  {
+   "color": "Purple",
+   "title": "Processed"
+  },
+  {
+   "color": "Red",
+   "title": "Failed"
+  }
+ ]
+}

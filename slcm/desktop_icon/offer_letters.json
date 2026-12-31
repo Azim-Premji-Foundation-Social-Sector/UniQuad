@@ -1,0 +1,46 @@
+{
+ "app": "slcm",
+ "bg_color": "gray",
+ "creation": "2026-03-17 14:34:46.216564",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon": "file-check",
+ "icon_image": "",
+ "icon_type": "Link",
+ "idx": 0,
+ "label": "Offer Letters",
+ "link_to": "Offer Letters",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-08-21 09:54:34.300215",
+ "modified_by": "Administrator",
+ "name": "Offer Letters",
+ "owner": "Administrator",
+ "parent_icon": "Admission",
+ "restrict_removal": 0,
+ "roles": [
+  {
+   "role": "Administrator"
+  },
+  {
+   "role": "Academic Admin"
+  },
+  {
+   "role": "Admission Admin"
+  },
+  {
+   "role": "Admission Manager"
+  },
+  {
+   "role": "Admission Officer"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Offer Letter Admin"
+  }
+ ],
+ "sidebar": "Offer Letters",
+ "standard": 1
+}

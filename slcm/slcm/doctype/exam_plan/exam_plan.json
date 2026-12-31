@@ -1,0 +1,170 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "autoname": "field:exam_name",
+ "creation": "2026-03-26 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "exam_name",
+  "term",
+  "status",
+  "section_schedule",
+  "course_schedules",
+  "timetable_published",
+  "timetable_show_invigilator",
+  "section_reexam",
+  "reexam_schedules",
+  "reexam_timetable_published",
+  "reexam_show_invigilator",
+  "ce_extra_columns",
+  "section_team",
+  "team"
+ ],
+ "fields": [
+  {
+   "fieldname": "exam_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Exam Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "term",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Term",
+   "options": "Academic Term"
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "\nActive\nInactive"
+  },
+  {
+   "fieldname": "section_schedule",
+   "fieldtype": "Section Break",
+   "label": "Course-wise Exam Schedule"
+  },
+  {
+   "fieldname": "course_schedules",
+   "fieldtype": "Table",
+   "label": "Course Schedules",
+   "options": "Exam Course Schedule"
+  },
+  {
+   "fieldname": "timetable_published",
+   "fieldtype": "Check",
+   "label": "Publish timetable to students",
+   "default": "0",
+   "description": "Students see exam dates, times and rooms on the portal only after this is ticked."
+  },
+  {
+   "fieldname": "section_reexam",
+   "fieldtype": "Section Break",
+   "label": "Re-exam Schedule",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "reexam_schedules",
+   "fieldtype": "Table",
+   "label": "Re-exam Schedules",
+   "options": "Exam Reexam Schedule"
+  },
+  {
+   "fieldname": "reexam_timetable_published",
+   "fieldtype": "Check",
+   "label": "Publish re-exam timetable to students",
+   "default": "0",
+   "description": "Registered re-exam students see their re-exam date, time and room on the portal after this is ticked."
+  },
+  {
+   "fieldname": "timetable_show_invigilator",
+   "fieldtype": "Check",
+   "label": "Show invigilator names to students",
+   "default": "0",
+   "depends_on": "timetable_published",
+   "description": "Students also see who invigilates their exam room."
+  },
+  {
+   "fieldname": "reexam_show_invigilator",
+   "fieldtype": "Check",
+   "label": "Show invigilator names to students",
+   "default": "0",
+   "depends_on": "reexam_timetable_published",
+   "description": "Re-exam students also see who invigilates their room."
+  },
+  {
+   "fieldname": "ce_extra_columns",
+   "fieldtype": "JSON",
+   "label": "Evaluation Schedule Extra Columns",
+   "hidden": 1,
+   "allow_on_submit": 1,
+   "description": "[{key, label}] extra columns of the Continuing Evaluation Schedule"
+  },
+  {
+   "collapsible": 0,
+   "description": "The people who work on this exam plan, with Read & write or Read only access, for every programme or only some. When Examination Settings > Exam Planner Access is on, only they (and the roles listed there) can see the plan. Whoever creates a plan is added here.",
+   "fieldname": "section_team",
+   "fieldtype": "Section Break",
+   "label": "Team"
+  },
+  {
+   "fieldname": "team",
+   "fieldtype": "Table",
+   "label": "Team",
+   "options": "Exam Plan Member"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-27 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Exam Plan",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Academics User",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "exam_name",
+ "track_changes": 1
+}

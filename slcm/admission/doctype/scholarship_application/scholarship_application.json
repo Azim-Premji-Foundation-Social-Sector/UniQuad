@@ -1,0 +1,261 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-02-26 12:18:00",
+ "default_view": "List",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_core",
+  "admission_cycle",
+  "academic_year",
+  "campus",
+  "column_core_2",
+  "program",
+  "scholarship_scheme",
+  "section_financial",
+  "family_income",
+  "income_certificate",
+  "column_financial_2",
+  "supporting_documents",
+  "section_calculated",
+  "original_fee_amount",
+  "calculated_benefit",
+  "column_calculated_2",
+  "final_fee_amount",
+  "section_workflow",
+  "applicant_id",
+  "applicant_name",
+  "reviewed_by",
+  "status",
+  "column_workflow_2",
+  "approval_date",
+  "rejection_reason",
+  "workflow_state"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_core",
+   "fieldtype": "Section Break",
+   "label": "Core References"
+  },
+  {
+   "fieldname": "applicant_id",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Applicant ID",
+   "options": "Applicant",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "applicant_id.candidate_name",
+   "fieldname": "applicant_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Candidate name",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Admission cycle",
+   "options": "Admission Cycle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Academic year",
+   "options": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_core_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "scholarship_scheme",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Scholarship scheme",
+   "options": "Scholarship Scheme",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_financial",
+   "fieldtype": "Section Break",
+   "label": "Financial Information"
+  },
+  {
+   "fieldname": "family_income",
+   "fieldtype": "Currency",
+   "label": "Family income",
+   "reqd": 1
+  },
+  {
+   "fieldname": "income_certificate",
+   "fieldtype": "Attach",
+   "label": "Income Certificate",
+   "options": "PDF,JPG,PNG",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_financial_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "supporting_documents",
+   "fieldtype": "Attach",
+   "label": "Supporting Documents"
+  },
+  {
+   "fieldname": "section_calculated",
+   "fieldtype": "Section Break",
+   "label": "System Calculated Financials"
+  },
+  {
+   "fieldname": "original_fee_amount",
+   "fieldtype": "Currency",
+   "label": "Original fee amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "calculated_benefit",
+   "fieldtype": "Currency",
+   "label": "Calculated benefit",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_calculated_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "final_fee_amount",
+   "fieldtype": "Currency",
+   "label": "Final Fee Amount",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Submitted",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Submitted\nApproved\nRejected\nRevoked",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User"
+  },
+  {
+   "fieldname": "column_workflow_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "approval_date",
+   "fieldtype": "Datetime",
+   "label": "Approval date"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "rejection_reason",
+   "fieldtype": "Small Text",
+   "label": "Rejection Reason"
+  },
+  {
+   "fieldname": "section_workflow",
+   "fieldtype": "Section Break",
+   "label": "Workflow Status"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "workflow_state",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Workflow State",
+   "options": "Workflow State",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-10-31 13:15:59.060327",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Scholarship Application",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Scholarship Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "Applicant"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

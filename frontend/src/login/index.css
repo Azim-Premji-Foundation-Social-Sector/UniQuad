@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* --login-brand and --login-font are set from the page settings in main.js. */
+.slcm-fui {
+	--login-brand: #920c24;
+	--login-font: "Merriweather", Georgia, serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+/* The card: frosted white panel, softly rounded, with crisp readability over campus imagery. */
+.slcm-fui .login-card {
+	background-color: rgba(255, 255, 255, 0.97);
+	border: 1px solid rgba(255, 255, 255, 0.85);
+	border-radius: 14px;
+	box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.3);
+	backdrop-filter: blur(10px);
+}
+
+/* Tighter tab padding so all three full-width tabs show their whole label. */
+.slcm-fui .login-tabs [data-slot="tab-button"] > span {
+	gap: 6px;
+	padding-left: 4px;
+	padding-right: 4px;
+}
+
+/* The selected tab takes the brand colour (label and icon). */
+.slcm-fui .login-tabs [aria-checked="true"],
+.slcm-fui .login-tabs [aria-checked="true"] * {
+	color: var(--login-brand);
+}
+
+/* Tab labels in the page font (Merriweather), sized so all three fit the card with their icons. */
+.slcm-fui .login-tabs,
+.slcm-fui .login-tabs * {
+	font-family: var(--login-font);
+	font-size: 12px;
+}
+
+/* The brand button: frappe-ui's solid button, recoloured. */
+.slcm-fui .login-brand-button {
+	background-color: var(--login-brand) !important;
+	color: #fff !important;
+}
+.slcm-fui .login-brand-button:hover:not(:disabled) {
+	filter: brightness(0.92);
+}
+
+.slcm-fui .login-outline-button {
+	transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.slcm-fui .login-link:focus-visible,
+.slcm-fui .login-brand-button:focus-visible,
+.slcm-fui .login-outline-button:focus-visible,
+.slcm-fui .login-tabs [data-slot="tab-button"]:focus-visible {
+	outline: 2px solid var(--login-brand);
+	outline-offset: 2px;
+	border-radius: 4px;
+}
+
+/* Install popup on /parent (shared/InstallPrompt.vue): brand-coloured buttons */
+.slcm-fui .install-brand-button {
+	background-color: var(--install-brand) !important;
+	color: #fff !important;
+}

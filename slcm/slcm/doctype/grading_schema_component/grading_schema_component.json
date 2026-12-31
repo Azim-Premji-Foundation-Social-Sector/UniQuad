@@ -1,0 +1,98 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-03-03 16:33:08.924197",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "grade",
+  "qualitative_meaning",
+  "from_operator",
+  "marks_from",
+  "to_operator",
+  "marks_to",
+  "grade_point",
+  "failed",
+  "consider_for_sgpa"
+ ],
+ "fields": [
+  {
+   "fieldname": "grade",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Grade",
+   "reqd": 1
+  },
+  {
+   "fieldname": "qualitative_meaning",
+   "fieldtype": "Data",
+   "label": "Qualitative Meaning",
+   "in_list_view": 1
+  },
+  {
+   "default": ">=",
+   "fieldname": "from_operator",
+   "fieldtype": "Select",
+   "label": "From Operator",
+   "options": ">=\n>"
+  },
+  {
+   "fieldname": "marks_from",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Marks From",
+   "reqd": 1
+  },
+  {
+   "default": "<",
+   "fieldname": "to_operator",
+   "fieldtype": "Select",
+   "label": "To Operator",
+   "options": "<=\n<"
+  },
+  {
+   "fieldname": "marks_to",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Marks To",
+   "reqd": 1
+  },
+  {
+   "fieldname": "grade_point",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Grade Point",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "failed",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Failed"
+  },
+  {
+   "default": "1",
+   "fieldname": "consider_for_sgpa",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Consider for SGPA"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-03-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Grading Schema Component",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

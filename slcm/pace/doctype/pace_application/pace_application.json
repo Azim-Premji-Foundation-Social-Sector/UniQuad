@@ -1,0 +1,885 @@
+{
+ "actions": [],
+ "allow_auto_repeat": 1,
+ "allow_guest_to_view": 1,
+ "allow_import": 1,
+ "allow_rename": 1,
+ "creation": "2026-04-01 11:56:14.108891",
+ "default_view": "List",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "applicant_details_tab",
+  "upload_student_photo",
+  "basic_details_section",
+  "title",
+  "last_name",
+  "gender",
+  "category",
+  "column_break_qxps",
+  "first_name",
+  "date_of_birth",
+  "email_address",
+  "nationality",
+  "column_break_fymu",
+  "middle_name",
+  "mobile_number",
+  "applicant_name",
+  "programme",
+  "section_break_yizo",
+  "currently_employed",
+  "organization_name",
+  "differently_abled",
+  "column_break_jvca",
+  "designation",
+  "please_specify",
+  "how_did_you_hear_about_us",
+  "parents_details_tab",
+  "father_details_section",
+  "father_title",
+  "column_break_kxrk",
+  "father_name",
+  "mother_details_section",
+  "mother_title",
+  "column_break_jols",
+  "mother_name",
+  "address_details_tab",
+  "correspondence_address_section",
+  "address_line_1",
+  "column_break_sghy",
+  "address_line_2",
+  "section_break_lfqw",
+  "country",
+  "column_break_ksju",
+  "state",
+  "section_break_olgy",
+  "district",
+  "column_break_hjjv",
+  "city",
+  "column_break_rcmx",
+  "pincode",
+  "section_break_cgxg",
+  "column_break_hfet",
+  "is_permanent_address_same",
+  "permanent_address_section",
+  "p_address_line_1",
+  "column_break_apio",
+  "p_address_line_2",
+  "section_break_mych",
+  "p_country",
+  "column_break_gfge",
+  "p_state",
+  "section_break_khgt",
+  "p_district",
+  "column_break_xfaa",
+  "p_city",
+  "column_break_rpvz",
+  "p_pincode",
+  "education_details_tab",
+  "ug_degree_details_section",
+  "ug_degree",
+  "ug_declaration",
+  "upload_documents_tab",
+  "upload_documents_section",
+  "student_signature",
+  "ug_degree_certificate",
+  "column_break_qsvv",
+  "govt_id",
+  "declaration_tab",
+  "declaration_html",
+  "acknowledge_check",
+  "understand_check",
+  "communication_check",
+  "amended_from",
+  "status",
+  "academic_year",
+  "failure_message_box",
+  "column_break_rmwi",
+  "submission_date",
+  "assigned_verifier",
+  "application_form",
+  "admission_letter",
+  "application_remainder_sent_on",
+  "last_reminder_sent",
+  "draft_application_email_sent_on",
+  "user_id",
+  "connections_tab"
+ ],
+ "fields": [
+  {
+   "fieldname": "applicant_details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Applicant Details"
+  },
+  {
+   "fieldname": "basic_details_section",
+   "fieldtype": "Section Break",
+   "label": "Basic Details"
+  },
+  {
+   "description": "Max Limit 1 MB( Only jpeg , jpg , png allowed )",
+   "fieldname": "upload_student_photo",
+   "fieldtype": "Attach Image",
+   "label": "Upload Student Photo",
+   "options": "allow_link:false,allow_webcam:false",
+   "reqd": 1
+  },
+  {
+   "fieldname": "applicant_name",
+   "fieldtype": "Data",
+   "label": "Applicant Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Select",
+   "label": "Title",
+   "options": "\nMr\nMiss\nMrs\nDr\nProf\nMs",
+   "reqd": 1
+  },
+  {
+   "fieldname": "first_name",
+   "fieldtype": "Data",
+   "label": "First Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "middle_name",
+   "fieldtype": "Data",
+   "label": "Middle Name"
+  },
+  {
+   "fieldname": "last_name",
+   "fieldtype": "Data",
+   "label": "Last Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "email_address",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Email Address",
+   "options": "Email",
+   "permlevel": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "mobile_number",
+   "fieldtype": "Phone",
+   "label": "Mobile Number",
+   "reqd": 1
+  },
+  {
+   "fieldname": "date_of_birth",
+   "fieldtype": "Date",
+   "label": "Date of Birth",
+   "reqd": 1
+  },
+  {
+   "fieldname": "gender",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Gender",
+   "options": "\nMale\nFemale\nOthers",
+   "placeholder": "Select",
+   "reqd": 1
+  },
+  {
+   "default": "Indian",
+   "fieldname": "nationality",
+   "fieldtype": "Select",
+   "label": "Nationality",
+   "options": "Afghan\nAlbanian\nAlgerian\nAmerican\nAndorran\nAngolan\nAntiguan and Barbudan\nArgentine\nArmenian\nAustralian\nAustrian\nAzerbaijani\nBahamian\nBahraini\nBangladeshi\nBarbadian\nBelarusian\nBelgian\nBelizean\nBeninese\nBhutanese\nBolivian\nBosnian\nBotswanan\nBrazilian\nBritish\nBruneian\nBulgarian\nBurkinab\u00e9\nBurundian\nCambodian\nCameroonian\nCanadian\nCape Verdean\nCentral African\nChadian\nChilean\nChinese\nColombian\nComorian\nCongolese (Democratic Republic of the Congo)\nCongolese (Republic of the Congo)\nCosta Rican\nCroatian\nCuban\nCypriot\nCzech\nDanish\nDjiboutian\nDominican\nDominican (Dominican Republic)\nDutch\nEcuadorian\nEgyptian\nEmirati\nEquatorial Guinean\nEritrean\nEstonian\nEswatini\nEthiopian\nFijian\nFilipino\nFinnish\nFrench\nGabonese\nGambian\nGeorgian\nGerman\nGhanaian\nGreek\nGrenadian\nGuatemalan\nGuinean\nGuinea-Bissauan\nGuyanese\nHaitian\nHonduran\nHungarian\nIcelandic\nIndian\nIndonesian\nIranian\nIraqi\nIrish\nIsraeli\nItalian\nIvorian\nJamaican\nJapanese\nJordanian\nKazakhstani\nKenyan\nKiribatian\nKosovar\nKuwaiti\nKyrgyzstani\nLao\nLatvian\nLebanese\nLesotho\nLiberian\nLibyan\nLiechtensteiner\nLithuanian\nLuxembourgish\nMalagasy\nMalawian\nMalaysian\nMaldivian\nMalian\nMaltese\nMarshallese\nMauritanian\nMauritian\nMexican\nMicronesian\nMoldovan\nMon\u00e9gasque\nMongolian\nMontenegrin\nMoroccan\nMozambican\nMyanmar (Burmese)\nNamibian\nNauruan\nNepali\nNew Zealander\nNicaraguan\nNigerian\nNigerien\nNorth Korean\nNorth Macedonian\nNorwegian\nOmani\nPakistani\nPalauan\nPalestinian\nPanamanian\nPapua New Guinean\nParaguayan\nPeruvian\nPolish\nPortuguese\nQatari\nRomanian\nRussian\nRwandan\nSaint Kitts and Nevis\nSaint Lucian\nSaint Vincentian\nSalvadoran\nSamoan\nSan Marinese\nS\u00e3o Tom\u00e9an\nSaudi Arabian\nSenegalese\nSerbian\nSeychellois\nSierra Leonean\nSingaporean\nSlovak\nSlovenian\nSolomon Islander\nSomali\nSouth African\nSouth Korean\nSouth Sudanese\nSpanish\nSri Lankan\nSudanese\nSurinamese\nSwedish\nSwiss\nSyrian\nTaiwanese\nTajikistani\nTanzanian\nThai\nTimorese\nTogolese\nTongan\nTrinidadian and Tobagonian\nTunisian\nTurkish\nTurkmen\nTuvaluan\nUgandan\nUkrainian\nUruguayan\nUzbekistani\nVanuatuan\nVatican\nVenezuelan\nVietnamese\nYemeni\nZambian\nZimbabwean",
+   "reqd": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "Category",
+   "options": "\nGeneral\nSC\nST\nOBC",
+   "reqd": 1
+  },
+  {
+   "fieldname": "currently_employed",
+   "fieldtype": "Select",
+   "label": "Currently Employed",
+   "options": "\nYes\nNo",
+   "placeholder": "Select",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.currently_employed ==\"Yes\"",
+   "fieldname": "organization_name",
+   "fieldtype": "Data",
+   "label": "Organisation Name"
+  },
+  {
+   "depends_on": "eval:doc.currently_employed ==\"Yes\"",
+   "fieldname": "designation",
+   "fieldtype": "Data",
+   "label": "Designation"
+  },
+  {
+   "fieldname": "differently_abled",
+   "fieldtype": "Select",
+   "label": "Differently-Abled",
+   "options": "\nYes\nNo",
+   "placeholder": "Select",
+   "reqd": 1
+  },
+  {
+   "fieldname": "please_specify",
+   "fieldtype": "Data",
+   "label": "Please Specify (if Any)"
+  },
+  {
+   "fieldname": "how_did_you_hear_about_us",
+   "fieldtype": "Select",
+   "label": "How did you hear about us?",
+   "options": "\nNLSIU Website\nNLSIU Students, Faculty or Alumni\nYoutube\nFacebook / Meta\nLinkedin\nX (Twitter)\nInstagram\nEmail\nNewspaper Advertisement\nOthers",
+   "reqd": 1
+  },
+  {
+   "fieldname": "father_details_section",
+   "fieldtype": "Section Break",
+   "label": "Father's Details"
+  },
+  {
+   "fieldname": "father_title",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Father's Title",
+   "options": "\nMr\nDr\nProf"
+  },
+  {
+   "fieldname": "father_name",
+   "fieldtype": "Data",
+   "label": "Father's Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "mother_details_section",
+   "fieldtype": "Section Break",
+   "label": "Mother's Details"
+  },
+  {
+   "fieldname": "mother_title",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Mother's Title",
+   "options": "\nMrs\nDr\nProf\nMs"
+  },
+  {
+   "fieldname": "mother_name",
+   "fieldtype": "Data",
+   "label": "Mother's Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "address_details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Address Details"
+  },
+  {
+   "fieldname": "correspondence_address_section",
+   "fieldtype": "Section Break",
+   "label": "Address for Correspondence"
+  },
+  {
+   "default": "India",
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "options": "Country",
+   "reqd": 1
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Link",
+   "label": "State",
+   "options": "State",
+   "reqd": 1
+  },
+  {
+   "fieldname": "district",
+   "fieldtype": "Link",
+   "label": "District",
+   "options": "City",
+   "reqd": 1
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City",
+   "reqd": 1
+  },
+  {
+   "fieldname": "address_line_1",
+   "fieldtype": "Small Text",
+   "label": "Address Line 1",
+   "reqd": 1
+  },
+  {
+   "fieldname": "address_line_2",
+   "fieldtype": "Small Text",
+   "label": "Address Line 2"
+  },
+  {
+   "fieldname": "pincode",
+   "fieldtype": "Int",
+   "label": "Pincode",
+   "length": 6,
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_permanent_address_same",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Is Permanent Address the Same as Address for Correspondence?"
+  },
+  {
+   "fieldname": "permanent_address_section",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Permanent Address"
+  },
+  {
+   "default": "India",
+   "fetch_if_empty": 1,
+   "fieldname": "p_country",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Country",
+   "options": "Country"
+  },
+  {
+   "default": "Karnataka",
+   "fieldname": "p_state",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "State",
+   "options": "State",
+   "placeholder": "Select"
+  },
+  {
+   "fieldname": "p_district",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "District",
+   "options": "City"
+  },
+  {
+   "fieldname": "p_city",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "City"
+  },
+  {
+   "fieldname": "p_address_line_1",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Address Line 1"
+  },
+  {
+   "fieldname": "p_address_line_2",
+   "fieldtype": "Small Text",
+   "hidden": 1,
+   "label": "Address Line 2"
+  },
+  {
+   "fieldname": "p_pincode",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Pincode",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "education_details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Education Details"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "upload_documents_tab",
+   "fieldtype": "Tab Break",
+   "label": "Documents",
+   "read_only": 1
+  },
+  {
+   "fieldname": "upload_documents_section",
+   "fieldtype": "Section Break",
+   "label": "Upload Documents"
+  },
+  {
+   "fieldname": "declaration_tab",
+   "fieldtype": "Tab Break",
+   "label": "Declaration"
+  },
+  {
+   "fieldname": "declaration_html",
+   "fieldtype": "HTML",
+   "hidden": 1,
+   "label": "Declaration",
+   "options": "<p>I certify that the information submitted by me in support of this application, is true to the best of knowledge and belief. I understand that in the event of any information being found false or incorrect, my admission is liable to be rejected / cancelled at any stage of the program. I undertake to abide by the disciplinary rules and regulations of the institute.</p>",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "PACE Application",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_qxps",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_fymu",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_kxrk",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_jols",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_sghy",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_apio",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "PACE Programme",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_yizo",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_jvca",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Max Limit 1 MB( Only jpeg , jpg , png allowed )",
+   "fieldname": "student_signature",
+   "fieldtype": "Attach Image",
+   "label": "Student Signature",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Max Limit 1 MB( Only jpeg , jpg , png , pdf allowed ) , If UG degree certificate is not available then upload your all the semester certificate by combined as one PDF",
+   "fieldname": "ug_degree_certificate",
+   "fieldtype": "Attach",
+   "label": "UG Degree Certificate / Semester Marksheet",
+   "options": "YES\nNO",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "description": "Max Limit 1 MB( Only jpeg , jpg , png , pdf allowed )",
+   "fieldname": "govt_id",
+   "fieldtype": "Attach",
+   "label": "Govt. ID (Passport for Foreign Nationals)",
+   "options": "YES\nNO",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_qsvv",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "PACE Application Status"
+  },
+  {
+   "depends_on": "eval:doc.status == 'Withdrawn'",
+   "fieldname": "failure_message_box",
+   "fieldtype": "Small Text",
+   "label": "Failure Message Box",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submission_date",
+   "fieldtype": "Date",
+   "in_standard_filter": 1,
+   "label": "Submission Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ug_degree_details_section",
+   "fieldtype": "Section Break",
+   "label": "UG Degree Details"
+  },
+  {
+   "fieldname": "ug_degree",
+   "fieldtype": "Table",
+   "label": "UG Degree",
+   "options": "PACE UG Degree Details",
+   "reqd": 1
+  },
+  {
+   "fieldname": "parents_details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Parents Details"
+  },
+  {
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "application_form",
+   "fieldtype": "Attach",
+   "label": "Application form",
+   "make_attachment_public": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "assigned_verifier",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Assigned Verifier",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_reminder_sent",
+   "fieldtype": "Date",
+   "label": "Missing Documents Last Reminder Sent",
+   "read_only": 1
+  },
+  {
+   "fieldname": "application_remainder_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Application Fee Pending Last  Reminder Sent On "
+  },
+  {
+   "fieldname": "draft_application_email_sent_on",
+   "fieldtype": "Datetime",
+   "label": "Draft Application Last Reminder Sent On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_lfqw",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_ksju",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_olgy",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_rcmx",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_cgxg",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "section_break_mych",
+   "fieldtype": "Section Break",
+   "hidden": 1
+  },
+  {
+   "fieldname": "column_break_gfge",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_xfaa",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_khgt",
+   "fieldtype": "Section Break",
+   "hidden": 1
+  },
+  {
+   "fieldname": "column_break_rpvz",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "column_break_hjjv",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ug_declaration",
+   "fieldtype": "HTML",
+   "hidden": 1,
+   "label": "UG Declaration",
+   "options": "<p>You must to submit your UG degree certificate or all the semester certificate</p>"
+  },
+  {
+   "fieldname": "column_break_hfet",
+   "fieldtype": "Column Break",
+   "hidden": 1
+  },
+  {
+   "depends_on": "eval: doc.status == \"Enrolled\"",
+   "fieldname": "admission_letter",
+   "fieldtype": "Attach",
+   "label": "Admission Letter",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "acknowledge_check",
+   "fieldtype": "Check",
+   "label": "I hereby declare that all the information provided by me in the form is true and accurate to the best of my knowledge."
+  },
+  {
+   "default": "0",
+   "fieldname": "understand_check",
+   "fieldtype": "Check",
+   "label": "I understand that any inaccuracy or discrepancy in the submitted information or documents may lead to the withdrawal of my admission."
+  },
+  {
+   "default": "0",
+   "fieldname": "communication_check",
+   "fieldtype": "Check",
+   "label": "I agree to receive email communications from NLSIU."
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
+  },
+  {
+   "fieldname": "column_break_rmwi",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "user_id",
+   "fieldtype": "Link",
+   "label": "User ID",
+   "options": "User",
+   "permlevel": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "image_field": "upload_student_photo",
+ "index_web_pages_for_search": 1,
+ "links": [
+  {
+   "link_doctype": "PACE Document Verification",
+   "link_fieldname": "application"
+  },
+  {
+   "link_doctype": "PACE Receipt",
+   "link_fieldname": "pace_application"
+  },
+  {
+   "link_doctype": "PACE Applicant Fee Assignment",
+   "link_fieldname": "applicant"
+  }
+ ],
+ "modified": "2026-07-09 16:56:36.078974",
+ "modified_by": "Administrator",
+ "module": "PACE",
+ "name": "PACE Application",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Document Verifier",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Document Verification Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PACE Admission Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Faculty",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Guest Faculty",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "PACE Applicant",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Document Verifier",
+   "share": 1
+  },
+  {
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "permlevel": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Document Verification Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Gray",
+   "title": "Draft"
+  },
+  {
+   "color": "Cyan",
+   "title": "Submitted"
+  },
+  {
+   "color": "Blue",
+   "title": "Completed"
+  },
+  {
+   "color": "Yellow",
+   "title": "Under Verification"
+  },
+  {
+   "color": "Green",
+   "title": "Verified"
+  },
+  {
+   "color": "Pink",
+   "title": "Fee Paid"
+  },
+  {
+   "color": "Orange",
+   "title": "Returned for Correction"
+  },
+  {
+   "color": "Purple",
+   "title": "Enrolled"
+  },
+  {
+   "color": "Red",
+   "title": "Rejected"
+  },
+  {
+   "color": "Red",
+   "title": "Withdrawn"
+  }
+ ],
+ "title_field": "applicant_name",
+ "track_changes": 1
+}

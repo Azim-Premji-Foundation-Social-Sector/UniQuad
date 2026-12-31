@@ -1,0 +1,457 @@
+{
+ "actions": [],
+ "creation": "2026-07-06 00:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tab_general",
+  "enabled",
+  "college_id",
+  "cp_url",
+  "column_break_general",
+  "poll_interval_seconds",
+  "last_polled_at",
+  "batch_size",
+  "add_to_deviceid",
+  "is_deviceid_zero_padded",
+  "tab_sql_server",
+  "sql_note",
+  "db_server",
+  "db_port",
+  "db_database",
+  "db_login",
+  "db_password",
+  "column_break_sql",
+  "db_table",
+  "sql_id_column",
+  "sql_empcode_column",
+  "sql_terminal_id_column",
+  "sql_terminal_alias_column",
+  "sql_punchtime_column",
+  "tab_watermark",
+  "watermark_note",
+  "fetch_from_date",
+  "fetch_to_date",
+  "column_break_watermark",
+  "last_log_id",
+  "is_first_run",
+  "tab_failure_mail",
+  "cp_is_send_mail",
+  "mail_to",
+  "mail_cc",
+  "mail_bcc",
+  "column_break_mail",
+  "cp_smtp_host",
+  "cp_smtp_port",
+  "cp_mail_username",
+  "cp_mail_password",
+  "mail_subject",
+  "tab_remote_sync",
+  "remote_sync_note",
+  "enable_remote_push",
+  "remote_site_url",
+  "column_break_remote",
+  "remote_api_key",
+  "remote_api_secret",
+  "tab_student_map",
+  "student_map_note",
+  "map_source_table",
+  "map_code_column",
+  "map_name_columns",
+  "column_break_map",
+  "map_student_field",
+  "map_ignore_case",
+  "map_include_name_mismatch",
+  "map_last_run"
+ ],
+ "fields": [
+  {
+   "fieldname": "tab_general",
+   "fieldtype": "Tab Break",
+   "label": "General"
+  },
+  {
+   "default": "0",
+   "description": "Master switch for the RFID SQL Server puller.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable RFID SQL Agent"
+  },
+  {
+   "description": "College identifier, kept for reference only — not used for any outbound call.",
+   "fieldname": "college_id",
+   "fieldtype": "Data",
+   "label": "College ID"
+  },
+  {
+   "description": "College subdomain / URL, kept for reference only.",
+   "fieldname": "cp_url",
+   "fieldtype": "Data",
+   "label": "College URL"
+  },
+  {
+   "fieldname": "column_break_general",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "300",
+   "description": "How often to pull new swipes. The background scheduler ticks every minute (Frappe's finest interval), so this value is rounded up to a minimum of 60 seconds — e.g. 90 still means every 2 minutes.",
+   "fieldname": "poll_interval_seconds",
+   "fieldtype": "Int",
+   "label": "Poll Interval (seconds)"
+  },
+  {
+   "description": "When the poller last actually ran (based on Poll Interval above). Updated automatically.",
+   "fieldname": "last_polled_at",
+   "fieldtype": "Datetime",
+   "label": "Last Polled At",
+   "read_only": 1
+  },
+  {
+   "default": "20",
+   "description": "Max rows pulled per poll run.",
+   "fieldname": "batch_size",
+   "fieldtype": "Int",
+   "label": "Batch Size"
+  },
+  {
+   "default": "0",
+   "description": "Added to the numeric device/terminal id after zero-padding is removed.",
+   "fieldname": "add_to_deviceid",
+   "fieldtype": "Int",
+   "label": "Add To Device ID"
+  },
+  {
+   "default": "0",
+   "description": "Strip leading zeros from the terminal id before use.",
+   "fieldname": "is_deviceid_zero_padded",
+   "fieldtype": "Check",
+   "label": "Device ID Is Zero Padded"
+  },
+  {
+   "fieldname": "tab_sql_server",
+   "fieldtype": "Tab Break",
+   "label": "SQL Server"
+  },
+  {
+   "fieldname": "sql_note",
+   "fieldtype": "HTML",
+   "label": "SQL Server Note",
+   "options": "<div style=\"background:#e8e9f0; border-left:4px solid #2b2e4a; border-radius:6px; padding:14px 16px; font-size:.84rem; line-height:1.8; color:#333; margin-bottom:8px\"><strong>RFID SQL Agent — SQL Server Source</strong><br><br>Polls a Microsoft SQL Server table where RFID/biometric terminals log swipes, and pulls new rows in order, tracking the last row imported so nothing is missed or duplicated.</div>"
+  },
+  {
+   "description": "IP address or hostname of the SQL Server.",
+   "fieldname": "db_server",
+   "fieldtype": "Data",
+   "label": "Server Host"
+  },
+  {
+   "default": "1433",
+   "fieldname": "db_port",
+   "fieldtype": "Int",
+   "label": "Port"
+  },
+  {
+   "description": "Database name on the SQL Server (e.g. etpdb).",
+   "fieldname": "db_database",
+   "fieldtype": "Data",
+   "label": "Database"
+  },
+  {
+   "description": "SQL Server login username.",
+   "fieldname": "db_login",
+   "fieldtype": "Data",
+   "label": "Username"
+  },
+  {
+   "description": "SQL Server login password.",
+   "fieldname": "db_password",
+   "fieldtype": "Password",
+   "label": "Password"
+  },
+  {
+   "fieldname": "column_break_sql",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "iclock_transaction_reffer",
+   "description": "The table/view to pull swipes from.",
+   "fieldname": "db_table",
+   "fieldtype": "Data",
+   "label": "Table / View"
+  },
+  {
+   "default": "id",
+   "description": "Row id column, used for the watermark.",
+   "fieldname": "sql_id_column",
+   "fieldtype": "Data",
+   "label": "ID Column"
+  },
+  {
+   "default": "emp_code",
+   "description": "Student/employee code column.",
+   "fieldname": "sql_empcode_column",
+   "fieldtype": "Data",
+   "label": "Emp Code Column"
+  },
+  {
+   "default": "terminal_id",
+   "description": "Device/terminal id column.",
+   "fieldname": "sql_terminal_id_column",
+   "fieldtype": "Data",
+   "label": "Terminal ID Column"
+  },
+  {
+   "default": "terminal_alias",
+   "description": "Device/terminal location column.",
+   "fieldname": "sql_terminal_alias_column",
+   "fieldtype": "Data",
+   "label": "Terminal Alias Column"
+  },
+  {
+   "default": "punch_time",
+   "description": "Swipe timestamp column.",
+   "fieldname": "sql_punchtime_column",
+   "fieldtype": "Data",
+   "label": "Punch Time Column"
+  },
+  {
+   "fieldname": "tab_watermark",
+   "fieldtype": "Tab Break",
+   "label": "Watermark"
+  },
+  {
+   "fieldname": "watermark_note",
+   "fieldtype": "HTML",
+   "label": "Watermark Note",
+   "options": "<div style=\"background:#f9f0f0; border-left:4px solid #8b1a1a; border-radius:6px; padding:14px 16px; font-size:.84rem; line-height:1.8; color:#333\">The poller only fetches rows with <code>id &gt; Last Log ID</code> and advances this value on every successful run. If the source table has a long history, use the date range below to skip straight to a specific period instead of importing everything from the start.</div>"
+  },
+  {
+   "description": "Only import swipes with a punch time on/after this date. Leave blank to import all history. Useful to skip a large backlog and start near the present.",
+   "fieldname": "fetch_from_date",
+   "fieldtype": "Date",
+   "label": "Fetch Swipes From"
+  },
+  {
+   "description": "Only import swipes with a punch time on/before this date. Leave blank for no upper bound.",
+   "fieldname": "fetch_to_date",
+   "fieldtype": "Date",
+   "label": "Fetch Swipes To"
+  },
+  {
+   "fieldname": "column_break_watermark",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "description": "Last SQL row id successfully imported. Updated automatically by the poller — do not edit manually.",
+   "fieldname": "last_log_id",
+   "fieldtype": "Int",
+   "label": "Last Log ID"
+  },
+  {
+   "default": "1",
+   "description": "Set automatically on the very first successful poll run.",
+   "fieldname": "is_first_run",
+   "fieldtype": "Check",
+   "label": "Is First Run",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tab_failure_mail",
+   "fieldtype": "Tab Break",
+   "label": "Failure Email"
+  },
+  {
+   "default": "0",
+   "description": "When on, a failure email is sent if a poll run errors.",
+   "fieldname": "cp_is_send_mail",
+   "fieldtype": "Check",
+   "label": "Send Email On Failure"
+  },
+  {
+   "depends_on": "eval:doc.cp_is_send_mail==1",
+   "fieldname": "mail_to",
+   "fieldtype": "Data",
+   "label": "Mail To"
+  },
+  {
+   "depends_on": "eval:doc.cp_is_send_mail==1",
+   "fieldname": "mail_cc",
+   "fieldtype": "Data",
+   "label": "Mail CC"
+  },
+  {
+   "depends_on": "eval:doc.cp_is_send_mail==1",
+   "fieldname": "mail_bcc",
+   "fieldtype": "Data",
+   "label": "Mail BCC"
+  },
+  {
+   "fieldname": "column_break_mail",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.cp_is_send_mail==1",
+   "fieldname": "cp_smtp_host",
+   "fieldtype": "Data",
+   "label": "SMTP Host"
+  },
+  {
+   "default": "587",
+   "depends_on": "eval:doc.cp_is_send_mail==1",
+   "fieldname": "cp_smtp_port",
+   "fieldtype": "Int",
+   "label": "SMTP Port"
+  },
+  {
+   "depends_on": "eval:doc.cp_is_send_mail==1",
+   "fieldname": "cp_mail_username",
+   "fieldtype": "Data",
+   "label": "SMTP Username"
+  },
+  {
+   "depends_on": "eval:doc.cp_is_send_mail==1",
+   "fieldname": "cp_mail_password",
+   "fieldtype": "Password",
+   "label": "SMTP Password"
+  },
+  {
+   "default": "RFID SQL Agent — Biometric Data Sync Failure",
+   "depends_on": "eval:doc.cp_is_send_mail==1",
+   "fieldname": "mail_subject",
+   "fieldtype": "Data",
+   "label": "Mail Subject"
+  },
+  {
+   "fieldname": "tab_remote_sync",
+   "fieldtype": "Tab Break",
+   "label": "Remote Sync"
+  },
+  {
+   "fieldname": "remote_sync_note",
+   "fieldtype": "HTML",
+   "label": "Remote Sync Note",
+   "options": "<div style=\"background:#e8e9f0; border-left:4px solid #2b2e4a; border-radius:6px; padding:14px 16px; font-size:.84rem; line-height:1.8; color:#333\"><strong>Push to a live/cloud site</strong><br><br>If the campus SQL Server is only reachable from this machine (e.g. over a VPN a cloud-hosted site can&#39;t run), enable this to also forward every newly pulled punch to a remote SLCM site over its REST API, immediately after it&#39;s pulled here. Create an API Key/Secret on the remote site (User → API Access) and paste them below.</div>"
+  },
+  {
+   "default": "0",
+   "description": "Forward every newly pulled punch to the remote site below via its REST API.",
+   "fieldname": "enable_remote_push",
+   "fieldtype": "Check",
+   "label": "Enable Remote Push"
+  },
+  {
+   "depends_on": "eval:doc.enable_remote_push==1",
+   "description": "Base URL of the remote SLCM site, e.g. https://uat-slcm.m.frappe.cloud (no trailing slash).",
+   "fieldname": "remote_site_url",
+   "fieldtype": "Data",
+   "label": "Remote Site URL"
+  },
+  {
+   "fieldname": "column_break_remote",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.enable_remote_push==1",
+   "fieldname": "remote_api_key",
+   "fieldtype": "Data",
+   "label": "Remote API Key"
+  },
+  {
+   "depends_on": "eval:doc.enable_remote_push==1",
+   "fieldname": "remote_api_secret",
+   "fieldtype": "Password",
+   "label": "Remote API Secret"
+  },
+  {
+   "fieldname": "tab_student_map",
+   "fieldtype": "Tab Break",
+   "label": "Student Map"
+  },
+  {
+   "fieldname": "student_map_note",
+   "fieldtype": "HTML",
+   "label": "Student Map Note",
+   "options": "<div style=\"background:#f9f0f0;border-left:4px solid #920C24;border-radius:6px;padding:12px 16px;line-height:1.6\"><b>Student Map</b> links each card code in the device database (etpdb) to the Student Master record whose field below has the same value (by default the Student ID). Names are only a cross-check — leave Name Column(s) empty to match by Student ID alone (e.g. Table <code>iclock_trans_ajim</code>, Code <code>emp_code</code>).<br>Use <b>Student Map Tools → Find Name Columns</b> to see what the SQL login can read, then <b>Student Map</b> to preview before anything is saved.<details style=\"margin-top:8px\"><summary><b>Names need read access — SQL for the SQL Server admin</b></summary><pre style=\"margin:8px 0 0;white-space:pre-wrap\">USE etpdb;\nGO\nCREATE VIEW dbo.personnel_names_ajim AS\n    SELECT emp_code, first_name, last_name\n    FROM dbo.personnel_employee;\nGO\nGRANT SELECT ON dbo.personnel_names_ajim TO ajim;\nGO</pre>Then set Names Table / View to <code>personnel_names_ajim</code> (or click Find Name Columns). Only these three columns are shared — same pattern as the existing <code>iclock_trans_ajim</code> view.</details></div>"
+  },
+  {
+   "default": "personnel_employee",
+   "description": "Table or view in the device database the SQL login can read (e.g. personnel_names_ajim, or iclock_trans_ajim for codes only).",
+   "fieldname": "map_source_table",
+   "fieldtype": "Data",
+   "label": "Names Table / View"
+  },
+  {
+   "default": "emp_code",
+   "description": "Column with the code the card sends to the reader (same value as emp_code in swipes).",
+   "fieldname": "map_code_column",
+   "fieldtype": "Data",
+   "label": "Card Code Column"
+  },
+  {
+   "default": "first_name,last_name",
+   "description": "One or more columns, comma separated; joined with a space to make the name. Leave empty to match by Student ID only (no name check).",
+   "fieldname": "map_name_columns",
+   "fieldtype": "Data",
+   "label": "Name Column(s)"
+  },
+  {
+   "fieldname": "column_break_map",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "registration_id",
+   "description": "Field name in Student Master that equals the card code. registration_id = Student ID.",
+   "fieldname": "map_student_field",
+   "fieldtype": "Data",
+   "label": "Match To Student Master Field"
+  },
+  {
+   "default": "1",
+   "fieldname": "map_ignore_case",
+   "fieldtype": "Check",
+   "label": "Ignore Case And Spaces When Matching"
+  },
+  {
+   "default": "0",
+   "description": "Off: rows whose device name does not look like the Student Master name are held back for review.",
+   "fieldname": "map_include_name_mismatch",
+   "fieldtype": "Check",
+   "label": "Map Even When Names Differ"
+  },
+  {
+   "fieldname": "map_last_run",
+   "fieldtype": "Link",
+   "label": "Last Student Map Run",
+   "options": "RFID Student Map Log",
+   "read_only": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-12 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "RFID SQL Agent Settings",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

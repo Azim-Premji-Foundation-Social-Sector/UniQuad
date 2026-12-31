@@ -1,0 +1,452 @@
+<!--
+  Guest helpdesk popup for the admission login pages (Register tab).
+  Needs from the page: --primary, Material Symbols, LP_CSRF (optional).
+  Opened by guestTicketOpen(triggerEl); posts to slcm.api.guest_ticket.create_guest_ticket.
+-->
+<style>
+  /* Register tab footer: login link left, ticket link right */
+  .lp-reg-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px 16px; margin-top: 14px;
+    font-size: 12px; color: #6b7280;
+  }
+  .lp-reg-foot a { color: var(--primary); text-decoration: none; }
+  .lp-reg-foot a:hover { text-decoration: underline; }
+  .gt-trigger {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: none; border: none; padding: 4px 0; cursor: pointer;
+    font: inherit; font-size: 12px; color: var(--primary);
+  }
+  .gt-trigger:hover span:last-child { text-decoration: underline; }
+  .gt-trigger:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+  /* !important beats applicant_portal.css, which sizes every span from the Portal Config */
+  .gt-trigger .material-symbols-outlined { font-size: 17px !important; }
+
+  /* Modal shell */
+  .gt-bg {
+    display: none; position: fixed; inset: 0; z-index: 9500;
+    background: rgba(17, 24, 39, .55);
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  .gt-bg.open { display: flex; }
+  .gt-modal {
+    background: #fff; color: #111827; width: 100%; max-width: 520px;
+    max-height: calc(100vh - 32px); overflow-y: auto;
+    border-radius: 12px; box-shadow: 0 24px 64px rgba(0, 0, 0, .25);
+    animation: gtIn .2s ease;
+  }
+  @keyframes gtIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  .gt-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    padding: 22px 24px 0;
+  }
+  .gt-title { font-size: 18px !important; font-weight: 500; line-height: 1.3; color: #111827; }
+  .gt-intro { font-size: 13px !important; color: #4b5563; line-height: 1.5; margin-top: 4px; }
+  .gt-close {
+    width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%;
+    border: none; background: #f3f4f6; color: #374151; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .gt-close:hover { background: #e5e7eb; }
+  .gt-close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .gt-close .material-symbols-outlined { font-size: 18px !important; }
+
+  .gt-body { padding: 18px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .gt-body .lp-field { margin-bottom: 0; }
+  .gt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .gt-type {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+    padding: 4px 10px; border-radius: 99px; font-size: 12px !important;
+    background: color-mix(in srgb, var(--primary) 10%, #fff); color: var(--primary);
+  }
+  .gt-type .material-symbols-outlined { font-size: 15px !important; }
+  .gt-textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+  .gt-count { font-size: 11px !important; color: #6b7280; text-align: right; margin-top: 4px; }
+
+  /* Attachments */
+  .gt-drop {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    padding: 12px 14px; border: 1.5px dashed #d1d5db; border-radius: 8px;
+    background: #fafafa; cursor: pointer; text-align: left; font: inherit;
+    transition: border-color .2s, background .2s;
+  }
+  .gt-drop:hover, .gt-drop.drag { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 4%, #fff); }
+  .gt-drop:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .gt-drop .material-symbols-outlined { font-size: 22px !important; color: var(--primary); flex-shrink: 0; }
+  .gt-drop-text { font-size: 13px !important; color: #111827; }
+  .gt-drop-hint { font-size: 11px !important; color: #6b7280; margin-top: 2px; }
+  .gt-files { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .gt-file {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 8px;
+  }
+  .gt-file > .material-symbols-outlined { font-size: 18px !important; color: #6b7280; width: 18px; flex-shrink: 0; }
+  .gt-file-name { flex: 1; min-width: 0; font-size: 12.5px !important; color: #111827;
+                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gt-file-size { font-size: 11px !important; color: #6b7280; width: 56px; flex-shrink: 0; text-align: right; }
+  .gt-file-remove {
+    width: 26px; height: 26px; flex-shrink: 0; border: none; border-radius: 6px;
+    background: none; color: #6b7280; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .gt-file-remove:hover { background: #f3f4f6; color: #b91c1c; }
+  .gt-file-remove .material-symbols-outlined { font-size: 16px !important; }
+
+  .gt-error {
+    display: none; align-items: flex-start; gap: 8px;
+    padding: 10px 12px; border-radius: 8px; font-size: 13px !important;
+    background: #fee2e2; color: #991b1b; border: 1px solid #fecaca;
+  }
+  .gt-error.show { display: flex; }
+  .gt-error .material-symbols-outlined { font-size: 18px !important; flex-shrink: 0; }
+
+  .gt-actions { display: flex; gap: 10px; }
+  .gt-actions .lp-btn { flex: 1; }
+  .gt-btn-secondary {
+    flex: 0 0 auto; padding: 13px 18px; border-radius: 8px; cursor: pointer;
+    background: #fff; color: #374151; border: 1.5px solid #d1d5db;
+    font: inherit; font-size: 12px; letter-spacing: .03em; text-transform: uppercase;
+  }
+  .gt-btn-secondary:hover { background: #f9fafb; }
+
+  /* Success */
+  .gt-done { display: none; padding: 32px 24px 28px; text-align: center; flex-direction: column; align-items: center; gap: 10px; }
+  .gt-done.show { display: flex; }
+  .gt-done-icon {
+    width: 56px; height: 56px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: #dcfce7; color: #166534;
+  }
+  .gt-done-icon .material-symbols-outlined { font-size: 30px !important; }
+  .gt-done-title { font-size: 18px !important; font-weight: 500; color: #111827; }
+  .gt-done-text { font-size: 13px !important; color: #4b5563; line-height: 1.6; max-width: 380px; }
+  .gt-done .lp-btn { margin-top: 10px; max-width: 220px; }
+
+  @media (max-width: 480px) {
+    .gt-bg { padding: 0; align-items: flex-end; }
+    .gt-modal { max-height: 92vh; border-radius: 14px 14px 0 0; }
+    .gt-head { padding: 18px 16px 0; }
+    .gt-body { padding: 16px 16px 20px; }
+    .gt-row { grid-template-columns: 1fr; }
+  }
+</style>
+
+<div class="gt-bg" id="gt-bg" onclick="if (event.target === this) guestTicketClose()">
+  <div class="gt-modal" id="gt-modal" role="dialog" aria-modal="true" aria-labelledby="gt-title" aria-describedby="gt-intro">
+    <div class="gt-head">
+      <div>
+        <h2 class="gt-title" id="gt-title">Raise a ticket</h2>
+        <p class="gt-intro" id="gt-intro">Having trouble registering? Tell us what went wrong. Our team will reply to your email.</p>
+      </div>
+      <button type="button" class="gt-close" onclick="guestTicketClose()" aria-label="Close">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </div>
+
+    <form class="gt-body" id="gt-form" novalidate onsubmit="event.preventDefault(); guestTicketSubmit();">
+      <span class="gt-type"><span class="material-symbols-outlined" aria-hidden="true">build</span>Technical issue</span>
+
+      <div class="gt-error" id="gt-error" role="alert">
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <span id="gt-error-text"></span>
+      </div>
+
+      <div class="gt-row">
+        <div class="lp-field">
+          <label class="lp-label" for="gt-name">Your name<span class="mandatory">*</span></label>
+          <input class="lp-input" type="text" id="gt-name" autocomplete="name" maxlength="140" placeholder="Full name">
+          <div class="lp-field-error" id="err-gt-name"></div>
+        </div>
+        <div class="lp-field">
+          <label class="lp-label" for="gt-email">Email address<span class="mandatory">*</span></label>
+          <input class="lp-input" type="email" id="gt-email" autocomplete="email" maxlength="140" placeholder="you@email.com">
+          <div class="lp-field-error" id="err-gt-email"></div>
+        </div>
+      </div>
+
+      <div class="lp-field">
+        <label class="lp-label" for="gt-subject">Subject<span class="mandatory">*</span></label>
+        <input class="lp-input" type="text" id="gt-subject" maxlength="140" placeholder="e.g. Verification email not received">
+        <div class="lp-field-error" id="err-gt-subject"></div>
+      </div>
+
+      <div class="lp-field">
+        <label class="lp-label" for="gt-desc">Description<span class="mandatory">*</span></label>
+        <textarea class="lp-input gt-textarea" id="gt-desc" maxlength="5000"
+                  placeholder="What were you trying to do, and what happened? Include any error message you saw."
+                  oninput="guestTicketCount()" aria-describedby="gt-count"></textarea>
+        <div class="gt-count" id="gt-count" aria-live="polite">0 / 5000</div>
+        <div class="lp-field-error" id="err-gt-desc"></div>
+      </div>
+
+      <div class="lp-field">
+        <span class="lp-label" id="gt-files-label">Proof (optional)</span>
+        <button type="button" class="gt-drop" id="gt-drop" aria-describedby="gt-files-label gt-drop-hint"
+                onclick="document.getElementById('gt-file-input').click()">
+          <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+          <span>
+            <span class="gt-drop-text" style="display:block;">Add a screenshot or document</span>
+            <span class="gt-drop-hint" id="gt-drop-hint" style="display:block;">PDF, JPG or PNG · up to 3 files · 5 MB each</span>
+          </span>
+        </button>
+        <input type="file" id="gt-file-input" accept=".pdf,.jpg,.jpeg,.png" multiple hidden onchange="guestTicketAddFiles(this.files); this.value='';">
+        <ul class="gt-files" id="gt-files" aria-label="Attached files"></ul>
+        <div class="lp-field-error" id="err-gt-files"></div>
+      </div>
+
+      <div class="gt-actions">
+        <button type="button" class="gt-btn-secondary" onclick="guestTicketClose()">Cancel</button>
+        <button type="submit" class="lp-btn" id="gt-submit">
+          <div class="lp-btn-spin" id="gt-spin"></div>
+          <span id="gt-submit-label">Submit ticket</span>
+        </button>
+      </div>
+    </form>
+
+    <div class="gt-done" id="gt-done" role="status">
+      <div class="gt-done-icon"><span class="material-symbols-outlined" aria-hidden="true">check</span></div>
+      <h3 class="gt-done-title" id="gt-done-title">Ticket raised</h3>
+      <p class="gt-done-text" id="gt-done-text"></p>
+      <button type="button" class="lp-btn" onclick="guestTicketClose()">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var PORTAL = {{ (portal_type or "PACE") | tojson }};
+  var MAX_FILES = 3;
+  var MAX_BYTES = 5 * 1024 * 1024;
+  var ALLOWED = ['pdf', 'jpg', 'jpeg', 'png'];
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  var files = [];
+  var trigger = null;
+  var busy = false;
+
+  function $(id) { return document.getElementById(id); }
+
+  function open(triggerEl) {
+    trigger = triggerEl || null;
+    reset();
+    // Carry over what the guest already typed on the Register form.
+    var regName = $('reg-name'), regEmail = $('reg-email');
+    if (regName && regName.value.trim()) $('gt-name').value = regName.value.trim();
+    if (regEmail && regEmail.value.trim()) $('gt-email').value = regEmail.value.trim();
+    $('gt-bg').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    ($('gt-name').value ? $('gt-subject') : $('gt-name')).focus();
+  }
+
+  function close() {
+    if (busy) return;
+    $('gt-bg').classList.remove('open');
+    document.body.style.overflow = '';
+    if (trigger) trigger.focus();
+  }
+
+  function reset() {
+    $('gt-form').reset();
+    $('gt-form').style.display = '';
+    $('gt-done').classList.remove('show');
+    files = [];
+    renderFiles();
+    guestTicketCount();
+    showError(null);
+    ['gt-name', 'gt-email', 'gt-subject', 'gt-desc', 'gt-files'].forEach(function (id) { fieldError(id, null); });
+  }
+
+  function fieldError(id, msg) {
+    var err = $('err-' + id), input = $(id);
+    if (err) { err.textContent = msg || ''; err.style.display = msg ? 'block' : 'none'; }
+    if (input && input.classList) {
+      input.classList.toggle('invalid', !!msg);
+      if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    }
+  }
+
+  function showError(msg) {
+    $('gt-error-text').textContent = msg || '';
+    $('gt-error').classList.toggle('show', !!msg);
+  }
+
+  function validate() {
+    var checks = [
+      ['gt-name', function (v) { return v ? '' : 'Please enter your name.'; }],
+      ['gt-email', function (v) { return !v ? 'Please enter your email address.' : (EMAIL_RE.test(v) ? '' : 'Please enter a valid email address.'); }],
+      ['gt-subject', function (v) { return v ? '' : 'Please enter a subject.'; }],
+      ['gt-desc', function (v) { return v ? '' : 'Please describe the issue.'; }]
+    ];
+    var firstBad = null;
+    checks.forEach(function (c) {
+      var msg = c[1]($(c[0]).value.trim());
+      fieldError(c[0], msg);
+      if (msg && !firstBad) firstBad = $(c[0]);
+    });
+    if (firstBad) firstBad.focus();
+    return !firstBad;
+  }
+
+  function addFiles(list) {
+    fieldError('gt-files', null);
+    var problems = [];
+    Array.prototype.forEach.call(list || [], function (f) {
+      var ext = (f.name.split('.').pop() || '').toLowerCase();
+      if (files.length >= MAX_FILES) problems.push('You can attach up to ' + MAX_FILES + ' files.');
+      else if (ALLOWED.indexOf(ext) === -1) problems.push(f.name + ': only PDF, JPG and PNG files are allowed.');
+      else if (f.size > MAX_BYTES) problems.push(f.name + ' is larger than 5 MB.');
+      else files.push(f);
+    });
+    if (problems.length) fieldError('gt-files', problems.filter(unique).join(' '));
+    renderFiles();
+  }
+
+  function unique(v, i, arr) { return arr.indexOf(v) === i; }
+
+  function removeFile(i) {
+    files.splice(i, 1);
+    fieldError('gt-files', null);
+    renderFiles();
+    $('gt-drop').focus();
+  }
+
+  function renderFiles() {
+    var ul = $('gt-files');
+    ul.innerHTML = '';
+    files.forEach(function (f, i) {
+      var li = document.createElement('li');
+      li.className = 'gt-file';
+      var isPdf = /\.pdf$/i.test(f.name);
+      li.innerHTML =
+        '<span class="material-symbols-outlined" aria-hidden="true">' + (isPdf ? 'description' : 'image') + '</span>' +
+        '<span class="gt-file-name"></span>' +
+        '<span class="gt-file-size">' + formatSize(f.size) + '</span>' +
+        '<button type="button" class="gt-file-remove"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>';
+      li.querySelector('.gt-file-name').textContent = f.name;
+      li.querySelector('.gt-file-name').title = f.name;
+      var btn = li.querySelector('.gt-file-remove');
+      btn.setAttribute('aria-label', 'Remove ' + f.name);
+      btn.onclick = function () { removeFile(i); };
+      ul.appendChild(li);
+    });
+    $('gt-drop').style.display = files.length >= MAX_FILES ? 'none' : '';
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function setBusy(on) {
+    busy = on;
+    $('gt-submit').disabled = on;
+    $('gt-spin').style.display = on ? 'block' : 'none';
+    $('gt-submit-label').textContent = on ? 'Submitting…' : 'Submit ticket';
+  }
+
+  async function submit() {
+    if (busy) return;
+    showError(null);
+    if (!validate()) return;
+
+    var body = new FormData();
+    body.append('full_name', $('gt-name').value.trim());
+    body.append('email', $('gt-email').value.trim());
+    body.append('subject', $('gt-subject').value.trim());
+    body.append('description', $('gt-desc').value.trim());
+    body.append('portal', PORTAL);
+    files.forEach(function (f) { body.append('files', f, f.name); });
+
+    setBusy(true);
+    try {
+      var resp = await fetch('/api/method/slcm.api.guest_ticket.create_guest_ticket', {
+        method: 'POST',
+        body: body,
+        headers: { 'X-Frappe-CSRF-Token': (typeof LP_CSRF !== 'undefined' && LP_CSRF) || '' }
+      });
+      var data = {};
+      try { data = await resp.json(); } catch (e) { data = {}; }
+      if (resp.ok && data.message && data.message.ticket) {
+        showDone(data.message.ticket, $('gt-email').value.trim());
+      } else {
+        showError(serverMessage(data, resp.status));
+      }
+    } catch (e) {
+      showError('Could not reach the server. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function showDone(ticket, email) {
+    $('gt-form').style.display = 'none';
+    $('gt-done-title').textContent = 'Ticket #' + ticket + ' raised';
+    $('gt-done-text').textContent = 'We will reply to ' + email + '. Keep the ticket number for reference.';
+    $('gt-done').classList.add('show');
+    $('gt-done').querySelector('.lp-btn').focus();
+  }
+
+  function serverMessage(data, status) {
+    if (status === 429 || data.exc_type === 'RateLimitExceededError') {
+      return 'Too many tickets from this network. Please try again in an hour.';
+    }
+    if (data._server_messages) {
+      try {
+        var first = JSON.parse(JSON.parse(data._server_messages)[0]);
+        if (first && first.message) return stripTags(first.message);
+      } catch (e) { /* fall through */ }
+    }
+    return 'Could not submit the ticket. Please try again.';
+  }
+
+  function stripTags(html) {
+    var d = document.createElement('div');
+    d.innerHTML = html;
+    return d.textContent || '';
+  }
+
+  function trapKeys(e) {
+    // Keep Enter / Escape away from the login page's document-level handlers.
+    e.stopPropagation();
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    var focusable = Array.prototype.filter.call(
+      $('gt-modal').querySelectorAll('button, input:not([hidden]), textarea'),
+      function (el) { return !el.disabled && el.offsetParent !== null; }
+    );
+    if (!focusable.length) return;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  function bindDrop() {
+    var drop = $('gt-drop');
+    ['dragenter', 'dragover'].forEach(function (t) {
+      drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (t) {
+      drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('drag'); });
+    });
+    drop.addEventListener('drop', function (e) { addFiles(e.dataTransfer.files); });
+  }
+
+  $('gt-bg').addEventListener('keydown', trapKeys);
+  // Clear a field's error as soon as the guest edits it.
+  $('gt-form').addEventListener('input', function (e) {
+    if (e.target.id && e.target.classList.contains('invalid')) fieldError(e.target.id, null);
+  });
+  bindDrop();
+
+  window.guestTicketOpen = open;
+  window.guestTicketClose = close;
+  window.guestTicketSubmit = submit;
+  window.guestTicketAddFiles = addFiles;
+  window.guestTicketCount = function () {
+    $('gt-count').textContent = $('gt-desc').value.length + ' / 5000';
+  };
+})();
+</script>

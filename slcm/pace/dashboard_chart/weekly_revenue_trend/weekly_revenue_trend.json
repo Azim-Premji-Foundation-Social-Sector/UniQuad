@@ -1,0 +1,45 @@
+{
+ "chart_name": "Weekly Revenue Trend",
+ "chart_type": "Report",
+ "creation": "2026-06-02 10:10:43.829007",
+ "currency": "",
+ "custom_options": "{\"x_field\": \"week_num\", \"chart_type\": \"Bar\", \"y_axis_fields\": [{\"idx\": 1, \"__islocal\": true, \"y_field\": \"revenue\", \"color\": \"#2563eb\", \"name\": \"weekly_revenue\"}], \"y_fields\": [\"revenue\"], \"colors\": [\"#7c3aed\", \"#db2777\", \"#2563eb\"]}",
+ "docstatus": 0,
+ "doctype": "Dashboard Chart",
+ "filters_json": "{\"from_date\":\"2026-03-19\",\"to_date\":\"2026-06-19\"}",
+ "group_by_type": "Count",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "modified": "2026-06-19 22:10:06.806809",
+ "modified_by": "Administrator",
+ "module": "PACE",
+ "name": "Weekly Revenue Trend",
+ "number_of_groups": 0,
+ "owner": "Administrator",
+ "report_name": "Weekly Revenue Trend",
+ "roles": [
+  {
+   "role": "Admission Admin"
+  },
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "PACE Admission Manager"
+  }
+ ],
+ "show_values_over_chart": 0,
+ "time_interval": "Weekly",
+ "timeseries": 0,
+ "timespan": "Last Quarter",
+ "type": "Bar",
+ "use_report_chart": 1,
+ "x_field": "week_num",
+ "y_axis": [
+  {
+   "color": "#2563eb",
+   "y_field": "revenue"
+  }
+ ]
+}

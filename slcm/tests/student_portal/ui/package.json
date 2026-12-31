@@ -1,0 +1,9 @@
+{
+  "name": "slcm-student-portal-e2e",
+  "private": true,
+  "description": "Student Portal end-to-end tests (Playwright)",
+  "scripts": {
+    "test": "playwright test --config playwright.config.js"
+  },
+  "type": "commonjs"
+}

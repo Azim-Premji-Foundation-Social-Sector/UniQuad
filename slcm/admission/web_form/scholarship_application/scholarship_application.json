@@ -1,0 +1,159 @@
+{
+    "allow_comments": 0,
+    "allow_delete": 0,
+    "allow_edit": 0,
+    "allow_incomplete": 0,
+    "allow_multiple": 1,
+    "allow_print": 1,
+    "anonymous": 0,
+    "apply_document_permissions": 1,
+    "button_label": "Submit Application",
+    "condition_json": "[]",
+    "creation": "2026-03-03 11:25:00",
+    "doc_type": "Scholarship Application",
+    "docstatus": 0,
+    "doctype": "Web Form",
+    "idx": 0,
+    "is_standard": 1,
+    "login_required": 1,
+    "max_attachment_size": 0,
+    "meta_title": "Scholarship Application",
+    "modified": "2026-03-03 11:45:00",
+    "modified_by": "Administrator",
+    "module": "Admission",
+    "name": "scholarship-application",
+    "owner": "Administrator",
+    "published": 1,
+    "route": "scholarship-application",
+    "show_attachments": 1,
+    "show_list": 1,
+    "show_sidebar": 1,
+    "title": "Scholarship Application Form",
+    "web_form_fields": [
+        {
+            "fieldname": "section_core",
+            "fieldtype": "Section Break",
+            "label": "Scholarship Details"
+        },
+        {
+            "fieldname": "applicant_id",
+            "fieldtype": "Link",
+            "label": "Applicant ID",
+            "options": "Applicant",
+            "reqd": 1
+        },
+        {
+            "fieldname": "applicant_name",
+            "fieldtype": "Data",
+            "label": "Candidate Name",
+            "reqd": 1
+        },
+        {
+            "fieldname": "admission_cycle",
+            "fieldtype": "Link",
+            "label": "Admission Cycle",
+            "options": "Admission Cycle",
+            "reqd": 1
+        },
+        {
+            "fieldname": "campus",
+            "fieldtype": "Link",
+            "label": "Campus",
+            "options": "Campus",
+            "reqd": 1
+        },
+        {
+            "fieldname": "program",
+            "fieldtype": "Link",
+            "label": "Programme",
+            "options": "Programme",
+            "reqd": 1
+        },
+        {
+            "fieldname": "scholarship_scheme",
+            "fieldtype": "Link",
+            "label": "Scholarship Scheme",
+            "options": "Scholarship Scheme",
+            "reqd": 1
+        },
+        {
+            "fieldname": "section_financial",
+            "fieldtype": "Section Break",
+            "label": "Financial Information"
+        },
+        {
+            "fieldname": "family_income",
+            "fieldtype": "Currency",
+            "label": "Family Income",
+            "reqd": 1
+        },
+        {
+            "fieldname": "income_certificate",
+            "fieldtype": "Attach",
+            "is_public": 1,
+            "label": "Income Certificate",
+            "options": "PDF,JPG,PNG",
+            "reqd": 1
+        },
+        {
+            "fieldname": "supporting_documents",
+            "fieldtype": "Attach",
+            "is_public": 1,
+            "label": "Supporting Documents"
+        },
+        {
+            "fieldname": "section_calculated",
+            "fieldtype": "Section Break",
+            "label": "System Calculated Financials"
+        },
+        {
+            "fieldname": "original_fee_amount",
+            "fieldtype": "Currency",
+            "label": "Original Fee Amount",
+            "read_only": 1
+        },
+        {
+            "fieldname": "calculated_benefit",
+            "fieldtype": "Currency",
+            "label": "Calculated Benefit",
+            "read_only": 1
+        },
+        {
+            "fieldname": "final_fee_amount",
+            "fieldtype": "Currency",
+            "label": "Final Fee Amount",
+            "read_only": 1
+        },
+        {
+            "fieldname": "section_workflow",
+            "fieldtype": "Section Break",
+            "label": "Workflow Status"
+        },
+        {
+            "fieldname": "status",
+            "fieldtype": "Select",
+            "label": "Status",
+            "options": "Draft\nSubmitted\nApproved\nRejected\nRevoked",
+            "read_only": 1
+        },
+        {
+            "fieldname": "reviewed_by",
+            "fieldtype": "Link",
+            "label": "Reviewed By",
+            "options": "User",
+            "read_only": 1
+        },
+        {
+            "fieldname": "approval_date",
+            "fieldtype": "Datetime",
+            "label": "Approval Date",
+            "read_only": 1
+        },
+        {
+            "fieldname": "rejection_reason",
+            "fieldtype": "Small Text",
+            "label": "Rejection Reason",
+            "read_only": 1
+        }
+    ]
+}

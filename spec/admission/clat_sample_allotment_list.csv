@@ -1,0 +1,7 @@
+Sl No,Admit Card Number,Application No,NAME,Gender,Mobile Number,Alternate Number,Email Id,Counselling Fee Paid,Rank,Category,Alloted Category,Horizontal Category,candidate Status,Confirmation Fee
+1,270000001,U270000001,Test Candidate General,Female,9000000001,9100000001,clat.test1@example.com,30000,12,General,General,W,Freeze,YES
+2,270000002,U270000002,Test Candidate OBC PwD,Male,9000000002,9100000002,clat.test2@example.com,20000,48,OBC,OBC,PWD*,Freeze,YES
+3,270000003,U270000003,Test Candidate SC,Female,9000000003,9100000003,clat.test3@example.com,20000,160,SC,SC,W,Freeze,YES
+4,270000004,U270000004,Test Candidate EWS,Male,9000000004,9100000004,clat.test4@example.com,30000,95,General,EWS,W,Float,NO
+5,270000005,U270000005,Test Candidate Karnataka,Female,9000000005,9100000005,clat.test5@example.com,30000,210,General,KA-Students,GC-KA*,Freeze,YES
+6,270000006,U270000006,Test Candidate Exit,Male,9000000006,9100000006,clat.test6@example.com,30000,230,General,General,W,Exit,NO

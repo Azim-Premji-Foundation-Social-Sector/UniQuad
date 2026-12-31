@@ -1,0 +1,331 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "format:OL-{admission_year}-{#}",
+ "creation": "2026-02-13 12:42:43.280155",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "offer_details_section",
+  "applicant",
+  "admission_year",
+  "campus",
+  "email",
+  "applicant_name",
+  "column_break_uiqy",
+  "academic_year",
+  "admission_cycle",
+  "program",
+  "offer_letter_pdf",
+  "payable_amount",
+  "offer_letter_section",
+  "rendered_content",
+  "controls_tab",
+  "issued_on",
+  "accepted_on",
+  "offer_configrationn",
+  "fee_structure",
+  "notification_receiver",
+  "column_break_hdcy",
+  "offer_acceptance_deadline",
+  "confirmation_fee_deadline",
+  "payment_deadline",
+  "status",
+  "needs_accommodation",
+  "confirmation_fee_paid_on",
+  "full_fee_paid_on",
+  "connections_tab"
+ ],
+ "fields": [
+  {
+   "fieldname": "applicant",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Applicant",
+   "options": "Applicant",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "applicant.program",
+   "fieldname": "program",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme",
+   "options": "Programme",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "applicant.admission_cycle",
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Admission Cycle",
+   "options": "Admission Cycle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "offer_details_section",
+   "fieldtype": "Section Break",
+   "label": "Offer Details"
+  },
+  {
+   "fieldname": "column_break_uiqy",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "offer_letter_pdf",
+   "fieldtype": "Attach",
+   "label": "Offer Letter PDF"
+  },
+  {
+   "fieldname": "controls_tab",
+   "fieldtype": "Tab Break",
+   "label": "Controls"
+  },
+  {
+   "fieldname": "issued_on",
+   "fieldtype": "Datetime",
+   "label": "Issued On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "accepted_on",
+   "fieldtype": "Datetime",
+   "label": "Accepted On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_hdcy",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "offer_acceptance_deadline",
+   "fieldtype": "Date",
+   "label": "Offer Acceptance Deadline"
+  },
+  {
+   "fieldname": "confirmation_fee_deadline",
+   "fieldtype": "Date",
+   "label": "Confirmation Fee Deadline"
+  },
+  {
+   "fieldname": "payment_deadline",
+   "fieldtype": "Date",
+   "label": "Full Fee Deadline"
+  },
+  {
+   "fieldname": "offer_configrationn",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Offer Configrationn",
+   "options": "Offer Configuration",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payable_amount",
+   "fieldtype": "Currency",
+   "label": "Payable Amount"
+  },
+  {
+   "fieldname": "needs_accommodation",
+   "fieldtype": "Select",
+   "label": "Needs Accommodation",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fetch_from": "applicant.academic_year",
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "reqd": 1
+  },
+  {
+   "fieldname": "admission_year",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Admission Year",
+   "options": "Admission Year",
+   "reqd": 1
+  },
+  {
+   "fieldname": "fee_structure",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Fee Structure",
+   "options": "Fee Structure"
+  },
+  {
+   "fieldname": "notification_receiver",
+   "fieldtype": "Link",
+   "label": "Notification Receiver",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rendered_content",
+   "fieldtype": "Code",
+   "label": "Rendered Content",
+   "options": "HTML"
+  },
+  {
+   "fetch_from": "applicant.email",
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Offer Status",
+   "options": "Draft\nIssued\nAccepted\nConfirmation Fee Paid\nFull Fee Paid\nRejected\nExpired\nWithdrawn"
+  },
+  {
+   "fieldname": "connections_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connections",
+   "show_dashboard": 1
+  },
+  {
+   "fetch_from": "applicant.candidate_name",
+   "fieldname": "applicant_name",
+   "fieldtype": "Data",
+   "label": "Applicant Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "offer_letter_section",
+   "fieldtype": "Section Break",
+   "label": "Offer Letter"
+  },
+  {
+   "fieldname": "confirmation_fee_paid_on",
+   "fieldtype": "Date",
+   "label": "Confirmation Fee Paid On"
+  },
+  {
+   "fieldname": "full_fee_paid_on",
+   "fieldtype": "Date",
+   "label": "Full Fee Paid On"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [
+  {
+   "link_doctype": "Applicant Fee Assignment",
+   "link_fieldname": "offer_letter"
+  }
+ ],
+ "modified": "2026-11-02 18:08:01.439512",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Offer Letter",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Offer Letter Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Admin",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "role": "Applicant"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Cyan",
+   "title": "Draft"
+  },
+  {
+   "color": "Blue",
+   "title": "Issued"
+  },
+  {
+   "color": "Green",
+   "title": "Accepted"
+  },
+  {
+   "color": "Red",
+   "title": "Rejected"
+  },
+  {
+   "color": "Orange",
+   "title": "Expired"
+  },
+  {
+   "color": "Yellow",
+   "title": "Withdrawn"
+  },
+  {
+   "color": "Purple",
+   "title": "Confirmation Fee Paid"
+  },
+  {
+   "color": "Pink",
+   "title": "Full Fee Paid"
+  }
+ ],
+ "title_field": "applicant_name",
+ "track_changes": 1,
+ "track_seen": 1
+}

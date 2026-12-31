@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(wsl.exe -d Ubuntu-24.04 -- bash -c \"cd ~/frappe-bench/apps/frappe/frappe/integrations/doctype/google_calendar && sed -n 100,125p google_calendar.py; grep -n '\\\\\"fieldname\\\\\"' -A2 google_calendar.json | grep -A2 'token\\\\|authorization'\")",
+      "Read(///wsl.localhost/Ubuntu-24.04/home/n_l_s_i_u/frappe-bench/apps/frappe/frappe/integrations/doctype/google_calendar/**)",
+      "PowerShell(wsl.exe -d Ubuntu-24.04 -- python3 -m py_compile /home/n_l_s_i_u/frappe-bench/apps/slcm/slcm/slcm/doctype/time_table/google_calendar_sync.py)"
+    ]
+  }
+}

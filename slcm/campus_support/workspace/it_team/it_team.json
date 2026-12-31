@@ -1,0 +1,45 @@
+{
+ "charts": [
+  {
+   "chart_name": "ID Card Status Distribution",
+   "label": "ID Card Status Distribution"
+  },
+  {
+   "chart_name": "ID Cards Generated Over Time",
+   "label": "ID Cards Generated Over Time"
+  }
+ ],
+ "content": "[{\"id\": \"it-home\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"IT Team Home\", \"col\": 12}}, {\"id\": \"ws-hdr-charts\", \"type\": \"header\", \"data\": {\"text\": \"<b>Analytics</b>\", \"col\": 12}}, {\"id\": \"ws-chart-status\", \"type\": \"chart\", \"data\": {\"chart_name\": \"ID Card Status Distribution\", \"col\": 6}}, {\"id\": \"ws-chart-trend\", \"type\": \"chart\", \"data\": {\"chart_name\": \"ID Cards Generated Over Time\", \"col\": 6}}]",
+ "creation": "2026-11-30 10:39:15.997516",
+ "custom_blocks": [
+  {
+   "custom_block_name": "IT Team Home",
+   "label": "IT Team Home"
+  }
+ ],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "quantity-1",
+ "idx": 0,
+ "indicator_color": "green",
+ "is_hidden": 0,
+ "label": "IT Team",
+ "links": [],
+ "modified": "2026-11-30 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Campus Support",
+ "name": "IT Team",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 6.0,
+ "shortcuts": [],
+ "standard": 0,
+ "title": "IT Team",
+ "type": "Workspace"
+}

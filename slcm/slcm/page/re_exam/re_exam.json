@@ -1,0 +1,30 @@
+{
+ "content": null,
+ "creation": "2026-04-24 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "icon": "refresh-cw",
+ "idx": 0,
+ "modified": "2026-11-30 11:00:29.824152",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "re-exam",
+ "owner": "Administrator",
+ "page_name": "re-exam",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Academics User"
+  },
+  {
+   "role": "AAD"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Re Exam"
+}

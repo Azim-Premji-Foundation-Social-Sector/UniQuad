@@ -1,0 +1,163 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:rule_name",
+ "creation": "2026-02-20 17:51:28.278990",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rule_name",
+  "admission_cycle",
+  "campus",
+  "program_level",
+  "upgrade_frequency",
+  "waitlist_percentage",
+  "upgrade_cutoff_date",
+  "status",
+  "column_break_stats",
+  "execution_log_count",
+  "last_executed_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "rule_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Rule name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "admission_cycle",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Admission Cycle",
+   "options": "Admission Cycle",
+   "reqd": 1
+  },
+  {
+   "fieldname": "campus",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Campus",
+   "options": "Campus",
+   "reqd": 1
+  },
+  {
+   "fieldname": "program_level",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Programme Level",
+   "options": "Undergraduate\nPostgraduate\nResearch Course",
+   "reqd": 1
+  },
+  {
+   "default": "Manual",
+   "fieldname": "upgrade_frequency",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Upgrade Frequency",
+   "options": "Manual\nAutomatic",
+   "reqd": 1
+  },
+  {
+   "default": "50.0",
+   "fieldname": "waitlist_percentage",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Waitlist Percentage",
+   "reqd": 1
+  },
+  {
+   "fieldname": "upgrade_cutoff_date",
+   "fieldtype": "Date",
+   "label": "Cut-off Date"
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Active\nInactive",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_stats",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "execution_log_count",
+   "fieldtype": "Int",
+   "label": "Execution Count",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_executed_on",
+   "fieldtype": "Datetime",
+   "label": "Last Executed On",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-04-09 10:28:15.788739",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "Waitlist Rule",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admission Officer",
+   "share": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Campus Admin",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Merit Admin",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

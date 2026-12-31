@@ -1,0 +1,461 @@
+{
+ "actions": [],
+ "autoname": "SAC-.YYYY.-.#####",
+ "creation": "2026-02-09 16:40:38.265707",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "student",
+  "student_name",
+  "proof_document",
+  "class_name",
+  "course",
+  "academic_year",
+  "condonation_reason",
+  "programme",
+  "column_break_1",
+  "absence_from_date",
+  "absence_to_date",
+  "number_of_sessions",
+  "number_of_hours",
+  "final_status",
+  "submitted_date",
+  "faculty_section",
+  "faculty_recommendation",
+  "column_break_facrec",
+  "faculty_recommended_on",
+  "faculty_remarks",
+  "aad_section",
+  "aad_approver",
+  "column_break_nqod",
+  "aad_due_date",
+  "aad_approve_or_rejected_timestamp",
+  "section_break_ecte",
+  "aad_remarks",
+  "programme_chair_section",
+  "programme_chair_approver",
+  "column_break_ibef",
+  "programme_chair_due_date",
+  "programme_chair_approve_or_rejected_timestamp",
+  "section_break_uuer",
+  "programme_chair_remarks",
+  "rejected_reason_section",
+  "aad_rejected_reason",
+  "programme_chair_rejected_reason",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "student",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Student",
+   "options": "Student Master",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "student.first_name",
+   "fieldname": "student_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Student Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "class_name",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Class",
+   "options": "Classes",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "class_name.course",
+   "fieldname": "course",
+   "fieldtype": "Link",
+   "label": "Course",
+   "options": "Course",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "class_name.academic_year",
+   "fieldname": "academic_year",
+   "fieldtype": "Link",
+   "label": "Academic Year",
+   "options": "Academic Year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "absence_from_date",
+   "fieldtype": "Date",
+   "label": "Absence From Date"
+  },
+  {
+   "fieldname": "absence_to_date",
+   "fieldtype": "Date",
+   "label": "Absence To Date"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "number_of_sessions",
+   "fieldtype": "Int",
+   "label": "Number of Sessions to Condone",
+   "reqd": 1
+  },
+  {
+   "default": "1.0",
+   "fieldname": "number_of_hours",
+   "fieldtype": "Float",
+   "label": "Number of Hours to Condone",
+   "reqd": 1
+  },
+  {
+   "fieldname": "condonation_reason",
+   "fieldtype": "Link",
+   "label": "Reason",
+   "options": "Condonation Reason",
+   "reqd": 1
+  },
+  {
+   "fieldname": "proof_document",
+   "fieldtype": "Attach",
+   "label": "Proof Document"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Pending",
+   "fieldname": "final_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Final Status",
+   "options": "Pending\nMay Be Approved\nApproved\nRejected",
+   "permlevel": 2,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Student Attendance Condonation",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "aad_remarks",
+   "fieldtype": "Small Text",
+   "label": "AAD Remarks",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "faculty_section",
+   "fieldtype": "Section Break",
+   "label": "Faculty Recommendation"
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Pending",
+   "fieldname": "faculty_recommendation",
+   "fieldtype": "Select",
+   "label": "Faculty Recommendation",
+   "options": "Pending\nRecommended\nNot Recommended",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Set by the course faculty in the Faculty Portal (Attendance > Condonation)."
+  },
+  {
+   "fieldname": "column_break_facrec",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "faculty_recommended_on",
+   "fieldtype": "Datetime",
+   "label": "Recommended On",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "faculty_remarks",
+   "fieldtype": "Small Text",
+   "label": "Faculty Remarks",
+   "read_only": 1
+  },
+  {
+   "fieldname": "aad_section",
+   "fieldtype": "Section Break",
+   "label": "AAD"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "aad_approver",
+   "fieldtype": "Link",
+   "label": "AAD Approver",
+   "options": "User",
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "programme_chair_section",
+   "fieldtype": "Section Break",
+   "label": "Programme Chair"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "programme_chair_approver",
+   "fieldtype": "Link",
+   "label": "Programme Chair Approver",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "programme_chair_remarks",
+   "fieldtype": "Small Text",
+   "label": "Programme Chair Remarks",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval: doc.final_status == \"Rejected\"",
+   "fieldname": "rejected_reason_section",
+   "fieldtype": "Section Break",
+   "label": "Rejected Reason"
+  },
+  {
+   "fieldname": "column_break_nqod",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "aad_approve_or_rejected_timestamp",
+   "fieldtype": "Datetime",
+   "label": "Approve/Rejected Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_ecte",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_ibef",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "programme_chair_approve_or_rejected_timestamp",
+   "fieldtype": "Datetime",
+   "label": "Approve/Rejected Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_uuer",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "submitted_date",
+   "fieldtype": "Datetime",
+   "label": "Submitted Date"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "aad_due_date",
+   "fieldtype": "Date",
+   "label": "Due Date",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "programme_chair_due_date",
+   "fieldtype": "Date",
+   "label": "Due Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "programme",
+   "fieldtype": "Link",
+   "label": "Programme",
+   "options": "Programme",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "aad_rejected_reason",
+   "fieldtype": "Small Text",
+   "label": "AAD Rejected Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "programme_chair_rejected_reason",
+   "fieldtype": "Small Text",
+   "label": "Progamme Chair Rejected Reason",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-11-30 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SLCM",
+ "name": "Student Attendance Condonation",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "slcm_Student",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Faculty",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Programme Chair",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "slcm_Programme Chair",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "slcm_Faculty",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "slcm_Programme Chair",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "slcm_Student"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "slcm_Faculty"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "slcm_Programme Chair",
+   "write": 1
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Programme Chair",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "AAD"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "AAD"
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "AAD Staff",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "AAD Staff"
+  },
+  {
+   "permlevel": 2,
+   "read": 1,
+   "role": "AAD Staff"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

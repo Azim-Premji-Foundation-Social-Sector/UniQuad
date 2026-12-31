@@ -1,0 +1,30 @@
+/* View as Student / Parent banner (shared/ViewAsBanner.vue): a dark strip above the navbar,
+   apart from the portal's own colours. Each portal moves its navbar and sidebar down by
+   --slcm-viewas-h while <body> has .slcm-viewing (its index.css). */
+.slcm-fui.slcm-viewing {
+	--slcm-viewas-h: 40px;
+}
+.slcm-fui .slcm-viewas {
+	height: var(--slcm-viewas-h, 40px);
+	background: #1e293b;
+	color: #f8fafc;
+}
+.slcm-fui .slcm-viewas-muted {
+	color: #cbd5e1;
+}
+.slcm-fui .slcm-viewas-exit {
+	height: 28px;
+	border: 1px solid rgba(248, 250, 252, 0.45);
+	color: #f8fafc;
+}
+.slcm-fui .slcm-viewas-exit:hover {
+	background: rgba(248, 250, 252, 0.12);
+}
+.slcm-fui .slcm-viewas-exit:focus-visible {
+	outline: 2px solid #f8fafc;
+	outline-offset: 2px;
+}
+.slcm-fui .slcm-viewas-exit:disabled {
+	opacity: 0.7;
+	cursor: wait;
+}
