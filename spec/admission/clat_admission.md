@@ -1067,23 +1067,22 @@ From the Admissions Office's review of the portal Fee step.
   Tuition and Facilities fee, Housing Fee, Refundable Deposit; a zero component has no row, rows are
   numbered in order); "\*\*\* This is a computer generated receipt, hence it does not require
   signature/seal. \*\*\*" is centred at the bottom of the page, above the footer line.
-- **E-Receipt Remarks** (CLAT Admission Settings → Fee documents, `e_receipt_remarks`): the Remarks
-  line is a template worked out per candidate. Empty = Finance's default wording (CLAT year, allotment
-  list, AY, the fees paid to CLAT and any financial aid adjusted against Tuition). Placeholders:
-  `{{ clat_year }}`, `{{ academic_year }}`, `{{ allotment_list }}`, `{{ candidate_name }}`,
-  `{{ payment_mode }}`, `{{ amt(clat_fees) }}`, `{{ amt(financial_aid) }}`, `{{ amt(amount_paid) }}`,
-  `{{ doc.<field> }}`, and `{% if … %}` conditions. A template with a syntax mistake is refused on save;
-  one that fails when printed is logged (Error Log "CLAT e-receipt remarks") and the receipt prints with
-  the default wording. Jinja method `clat_receipt_remarks(doc, kind)` (`slcm/admission/clat/receipt.py`). The
-  old name `clat_e_receipt_remarks(doc)` stays registered: a running worker that still has the old print
-  format cached during a deploy (or a custom format using it) keeps printing.
+- **Remarks on the Electronic Fee Receipt**: only the transfer's own *Receipt Remarks* (CLAT Offline
+  Payment), as plain text. None written, or a payment that is not a bank transfer (online, or recorded by
+  Finance): no Remarks line. The general *E-Receipt Remarks* in CLAT Admission Settings was removed on
+  2026-12-31 (see *Electronic Fee Receipt: no general remarks*).
 - **Fee Receipt** (2026-12-15): rows only for the fees the candidate is charged (Admission, Tuition,
   Housing, Refundable Deposit, Confirmation Fee and Counselling Registration Fee paid to CLAT). University
   Financial Aid is a **Less** row (shown as "- amount") and the **Total is the fee less the aid**, so the
   rows add up (before, the aid was listed as a plus row under a Total without it). The payment line reads
   *Receipt No. · Payment Date · Payment Mode · Payment Reference · Bank*. Its note comes from Settings →
-  **Fee Receipt Remarks** (same placeholders; empty = Finance's wording about the CLAT fees, shown only
-  when there are CLAT fees). Without a signature image, "\*\*\* This is a computer generated receipt…
+  **Fee Receipt Remarks** (`fee_receipt_remarks`; empty = Finance's wording about the CLAT fees, shown only
+  when there are CLAT fees). It is a template worked out per candidate: `{{ clat_year }}`,
+  `{{ academic_year }}`, `{{ allotment_list }}`, `{{ candidate_name }}`, `{{ payment_mode }}`,
+  `{{ amt(clat_fees) }}`, `{{ amt(financial_aid) }}`, `{{ amt(amount_paid) }}`, `{{ doc.<field> }}`, and
+  `{% if … %}` conditions. A syntax mistake is refused on save; a template that fails when printed is
+  logged (Error Log "CLAT receipt remarks") and the default wording prints. Jinja method
+  `clat_receipt_remarks(doc, kind)` (`slcm/admission/clat/receipt.py`). Without a signature image, "\*\*\* This is a computer generated receipt…
   \*\*\*" is centred at the bottom, as on the Electronic Fee Receipt.
 - **Portal Fee step once paid** (2026-12-15): the table ends with *Net Fee*, *Less: Amount Paid* and
   **Balance Payable** (₹0 in green; what is left, in red, if a payment was short) instead of *Net Fee
@@ -1148,7 +1147,7 @@ From the Admissions Office's review of the portal Fee step.
   - *Office Fees tab*: "Received by bank transfer ₹X of ₹Y · balance ₹Z".
   - *Report CLAT Outstanding Fee*: new columns **Received (bank transfers)** and **Balance Outstanding**.
 
-**Tests**: `test_fee_receipt_aid_total_layout_and_remarks`, `test_e_receipt_layout_and_remarks`, `test_office_corrects_offline_payment_details`, `test_admin_sets_fee_by_hand` (Admission Officer can't, Admission Admin can, totals, untick,
+**Tests**: `test_fee_receipt_aid_total_layout_and_remarks`, `test_e_receipt_layout_and_no_general_remarks`, `test_office_corrects_offline_payment_details`, `test_admin_sets_fee_by_hand` (Admission Officer can't, Admission Admin can, totals, untick,
 paid lock, office meta read-only flags), `test_fee_paid_in_parts_by_bank_transfer`,
 `test_record_offline_payment_counts_accepted_parts`, `test_office_corrects_accepted_part_transfers` and the report labels/filter in `test_offline_payment_from_portal`
 (test_clat_admission_candidate); Playwright `slcm/tests/clat/ui/clat_fee_documents_offline.spec.js`.
@@ -1193,7 +1192,7 @@ the rest.
     and printed in the migrate log, for the office to split onto housing.
 - **Fee Structure heading and wording (B8)**: bold **For Education Loan Purpose** under FEE STRUCTURE.
   Settings → *Fee Structure Intro* and *Fee Structure Bank Transfer Note* (Jinja, same placeholders as
-  E-Receipt Remarks plus `programme`) replace the intro paragraph and the line above the bank account;
+  Fee Receipt Remarks plus `programme`) replace the intro paragraph and the line above the bank account;
   empty = the current wording. Rows with no waiver are no longer printed.
 - **Pay button (A6)**: always *Pay ₹X* (no "again" after a failed attempt).
 - **Receipt in the payment history (A2)**: the Fee Receipt is offered with the payment it belongs to:
@@ -1390,7 +1389,7 @@ Changes Finance asked for after UAT, and why the scholarship line and the signat
 - **Fee Receipt: payment details as a table, one row per payment.** The one-line "Receipt No. · Payment
   Date · Mode · Reference · Bank" summary (which joined part payments' UTRs and banks with commas) is
   replaced by a table in Finance's format: Sl No, Receipt No, Payment Date, Payment mode, Payment
-  Reference No, Bank Name (no amount column). Every row carries the candidate's receipt number (one
+  Reference No, Fee Amount (since 2026-12-31), Bank Name. Every row carries the candidate's receipt number (one
   receipt per fee). `clat_fee_payment_rows(doc)` (Jinja method, receipt.py) builds the rows: offline =
   each accepted CLAT Offline Payment (oldest first), then the balance Finance recorded directly, if any
   (its reference and bank are those not taken by a transfer; dated `fee_paid_on`); online = the single
@@ -1792,12 +1791,96 @@ Deployment: `bench migrate` (patch), `bench build --app slcm`, restart.
 
 Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
 
+## Electronic Fee Receipt: no general remarks (2026-12-31)
+
+- Settings → *E-Receipt Remarks* (`e_receipt_remarks`) is removed, with its card under *Wording on fee
+  documents* and its default wording. The Electronic Fee Receipt prints **Remarks** only when the office
+  wrote *Receipt Remarks* on that bank transfer; otherwise the line is left out. Receipts are made again on
+  each download, so receipts already issued follow the same rule.
+- The E-Receipt no longer says why *Tuition and Facilities fee* is lower than the full fee (CLAT fees and
+  financial aid adjusted against it): the amounts are the same, only the sentence is gone. The Fee Receipt
+  still lists both.
+- The Fee Receipt note and the Fee Structure texts are unchanged.
+- The Jinja names `clat_receipt_remarks(doc, "e_receipt")` and `clat_e_receipt_remarks(doc)` stay and
+  return nothing, so a print format cached during a deploy (or a custom one) keeps printing.
+- Deploy: `bench migrate`, `bench build --app slcm`, restart.
+- **Tests:** `test_e_receipt_layout_and_no_general_remarks`, `test_offline_payment_receipt_number`,
+  `test_document_wording_preview`, `test_prefill_receipt_remarks_patch`; browser
+  `clat_settings_wording.spec.js`.
+
+## Portal Fee page: University Fee table in Finance's layout (2026-12-31)
+
+- Three columns: *Particulars*, *Amount* (the working) and *Amount* (adds up to the fee). **Tuition and
+  Facilities fee** is shown after the fees paid to CLAT; under it, indented: the full Tuition fee, *Less:
+  Confirmation Fee paid to CLAT* and *Less: Counselling Registration Fee paid to CLAT*. Before, the CLAT
+  fees came off at the end of the table.
+- Then Housing fee, Refundable Deposits, **Total Fee payable** (after the CLAT fees), *Less: University
+  Financial Aid* ("-" when there is none; with aid, how much is on Tuition and on Housing) and **Net Fee
+  payable**. Once something is paid: *Less: Amount Paid* / *Received by bank transfer* and *Balance
+  Payable*, as before. Deductions stay in brackets. The digits of a column end on the same
+  line, with or without a closing bracket.
+- Layout only (`clat_portal/components/fee/UniversityFeeTable.vue`): amounts and the API are unchanged. The
+  office's Fees tab keeps its own table.
+- **Tests:** browser `clat_fee_documents_offline.spec.js` (every row and cell, paid, part paid, aid).
+
+## Fee Structure and Fee Receipt: date, aid, footer, payment amounts (2026-12-31)
+
+- **Date**: space above and below the date on the Fee Structure and the Fee Receipt (it sat right under the
+  letterhead).
+- **University Financial Aid on the Fee Structure** is shown for every year of the programme, the same as in
+  the first year, and comes off each year's *Net Fee payable* (it was the first year only). One-time fees
+  (Admission, Refundable Deposit) stay in the first year.
+- **Payment Details on the Fee Receipt** has a *Fee Amount* column after *Payment Reference No*: what each
+  payment brought in.
+- Paragraphs keep 1 mm (the small note 3 mm) free on the right: the patched build cut the last letter of a justified line.
+- **Footer** lower on all three fee documents: it ends about 9 mm above the edge of the page. The page
+  margins are no longer repeated around the content, because the two wkhtmltopdf builds treated that
+  differently and Frappe Cloud placed the footer 10 mm higher than an unpatched build. The box is now 278 mm
+  at true size, 363 mm on the unpatched build, and both give the same page.
+- **Tests:** `test_fee_structure_and_receipt_finance_changes`, `test_fee_receipt_lists_each_payment`. Printed
+  with both builds (0.12.6 unpatched, 0.12.6.1 with patched Qt).
+
+## Offline payments: fee components table (2026-12-31)
+
+- CLAT Offline Payment → **Fee Components** (child table *CLAT Offline Payment Component*: component,
+  amount) replaces the single *Fee Component* dropdown of 2026-12-29. It says what the transfer pays for.
+- **Filled in automatically** (`slcm/admission/clat/fee_components.py`): the amount goes, in the order of
+  Finance's receipt, to Admission Fee, Tuition and Facilities Fee (less the fees paid to CLAT and its aid
+  waiver), Housing Fee (less its waiver) and Refundable Deposit, each up to what the candidate's other
+  transfers left on it. More than the whole fee is an *Excess Amount* row. It is worked out when the
+  candidate sends the transfer (transfers sent earlier count), again when it is accepted (only accepted ones
+  count) and when its amount is corrected.
+- **Changed by the office**: the office app shows *Fees covered by this payment*, a plain table (*Fee*,
+  *Fee amount*, *Paid in other payments*, *Paid in this payment*, Total). **Change** adds a tick and an
+  amount to each fee; a ticked fee takes what is not assigned yet; **Reset to automatic** goes back. On save: one row per component, only charged components, not more
+  than can still be paid on it, and the rows add up to the Amount Paid. The split is then kept
+  (`components_by_hand`), and the candidate's other accepted transfers that were filled in automatically
+  move to what it leaves. Anyone with write on the payment can change it, except on a rejected transfer.
+- **Electronic Fee Receipt**: a part payment prints one "<component>, AY … (part payment)" line per row. A
+  transfer that is the whole fee lists the components as before, plus *Excess Amount* if there is one.
+- Patch `clat_offline_payment_components` fills existing transfers: one the office had set to a component
+  keeps it, the others are split, oldest first. Receipts already issued for part payments therefore show
+  the components instead of "University Fee" when downloaded again; amounts and numbers do not change.
+- Finance reports are unchanged (Component-wise Fee still shows part payments on one line).
+- Deploy: `bench migrate`, `bench build --app slcm`, restart.
+- **Tests:** `test_offline_payment_fee_components`, `test_offline_payment_components_access`,
+  `test_offline_payment_components_patch`, `test_offline_payment_receipt_number`; browser
+  `clat_offline_fee_components.spec.js`.
+
+## Electronic Fee Receipt: footer position (2026-12-31)
+
+- The footer image sits at the foot of the page again, level with the Fee Receipt and Fee Structure
+  (`min-height` 258 mm; 343 mm on the unpatched wkhtmltopdf; 278 / 363 since the change above). The "computer generated receipt" line stays
+  where it was, about 15 mm above the footer. Long remarks still keep clear of both.
+- **Tests:** `test_fee_structure_and_receipt_finance_changes`.
+
 ## Electronic Fee Receipt and portal Fee page changes (2026-12-29)
 
 - **E-Receipt of a bank transfer: no balance line.** The line "Net Fee Payable | Received so far (with
   this payment) | Balance" is removed from the Electronic Fee Receipt. The portal Fee page still shows
   the fee, what was received and the balance.
-- **Fee Component per transfer (office).** CLAT Offline Payment → Office check → *Fee Component*:
+- **Fee Component per transfer (office)** (replaced on 2026-12-31, see *Offline payments: fee components
+  table*). CLAT Offline Payment → Office check → *Fee Component*:
   University Fee (default), Admission Fee, Tuition and Facilities Fee, Housing Fee or Refundable
   Deposit. A part payment's E-Receipt line reads "<component>, AY 2027-28 (part payment)". A transfer
   that is the whole fee still lists every component. A component the candidate is not charged (its
@@ -1805,15 +1888,14 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   (Component-wise Fee, Fee Collection) are unchanged: they still count transfers against the
   University Fee as a whole.
 - **Receipt Remarks per transfer (office).** CLAT Offline Payment → *Receipt Remarks* prints under
-  Remarks on that transfer's E-Receipt (plain text). Empty: Settings → E-Receipt Remarks, else the
-  default wording. Both fields can be changed after approval; the receipt is made again on each
-  download.
-- **Settings remarks prefilled.** Patch `clat_prefill_receipt_remarks` fills empty Settings →
-  *E-Receipt Remarks* and *Fee Receipt Remarks* (General tab, "Fee documents") with the default
-  wording, so the office edits the sentence that prints. Receipts print the same text until it is
+  Remarks on that transfer's E-Receipt (plain text). Empty: no Remarks line (since 2026-12-31). Both
+  fields can be changed after approval; the receipt is made again on each download.
+- **Settings remarks prefilled.** Patch `clat_prefill_receipt_remarks` fills an empty Settings →
+  *Fee Receipt Remarks* (General tab, "Fee documents") with the default
+  wording, so the office edits the sentence that prints. The receipt prints the same text until it is
   changed; wording the office already wrote is kept.
 - **Settings → General → Wording on fee documents** (new section, split from "Fee documents"): the
-  five texts (E-Receipt Remarks, Fee Receipt note, Fee Structure opening paragraph / bank transfer line /
+  four texts (Fee Receipt note, Fee Structure opening paragraph / bank transfer line /
   note) in one full-width card each, with a *Standard wording* / *Custom* badge, a box with coloured
   `{{ }}` parts, and a live preview for a recent candidate. Chips insert a candidate detail at the
   cursor (*Programme* only in the Fee Structure texts). *Edit* starts an empty text from the standard
@@ -1824,15 +1906,16 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   `office_remarks`) is now labelled *Rejection Reason* and shows only on a rejected transfer, so it is
   not mistaken for a second receipt remarks box.
 - **Footer 15 mm higher.** The "computer generated receipt" line and the footer image sit 15 mm higher
-  (`min-height` 243 mm, 323 mm on the unpatched wkhtmltopdf; was 258 / 343).
+  (`min-height` 243 mm, 323 mm on the unpatched wkhtmltopdf; was 258 / 343). Changed again on 2026-12-31:
+  the footer image is back down (see *Electronic Fee Receipt: footer position*).
 - **Portal → Fee → Bank transfers.** An approved transfer's row shows its *E-Receipt* only; the *Fee
   Receipt* stays the button above (and in the online payment history).
 - **Portal → Fee → University Fee table** has a header row: *Particulars* | *Amount*.
 - **Tests:** `test_offline_payment_receipt_number` (no balance line, component and remarks printed,
-  uncharged component refused, empty remarks fall back), `test_prefill_receipt_remarks_patch`
+  uncharged component refused, empty remarks: no Remarks line), `test_prefill_receipt_remarks_patch`
   (fills empty only, keeps own wording, runs twice), `test_document_wording_preview` (defaults, preview,
   mistake, unknown field, no Settings read refused), `test_fee_structure_and_receipt_finance_changes`
-  (243 mm); browser `clat_fee_documents_offline.spec.js` (header row, E-Receipt only on a transfer row),
+  (page box); browser `clat_fee_documents_offline.spec.js` (header row, E-Receipt only on a transfer row),
   `clat_settings_wording.spec.js` (cards, preview, Edit, insert a detail, mistake, Use standard, Discard).
 
 - **Fee Structure layout (Finance, 2026-12-29).** *Less: University Financial Aid – …* (was University

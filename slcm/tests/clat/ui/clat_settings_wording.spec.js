@@ -22,9 +22,11 @@ test.describe("Office → Settings → Wording on fee documents", () => {
 
 		const section = page.locator("section", { hasText: "Wording on fee documents" });
 		await expect(section).toBeVisible();
-		for (const label of ["Electronic Fee Receipt: Remarks", "Fee Receipt: note", "Fee Structure: opening paragraph", "Fee Structure: bank transfer line", "Fee Structure: note"]) {
+		for (const label of ["Fee Receipt: note", "Fee Structure: opening paragraph", "Fee Structure: bank transfer line", "Fee Structure: note"]) {
 			await expect(section.getByRole("heading", { name: label })).toBeVisible();
 		}
+		// the Electronic Fee Receipt has no general remarks: only each transfer's Receipt Remarks
+		await expect(section.getByRole("heading", { name: "Electronic Fee Receipt: Remarks" })).toHaveCount(0);
 		const card = section.locator("div.rounded-lg.border", { hasText: "Fee Structure: bank transfer line" });
 		const box = card.getByRole("textbox", { name: "Fee Structure: bank transfer line" });
 		// the preview shows the wording for a candidate (no raw {{ }} left)

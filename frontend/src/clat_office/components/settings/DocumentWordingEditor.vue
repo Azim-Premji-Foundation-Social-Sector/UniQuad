@@ -83,7 +83,6 @@ const props = defineProps({
 
 const STRUCTURE = ["fee_structure_intro", "fee_structure_note", "fee_structure_bank_note"];
 const WORDING = [
-	{ field: "e_receipt_remarks", label: "Electronic Fee Receipt: Remarks", where: "The Remarks line under the amount in words." },
 	{ field: "fee_receipt_remarks", label: "Fee Receipt: note", where: "The note under the fee table." },
 	{ field: "fee_structure_intro", label: "Fee Structure: opening paragraph", where: "The paragraph under the heading (fee certificate for education loans)." },
 	{ field: "fee_structure_bank_note", label: "Fee Structure: bank transfer line", where: "The sentence above the University's bank account." },

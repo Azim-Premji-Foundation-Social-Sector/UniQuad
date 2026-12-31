@@ -1,46 +1,7 @@
 <template>
 	<SectionCard title="University Fee" :description="f.stage_open ? '' : 'Your fee as per the University\'s fee structure:'">
 		<Alert v-if="notice" class="mb-4" :theme="notice.theme" :title="notice.text" role="alert" />
-		<div class="overflow-hidden rounded-4 border border-outline-gray-1">
-			<table class="w-full text-base">
-				<thead class="bg-surface-gray-2 text-left text-sm text-ink-gray-6">
-					<tr>
-						<th scope="col" class="px-3 py-2 font-medium">Particulars</th>
-						<th scope="col" class="px-3 py-2 text-right font-medium">Amount</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-outline-gray-1">
-					<tr v-for="r in rows" :key="r.key">
-						<td class="px-3 py-2" :class="r.sub ? 'pl-7 text-p-sm text-ink-gray-6' : r.total ? 'text-base-semibold text-ink-gray-8' : 'text-ink-gray-7'">{{ r.label }}</td>
-						<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums" :class="r.less ? 'text-ink-gray-6' : r.total ? 'text-base-semibold text-ink-gray-8' : 'text-ink-gray-8'">{{ r.value }}</td>
-					</tr>
-					<!-- paid, or part paid by bank transfer: the fee, what was received and what is left -->
-					<template v-if="paid || received > 0">
-						<tr>
-							<td class="px-3 py-2 text-base-semibold text-ink-gray-8">Net Fee</td>
-							<td class="whitespace-nowrap px-3 py-2 text-right text-base-semibold tabular-nums text-ink-gray-8">{{ money(f.net_fee_payable) }}</td>
-						</tr>
-						<!-- paid: the amount paid stands out (bold, a little larger) -->
-						<tr v-if="paid" class="bg-surface-green-1">
-							<td class="px-3 py-2.5 text-lg-semibold text-ink-gray-9">Less: Amount Paid</td>
-							<td class="whitespace-nowrap px-3 py-2.5 text-right text-lg-semibold tabular-nums text-ink-green-7">{{ less(received) }}</td>
-						</tr>
-						<tr v-else>
-							<td class="px-3 py-2 text-ink-gray-7">Less: Received by bank transfer</td>
-							<td class="whitespace-nowrap px-3 py-2 text-right tabular-nums text-ink-gray-6">{{ less(received) }}</td>
-						</tr>
-						<tr :class="balance > 0 ? 'bg-clat-accent-soft' : ''">
-							<td class="px-3 py-2.5 text-base-semibold text-ink-gray-9">Balance Payable</td>
-							<td class="whitespace-nowrap px-3 py-2.5 text-right text-lg-semibold tabular-nums" :class="balance > 0 ? 'text-clat-accent' : 'text-ink-green-7'">{{ money(balance) }}</td>
-						</tr>
-					</template>
-					<tr v-else class="bg-clat-accent-soft">
-						<td class="px-3 py-2.5 text-base-semibold text-ink-gray-9">Net Fee Payable</td>
-						<td class="whitespace-nowrap px-3 py-2.5 text-right text-lg-semibold tabular-nums text-clat-accent">{{ money(f.net_fee_payable) }}</td>
-					</tr>
-				</tbody>
-			</table>
-		</div>
+		<UniversityFeeTable :fee="f" />
 		<p v-if="s.round.fee_deadline && !paid" class="mt-2 text-p-sm text-ink-gray-5">Pay by {{ fmtDT(s.round.fee_deadline) }}. Candidates who Freeze must pay by this date.</p>
 
 		<div class="mt-4">
@@ -99,6 +60,7 @@ import SectionCard from "../components/common/SectionCard.vue";
 import StepFooter from "../components/common/StepFooter.vue";
 import FeeAttempts from "../components/fee/FeeAttempts.vue";
 import OfflinePayment from "../components/fee/OfflinePayment.vue";
+import UniversityFeeTable from "../components/fee/UniversityFeeTable.vue";
 import { fileLinks } from "../services/clat";
 import { boot, checkFeePayment, createFeeOrder, load, portal, verifyFeePayment } from "../stores/portal";
 import { fmtDT, money } from "../../shared/clat/format";
@@ -109,42 +71,12 @@ const s = computed(() => portal.state);
 const f = computed(() => portal.state.fee);
 const attempts = computed(() => f.value.attempts || []);
 const paid = computed(() => f.value.status === "Paid");
-// paid: the amount paid; not yet: the bank transfers the office accepted so far (part payments)
-const received = computed(() => (paid.value ? f.value.paid_amount : f.value.offline?.accepted) || 0);
-// whole rupees, so paise rounding never shows a balance of ₹0.00x
-const balance = computed(() => Math.max(Math.round((f.value.net_fee_payable || 0) - received.value), 0));
 const pending = computed(() => attempts.value.find((a) => a.status === "Pending"));
 const notice = computed(() => (portal.payNotice && f.value.status !== "Paid" ? portal.payNotice : null));
 const paying = ref(false);
 const checking = ref(false);
 const doc = (kind) => fileLinks.receipt(portal.token, kind);
 const transferReceipt = (payment) => fileLinks.receipt(portal.token, "e_receipt", payment);
-
-// a deduction, as Finance writes it: the amount in brackets
-const less = (v) => `(${money(v)})`;
-const WAIVER = "less University Financial Aid Fee Waiver";
-
-const rows = computed(() => {
-	const c = f.value.components || {};
-	const aid = f.value.aid || {};
-	const waived = (aid.tuition_fee || 0) + (aid.housing_fee || 0);
-	// a Housing Fee is charged only with accommodation (or when the office set the fee by hand)
-	const housing = f.value.housing_fee ? money(f.value.housing_fee)
-		: f.value.accommodation === "No" ? "Not opted (no Housing Fee)" : "Not chosen yet (answer it on the Application Form)";
-	// University Financial Aid: a fee waiver shown against the component it reduces
-	const waiver = (key, v) => (v ? [{ key, label: WAIVER, value: less(v), sub: true, less: true }] : []);
-	return [
-		{ key: "admission", label: "Admission Fee (one time)", value: money(c.admission_fee) },
-		{ key: "tuition", label: "Tuition and Facilities Fee", value: money(c.tuition_fee) },
-		...waiver("tuition-aid", aid.tuition_fee),
-		{ key: "housing", label: "Housing Fee", value: housing },
-		...waiver("housing-aid", aid.housing_fee),
-		{ key: "deposit", label: "Refundable Deposit (one time)", value: money(c.refundable_deposit) },
-		{ key: "total", label: waived ? "Total Fee (after fee waiver)" : "Total Fee", value: money((f.value.total_fee || 0) - waived), total: true },
-		{ key: "counselling", label: "Less: Counselling Registration Fee paid to CLAT", value: less(f.value.less_counselling_fee), less: true },
-		{ key: "confirmation", label: "Less: Confirmation Fee paid to CLAT", value: less(f.value.less_confirmation_fee), less: true },
-	];
-});
 
 // Easebuzz: a full-page hosted checkout. Only Easebuzz's own payment pages are followed.
 const EASEBUZZ_PAGE = /^https:\/\/(test)?pay\.easebuzz\.in\//;
