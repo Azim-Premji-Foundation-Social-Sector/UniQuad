@@ -18,6 +18,7 @@ frappe.pages["rfid-sql-agent-dashboard"].on_page_load = function (wrapper) {
 	frappe.require("/assets/slcm/css/exam_results_theme.css");
 
 	page.set_primary_action(__("Run Now"), () => run_now(wrapper), "refresh");
+	page.btn_primary.hide(); // shown by render() only when this server can reach the SQL Server
 	page.add_menu_item(__("RFID Agent Settings"), () => frappe.set_route("Form", "RFID SQL Agent Settings"));
 	page.add_menu_item(__("Attendance Dashboard"), () => frappe.set_route("attendance-dashboard"));
 	page.add_menu_item(__("Error Log"), () => frappe.set_route("List", "Error Log", { method: ["like", "RFID SQL Agent%"] }));
@@ -29,7 +30,8 @@ frappe.pages["rfid-sql-agent-dashboard"].on_page_load = function (wrapper) {
 		auto_refresh_label(wrapper._auto_refresh_on),
 		() => toggle_auto_refresh(wrapper)
 	);
-	page.add_inner_button(__("Refresh"), () => load(wrapper));
+	// Promise.resolve: frappe.call returns a jQuery promise without .finally, which older Frappe v16 page buttons call.
+	page.add_inner_button(__("Refresh"), () => Promise.resolve(load(wrapper)));
 
 	add_styles();
 	$(build_html()).appendTo(page.main);
@@ -169,6 +171,8 @@ function slot(wrapper, name) {
 }
 
 function render(wrapper, d) {
+	// Run Now pulls through this server; a cloud-hosted site cannot reach the campus SQL Server.
+	wrapper.page.btn_primary.toggle(!!d.sql_reachable);
 	const s = d.stats || {};
 	const polled_s = d.last_polled_at ? moment(d.server_now).diff(moment(d.last_polled_at), "seconds") : null;
 	const stale = d.enabled && (polled_s === null || polled_s > d.poll_interval_seconds * 3 + 120);
