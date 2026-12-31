@@ -1,5 +1,5 @@
 <template>
-	<!-- Per-course detail: sessions attended, percentage, status label, exam eligibility.
+	<!-- Per-course detail: hours attended of hours conducted, percentage, status label, exam eligibility.
 	     A table from 768px; cards on phones (no sideways scrolling). -->
 	<div>
 		<table class="hidden w-full text-sm md:table">
@@ -19,7 +19,7 @@
 						<div class="font-semibold text-ink-gray-9">{{ c.course_name }}</div>
 						<div class="mt-0.5 text-xs text-ink-gray-5">{{ [c.faculty, c.term].filter(Boolean).join(" · ") }}</div>
 					</td>
-					<td class="px-3 py-3 text-right tabular-nums text-ink-gray-7">{{ num(c.attended) }} / {{ num(c.total) }}</td>
+					<td class="px-3 py-3 text-right tabular-nums text-ink-gray-7">{{ duration(c.attended) }} <span class="text-ink-gray-5">of {{ duration(c.total) }}</span></td>
 					<td class="px-3 py-3 text-right">
 						<span class="font-bold tabular-nums" :class="TEXT[c.band]">{{ percent(c.pct) }}</span>
 						<div v-if="c.shortfall > 0" class="text-xs text-ink-gray-5">{{ c.shortfall }}% short of {{ num(c.required) }}%</div>
@@ -42,7 +42,7 @@
 					<span class="shrink-0 text-lg-bold tabular-nums" :class="TEXT[c.band]">{{ percent(c.pct) }}</span>
 				</div>
 				<div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-gray-6">
-					<span>{{ num(c.attended) }} / {{ num(c.total) }} sessions</span>
+					<span>{{ duration(c.attended) }} of {{ duration(c.total) }} attended</span>
 					<StatusBadge v-if="c.status_label" :status="c.status_label" :tone="TONE[c.band]" :icon="false" />
 					<StatusBadge :status="c.eligible ? 'Eligible' : 'Not Eligible'" />
 				</div>
@@ -54,10 +54,11 @@
 
 <script setup>
 import StatusBadge from "../common/StatusBadge.vue";
-import { percent } from "../../utils/format";
+import { duration, percent } from "../../utils/format";
 
 defineProps({
 	// [{ course_name, faculty, term, pct, band, status_label, attended, total, required, shortfall, eligible }]
+	// attended = hours counted (incl. office hours / condonation), total = hours conducted
 	courses: { type: Array, default: () => [] },
 });
 

@@ -23,6 +23,7 @@ import frappe
 
 from slcm.permissions import AAD_ROLES
 from slcm.slcm.utils.exam_schedule import get_student_programme
+from slcm.student_portal.access import student_for_user
 
 DEFAULT_EMAIL_TEAM = "PACE Team"
 PACE_TICKET_TYPE = "PACE"
@@ -94,14 +95,13 @@ def _get_student(email):
     if not email:
         return None
 
-    fields = ["name", "current_year", "admission_type", "pace_programme"]
-    sm = None
-    for key in ("user", "email", "official_email_id"):
-        sm = frappe.db.get_value("Student Master", {key: email}, fields, as_dict=True)
-        if sm:
-            break
-    if not sm:
+    # Same login/email → Student Master lookup as the Student Portal viewer (spec/GLOSSARY.md)
+    name = student_for_user(email)
+    if not name:
         return None
+    sm = frappe.db.get_value(
+        "Student Master", name, ["name", "current_year", "admission_type", "pace_programme"], as_dict=True
+    )
 
     if sm.admission_type == "PACE" or sm.pace_programme:
         return {"programme": sm.pace_programme or "", "current_year": "", "pace": True}

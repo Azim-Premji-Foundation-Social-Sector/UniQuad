@@ -1,4 +1,16 @@
+"""The Parent Portal viewer: which students the signed-in parent may see (spec/GLOSSARY.md).
+
+A parent is matched to their wards by Student Parent.email == the login (or, in View as Parent,
+the parent a desk user chose: slcm.parent_portal.view_as). Every parent-facing check in the app
+resolves wards here, never with its own query:
+  - get_parent_wards(email): the wards of a login or email,
+  - require_parent_of(student): raise unless the caller is a parent of `student`,
+  - get_parent_context(context, ward): the page context for the active ward (portal pages).
+"""
+
 import frappe
+from frappe import _
+
 from slcm.slcm.doctype.academic_term.academic_term import get_current_term
 from slcm.slcm.doctype.parent_portal_settings.parent_portal_settings import get_parent_portal_settings
 from slcm.slcm.utils.exam_schedule import get_student_programme
@@ -29,6 +41,23 @@ _WARD_FIELDS = """
     sm.programme_of_study, sm.batch, sm.student_status,
     sm.passport_size_photo, sm.academic_year, sm.current_term
 """
+
+def require_parent_of(student: str) -> str:
+    """`student` when the caller (or the parent a desk user views as) is one of their parents,
+    else raise. Guests get AuthenticationError, everyone else PermissionError."""
+    if frappe.session.user == "Guest":
+        frappe.throw(_("Please log in to continue."), frappe.AuthenticationError)
+
+    from slcm.parent_portal.view_as import viewed_parent
+
+    user = viewed_parent() or frappe.session.user
+    if not student or student not in get_parent_wards(user):
+        frappe.throw(
+            _("You do not have permission to make payments for this student."),
+            frappe.PermissionError,
+        )
+    return student
+
 
 PREVIEW_ROLES = ("System Manager",)
 

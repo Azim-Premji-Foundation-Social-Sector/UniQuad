@@ -29,7 +29,7 @@ def _faculty_only(user):
 
 
 def _faculty_of(user):
-	"""The user's own Faculty record (same matches as slcm.utils.faculty_portal, without the
+	"""The user's own Faculty record (same matches as slcm.faculty_portal.identity, without the
 	admin-preview fallback), cached per request."""
 	cache = frappe.flags.setdefault("scm_perm_faculty", {})
 	if user not in cache:

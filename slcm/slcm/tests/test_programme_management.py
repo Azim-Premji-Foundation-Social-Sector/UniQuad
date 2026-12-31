@@ -1110,9 +1110,10 @@ class TestTimeTable(ProgrammeManagementTestCase):
 		self.assertEqual(doc.title, f"{self.p} Legal Methods - {self.section_a}")
 		self.assertEqual(doc.duration_hours, 1)
 
-	def test_duration_is_hours_dot_minutes(self):
+	def test_duration_is_decimal_hours(self):
+		# 1 h 30 min is 1.5 h (it used to be stored as hours.minutes, 1.30)
 		doc = self.time_table_doc(self.class_name, from_time="09:00:00", to_time="10:30:00").insert()
-		self.assertEqual(doc.duration_hours, 1.3)
+		self.assertEqual(doc.duration_hours, 1.5)
 
 	def test_class_is_required_for_class_entry(self):
 		with self.assertRaises(frappe.ValidationError):

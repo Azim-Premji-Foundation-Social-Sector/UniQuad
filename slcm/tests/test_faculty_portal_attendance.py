@@ -214,7 +214,7 @@ class TestFacultyPortalAttendance(IntegrationTestCase):
 	def test_admin_preview_cannot_save(self):
 		self._make_editable()
 		frappe.set_user("Administrator")
-		from slcm.utils.faculty_portal import is_admin_preview
+		from slcm.faculty_portal.identity import is_admin_preview
 
 		if not is_admin_preview():
 			self.skipTest("Administrator has a Faculty record on this site")

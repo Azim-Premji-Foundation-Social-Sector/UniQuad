@@ -19,6 +19,7 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 - [RFID Attendance API Contract](attendance/attendance_api_contract.md)
 - [RFID SQL Agent — Setup, Connection & Verification Guide](attendance/rfid_sql_agent_guide.md)
 - [Plan: OH, Class Participation and Small-Group Attendance](attendance/oh_cp_small_group_attendance_plan.md)
+- [Class duration and attendance hours](attendance/class_duration_hours.md)
 
 ## Programme Management
 - [Programme Management: User Guide](programme_management/programme_management_guide.md)
@@ -48,6 +49,7 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
   - [Services: Helpdesk, Hostel, Venue Booking, Placements](portal/student_portal_services.md)
 - [Student Portal — audit before the Vue rebuild (bugs and gaps)](portal/student_portal_audit.md)
 - [Student Portal — UX and visual review, 2026-12-10 (score and open findings)](portal/student_portal_ux_review.md)
+- [Portal App Icon — change the installed app icon from the desk](portal/portal_app_icon.md)
 
 ## Notifications
 - [Portal notifications — push and in-app for the Parent, Faculty and Student portals](notifications/portal_notifications.md)
@@ -102,6 +104,8 @@ All module specs, guides, test plans and diagnostics for the `slcm` app, grouped
 ## Platform
 - [Uniquad Platform: Cross-cutting Guide](platform/platform_guide.md)
 - [Role and Module Profiles shipped by SLCM: sync on migrate, no fixture locks](platform/role_and_module_profiles.md)
+- [Package layout: where code goes in `slcm/` (and the 2026-12-30 clean-up)](platform/package_layout.md)
+- [Glossary: Portal viewer, Ward, View as, ...](GLOSSARY.md)
 
 ## User Manuals
 - [Uniquad User Manual](../docs/manuals/README.md) — end-user manual, one file per module (in `docs/manuals/`)

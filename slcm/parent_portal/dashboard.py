@@ -8,7 +8,7 @@ import frappe
 from frappe.utils import flt
 
 from slcm.parent_portal.common import attendance_stats, class_course_names, course_names, fmt_time
-from slcm.slcm.utils.parent_portal import get_parent_context
+from slcm.parent_portal.access import get_parent_context
 
 
 def get_context(context, ward=None):
@@ -154,23 +154,11 @@ def get_context(context, ward=None):
 	context.ward_section = getattr(student, "section", "") or ""
 	context.ward_email = getattr(student, "student_email_id", "") or ""
 
-	# ── RFID In/Out — last 10 swipes ──────────────────────────────
+	# ── RFID In/Out — latest 5 swipes (View all opens the Entry / exit page) ──
 	try:
-		logs = frappe.get_all(
-			"Attendance Log",
-			filters={"student": student.name},
-			fields=["swipe_time", "location", "terminal_alias", "source"],
-			order_by="swipe_time desc",
-			limit=10,
-			ignore_permissions=True,
-		)
-		for lg in logs:
-			if lg.swipe_time:
-				lg["swipe_date"] = frappe.utils.formatdate(lg.swipe_time, "dd MMM yyyy")
-				lg["swipe_clock"] = frappe.utils.format_datetime(lg.swipe_time, "hh:mm a")
-			else:
-				lg["swipe_date"] = lg["swipe_clock"] = "—"
-		context.rfid_logs = logs
+		from slcm.parent_portal.swipes import latest
+
+		context.rfid_logs = latest(student.name, 5)
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "Parent Portal Dashboard: rfid")
 		errors["rfid"] = True

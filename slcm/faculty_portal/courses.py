@@ -8,7 +8,7 @@ from frappe.utils import formatdate, get_datetime, getdate, now_datetime
 
 from slcm.security.access import safe_external_url
 from slcm.slcm.doctype.classes.class_faculty import faculty_class_names, is_class_faculty
-from slcm.utils.faculty_portal import fmt_time
+from slcm.faculty_portal.identity import fmt_time
 
 NOT_HELD = ("Cancelled", "Postponed")
 

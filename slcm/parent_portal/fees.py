@@ -6,7 +6,7 @@ Display-only shaping; no fee calculation lives here that the student portal does
 
 import frappe
 
-from slcm.slcm.utils.parent_portal import get_parent_context
+from slcm.parent_portal.access import get_parent_context
 
 
 def get_context(context, ward=None):

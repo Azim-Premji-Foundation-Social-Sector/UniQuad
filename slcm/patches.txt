@@ -190,3 +190,4 @@ slcm.patches.v2_0.clat_portal_session_limits
 slcm.patches.v2_0.clat_allotment_permlevel
 slcm.patches.v2_0.clat_counselling_fee_from_structure
 slcm.patches.v2_0.clat_prefill_receipt_remarks
+slcm.patches.v2_0.attendance_decimal_duration_hours

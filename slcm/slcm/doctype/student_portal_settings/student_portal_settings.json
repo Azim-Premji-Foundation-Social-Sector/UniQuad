@@ -16,6 +16,7 @@
   "nav_brand_text",
   "portal_logo",
   "portal_favicon",
+  "pwa_icon",
   "login_page_background_image",
   "typography_section",
   "font_family",
@@ -213,6 +214,12 @@
    "fieldname": "portal_favicon",
    "fieldtype": "Attach Image",
    "label": "Portal Favicon"
+  },
+  {
+   "description": "Icon of the installed app (home screen, app switcher, notifications). A square PNG, JPG or WebP of at least 512 × 512 works best; transparent or plain background. The portal's own icon is used when blank. Phones that already installed the app may keep the old icon until it is reinstalled.",
+   "fieldname": "pwa_icon",
+   "fieldtype": "Attach Image",
+   "label": "App Icon (installed app)"
   },
   {
    "description": "Background image for the student portal login page. If empty, a fallback color (#FAFAFA) will be used.",
@@ -1046,7 +1053,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-16 05:00:00.000000",
+ "modified": "2026-12-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SLCM",
  "name": "Student Portal Settings",

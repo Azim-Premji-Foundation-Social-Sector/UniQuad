@@ -52,6 +52,7 @@ read and change only the marks of courses and terms they teach (`has_permission`
 |---|---|
 | Portal Title / Subtitle, Navbar Brand Text, Show Logo, Portal Logo | Navbar brand. Logo falls back to Website Settings > Banner Image; title is the browser tab title and names the installed app |
 | Portal Favicon | Browser tab icon |
+| App Icon (installed app) | Icon of the installed app (home screen, Android, iPhone, notifications); six sizes generated on save, built-in icon when blank. See [portal_app_icon.md](portal_app_icon.md) |
 | Font Family | Merriweather / Poppins / Roboto (Google Fonts), Inter (bundled), system |
 | Font Size | Scales the portal: Small 93 %, Normal 100 %, Large 107 % |
 | Primary Colour | Active menu item, buttons, links, highlights; the navbar with Sidebar Theme Dark; the app's theme colour. Lifted automatically in dark mode |

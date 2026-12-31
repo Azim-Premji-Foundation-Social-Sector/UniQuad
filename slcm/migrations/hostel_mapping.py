@@ -9,8 +9,8 @@ Decisions (confirmed with the user):
   * The sheet wins over an existing hostel / room on Student Master (old -> new listed in the report).
   * Room-code suffix letter (P / A) is unknown -> full office code kept as bed_no and listed in the report.
 
-Run:  bench --site <site> execute slcm.scratch.hostel_mapping.run
-      bench --site <site> execute slcm.scratch.hostel_mapping.run --kwargs "{'base': '<Admissions Data path>', 'tag': 'production'}"
+Run:  bench --site <site> execute slcm.migrations.hostel_mapping.run
+      bench --site <site> execute slcm.migrations.hostel_mapping.run --kwargs "{'base': '<Admissions Data path>', 'tag': 'production'}"
 """
 import os
 import re
@@ -19,7 +19,7 @@ from collections import Counter, OrderedDict, defaultdict
 import frappe
 import pandas as pd
 
-from slcm.scratch.admissions_mapping import clean, name_overlap, name_tokens, strong_name_match
+from slcm.migrations.admissions_mapping import clean, name_overlap, name_tokens, strong_name_match
 
 DT = "Student Master"
 SRC = "Hostel wise list of students 2026-27_13Nov_VCoffice.xlsx"
@@ -347,7 +347,7 @@ def run(base=None, tag="local"):
 		["IMPORT ORDER", "Data Import, one file at a time: H1 (Insert) -> H1b (Update) -> H2 (Insert) -> H2b (Update) -> H3 (Insert) -> H3b (Update) -> H4 (Student Master, Update Existing Records). Masters must exist before H4. Files that are not generated had nothing to do."],
 		["is_hosteller", "is_hosteller has permlevel 3 on Student Master - import H4 as Administrator / a user with level-3 write, otherwise that column is ignored."],
 		["ADMISSIONS PACK", "Import H1-H4 BEFORE the admissions files (1-4): students whose old hostel links were broken are fixed by H4, which unblocks them for the admissions import."],
-		["PRODUCTION", "Masters are matched by name per site. Re-run on production to get files that reflect production's existing hostels/rooms: bench --site <site> execute slcm.scratch.hostel_mapping.run --kwargs \"{'base': '<Admissions Data path>', 'tag': 'production'}\" (if production is an exact copy of local, the local files work as-is)."],
+		["PRODUCTION", "Masters are matched by name per site. Re-run on production to get files that reflect production's existing hostels/rooms: bench --site <site> execute slcm.migrations.hostel_mapping.run --kwargs \"{'base': '<Admissions Data path>', 'tag': 'production'}\" (if production is an exact copy of local, the local files work as-is)."],
 		["Before import", "bench --site <site> backup"],
 	]
 	doctype_issues = [

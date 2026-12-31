@@ -8,6 +8,7 @@ from frappe.utils import get_datetime, getdate, now_datetime
 from frappe.email.doctype.email_template.email_template import get_email_template
 
 from slcm.permissions import AAD_ROLES
+from slcm.student_portal.access import student_for_user
 
 WEEKDAY_FIELDS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
@@ -250,7 +251,7 @@ class VenueBooking(Document):
 
 		# Auto-link student record if requester is a student
 		if not self.student and self.requester_type == "Student":
-			student = _get_student_for_user(user)
+			student = student_for_user(user)
 			if student:
 				self.student = student
 
@@ -737,15 +738,6 @@ def _require_admin():
 	user_roles = set(frappe.get_roles(frappe.session.user))
 	if not (allowed_roles & user_roles):
 		frappe.throw(_("You do not have permission to perform this action."), frappe.PermissionError)
-
-
-def _get_student_for_user(user):
-	name = frappe.db.get_value("Student Master", {"user": user}, "name")
-	if not name:
-		name = frappe.db.get_value("Student Master", {"email": user}, "name")
-	if not name:
-		name = frappe.db.get_value("Student Master", {"official_email_id": user}, "name")
-	return name
 
 
 def _notify_admin_new_booking(doc):

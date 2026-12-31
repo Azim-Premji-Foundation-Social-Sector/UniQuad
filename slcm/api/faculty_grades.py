@@ -55,7 +55,7 @@ from slcm.slcm.utils.result_access import (
 	validate_grade,
 	view_block_reason,
 )
-from slcm.utils.faculty_portal import is_admin_preview
+from slcm.faculty_portal.identity import is_admin_preview
 
 # ---------------------------------------------------------------------------
 # Context: course + term + exam plan + access, all checked

@@ -199,7 +199,7 @@ test.describe("Signed-in student", () => {
 		slow = false;
 	});
 
-	test("phone tab bar and the More drawer", async ({ page }) => {
+	test("phone tab bar ends with Helpdesk; the menu button opens the drawer", async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(P);
 		await settled(page);
@@ -207,7 +207,12 @@ test.describe("Signed-in student", () => {
 		await expect(tabs).toBeVisible();
 		await tabs.getByRole("link", { name: /Fees/ }).click();
 		await expect(page).toHaveURL(`${P}/fees`);
-		await tabs.getByRole("button", { name: "More" }).click();
+		// Helpdesk takes the last slot in place of More (the site has the Helpdesk menu on)
+		await expect(tabs.getByRole("button", { name: "More" })).toHaveCount(0);
+		await tabs.getByRole("link", { name: "Helpdesk" }).click();
+		await expect(page).toHaveURL(`${P}/support`);
+		await expect(tabs.getByRole("link", { name: "Helpdesk" })).toHaveAttribute("aria-current", "page");
+		await page.getByRole("button", { name: "Open menu" }).click();
 		await expect(page.getByRole("navigation", { name: "Main menu" })).toBeInViewport();
 	});
 

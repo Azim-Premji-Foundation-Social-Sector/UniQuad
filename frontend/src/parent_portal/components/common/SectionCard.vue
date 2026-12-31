@@ -1,7 +1,7 @@
 <template>
 	<!-- Team SectionCard contract (title, description, icon, #actions), drawn as the portal's card:
 	     card colour, border and Corner Style from Parent Portal Settings. -->
-	<section class="pp-card overflow-hidden text-ink-gray-8" :aria-labelledby="title ? headingId : undefined">
+	<section class="pp-card flex h-full flex-col overflow-hidden text-ink-gray-8" :aria-labelledby="title ? headingId : undefined">
 		<header v-if="title || $slots.actions" class="pp-card-header flex flex-wrap items-center justify-between gap-2">
 			<div class="flex min-w-0 items-center gap-2">
 				<span v-if="icon" :class="[icon, 'size-[18px] shrink-0 text-pp-accent']" aria-hidden="true" />
@@ -14,7 +14,7 @@
 				<slot name="actions" />
 			</div>
 		</header>
-		<div :class="flush ? '' : 'pp-card-pad'">
+		<div class="flex flex-1 flex-col" :class="flush ? '' : 'pp-card-pad'">
 			<slot />
 		</div>
 	</section>

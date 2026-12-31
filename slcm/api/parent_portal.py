@@ -15,10 +15,10 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from slcm.parent_portal import attendance, dashboard, fees, results
+from slcm.parent_portal import attendance, dashboard, fees, results, swipes
 from slcm.parent_portal.common import class_course_names
 from slcm.slcm.doctype.parent_portal_settings.parent_portal_settings import get_parent_portal_settings
-from slcm.slcm.utils.parent_portal import get_parent_context
+from slcm.parent_portal.access import get_parent_context
 from slcm.parent_portal.view_as import viewed_parent
 from slcm.utils.portal_access import require_portal_access
 
@@ -36,13 +36,13 @@ THEME_KEYS = (
 	"portal_title", "portal_subtitle", "show_logo", "nav_brand_text", "portal_favicon",
 	"font_family", "font_family_css", "font_google_url", "font_size",
 	"primary_color", "primary_dark", "secondary_color", "background_color", "card_background",
-	"nav_text_color", "sidebar_bg_color", "sidebar_text_color",
+	"nav_bg_color", "nav_text_color", "sidebar_bg_color", "sidebar_text_color",
 	"success_color", "warning_color", "danger_color", "info_color",
 	"grade_excellent_color", "grade_excellent_label", "grade_good_color", "grade_good_label",
 	"grade_average_color", "grade_average_label", "grade_color", "grade_fail_color", "grade_fail_label",
 	"att_good_threshold", "att_warn_threshold", "att_label_good", "att_label_warn", "att_label_danger",
 	"sidebar_width", "sidebar_width_css", "nav_height", "nav_height_css", "corner_style",
-	"corner_radius_css", "layout_density",
+	"corner_radius_css", "layout_density", "sidebar_position",
 	"show_fee_summary", "show_attendance_overview", "show_latest_result", "show_install_app",
 	"custom_css",
 )
@@ -242,10 +242,7 @@ def get_dashboard(ward: str | None = None) -> dict:
 		"results_published_count": ctx.results_published_count,
 		"fee_summary": ctx.fee_summary,
 		"hostel": ctx.hostel_details if ctx.is_hosteller else None,
-		"rfid_logs": [
-			{"clock": lg.swipe_clock, "date": lg.swipe_date, "place": lg.terminal_alias or lg.location or "", "source": lg.source or ""}
-			for lg in ctx.rfid_logs
-		],
+		"rfid_logs": ctx.rfid_logs,
 		"schedules": [
 			{
 				"course_name": sc.course_name, "day_num": sc.day_num, "month": sc.month, "weekday": sc.weekday,
@@ -284,7 +281,10 @@ def get_attendance(ward: str | None = None, month: str | None = None) -> dict:
 			{
 				"course_name": s.course_display, "faculty": s.faculty, "term": s.term_name,
 				"pct": s.pct, "band": s.band, "status_label": s.status_label,
-				"attended": flt(s.attended_classes), "total": flt(s.total_classes),
+				# Hours, like the percentage: attended_classes holds the hours counted (class + office
+				# hours + condonation), total_class_hours the hours conducted. total_classes is a
+				# session count and must not be shown against hours.
+				"attended": flt(s.attended_classes), "total": flt(s.total_class_hours), "sessions": flt(s.total_classes),
 				"required": s.required_pct, "shortfall": s.shortfall, "eligible": bool(s.eligible_for_exam),
 			}
 			for s in ctx.attendance_summaries
@@ -301,6 +301,22 @@ def get_attendance_month(ward: str | None = None, month: str | None = None) -> d
 	student = get_parent_context(ctx, ward)
 	_require_ward(ctx)
 	return {"ward": ctx.active_ward, **attendance.get_month(student.name, month)}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_swipes(
+	ward: str | None = None,
+	start: int = 0,
+	page_length: int = 50,
+	from_date: str | None = None,
+	to_date: str | None = None,
+) -> dict:
+	"""The ward's RFID entry / exit swipes, newest first, a page at a time."""
+	_require_section("dashboard", _settings())
+	ctx = frappe._dict()
+	student = get_parent_context(ctx, ward)
+	_require_ward(ctx)
+	return {"ward": ctx.active_ward, **swipes.get_page(student.name, start, page_length, from_date, to_date)}
 
 
 @frappe.whitelist(methods=["GET"])

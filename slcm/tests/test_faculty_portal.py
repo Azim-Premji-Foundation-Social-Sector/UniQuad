@@ -81,7 +81,7 @@ class TestFacultyPortal(IntegrationTestCase):
 		frappe.db.set_value("Faculty", self.faculty, "user_id", None)
 		frappe.set_user(USER)
 		# The user's email may still match a Faculty email: only assert when nothing matches
-		from slcm.utils.faculty_portal import get_faculty_name
+		from slcm.faculty_portal.identity import get_faculty_name
 
 		if get_faculty_name() is None:
 			from slcm.faculty_portal.boot import build_boot
@@ -92,7 +92,7 @@ class TestFacultyPortal(IntegrationTestCase):
 
 	# F2
 	def test_admin_preview_is_read_only(self):
-		from slcm.utils.faculty_portal import is_admin_preview
+		from slcm.faculty_portal.identity import is_admin_preview
 
 		frappe.set_user("Administrator")
 		self.assertTrue(is_admin_preview())
