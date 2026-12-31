@@ -627,9 +627,21 @@ _SLCM_APP_MODULES = (
 )
 
 
+def _readable_doctypes(roles):
+    """DocTypes these roles can read, with Custom DocPerm overriding DocPerm as
+    in frappe.permissions.get_valid_perms. Built from get_perms_for because
+    get_valid_perms only takes `roles` from Frappe v16.50 on."""
+    from frappe.permissions import get_doctypes_with_custom_docperms, get_perms_for
+
+    customised = set(get_doctypes_with_custom_docperms())
+    perms = [p for p in get_perms_for(roles) if p["parent"] not in customised]
+    perms += get_perms_for(roles, "Custom DocPerm")
+    return {p["parent"] for p in perms if p.get("read")}
+
+
 def has_slcm_app_permission(user=None):
     """Gate for the SLCM tile on the /desk apps screen."""
-    from frappe.permissions import AUTOMATIC_ROLES, get_valid_perms, is_system_user
+    from frappe.permissions import AUTOMATIC_ROLES, is_system_user
 
     user = user or frappe.session.user
     if user == "Administrator":
@@ -641,7 +653,7 @@ def has_slcm_app_permission(user=None):
     if not roles:
         return False
 
-    granted = {p["parent"] for p in get_valid_perms(roles=roles) if p.get("read")}
+    granted = _readable_doctypes(roles)
     if not granted:
         return False
 
