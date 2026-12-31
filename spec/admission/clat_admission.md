@@ -1817,8 +1817,11 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
 - Unchanged: the Payment table beside it (below it on screens under 1280 px), rows only for fields the user
   can read, and *Edit fee by hand*. While editing, the full Tuition fee and the two CLAT fees are typed in the
   inner column; Tuition after deductions, Total Fee payable and Net Fee payable follow as you type.
-- **Tests:** browser `clat_office_fee_table.spec.js` (amounts, typing, Discard, same table as the portal,
-  restricted user).
+- **Offline payments** (*Receipts and fee structure*): the candidate's bank transfers are a highlighted list:
+  amount, UTR, date, bank, receipt number, status, *E-Receipt*. The amount and *Open* go to the transfer's own
+  record; one awaiting approval is on amber with *Check*.
+- **Tests:** browser `clat_office_fee_table.spec.js` (amounts, typing, Discard, offline payment links, same
+  table as the portal, restricted user).
 
 ## Fee documents: always one page (2026-12-31)
 

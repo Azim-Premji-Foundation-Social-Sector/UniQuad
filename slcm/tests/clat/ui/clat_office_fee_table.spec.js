@@ -2,6 +2,7 @@
 // - the fee table (Particulars / Amount / Amount) and the Payment table, the Fee Category Group above them
 // - the Net Fee payable row matches the saved candidate; Less: Counselling follows the fee structure
 // - "Edit fee by hand" turns the amounts into inputs and the totals follow as you type; Discard, nothing saved
+// - Receipts and fee structure: every offline payment of the candidate, each opening its own record
 // - CLAT_PORTAL_TOKEN (optional): that candidate's table is the same, row by row, in the office and on the portal
 // - CLAT_OFFICE_SID_RESTRICTED (optional): a user who cannot edit the fee sees the table without inputs
 //
@@ -90,6 +91,34 @@ test.describe("Office → Fees tab", () => {
 		await page.getByRole("button", { name: "Discard" }).click(); // nothing saved
 		await expect(fee.getByRole("spinbutton")).toHaveCount(0);
 		expect(await cells(fee)).toEqual(before);
+		expect(problems).toEqual([]);
+	});
+
+	test("offline payments are listed once and each opens its own record", async ({ page, context, baseURL }) => {
+		await context.addCookies([{ name: "sid", value: SID, url: baseURL }]);
+		const problems = watch(page);
+		const get = async (query) => (await (await page.request.get(`/api/v2/document/CLAT Offline Payment?${query}`)).json()).data || [];
+		const all = await get('fields=["candidate"]&limit=200');
+		// the candidate with the most transfers
+		const count = {};
+		for (const p of all) count[p.candidate] = (count[p.candidate] || 0) + 1;
+		const cand = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+		test.skip(!cand, "needs an offline payment");
+		const mine = await get(`fields=["name","utr","amount"]&filters=[["candidate","=","${cand}"]]&order_by=creation desc`);
+		const list = page.getByRole("list", { name: "Offline payments" });
+		for (const p of mine) {
+			await page.goto(`/clat-office/candidates/${cand}?tab=fees`);
+			await expect(list.getByRole("listitem")).toHaveCount(mine.length);
+			await expect(list).toHaveCount(1);
+			const item = list.getByRole("listitem").filter({ hasText: p.utr });
+			await expect(item).toContainText(inr(p.amount));
+			await item.getByText(/^(Open|Check)$/).click();
+			await expect(page).toHaveURL(new RegExp(`/clat-office/records/offline-payments/${p.name}$`));
+			await expect(page.getByRole("heading", { name: p.name })).toBeVisible();
+			await page.goBack(); // back on the Fees tab; the amount is a link too
+			await item.getByRole("link", { name: `UTR ${p.utr}` }).click();
+			await expect(page).toHaveURL(new RegExp(`/offline-payments/${p.name}$`));
+		}
 		expect(problems).toEqual([]);
 	});
 
