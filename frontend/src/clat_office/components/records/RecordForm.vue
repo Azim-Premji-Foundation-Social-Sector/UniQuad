@@ -25,7 +25,7 @@
 						<div v-else class="grid gap-x-6 gap-y-4" :class="gridClass(s)">
 							<div v-for="(col, ci) in s.columns" :key="ci" class="min-w-0 space-y-4">
 								<div v-for="f in col" v-show="shows(f)" :key="f.fieldname">
-									<slot v-if="shows(f) && $slots[`field-${f.fieldname}`]" :name="`field-${f.fieldname}`" :doc="doc" :field="f" />
+									<slot v-if="shows(f) && $slots[`field-${f.fieldname}`]" :name="`field-${f.fieldname}`" :doc="doc" :field="f" :editable="!(isReadOnly(f, doc, null, readOnly) || lockedOnce(f))" />
 									<FieldInput
 										v-else-if="shows(f)"
 										v-model="doc[f.fieldname]"

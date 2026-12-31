@@ -20,6 +20,10 @@
 			<template v-else-if="recordKey === 'programmes' && name !== 'new'" #actions>
 				<FeeStructureLog :programme="name" />
 			</template>
+			<!-- Offline payments: tick what the transfer pays for, with the amounts filled in -->
+			<template v-if="recordKey === 'offline-payments'" #field-fee_components="{ doc, editable }">
+				<FeeComponentsTable :doc="doc" :can-edit="editable" />
+			</template>
 		</RecordEditor>
 	</div>
 </template>
@@ -30,6 +34,7 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import RecordEditor from "../components/records/RecordEditor.vue";
 import { sectionFor } from "../config/sections";
+import FeeComponentsTable from "../components/candidate/FeeComponentsTable.vue";
 import OfflinePaymentActions from "../components/candidate/OfflinePaymentActions.vue";
 import MailTemplateEditor from "../components/mail/MailTemplateEditor.vue";
 import FeeStructureLog from "../components/programme/FeeStructureLog.vue";

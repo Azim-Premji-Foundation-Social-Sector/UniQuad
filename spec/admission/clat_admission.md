@@ -1808,6 +1808,33 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   `test_document_wording_preview`, `test_prefill_receipt_remarks_patch`; browser
   `clat_settings_wording.spec.js`.
 
+## Offline payments: fee components table (2026-12-31)
+
+- CLAT Offline Payment → **Fee Components** (child table *CLAT Offline Payment Component*: component,
+  amount) replaces the single *Fee Component* dropdown of 2026-12-29. It says what the transfer pays for.
+- **Filled in automatically** (`slcm/admission/clat/fee_components.py`): the amount goes, in the order of
+  Finance's receipt, to Admission Fee, Tuition and Facilities Fee (less the fees paid to CLAT and its aid
+  waiver), Housing Fee (less its waiver) and Refundable Deposit, each up to what the candidate's other
+  transfers left on it. More than the whole fee is an *Excess Amount* row. It is worked out when the
+  candidate sends the transfer (transfers sent earlier count), again when it is accepted (only accepted ones
+  count) and when its amount is corrected.
+- **Changed by the office**: the office app shows *Fees covered by this payment*, a plain table (*Fee*,
+  *Fee amount*, *Paid in other payments*, *Paid in this payment*, Total). **Change** adds a tick and an
+  amount to each fee; a ticked fee takes what is not assigned yet; **Reset to automatic** goes back. On save: one row per component, only charged components, not more
+  than can still be paid on it, and the rows add up to the Amount Paid. The split is then kept
+  (`components_by_hand`), and the candidate's other accepted transfers that were filled in automatically
+  move to what it leaves. Anyone with write on the payment can change it, except on a rejected transfer.
+- **Electronic Fee Receipt**: a part payment prints one "<component>, AY … (part payment)" line per row. A
+  transfer that is the whole fee lists the components as before, plus *Excess Amount* if there is one.
+- Patch `clat_offline_payment_components` fills existing transfers: one the office had set to a component
+  keeps it, the others are split, oldest first. Receipts already issued for part payments therefore show
+  the components instead of "University Fee" when downloaded again; amounts and numbers do not change.
+- Finance reports are unchanged (Component-wise Fee still shows part payments on one line).
+- Deploy: `bench migrate`, `bench build --app slcm`, restart.
+- **Tests:** `test_offline_payment_fee_components`, `test_offline_payment_components_access`,
+  `test_offline_payment_components_patch`, `test_offline_payment_receipt_number`; browser
+  `clat_offline_fee_components.spec.js`.
+
 ## Electronic Fee Receipt: footer position (2026-12-31)
 
 - The footer image sits at the foot of the page again, level with the Fee Receipt and Fee Structure
@@ -1820,7 +1847,8 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
 - **E-Receipt of a bank transfer: no balance line.** The line "Net Fee Payable | Received so far (with
   this payment) | Balance" is removed from the Electronic Fee Receipt. The portal Fee page still shows
   the fee, what was received and the balance.
-- **Fee Component per transfer (office).** CLAT Offline Payment → Office check → *Fee Component*:
+- **Fee Component per transfer (office)** (replaced on 2026-12-31, see *Offline payments: fee components
+  table*). CLAT Offline Payment → Office check → *Fee Component*:
   University Fee (default), Admission Fee, Tuition and Facilities Fee, Housing Fee or Refundable
   Deposit. A part payment's E-Receipt line reads "<component>, AY 2027-28 (part payment)". A transfer
   that is the whole fee still lists every component. A component the candidate is not charged (its

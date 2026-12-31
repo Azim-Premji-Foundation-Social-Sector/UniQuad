@@ -11,6 +11,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, now_datetime, today
 
+from slcm.admission.clat import fee_components
+
 IFSC_RE = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
 OPEN = "Pending Verification"
 # what the candidate entered; the office can correct them (permlevel 1) until the payment is rejected:
@@ -19,14 +21,6 @@ DETAILS = ("payment_date", "utr", "amount", "account_holder_name", "bank_name", 
 CANDIDATE = "CLAT Admission Candidate"
 # a fee is complete when the transfers reach it; paise rounding must not leave a balance of ₹0.004
 TOLERANCE = 0.5
-# Fee Component (office) -> the candidate's fee field: a transfer can be for one component only if the
-# candidate is charged it; "University Fee" is the fee as a whole
-COMPONENT_FIELDS = {
-	"Admission Fee": "admission_fee",
-	"Tuition and Facilities Fee": "tuition_fee",
-	"Housing Fee": "housing_fee",
-	"Refundable Deposit": "refundable_deposit",
-}
 
 
 def offline_totals(candidate: str, exclude: str | None = None) -> dict:
@@ -79,7 +73,8 @@ class CLATOfflinePayment(Document):
 			frappe.throw(_("This Transaction ID / UTR number has already been submitted."))
 		if not self.submitted_on:
 			self.submitted_on = now_datetime()
-		self._validate_component()
+		self.receipt_remarks = (self.receipt_remarks or "").strip()
+		self._set_components()
 		self._guard_decided_details()
 		self._guard_accepted_amount()
 		if self.status == "Accepted" and not self.receipt_number:
@@ -89,20 +84,80 @@ class CLATOfflinePayment(Document):
 
 			self.receipt_number = next_receipt_number()
 
-	def _validate_component(self):
-		self.fee_component = self.fee_component or "University Fee"
-		self.receipt_remarks = (self.receipt_remarks or "").strip()
-		field = COMPONENT_FIELDS.get(self.fee_component)
-		if not field or not self.candidate or not (self.is_new() or self.has_value_changed("fee_component")):
+	# ------------------------------------------------------------------ fee components
+	def _split(self) -> list[tuple[str, float]]:
+		return [(r.component, flt(r.amount, 2)) for r in self.fee_components]
+
+	def _set_components(self):
+		"""What the transfer pays for: filled in from the candidate's fee (and again while it waits, when
+		it is accepted or when its amount is corrected) until the office changes it; then its split is
+		kept, and checked whenever it could have become wrong."""
+		before = None if self.is_new() else self.get_doc_before_save()
+		self.components_by_hand = cint(before.components_by_hand) if before else 0
+		if self.status == "Rejected" or not self.candidate or self.flags.components_filled:
 			return
-		if flt(frappe.db.get_value(CANDIDATE, self.candidate, field)) <= 0:
+		self.set("fee_components", [r for r in self.fee_components if flt(r.amount, 2)])
+		edited = self._split() != (before._split() if before else [])
+		accepting = bool(before and before.status == OPEN and self.status == "Accepted")
+		recheck = accepting or bool(before and flt(before.amount) != flt(self.amount))
+		if (
+			self.fee_components
+			and not edited
+			and not recheck
+			and (self.components_by_hand or self.status == "Accepted")
+		):
+			return
+		position = fee_components.position(self)
+		filled = fee_components.allocate(self.amount, position["due"]) if position["net"] else []
+		if not self.fee_components or (not edited and not self.components_by_hand):
+			self.components_by_hand = 0
+			if self._split() != filled:
+				self.set("fee_components", [{"component": c, "amount": a} for c, a in filled])
+			return
+		self._check_components(position)
+		self.components_by_hand = cint(sorted(self._split()) != sorted(filled))
+		self.flags.rebalance_components = self.status == "Accepted" and self.components_by_hand
+
+	def _check_components(self, position):
+		split, available = self._split(), position["available"]
+		names = [c for c, _amount in split]
+		for component, amount in split:
+			if names.count(component) > 1:
+				frappe.throw(_("{0} is listed twice: keep one row for it.").format(_(component)))
+			if amount < 0:
+				frappe.throw(_("{0}: the amount can't be negative.").format(_(component)))
+			if component == fee_components.EXCESS:
+				limit = max(flt(self.amount) - sum(available.values()), 0)
+				if amount > limit + TOLERANCE:
+					frappe.throw(
+						_(
+							"Excess Amount is only what is left once every fee component is paid ({0})."
+						).format(_inr(limit))
+					)
+			elif component not in position["net"]:
+				frappe.throw(
+					_("{0} is not charged to this candidate: pick another fee component.").format(
+						_(component)
+					)
+				)
+			elif amount > available[component] + TOLERANCE:
+				frappe.throw(
+					_("{0}: {1} is more than the {2} that can still be paid on it.").format(
+						_(component), _inr(amount), _inr(available[component])
+					)
+				)
+		total = sum(amount for _component, amount in split)
+		if abs(total - flt(self.amount)) > 0.005:
 			frappe.throw(
-				_("{0} is not charged to this candidate: pick another Fee Component.").format(
-					_(self.fee_component)
+				_("The fee components add up to {0}, but the amount paid is {1}.").format(
+					_inr(total), _inr(self.amount)
 				)
 			)
 
 	def on_update(self):
+		if self.flags.rebalance_components:
+			self.flags.rebalance_components = False
+			fee_components.rebalance(self)
 		# a new proof file is linked to this payment by Frappe (attach_files_to_document)
 		changed = self._changed_details()
 		if changed:
@@ -162,7 +217,8 @@ class CLATOfflinePayment(Document):
 
 	@frappe.whitelist(methods=["GET"])
 	def fee_position(self) -> dict:
-		"""For the office's Accept dialog: the candidate's fee and what accepting this transfer does."""
+		"""For the office: the candidate's fee, what accepting this transfer does (Accept dialog) and what
+		it can pay on each fee component (Fee components table)."""
 		self.check_permission("read")
 		cand = frappe.db.get_value(
 			CANDIDATE, self.candidate, ["net_fee_payable", "university_fee_status"], as_dict=True
@@ -170,7 +226,18 @@ class CLATOfflinePayment(Document):
 		accepted = offline_totals(self.candidate, exclude=self.name)["accepted"]
 		after = accepted + flt(self.amount)
 		net = flt(cand.net_fee_payable)
+		position = fee_components.position(self)
 		return {
+			"components": [
+				{
+					"component": c,
+					"net": amount,
+					"others": flt(position["others"].get(c)),
+					"due": position["due"][c],
+					"available": position["available"][c],
+				}
+				for c, amount in position["net"].items()
+			],
 			"net_fee_payable": net,
 			"accepted": accepted,
 			"after": after,
