@@ -1808,6 +1808,21 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   `test_document_wording_preview`, `test_prefill_receipt_remarks_patch`; browser
   `clat_settings_wording.spec.js`.
 
+## Portal Fee page: University Fee table in Finance's layout (2026-12-31)
+
+- Three columns: *Particulars*, *Amount* (the working) and *Amount* (adds up to the fee). **Tuition and
+  Facilities fee** is shown after the fees paid to CLAT; under it, indented: the full Tuition fee, *Less:
+  Confirmation Fee paid to CLAT* and *Less: Counselling Registration Fee paid to CLAT*. Before, the CLAT
+  fees came off at the end of the table.
+- Then Housing fee, Refundable Deposits, **Total Fee payable** (after the CLAT fees), *Less: University
+  Financial Aid* ("-" when there is none; with aid, how much is on Tuition and on Housing) and **Net Fee
+  payable**. Once something is paid: *Less: Amount Paid* / *Received by bank transfer* and *Balance
+  Payable*, as before. Deductions stay in brackets. The digits of a column end on the same
+  line, with or without a closing bracket.
+- Layout only (`clat_portal/components/fee/UniversityFeeTable.vue`): amounts and the API are unchanged. The
+  office's Fees tab keeps its own table.
+- **Tests:** browser `clat_fee_documents_offline.spec.js` (every row and cell, paid, part paid, aid).
+
 ## Fee Structure and Fee Receipt: date, aid, footer, payment amounts (2026-12-31)
 
 - **Date**: space above and below the date on the Fee Structure and the Fee Receipt (it sat right under the
