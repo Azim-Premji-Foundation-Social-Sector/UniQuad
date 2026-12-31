@@ -49,8 +49,42 @@ test.describe("Portal → Fee", () => {
 		await expect(page.getByRole("link", { name: "Fee Structure (PDF)" })).toBeVisible();
 		await expect(page.getByText(/Fee Certificate/)).toHaveCount(0);
 		// not paid yet: the amount to pay, no balance rows
-		await expect(page.getByText("Net Fee Payable", { exact: true })).toBeVisible();
+		await expect(page.getByText("Net Fee payable", { exact: true })).toBeVisible();
 		await expect(page.getByText("Balance Payable")).toHaveCount(0);
+		// Finance's layout (2026-12-31): the fees paid to CLAT come off the Tuition fee, the working in an
+		// inner Amount column; the last column adds up
+		const cells = await page.locator("table").first().getByRole("row").evaluateAll((rows) => rows.map((r) => [...r.cells].map((c) => c.innerText.trim())));
+		expect(cells).toEqual([
+			["Particulars", "Amount", "Amount"],
+			["Admission Fee - one time", "", "₹ 50,000"],
+			["Tuition and Facilities fee - per annum", "", "₹ 1,50,000"],
+			["Tuition and Facilities fee - per annum", "₹ 2,00,000", ""],
+			["Less: Confirmation Fee paid to CLAT", "(₹ 20,000)", ""],
+			["Less: Counselling Registration Fee paid to CLAT", "(₹ 30,000)", ""],
+			["Housing fee - per annum", "Not opted (no Housing Fee)"],
+			["Refundable Deposits - one time", "", "₹ 10,000"],
+			["Total Fee payable", "", "₹ 2,10,000"],
+			["Less: University Financial Aid", "", "-"],
+			["Net Fee payable", "", "₹ 2,10,000"],
+		]);
+		// the last digit of every amount in a column ends on the same line, in brackets or not
+		const ends = await page.locator("table").first().getByRole("row").evaluateAll((rows) => rows.flatMap((r) => [...r.cells].slice(1).map((cell, i) => {
+			const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+				const at = n.data.search(/\d\D*$/);
+				if (at < 0 || r.cells.length < 3) continue;
+				const range = document.createRange();
+				range.setStart(n, at);
+				range.setEnd(n, at + 1);
+				return { column: i, right: range.getBoundingClientRect().right };
+			}
+			return null;
+		}).filter(Boolean)));
+		for (const column of [0, 1]) {
+			const right = ends.filter((e) => e.column === column).map((e) => e.right);
+			expect(right.length).toBeGreaterThan(2);
+			expect(Math.max(...right) - Math.min(...right)).toBeLessThan(1);
+		}
 		await expect(page.getByText("Please note that this document may be used for educational loan purposes")).toBeVisible();
 
 		await expect(page.getByText("Important Notes:")).toBeVisible();
@@ -73,6 +107,34 @@ test.describe("Portal → Fee", () => {
 		await expect(page).toHaveURL(/\/clat-admission\/helpdesk$/);
 		expect(problems).toEqual([]);
 	});
+
+	// Finance's check sheet (2026-12-31). The amounts per category come from the programme's fee structure
+	// (test_clat_fee_finance_items.py checks which row a candidate gets).
+	for (const [category, counselling, deposit, tuition, net] of [
+		["General", 30000, 23700, "₹ 2,68,200", "₹ 4,38,600"],
+		["SC/ST", 20000, 18800, "₹ 2,78,200", "₹ 4,43,700"],
+		["OBC/BC/EWS/PwD", 20000, 23700, "₹ 2,78,200", "₹ 4,48,600"],
+	]) {
+		test(`Finance's check sheet: ${category}`, async ({ page }) => {
+			await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
+			await page.route(DATA, async (route) => {
+				const res = await route.fetch();
+				const body = await res.json();
+				const total = 13900 + 318200 + 132800 + deposit;
+				body.message.fee = {
+					...FEE, total_fee: total, net_fee_payable: total - counselling - 20000, less_counselling_fee: counselling, less_confirmation_fee: 20000,
+					housing_fee: 132800, accommodation: "Yes", offline_payments: [],
+					components: { admission_fee: 13900, tuition_fee: 318200, housing_fee: 132800, refundable_deposit: deposit },
+				};
+				route.fulfill({ response: res, json: body });
+			});
+			await page.goto("/clat-admission/fee");
+			const table = page.locator("table").first();
+			await expect(table.getByRole("row", { name: /Net Fee payable/ })).toBeVisible();
+			const last = await table.getByRole("row").evaluateAll((rows) => rows.map((r) => r.cells[2].innerText.trim()).filter(Boolean));
+			expect(last).toEqual(["Amount", "₹ 13,900", tuition, "₹ 1,32,800", `₹ ${deposit.toLocaleString("en-IN")}`, net, "-", net]);
+		});
+	}
 
 	test("an approved part payment has its own E-Receipt; a pending one has none", async ({ page }) => {
 		const problems = watch(page);
@@ -113,11 +175,10 @@ test.describe("Portal → Fee", () => {
 		// no payment in this history: no E-Receipt (it is offered with each payment, see below)
 		await expect(page.getByRole("link", { name: "E-Receipt" })).toHaveCount(0);
 		await expect(page.getByText("This document may be submitted to the bank upon disbursement of the educational loan")).toBeVisible();
-		// paid: no "Net Fee Payable" / "Pay by"; the fee, what was paid and a nil balance
-		await expect(page.getByText("Net Fee Payable", { exact: true })).toHaveCount(0);
+		// paid: no "Pay by"; the fee, what was paid and a nil balance
 		await expect(page.getByText(/^Pay by /)).toHaveCount(0);
 		const table = page.locator("table").first();
-		await expect(table.getByRole("row", { name: /Net Fee\s+₹\s?2,10,000/ })).toBeVisible();
+		await expect(table.getByRole("row", { name: /Net Fee payable\s+₹\s?2,10,000/ })).toBeVisible();
 		const paidRow = table.getByRole("row", { name: /Less: Amount Paid\s+\(₹\s?2,10,000\)/ });
 		await expect(paidRow).toBeVisible();
 		// the amount paid stands out: bold and a little larger than the other rows
@@ -127,6 +188,17 @@ test.describe("Portal → Fee", () => {
 		expect(paidStyle.size).toBeGreaterThan(rowSize);
 		await expect(table.getByRole("row", { name: /Balance Payable\s+₹\s?0/ })).toBeVisible();
 		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-portal-fee-paid.png"), fullPage: true });
+		// a small phone: every amount, its closing bracket too, is inside the table's box (which hides what is
+		// wider); the Amount Paid row is the widest
+		await page.setViewportSize({ width: 360, height: 800 });
+		await page.reload();
+		await expect(paidRow).toBeVisible();
+		const over = await table.evaluate((t) => Math.max(...[t, ...t.querySelectorAll("td, td span")].map((el) => {
+			const range = document.createRange();
+			range.selectNodeContents(el);
+			return Math.max(el.getBoundingClientRect().right, range.getBoundingClientRect().right);
+		})) - t.parentElement.getBoundingClientRect().right);
+		expect(over).toBeLessThanOrEqual(0);
 	});
 
 	test("Pay button says only 'Pay' and the amount, whatever the earlier attempts", async ({ page }) => {
@@ -180,7 +252,7 @@ test.describe("Portal → Fee", () => {
 		expect(problems).toEqual([]);
 	});
 
-	test("University Financial Aid fee waiver against each component, deductions in brackets", async ({ page }) => {
+	test("University Financial Aid off the total with the amount on each component, deductions in brackets", async ({ page }) => {
 		const problems = watch(page);
 		await page.addInitScript((t) => sessionStorage.setItem("clat_portal_session", t), TOKEN);
 		await page.route(DATA, async (route) => {
@@ -194,15 +266,16 @@ test.describe("Portal → Fee", () => {
 		});
 		await page.goto("/clat-admission/fee");
 		const rows = page.locator("table").first().getByRole("row");
-		await expect(rows.filter({ hasText: /Net Fee Payable/ })).toHaveCount(1); // allInnerTexts does not wait for the load
+		await expect(rows.filter({ hasText: /Net Fee payable/ })).toHaveCount(1); // allInnerTexts does not wait for the load
 		const text = await rows.allInnerTexts();
 		const at = (re) => text.findIndex((t) => re.test(t));
-		// each waiver sits right under the component it reduces
-		expect(at(/less University Financial Aid Fee Waiver\s+\(₹ 40,000\)/)).toBe(at(/^Tuition and Facilities Fee/) + 1);
-		expect(at(/less University Financial Aid Fee Waiver\s+\(₹ 10,000\)/)).toBe(at(/^Housing Fee/) + 1);
-		await expect(rows.filter({ hasText: /Total Fee \(after fee waiver\)\s*₹\s?2,70,000/ })).toHaveCount(1);
+		// the aid in all comes off the total; under it, how much on each component
+		await expect(rows.filter({ hasText: /Total Fee payable\s*₹\s?2,70,000/ })).toHaveCount(1);
+		expect(at(/Less: University Financial Aid\s+\(₹ 50,000\)/)).toBe(at(/Total Fee payable/) + 1);
+		expect(at(/on Tuition and Facilities fee\s+\(₹ 40,000\)/)).toBe(at(/Less: University Financial Aid/) + 1);
+		expect(at(/on Housing fee\s+\(₹ 10,000\)/)).toBe(at(/Less: University Financial Aid/) + 2);
 		await expect(rows.filter({ hasText: /Less: Confirmation Fee paid to CLAT\s*\(₹\s?20,000\)/ })).toHaveCount(1);
-		await expect(rows.filter({ hasText: /Net Fee Payable\s*₹\s?2,20,000/ })).toHaveCount(1);
+		await expect(rows.filter({ hasText: /Net Fee payable\s*₹\s?2,20,000/ })).toHaveCount(1);
 		await expect(page.getByText(/- ₹/)).toHaveCount(0); // no minus signs: brackets
 		await page.screenshot({ path: require("path").join(require("os").tmpdir(), "clat-portal-fee-aid.png"), fullPage: true });
 		expect(problems).toEqual([]);

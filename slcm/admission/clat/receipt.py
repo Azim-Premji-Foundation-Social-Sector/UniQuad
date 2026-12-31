@@ -91,8 +91,10 @@ def payment_context(candidate, payment) -> dict:
 		"bank": payment.bank_name,
 		"payment_date": payment.payment_date,
 		"amount": flt(payment.amount),
-		# set by the office on the transfer: what it pays for (part payments) and its own remarks
-		"component": payment.get("fee_component") or "University Fee",
+		# the transfer's Fee Components (filled in, or set by the office) and its own remarks
+		"components": [
+			{"component": r.component, "amount": flt(r.amount)} for r in payment.get("fee_components") or []
+		],
 		"remarks": (payment.get("receipt_remarks") or "").strip(),
 		"whole": whole,
 		"net_fee_payable": net,
@@ -120,20 +122,49 @@ def payment_receipt_file_name(candidate, payment) -> str:
 	return f"Electronic-Fee-Receipt-{payment.receipt_number or payment.name}-{candidate.admit_card_number or candidate.name}.pdf"
 
 
+# how much smaller a document that runs over one page is printed, tried in turn (1 = as designed)
+PAGE_FITS = (1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.5, 0.4)
+
+
+def _one_page_pdf(candidate, kind: str) -> bytes:
+	"""The fee document as a PDF of one page, always (NLSIU, 2026-12-31): one that runs over (many payments,
+	long remarks, a long name) is printed again a little smaller until it fits. The print format reads
+	`doc.flags.page_fit`: the text shrinks, the letterhead, width and footer stay as they are.
+	Internal: callers check access; printing runs without Frappe's print permission check, because
+	candidates are Guest users."""
+	from io import BytesIO
+
+	from pypdf import PdfReader
+
+	previous = frappe.flags.ignore_print_permissions
+	frappe.flags.ignore_print_permissions = True
+	try:
+		for fit in PAGE_FITS:
+			candidate.flags.page_fit = fit
+			pdf = frappe.get_print(
+				CANDIDATE, candidate.name, FORMATS[kind][0], doc=candidate, as_pdf=True, no_letterhead=1
+			)
+			if len(PdfReader(BytesIO(pdf)).pages) == 1:
+				break
+		else:
+			frappe.log_error(
+				title="CLAT fee document over one page", message=f"{candidate.name}: {FORMATS[kind][0]}"
+			)
+		return pdf
+	finally:
+		frappe.flags.ignore_print_permissions = previous
+		candidate.flags.pop("page_fit", None)
+
+
 def payment_receipt_pdf(candidate, payment) -> bytes:
 	"""The Electronic Fee Receipt of one accepted bank transfer (CLAT Offline Payment), part payments
 	included. Callers check who may see it (as receipt_pdf)."""
 	if payment.candidate != candidate.name or payment.status != "Accepted" or not payment.receipt_number:
 		frappe.throw(_("This bank transfer has no receipt: only an approved transfer has one."))
 	candidate.flags.receipt_payment = payment_context(candidate, payment)
-	previous = frappe.flags.ignore_print_permissions
-	frappe.flags.ignore_print_permissions = True
 	try:
-		return frappe.get_print(
-			CANDIDATE, candidate.name, FORMATS["e_receipt"][0], doc=candidate, as_pdf=True, no_letterhead=1
-		)
+		return _one_page_pdf(candidate, "e_receipt")
 	finally:
-		frappe.flags.ignore_print_permissions = previous
 		candidate.flags.pop("receipt_payment", None)
 
 
@@ -153,9 +184,8 @@ def download_payment_receipt(payment: str):
 
 
 def receipt_pdf(candidate, kind: str = "e_receipt") -> bytes:
-	"""One of the fee PDFs. Callers check who may see it (the portal session, or read permission
-	for staff); printing then runs without Frappe's print permission check, because candidates are
-	Guest users."""
+	"""One of the fee PDFs, on one page. Callers check who may see it (the portal session, or read
+	permission for staff)."""
 	if kind not in FORMATS:
 		frappe.throw(_("Unknown fee document."))
 	if kind == "certificate":
@@ -163,26 +193,20 @@ def receipt_pdf(candidate, kind: str = "e_receipt") -> bytes:
 			frappe.throw(_("The fee is not worked out yet for this candidate."))
 	elif candidate.university_fee_status != "Paid":
 		frappe.throw(_("The University Fee has not been paid yet."))
-	previous = frappe.flags.ignore_print_permissions
-	frappe.flags.ignore_print_permissions = True
-	try:
-		return frappe.get_print(
-			CANDIDATE, candidate.name, FORMATS[kind][0], doc=candidate, as_pdf=True, no_letterhead=1
-		)
-	finally:
-		frappe.flags.ignore_print_permissions = previous
+	return _one_page_pdf(candidate, kind)
 
 
-# Electronic Fee Receipt remarks when Settings → E-Receipt Remarks is empty (Finance's wording)
-DEFAULT_E_RECEIPT_REMARKS = (
-	"University Fee, CLAT {{ clat_year }} counselling ({{ allotment_list }} Allotment List), AY {{ academic_year }}."
-	"{% if clat_fees %} Confirmation Fee and Counselling Registration Fee paid to CLAT ({{ amt(clat_fees) }})"
-	" are adjusted against the Tuition and Facilities fee.{% endif %}"
-	"{% if aid_tuition %} University Financial Aid Fee Waiver ({{ amt(aid_tuition) }}) is adjusted against"
-	" the Tuition and Facilities fee.{% endif %}"
-	"{% if aid_housing %} University Financial Aid Fee Waiver ({{ amt(aid_housing) }}) is adjusted against"
-	" the Housing fee.{% endif %}"
-)
+@frappe.whitelist(methods=["GET"])
+def download_fee_document(candidate: str, kind: str = "receipt"):
+	"""Staff (office app, desk): one of the candidate's fee PDFs, opened in the browser. Not Frappe's own
+	download_pdf, which prints what runs over on a second page."""
+	if not isinstance(candidate, str) or not candidate:
+		frappe.throw(_("Choose a candidate."))
+	doc = frappe.get_doc(CANDIDATE, candidate)
+	doc.check_permission("read")
+	frappe.response.filecontent = receipt_pdf(doc, kind)
+	frappe.response.filename = receipt_file_name(doc, kind)
+	frappe.response.type = "pdf"
 
 
 def _amt(v) -> str:
@@ -243,7 +267,6 @@ DEFAULT_FEE_STRUCTURE_NOTE = (
 )
 # template kind → (Settings field, default template)
 REMARKS = {
-	"e_receipt": ("e_receipt_remarks", DEFAULT_E_RECEIPT_REMARKS),
 	"receipt": ("fee_receipt_remarks", DEFAULT_FEE_RECEIPT_REMARKS),
 	"structure_intro": ("fee_structure_intro", DEFAULT_FEE_STRUCTURE_INTRO),
 	"structure_bank": ("fee_structure_bank_note", DEFAULT_FEE_STRUCTURE_BANK_NOTE),
@@ -337,6 +360,10 @@ def clat_receipt_remarks(candidate, kind: str = "e_receipt") -> str:
 	"""Jinja method for the CLAT fee documents: the Settings template of this kind (REMARKS) rendered for
 	this candidate.
 	A template that fails never breaks the receipt (or the fee received mail): the default is used."""
+	if kind == "e_receipt":
+		# no general remarks on the Electronic Fee Receipt any more (2026-12-31): only the transfer's own
+		# Receipt Remarks. A print format cached during a deploy, or a custom one, may still ask for them.
+		return ""
 	field, default = REMARKS[kind]
 	template = (frappe.db.get_single_value("CLAT Admission Settings", field) or "").strip()
 	if template:
@@ -349,7 +376,7 @@ def clat_receipt_remarks(candidate, kind: str = "e_receipt") -> str:
 
 def clat_e_receipt_remarks(candidate) -> str:
 	"""Old name of clat_receipt_remarks(candidate, "e_receipt"), kept so a print format still cached by a
-	running worker during a deploy (or copied into a custom format) keeps printing."""
+	running worker during a deploy (or copied into a custom format) keeps printing. Always empty."""
 	return clat_receipt_remarks(candidate, "e_receipt")
 
 

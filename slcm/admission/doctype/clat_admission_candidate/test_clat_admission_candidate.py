@@ -3287,7 +3287,6 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertEqual(
 			set(defaults),
 			{
-				"e_receipt_remarks",
 				"fee_receipt_remarks",
 				"fee_structure_intro",
 				"fee_structure_bank_note",
@@ -3305,7 +3304,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		out = office.preview_document_wording("fee_structure_bank_note", "", cand.name)
 		self.assertEqual(out["text"], DEFAULT_FEE_STRUCTURE_BANK_NOTE)
 		# a mistake comes back in plain words, nothing breaks
-		out = office.preview_document_wording("e_receipt_remarks", "Hello {{ candidate_name", cand.name)
+		out = office.preview_document_wording("fee_receipt_remarks", "Hello {{ candidate_name", cand.name)
 		self.assertIn("is not closed", out["error"])
 		with self.assertRaises(frappe.ValidationError):
 			office.preview_document_wording("receipt_series", "x", cand.name)
@@ -3316,33 +3315,174 @@ class TestCLATAdmission(IntegrationTestCase):
 			with self.assertRaises(frappe.PermissionError):
 				office.get_document_wording_defaults()
 			with self.assertRaises(frappe.PermissionError):
-				office.preview_document_wording("e_receipt_remarks", "x", cand.name)
+				office.preview_document_wording("fee_receipt_remarks", "x", cand.name)
 		finally:
 			frappe.set_user("Administrator")
 
 	def test_prefill_receipt_remarks_patch(self):
-		"""The patch fills empty E-Receipt / Fee Receipt Remarks with the default wording, keeps the office's
-		own wording, and is safe to run twice."""
-		from slcm.admission.clat.receipt import DEFAULT_E_RECEIPT_REMARKS, DEFAULT_FEE_RECEIPT_REMARKS
+		"""The patch fills an empty Fee Receipt Remarks with the default wording, keeps the office's own
+		wording, and is safe to run twice."""
+		from slcm.admission.clat.receipt import DEFAULT_FEE_RECEIPT_REMARKS
 		from slcm.patches.v2_0 import clat_prefill_receipt_remarks
 
-		settings = "CLAT Admission Settings"
-		fields = ("e_receipt_remarks", "fee_receipt_remarks")
+		settings, field = "CLAT Admission Settings", "fee_receipt_remarks"
 		# CLAT tests commit mid-run (Student Master hook): put the site's own wording back afterwards
-		before = {f: frappe.db.get_single_value(settings, f) or "" for f in fields}
-		self.addCleanup(frappe.db.set_single_value, settings, before)
-		frappe.db.set_single_value(
-			settings, {"e_receipt_remarks": "", "fee_receipt_remarks": "Our own note."}
-		)
+		before = frappe.db.get_single_value(settings, field) or ""
+		self.addCleanup(frappe.db.set_single_value, settings, field, before)
+		frappe.db.set_single_value(settings, field, "Our own note.")
+		clat_prefill_receipt_remarks.execute()
+		self.assertEqual(frappe.db.get_single_value(settings, field), "Our own note.")
+		frappe.db.set_single_value(settings, field, "")
 		clat_prefill_receipt_remarks.execute()
 		clat_prefill_receipt_remarks.execute()
-		self.assertEqual(frappe.db.get_single_value(settings, "e_receipt_remarks"), DEFAULT_E_RECEIPT_REMARKS)
-		self.assertEqual(frappe.db.get_single_value(settings, "fee_receipt_remarks"), "Our own note.")
-		frappe.db.set_single_value(settings, "fee_receipt_remarks", "")
-		clat_prefill_receipt_remarks.execute()
-		self.assertEqual(
-			frappe.db.get_single_value(settings, "fee_receipt_remarks"), DEFAULT_FEE_RECEIPT_REMARKS
-		)
+		self.assertEqual(frappe.db.get_single_value(settings, field), DEFAULT_FEE_RECEIPT_REMARKS)
+
+	def _components(self, payment):
+		payment.reload()
+		return {r.component: r.amount for r in payment.fee_components}
+
+	def _transfer(self, cand, utr, amount, accept=True):
+		self._send_transfer(cand, utr, amount)
+		doc = frappe.get_doc("CLAT Offline Payment", {"utr": utr})
+		if accept:
+			doc.accept(send_mail=0)
+			cand.reload()
+		return doc
+
+	def test_offline_payment_fee_components(self):
+		"""What a transfer pays for is filled in from the fee, up to what the other transfers left on each
+		component; the office can change it (checked), and the filled-in transfers make room for it."""
+		T, A, H, D = "Tuition and Facilities Fee", "Admission Fee", "Housing Fee", "Refundable Deposit"
+		cand = self._accepted("900000086")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "COMPUTR%"]})
+		net = {
+			A: cand.admission_fee,
+			T: cand.tuition_fee - cand.less_counselling_fee - cand.less_confirmation_fee,
+			H: cand.housing_fee,
+			D: cand.refundable_deposit,
+		}
+		self.assertEqual(net, {A: 50000, T: 150000, H: 60000, D: 10000})
+		self.assertEqual(sum(net.values()), cand.net_fee_payable)
+
+		# sent by the candidate: filled in before the office opens it
+		one = self._transfer(cand, "COMPUTR001", 60000, accept=False)
+		self.assertEqual(self._components(one), {A: 50000, T: 10000})
+		# a second one waiting takes what the first leaves
+		two = self._transfer(cand, "COMPUTR002", 150000, accept=False)
+		self.assertEqual(self._components(two), {T: 140000, H: 10000})
+		# the second is accepted first: it starts from what is really received
+		two.accept(send_mail=0)
+		self.assertEqual(self._components(two), {A: 50000, T: 100000})
+		one.reload()
+		one.accept(send_mail=0)
+		self.assertEqual(self._components(one), {T: 50000, H: 10000})
+
+		# a corrected amount is split again
+		one.amount = 70000
+		one.save()
+		self.assertEqual(self._components(one), {T: 50000, H: 20000})
+		self.assertFalse(one.components_by_hand)
+		# other edits leave the split alone
+		one.receipt_remarks = "Loan"
+		one.save()
+		self.assertEqual(self._components(one), {T: 50000, H: 20000})
+
+		def refused(message, *rows):
+			one.reload()
+			one.set("fee_components", [{"component": c, "amount": a} for c, a in rows])
+			with self.assertRaisesRegex(frappe.ValidationError, message):
+				one.save()
+
+		refused("add up to", (H, 60000))
+		refused("more than the", (H, 70000))
+		refused("listed twice", (H, 40000), (H, 30000))
+		refused("negative", (A, -10000), (H, 80000))
+		refused("Excess Amount is only", (H, 60000), ("Excess Amount", 10000))
+
+		# the office picks several components by hand: the filled-in transfer moves off them
+		one.reload()
+		one.set("fee_components", [{"component": A, "amount": 50000}, {"component": H, "amount": 20000}])
+		one.save()
+		self.assertEqual(self._components(one), {A: 50000, H: 20000})
+		self.assertTrue(one.components_by_hand)
+		self.assertEqual(self._components(two), {T: 150000})
+		# its split is kept, and an amount that no longer matches is refused
+		one.amount = 60000
+		with self.assertRaisesRegex(frappe.ValidationError, "add up to"):
+			one.save()
+		# a hand-made split is fixed for the other transfers
+		two.set("fee_components", [{"component": A, "amount": 50000}, {"component": T, "amount": 100000}])
+		with self.assertRaisesRegex(frappe.ValidationError, "more than the"):
+			two.save()
+
+		# the balance completes the fee: together the transfers pay every component exactly
+		three = self._transfer(cand, "COMPUTR003", 50000)
+		self.assertEqual(self._components(three), {H: 40000, D: 10000})
+		self.assertEqual(cand.university_fee_status, "Paid")
+		# every row removed: filled in again
+		one.reload()
+		one.set("fee_components", [])
+		one.save()
+		self.assertEqual(self._components(one), {A: 50000, H: 20000})
+		self.assertFalse(one.components_by_hand)
+
+		# more than the fee (corrected by the office): the rest is an Excess Amount, on the receipt too
+		solo = self._accepted("900000087")
+		solo.send_fee_link()
+		pay = self._transfer(solo, "COMPUTR004", solo.net_fee_payable)
+		self.assertEqual(self._components(pay), net)
+		pay.amount = solo.net_fee_payable + 5000
+		pay.save()
+		self.assertEqual(self._components(pay), {**net, "Excess Amount": 5000})
+		solo.reload()
+		page = frappe.get_print(CANDIDATE, solo.name, "CLAT Electronic Fee Receipt", doc=solo)
+		self.assertRegex(page, r'Excess Amount</td><td class="n">5,000')
+
+	def test_offline_payment_components_access(self):
+		"""The table's figures need read on the payment; a user without write can't change the split."""
+		cand = self._accepted("900000088")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "COMPUTR%"]})
+		pay = self._transfer(cand, "COMPUTR005", 60000, accept=False)
+		rows = {r["component"]: r for r in pay.fee_position()["components"]}
+		self.assertEqual(rows["Admission Fee"]["net"], 50000)
+		self.assertEqual(rows["Admission Fee"]["due"], 50000)
+		frappe.set_user(_user("clat-components-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				pay.fee_position()
+			pay.set("fee_components", [{"component": "Housing Fee", "amount": 60000}])
+			with self.assertRaises(frappe.PermissionError):
+				pay.save()
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_offline_payment_components_patch(self):
+		"""Existing transfers: a component the office had picked is kept, the others are filled in."""
+		from slcm.patches.v2_0.clat_offline_payment_components import execute as patch
+
+		cand = self._accepted("900000089")
+		cand.send_fee_link()
+		frappe.db.delete("CLAT Offline Payment", {"utr": ["like", "COMPUTR%"]})
+		one = self._transfer(cand, "COMPUTR006", 40000)
+		two = self._transfer(cand, "COMPUTR007", 60000)
+		frappe.db.delete("CLAT Offline Payment Component", {"parent": ["in", [one.name, two.name]]})
+		old_column = frappe.db.has_column("CLAT Offline Payment", "fee_component")
+		if old_column:  # a site from before the table
+			frappe.db.sql(
+				"update `tabCLAT Offline Payment` set fee_component='Housing Fee' where name=%s", two.name
+			)
+		patch()
+		patch()
+		if old_column:
+			self.assertEqual(self._components(one), {"Admission Fee": 40000})
+			self.assertEqual(self._components(two), {"Housing Fee": 60000})
+			self.assertTrue(two.components_by_hand)
+		else:
+			self.assertEqual(
+				self._components(two), {"Admission Fee": 10000, "Tuition and Facilities Fee": 50000}
+			)
 
 	def test_offline_payment_receipt_number(self):
 		"""Each approved bank transfer is a payment with its own receipt number and Electronic Fee Receipt,
@@ -3399,32 +3539,37 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertIn(f"Electronic-Fee-Receipt-{one.receipt_number}", mails()[0].message)
 		self.assertTrue(cand.offline_payment_accepted_mail_sent_on)
 		page = html(one)
-		for text in (one.receipt_number, "RCPTUTR0001", "University Fee, AY", "(part payment)"):
+		for text in (one.receipt_number, "RCPTUTR0001", "(part payment)"):
 			self.assertIn(text, page)
+		# what it pays for, filled in from the fee: one line per component
+		self.assertRegex(page, r"Admission Fee, AY [^<]*</td><td class=\"n\">50,000")
+		self.assertRegex(page, r"Tuition and Facilities Fee, AY [^<]*</td><td class=\"n\">50,000")
+		self.assertNotIn("University Fee, AY", page)
 		# 2026-12-29: no "Net Fee Payable | Received so far | Balance" line on the e-receipt
 		self.assertNotIn("Received so far", page)
+		self.assertNotIn("Remarks", page)  # no Receipt Remarks on the transfer: no Remarks line
 		self.assertNotIn(frappe.utils.fmt_money(net - 100000, precision=0, currency=None), page)
 		# the office picks what the transfer pays for and writes its remarks: both printed on its receipt
-		one.fee_component = "Tuition and Facilities Fee"
+		one.set("fee_components", [{"component": "Tuition and Facilities Fee", "amount": 100000}])
 		one.receipt_remarks = "Instalment 1 of the education loan."
 		one.save(ignore_permissions=True)
 		page = html(one)
-		self.assertIn("Tuition and Facilities Fee, AY", page)
-		self.assertIn("Instalment 1 of the education loan.", page)
-		self.assertNotIn("adjusted against the Tuition", page)  # the Settings / default remarks give way
+		self.assertRegex(page, r"Tuition and Facilities Fee, AY [^<]*</td><td class=\"n\">[\d,]*00,000")
+		self.assertNotIn("Admission Fee, AY", page)
+		self.assertIn("<b>Remarks:</b> Instalment 1 of the education loan.", page)
 		# a component the candidate is not charged is refused (here: no Refundable Deposit)
 		frappe.db.set_value(CANDIDATE, cand.name, "refundable_deposit", 0, update_modified=False)
-		one.fee_component = "Refundable Deposit"
+		one.set("fee_components", [{"component": "Refundable Deposit", "amount": 100000}])
 		with self.assertRaisesRegex(frappe.ValidationError, "not charged"):
 			one.save(ignore_permissions=True)
 		frappe.db.set_value(
 			CANDIDATE, cand.name, "refundable_deposit", cand.refundable_deposit, update_modified=False
 		)
 		one.reload()
-		# remarks cleared: back to the Settings template / default
+		# remarks cleared: no Remarks line again
 		one.receipt_remarks = ""
 		one.save(ignore_permissions=True)
-		self.assertNotIn("Instalment 1", html(one))
+		self.assertNotIn("Remarks", html(one))
 		self.assertTrue(receipt.payment_receipt_pdf(cand, one).startswith(b"%PDF"))
 
 		# portal: in the history, downloadable; not a rejected or another candidate's transfer
@@ -3592,7 +3737,12 @@ class TestCLATAdmission(IntegrationTestCase):
 		html = frappe.get_print(
 			CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1
 		)
-		self.assertIn("University Financial Aid", html)
+		# tuition net of the CLAT fees and the waiver it was paid with (50,000, not the later 80,000)
+		net = cand.tuition_fee - cand.less_counselling_fee - cand.less_confirmation_fee - 50000
+		self.assertIn(
+			f'Tuition and Facilities fee</td><td class="n">{frappe.utils.fmt_money(net, precision=0, currency=None)}',
+			html,
+		)
 
 	def test_offline_payment_from_portal(self):
 		"""Finance: the candidate enters bank transfer details + proof; the office accepts or rejects."""
@@ -4170,13 +4320,10 @@ class TestCLATAdmission(IntegrationTestCase):
 		cand.reload()
 		return cand
 
-	def test_e_receipt_layout_and_remarks(self):
+	def test_e_receipt_layout_and_no_general_remarks(self):
 		"""Electronic Fee Receipt: Payment Reference / Payment Date, no row for a fee not charged, the
-		computer-generated line at the bottom, and remarks from Settings (default when empty or broken)."""
-		key = "e_receipt_remarks"
-		saved = frappe.db.get_single_value("CLAT Admission Settings", key)
-		self.addCleanup(frappe.db.set_single_value, "CLAT Admission Settings", key, saved)
-		frappe.db.set_single_value("CLAT Admission Settings", key, "")
+		computer-generated line at the bottom, and no Remarks line for a payment that is not a bank transfer
+		(only a transfer's own Receipt Remarks are printed; there are no general ones in Settings)."""
 		cand = self._accepted("900000071")
 		cand.hostel_required = "No"  # no Housing Fee
 		cand.save()
@@ -4202,36 +4349,17 @@ class TestCLATAdmission(IntegrationTestCase):
 			"*** This is a computer generated receipt, hence it does not require signature/seal. ***", e
 		)
 		self.assertIn('class="nf-foot"', e)  # at the bottom of the page
-		# default remarks: worked out for the candidate
-		self.assertIn("Allotment List), AY 2027-28.", e)
-		self.assertIn("are adjusted against the Tuition and Facilities fee.", e)
-		# the old Jinja name still works (a format cached by a running worker during a deploy)
+		self.assertNotIn("Remarks", e)
+		self.assertNotIn("Allotment List)", e)
+		self.assertFalse(frappe.get_meta("CLAT Admission Settings").has_field("e_receipt_remarks"))
+		# a print format cached during a deploy (or a custom one) that still asks for them prints none
 		from slcm.admission.clat import receipt as receipts
 
 		self.assertIn(
 			"slcm.admission.clat.receipt.clat_e_receipt_remarks", frappe.get_hooks("jinja")["methods"]
 		)
-		self.assertEqual(
-			receipts.clat_e_receipt_remarks(cand), receipts.clat_receipt_remarks(cand, "e_receipt")
-		)
-
-		# the office's own wording, with the candidate's values
-		frappe.db.set_single_value(
-			"CLAT Admission Settings",
-			key,
-			"Fee for AY {{ academic_year }} received from {{ candidate_name }} by {{ payment_mode }}.",
-		)
-		e = receipt()
-		self.assertIn(f"Fee for AY 2027-28 received from {cand.candidate_name} by Offline.", e)
-		self.assertNotIn("Allotment List)", e)
-		# a template that fails when printed: the receipt still prints, with the default remarks
-		frappe.db.set_single_value("CLAT Admission Settings", key, "{{ 1 / 0 }}")
-		self.assertIn("Allotment List), AY 2027-28.", receipt())
-		# a template with a mistake is refused on save
-		settings = frappe.get_doc("CLAT Admission Settings")
-		settings.e_receipt_remarks = "{% if clat_fees %}no end"
-		with self.assertRaisesRegex(frappe.ValidationError, "E-Receipt Remarks"):
-			settings.save()
+		self.assertEqual(receipts.clat_e_receipt_remarks(cand), "")
+		self.assertEqual(receipts.clat_receipt_remarks(cand, "e_receipt"), "")
 
 	def test_fee_receipt_aid_total_layout_and_remarks(self):
 		"""Fee Receipt: rows only for charged fees, financial aid (University Scholarship) comes off so the
@@ -4273,7 +4401,11 @@ class TestCLATAdmission(IntegrationTestCase):
 			paid_total, cand.fee_paid_amount + cand.less_counselling_fee + cand.less_confirmation_fee
 		)
 		self.assertIn(f'<td>Total</td><td class="n">{amt(paid_total)}</td>', r)
-		self.assertIn('<td class="c">Offline</td><td class="ref">UTR900000072</td><td>Canara</td></tr>', r)
+		self.assertIn(
+			'<td class="c">Offline</td><td class="ref">UTR900000072</td>'
+			f'<td class="n">{amt(cand.fee_paid_amount)}</td><td>Canara</td></tr>',
+			r,
+		)
 		self.assertNotIn("computer generated", r)  # signed by the CFO (Finance, 2026-12-18)
 		self.assertIn('class="nf-sign"', r)
 		self.assertIn("These amounts will be transferred to the University from CLAT", r)  # default remarks

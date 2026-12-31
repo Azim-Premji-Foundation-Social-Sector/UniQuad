@@ -22,6 +22,7 @@ from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candida
 	IGNORE_TEST_RECORD_DEPENDENCIES,  # read by the test runner
 	PDF,
 	_tok,
+	_user,
 	cleanup_test_data,
 	fill_and_submit,
 	make_candidate,
@@ -210,7 +211,7 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 			flt(cand.admission_fee) + tuition_net + housing_net + flt(cand.refundable_deposit),
 			cand.fee_paid_amount,
 		)
-		self.assertIn("adjusted against the Housing fee", e)
+		self.assertNotIn("Remarks", e)  # 2026-12-31: no general remarks on the e-receipt
 		r = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
 		# Finance 2026-12-29: "University Financial Aid" on the Fee Receipt (was University Scholarship)
 		self.assertIn(f"Less: University Financial Aid {DASH} Tuition and Facilities fee", r)
@@ -679,8 +680,33 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		# 6: one A4 sheet (was 335mm), footer at the foot of the page, sized for this server's wkhtmltopdf
 		from slcm.admission.clat.receipt import clat_pdf_true_scale
 
-		self.assertIn(".nf{position:relative;min-height:258mm;", html)  # true size (Frappe Cloud)
-		self.assertIn(".nf.nf-shrunk{min-height:343mm}", html)  # unpatched build, CSS at 0.765
+		self.assertIn(".nf{position:relative;min-height:278mm;", html)  # true size (Frappe Cloud)
+		self.assertIn(".nf.nf-shrunk{min-height:363mm}", html)  # unpatched build, CSS at 0.765
+		# 2026-12-31: footer lower on the page, space between the letterhead, the date and the title
+		self.assertIn("body .print-format{margin-top:0;margin-bottom:0}", html)
+		self.assertIn(".nf-date{text-align:right;margin:16px 0 14px}", html)
+		# ... and the aid is the same every year of the programme (BA LLB: five), off each year's fee
+		def row(label, page):
+			cells = page.split(f"<td>{label}</td>")[1].split("</tr>")[0]
+			return [c.split("</td>")[0] for c in cells.split('<td class="n">')[1:]]
+
+		def amt(v):
+			return frappe.utils.fmt_money(v, precision=0, currency=None)
+
+		cand.programme_level = "UG"
+		self.assertEqual(row(f"Less: University Financial Aid {DASH} Housing fee", cert()), ["0"] * 5)
+		cand.less_aid_tuition_fee, cand.less_aid_housing_fee, cand.less_financial_aid = 40000, 10000, 50000
+		page = cert()
+		self.assertEqual(
+			row(f"Less: University Financial Aid {DASH} Tuition and Facilities fee", page), ["(40,000)"] * 5
+		)
+		self.assertEqual(row(f"Less: University Financial Aid {DASH} Housing fee", page), ["(10,000)"] * 5)
+		later = cand.tuition_fee + cand.housing_fee - 50000
+		self.assertEqual(
+			row("Net Fee payable", page),
+			[amt(later + cand.admission_fee + cand.refundable_deposit)] + [amt(later)] * 4,
+		)
+		cand.reload()
 		self.assertEqual('class="nf nf-shrunk"' in html, not clat_pdf_true_scale())
 		self.assertNotIn("min-height:335mm", html)
 
@@ -713,11 +739,67 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		self.assertIn("This is to certify that&nbsp;<b>", r)
 		e = frappe.get_print(CANDIDATE, cand.name, "CLAT Electronic Fee Receipt", doc=cand, no_letterhead=1)
 		self.assertIn("computer generated receipt", e)
-		self.assertIn("min-height:243mm", e)  # 2026-12-29: footer line 15mm higher (was 258mm)
+		# 2026-12-31: footer line at the foot of the page, the computer-generated line 15mm above it
+		self.assertIn("min-height:278mm", e)
+		self.assertIn("margin:0 0 16.5mm", e)
+
+	def test_fee_documents_are_one_page(self):
+		"""Every fee PDF is one page: one that runs over (here: long remarks, many payments) is printed again
+		smaller; the usual one keeps its size. Staff download them through the same code."""
+		from io import BytesIO
+		from unittest.mock import patch
+
+		from pypdf import PdfReader
+
+		from slcm.admission.clat import receipt
+
+		def pages(pdf):
+			return len(PdfReader(BytesIO(pdf)).pages)
+
+		cand = self._accepted("900000243")
+		cand.send_fee_link()
+		frappe.db.delete(OFFLINE, {"utr": ["like", "ONEPAGE%"]})
+		pay = self._transfer(cand, "ONEPAGE001", cand.net_fee_payable)
+		pay.accept(send_mail=0)
+		pay.reload()
+		cand.reload()
+
+		fits = []
+		get_print = frappe.get_print
+
+		def spy(*args, **kwargs):
+			fits.append(cand.flags.page_fit)
+			return get_print(*args, **kwargs)
+
+		with patch.object(frappe, "get_print", spy):
+			self.assertEqual(pages(receipt.payment_receipt_pdf(cand, pay)), 1)
+			self.assertEqual(fits, [1])  # as designed, printed once
+			pay.receipt_remarks = "Paid by education loan, instalment. " * 100
+			self.assertEqual(pages(receipt.payment_receipt_pdf(cand, pay)), 1)
+			self.assertGreater(len(fits), 2)  # ran over: again, smaller
+			self.assertLess(fits[-1], 1)
+			rows = receipt.clat_fee_payment_rows(cand) * 40
+			with patch.dict(frappe.utils.jinja.get_jenv().globals, clat_fee_payment_rows=lambda doc: rows):
+				self.assertEqual(pages(receipt.receipt_pdf(cand, "receipt")), 1)
+		self.assertNotIn("page_fit", cand.flags)
+		self.assertEqual(pages(receipt.receipt_pdf(cand, "certificate")), 1)
+
+		# the office's and the desk's buttons
+		receipt.download_fee_document(cand.name, "receipt")
+		self.assertEqual(frappe.response.type, "pdf")
+		self.assertEqual(pages(frappe.response.filecontent), 1)
+		with self.assertRaisesRegex(frappe.ValidationError, "Unknown fee document"):
+			receipt.download_fee_document(cand.name, "other")
+		frappe.set_user(_user("clat-fee-pdf-nobody@example.com"))
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				receipt.download_fee_document(cand.name, "receipt")
+		finally:
+			frappe.set_user("Administrator")
 
 	def test_fee_receipt_lists_each_payment(self):
 		"""Finance: the Fee Receipt shows the payment details as a table in Finance's format (Sl No, Receipt No,
-		Payment Date, Payment mode, Payment Reference No, Bank Name), one row per part payment (each accepted
+		Payment Date, Payment mode, Payment Reference No, Fee Amount, Bank Name), one row per part payment (each accepted
 		bank transfer, then the balance recorded directly); the rows add up to the fee paid."""
 		from slcm.admission.clat.receipt import clat_fee_payment_rows
 
@@ -747,9 +829,10 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		html = frappe.get_print(CANDIDATE, cand.name, "CLAT Fee Receipt", doc=cand, no_letterhead=1)
 		self.assertIn('<table class="nf-t nf-pay">', html)
 		self.assertIn(
-			"<tr><th style=\"width:8%\">Sl No</th><th style=\"width:16%\">Receipt No</th>"
-			"<th style=\"width:14%\">Payment Date</th><th style=\"width:12%\">Payment mode</th>"
-			"<th>Payment Reference No</th><th style=\"width:20%\">Bank Name</th></tr>",
+			'<tr><th style="width:7%">Sl No</th><th style="width:16%">Receipt No</th>'
+			'<th style="width:13%">Payment Date</th><th style="width:11%">Payment mode</th>'
+			'<th>Payment Reference No</th><th style="width:13%">Fee Amount</th>'
+			'<th style="width:18%">Bank Name</th></tr>',
 			html,
 		)
 		# each transfer its own receipt (2026-12-20); the balance Finance recorded, the fee's own number
@@ -759,7 +842,9 @@ class TestCLATFeeFinanceItems(IntegrationTestCase):
 		for i, r in enumerate(rows, 1):
 			self.assertIn(
 				f'<tr><td class="c">{i}</td><td class="c">{r["receipt"]}</td><td class="c">{r["date"]}</td>'
-				f'<td class="c">Offline</td><td class="ref">{r["reference"]}</td><td>{r["bank"]}</td></tr>',
+				f'<td class="c">Offline</td><td class="ref">{r["reference"]}</td>'
+				f'<td class="n">{frappe.utils.fmt_money(r["amount"], precision=0, currency=None)}</td>'
+				f'<td>{r["bank"]}</td></tr>',
 				html,
 			)
 		self.assertNotIn("Payment Reference:", html)  # the one-line summary is replaced by the table

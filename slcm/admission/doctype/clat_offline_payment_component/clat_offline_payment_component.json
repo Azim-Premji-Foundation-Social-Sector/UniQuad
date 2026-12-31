@@ -1,0 +1,44 @@
+{
+ "actions": [],
+ "creation": "2026-12-31 13:00:00.000000",
+ "description": "One fee component a CLAT bank transfer pays for, with its share of the amount.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "component",
+  "amount"
+ ],
+ "fields": [
+  {
+   "columns": 6,
+   "description": "Excess Amount: what is left once every component is fully paid.",
+   "fieldname": "component",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Fee Component",
+   "options": "Admission Fee\nTuition and Facilities Fee\nHousing Fee\nRefundable Deposit\nExcess Amount",
+   "reqd": 1
+  },
+  {
+   "columns": 4,
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Amount",
+   "options": "INR"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-31 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Admission",
+ "name": "CLAT Offline Payment Component",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

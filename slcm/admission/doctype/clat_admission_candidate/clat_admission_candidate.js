@@ -197,16 +197,17 @@ function add_mail_buttons(frm) {
 
 // University Fee: the receipts and fee certificate (Finance's formats) and every online payment attempt
 function add_fee_buttons(frm) {
-	const pdf = (format) => {
-		const q = new URLSearchParams({ doctype: frm.doctype, name: frm.doc.name, format, no_letterhead: 1 });
-		window.open(`/api/method/frappe.utils.print_format.download_pdf?${q}`, "_blank");
+	// always one page (receipt.py), unlike Frappe's own PDF of the print format
+	const pdf = (kind) => {
+		const q = new URLSearchParams({ candidate: frm.doc.name, kind });
+		window.open(`/api/method/slcm.admission.clat.receipt.download_fee_document?${q}`, "_blank");
 	};
 	if (frm.doc.university_fee_status === "Paid") {
-		frm.add_custom_button(__("Electronic Fee Receipt (PDF)"), () => pdf("CLAT Electronic Fee Receipt"), __("Fee"));
-		frm.add_custom_button(__("Fee Receipt (PDF)"), () => pdf("CLAT Fee Receipt"), __("Fee"));
+		frm.add_custom_button(__("Electronic Fee Receipt (PDF)"), () => pdf("e_receipt"), __("Fee"));
+		frm.add_custom_button(__("Fee Receipt (PDF)"), () => pdf("receipt"), __("Fee"));
 	}
 	if (frm.doc.total_fee) {
-		frm.add_custom_button(__("Fee Structure (PDF)"), () => pdf("CLAT Fee Certificate"), __("Fee"));
+		frm.add_custom_button(__("Fee Structure (PDF)"), () => pdf("certificate"), __("Fee"));
 	}
 	if (frm.doc.university_fee_status && frm.doc.university_fee_status !== "Not Due") {
 		frm.add_custom_button(__("Payment Attempts"), () =>
