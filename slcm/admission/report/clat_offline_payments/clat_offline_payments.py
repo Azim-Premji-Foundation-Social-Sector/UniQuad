@@ -5,6 +5,8 @@ settlement (date, University bank account) the office records."""
 import frappe
 from frappe import _
 
+from slcm.admission.clat import filter_values
+
 OFFLINE = "CLAT Offline Payment"
 # the status as candidates and the office see it; the stored values stay as they are
 STATUS_LABEL = {"Pending Verification": "Awaiting Approval", "Accepted": "Approved", "Rejected": "Rejected"}
@@ -15,11 +17,11 @@ STATUS_VALUE = {label.lower(): value for value, label in STATUS_LABEL.items()}
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	cond = {}
-	if filters.get("admission_round"):
-		cond["admission_round"] = filters.admission_round
-	if filters.get("status"):
+	if rounds := filter_values(filters.admission_round):
+		cond["admission_round"] = ["in", rounds]
+	if statuses := filter_values(filters.status):
 		# the filter offers the labels; a stored value still works (older saved filters)
-		cond["status"] = STATUS_VALUE.get(str(filters.status).lower(), filters.status)
+		cond["status"] = ["in", [STATUS_VALUE.get(str(s).lower(), s) for s in statuses]]
 	if filters.from_date and filters.to_date:
 		cond["payment_date"] = ["between", [filters.from_date, filters.to_date]]
 	elif filters.from_date:

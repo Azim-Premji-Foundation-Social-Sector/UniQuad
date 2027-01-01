@@ -1423,18 +1423,19 @@ Settings has the CFO signature and the bank account, or fill CLAT Admission Sett
   Desk (DocType, or Customize Form for a Property Setter) and the app follows after a reload, no code
   change. Only fields the user can read are offered (record meta, permlevels). Without any ticked
   field a list falls back to its first 4 Select / Link / Check fields, as before.
-  Inputs by type: Select and Check → a select (Any, the values, *Not set* when the field may be
-  blank); Link → a search box on the linked DocType; Data → contains; Date → a date.
+  Inputs by type: Select, Check and Link → a multi-select since 2027-01-01 (see *Office filters take
+  several values* below; *Not set* is offered when the field may be blank); Data → contains; Date → a date.
   The first ones are in view (3 on Candidates, next to Search / Round / Status; 4 elsewhere), plus
   any other one that has a value (e.g. from the address); there is no More filters button (removed
   2026-12-21 on request): other fields are filtered with Custom filter. **Clear filters** resets them all.
 - **Custom filter** (as Desk's Filter button): any readable field, an operator for its type
-  (equals, not equals, contains, does not contain, >, <, ≥, ≤, is set, is not set) and a value; as many
+  (equals, not equals, contains, does not contain, >, <, ≥, ≤, is set, is not set; for Select and Link
+  fields *is one of* / *is not one of* with several values to tick) and a value; as many
   rows as needed. Incomplete rows are dropped on Apply.
 - **Helpdesk page** (2026-12-21): **Custom filter** on any HD Ticket field the user can read (plus ID,
   Created On, Last Updated). Its list comes from `helpdesk.office_ticket_filter_fields`;
   `helpdesk.office_tickets(filters=…)` checks each row (readable field, one of = != like "not like" > <
-  >= <= or is set / not set, at most 20 rows) and applies them with `frappe.get_list`, so Helpdesk's
+  >= <=, in / not in with 1 to 100 texts, or is set / not set, at most 20 rows) and applies them with `frappe.get_list`, so Helpdesk's
   own rules still decide which tickets show. The tab counts follow the filters; Clear filters resets
   search and custom rows. Tests: `test_office_helpdesk_page` in `test_clat_bulk_mail_helpdesk` and the
   Helpdesk case in `clat_office_list_filters.spec.js`.
@@ -1713,7 +1714,7 @@ since 2026-12-31 (they were cards), see *Office lists: one table, select, maroon
 - A count (`17 of 41 rounds`), **Clear filters**, and "No rounds match these filters." when none match.
 - **Custom filter** (2026-12-31): any round field, as on the other lists. The server answers which
   rounds match (permission-aware list); if that call fails no round is shown, with the error.
-- The filters stay in the address (`?q=&programme=LLM&year=2027&list=First&status=Active&cf=`), so Back
+- The filters stay in the address (`?q=&programme=LLM&year=2027&list=First&status=Active&cf=`; several values repeat the key), so Back
   from a round and shared links keep them.
 - No extra request (except for a custom filter): it filters the rounds the office boot already sends (the user's permitted rounds,
   newest 200, `office._rounds`), which now include `allotment_list`.
@@ -1742,10 +1743,13 @@ since 2026-12-31 (they were cards), see *Office lists: one table, select, maroon
 - **Admission pipeline:** one row per stage that holds candidates (Form, Verification, Acceptance,
   University Fee, Admitted, Closed) with count, share of all candidates, a bar, and the statuses
   holding candidates; empty stages share one "Empty stages" line at the end. University Fee is teal so amber only means "the office acts next".
-- **Rounds (all rounds only):** active rounds first, then the most to verify; columns Round, Stages
+- **Rounds (unless exactly one round is picked):** active rounds first, then the most to verify; columns Round, Stages
   (one stacked bar with a colour legend; its length is the round's size against the
-  largest round), To verify, Fee due, Admitted, Total; zeros are a muted "–". Below 1280px rounds are cards (two per row on tablet) showing only non-zero numbers. The first
-  10 with **Show all**, a search box and **Manage rounds**.
+  largest round), To verify, Fee due, Admitted, Total; zeros are a muted "–". Below 1280px rounds are cards showing only non-zero numbers.
+  Since 2027-01-01 it is the shared data table (`DataTable.vue`, `embedded`): entries per page, page
+  buttons, sort by Round, To verify, Fee due, Admitted or Total, a search box and **Manage rounds**
+  (*Show all* is gone). The headings stay at the top of the page while the rows scroll. A click on a row
+  opens its round (users with the Master page); each number still opens those candidates.
 - Stage colours (`STAGES[].theme`, `THEME_FILL` in `config/statuses.js`) use mid shades (≥ 3:1 on
   white). Components: `components/dashboard/` (DashPanel, KpiTile, AttentionCard, PipelineCard,
   RoundsTable).
@@ -2032,3 +2036,32 @@ Templates, Reminder Log) use one table, `components/common/DataTable.vue`:
 Tests: `slcm/tests/clat/ui/clat_office_lists.spec.js` (each menu shows its own rows, item marked at once,
 rows at once on return, ticks across pages and export, ticked transfers on Payment Approval, colours and
 bold titles, phone cards). Deployment: `bench build --app slcm`, restart (no migrate).
+
+## Office filters take several values (2027-01-01)
+
+Every dropdown filter of the office app is a multi-select (`components/common/MultiFilter.vue`, on
+frappe-ui's MultiSelect): search, tick boxes, **Clear** and **Select all** (only the choices the search
+leaves, when something is typed). The box shows the value, or *3 selected* with the names as tooltip.
+A record matches when it has **any** of the ticked values; different filters still narrow each other.
+
+- **Where:** Candidates (Round, Status, Programme, Category, Allotted Category and the other standard
+  filters), Master (Programme, CLAT year, Allotment list, Status), every record list, the Dashboard's
+  Round filter, Reports, and Custom filter for Select and Link fields (Helpdesk too).
+- **Still one value:** *Date Based On* (Fee Collection: a mode, not a filter) and *Round* on Interview
+  Schedule (the report shows one round); `single: true` in `config/sections.js`. Forms and dialogs that act
+  on one round (Interview slots, Download, Import) are not filters: they open with the list's round when
+  exactly one is ticked.
+- **Not set** can be ticked with other values. Yes and No together on a check field is no filter.
+- **Address:** a filter with several values repeats its key (`?round=A&round=B`). Older links with one
+  value, and the dashboard's `?status=A,B`, still work.
+- **Dashboard:** `office.get_overview(admission_round)` takes one name or a list of names (each must exist)
+  and still reads through `frappe.get_list`. With two or more rounds the figures are their sum and the
+  Rounds table lists them.
+- **Reports:** Outstanding Fee, Component-wise Fee, Offline Payments and Fee Collection accept one value or
+  a list for each filter (`slcm.admission.clat.filter_values`). Desk's report filters and saved filters are
+  unchanged.
+- **Tests:** Playwright `clat_office_list_filters.spec.js` (Select, Link, Round, Status, Not set, custom
+  filter, report), `clat_office_master_filters.spec.js`, `clat_office_dashboard.spec.js` (two rounds, headings
+  that stay in view, sort, row click); Python `test_office_app_endpoints`, `test_outstanding_fee_report`,
+  `test_offline_payment_from_portal`, `test_office_helpdesk_page`.
+- **Deployment:** `bench build --app slcm`, restart (Python changed; no migrate).

@@ -72,6 +72,16 @@
 	letter-spacing: 0.01em;
 	color: var(--ink-gray-8, #383838);
 }
+/* a table inside a card of a longer page (DataTable `embedded`): its headings stay at the top of the
+   page, with a line under them, and its edges line up with the card's title */
+.slcm-fui.clat-office .clat-table-embedded thead {
+	box-shadow: 0 1px 0 var(--outline-gray-2, #e2e2e2);
+}
+@media (min-width: 640px) {
+	.slcm-fui.clat-office .clat-table-embedded :is(th, td):first-child { padding-left: 1.5rem; }
+	.slcm-fui.clat-office .clat-table-embedded :is(th, td):last-child { padding-right: 1.5rem; }
+	.slcm-fui.clat-office .clat-table-embedded > div:not(:has(table)) { padding-inline: 1.5rem; }
+}
 .slcm-fui.clat-office .clat-heading { letter-spacing: -0.01em; }
 
 /* one tick box on every list */
@@ -143,6 +153,6 @@
 @media (pointer: coarse) {
 	/* fingers need about 40px: the 28px buttons and boxes grow on touch screens */
 	.slcm-fui.clat-office :is(button, a).inline-flex.justify-center.h-7 { min-height: 2.5rem; }
-	.slcm-fui.clat-office :is(input:not([type="checkbox"]):not([type="radio"]), select, button[role="combobox"]) { min-height: 2.5rem; }
+	.slcm-fui.clat-office :is(input:not([type="checkbox"]):not([type="radio"]), select, button[role="combobox"], button[aria-haspopup="listbox"]) { min-height: 2.5rem; }
 	.slcm-fui.clat-office :is(button, a).inline-flex.justify-center.h-7.w-7 { min-width: 2.5rem; }
 }

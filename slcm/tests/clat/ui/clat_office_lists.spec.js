@@ -96,8 +96,9 @@ test.describe("Office: lists", () => {
 		const waiting = await list(page, "CLAT Offline Payment", '&filters=[["status","=","Pending Verification"]]');
 		test.skip(!waiting.length, "needs a transfer awaiting approval");
 		await page.goto("/clat-office/records/offline-payments");
-		await page.getByRole("combobox", { name: "Status", exact: true }).click();
+		await page.getByLabel("Status", { exact: true }).click();
 		await page.getByRole("option", { name: "Pending Verification", exact: true }).click();
+		await page.keyboard.press("Escape");
 		await expect(page.getByText(new RegExp(`of ${waiting.length} entries$`))).toBeVisible();
 		await page.locator("tbody input[type=checkbox]").first().click();
 		await page.getByRole("link", { name: "Approve or reject" }).click();

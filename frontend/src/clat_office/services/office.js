@@ -32,7 +32,8 @@ export const officeApi = {
 	deleteTickets: (names) => callMethod("slcm.admission.clat.helpdesk.office_delete_tickets", { names }, { post: true }),
 	ticketFilterFields: () => callMethod("slcm.admission.clat.helpdesk.office_ticket_filter_fields"),
 	logout: () => callMethod("logout", {}, { post: true }),
-	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),
+	// rounds: names to limit the figures to; none: every round
+	overview: (rounds = []) => callMethod(OFFICE + "get_overview", { admission_round: rounds.length ? rounds : undefined }),
 	// who changed a programme's Fee Structure and what, with the fee recalculations that followed
 	// Settings → Wording on fee documents: the standard wording, and the text for one candidate (not saved)
 	documentWordingDefaults: () => callMethod(OFFICE + "get_document_wording_defaults"),

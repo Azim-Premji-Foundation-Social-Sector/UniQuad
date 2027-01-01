@@ -10,7 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from slcm.admission.clat import CANDIDATE, CLOSED_STATUSES
+from slcm.admission.clat import CANDIDATE, CLOSED_STATUSES, filter_values
 
 COMPONENTS = (
 	("admission_fee", "Admission Fee"),
@@ -36,8 +36,8 @@ AMOUNTS = ("gross", "clat_fees", "waiver", "net", "collected", "outstanding")
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	conditions = {"status": ["not in", CLOSED_STATUSES], "total_fee": [">", 0]}
-	if filters.clat_programme:
-		conditions["clat_programme"] = filters.clat_programme
+	if programmes := filter_values(filters.clat_programme):
+		conditions["clat_programme"] = ["in", programmes]
 	# permission-aware: a user sees only the candidates they may read
 	cands = frappe.get_list(
 		CANDIDATE,

@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
-from slcm.admission.clat import CANDIDATE
+from slcm.admission.clat import CANDIDATE, filter_values
 from slcm.admission.report.nlsat_fee_collection_report.nlsat_fee_collection_report import (
 	NOT_SETTLED,
 	get_columns,
@@ -44,12 +44,10 @@ def execute(filters=None):
 def _candidates(filters, extra=None):
 	"""Permission-aware: only candidates the user may read."""
 	cond = dict(extra or {})
-	if filters.admission_round:
-		cond["admission_round"] = filters.admission_round
-	if filters.clat_programme:
-		cond["clat_programme"] = filters.clat_programme
-	if filters.programme_level:  # older saved filters
-		cond["programme_level"] = filters.programme_level
+	# programme_level: older saved filters
+	for field in ("admission_round", "clat_programme", "programme_level"):
+		if values := filter_values(filters.get(field)):
+			cond[field] = ["in", values]
 	rows = frappe.get_list(
 		CANDIDATE,
 		filters=cond,
@@ -112,8 +110,8 @@ def _online(filters):
 	if not cands:
 		return []
 	cond = {"reference_doctype": CANDIDATE, "reference_name": ["in", list(cands)], "docstatus": ["<", 2]}
-	if filters.status:
-		cond["status"] = filters.status
+	if statuses := filter_values(filters.status):
+		cond["status"] = ["in", statuses]
 	# the payment attempts of the candidates this user may read (the candidate list above is
 	# permission-aware); office users need not hold a role on SLCM Payment Request itself
 	reqs = frappe.get_all(
@@ -136,11 +134,12 @@ def _online(filters):
 	)
 	sid = _student_ids(cands.values())
 	out = []
+	settlements = filter_values(filters.settlement_status)
 	date_on_settlement = filters.date_based_on == "Settlement Date"
 	for pr in reqs:
 		if not _in_range(pr.settlement_date if date_on_settlement else (pr.paid_on or pr.creation), filters):
 			continue
-		if filters.settlement_status and not _settlement_match(pr, filters.settlement_status):
+		if settlements and not any(_settlement_match(pr, s) for s in settlements):
 			continue
 		c = cands[pr.reference_name]
 		paid = pr.status == "Paid"
@@ -169,9 +168,9 @@ def _online(filters):
 
 def _offline(filters):
 	"""Bank transfers the office accepted: the fee is booked on the candidate as Offline."""
-	if filters.status and filters.status != "Paid":
+	if filters.status and "Paid" not in filter_values(filters.status):
 		return []
-	if filters.settlement_status and filters.settlement_status != "Settled":
+	if filters.settlement_status and "Settled" not in filter_values(filters.settlement_status):
 		return []
 	cands = _candidates(filters, {"university_fee_status": "Paid", "payment_mode": "Offline"})
 	sid = _student_ids(cands.values())

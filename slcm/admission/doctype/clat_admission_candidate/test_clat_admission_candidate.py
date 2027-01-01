@@ -3808,6 +3808,20 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertEqual([r.utr for r in rows if r.candidate == cand.name], ["SBIN0000UTR99999"])
 		_cols, rows = offline({"admission_round": self.round.name, "status": "Awaiting approval"})
 		self.assertFalse([r for r in rows if r.candidate == cand.name])
+		# several ticked values (the office app): any of them matches
+		_cols, rows = offline({"admission_round": [self.round.name], "status": ["Approved", "Rejected"]})
+		self.assertEqual({r.status for r in rows if r.candidate == cand.name}, {"Approved", "Rejected"})
+		for filters, found in (
+			({"status": ["Paid", "Failed"]}, 1),
+			({"status": ["Requested", "Failed"]}, 0),
+			({"settlement_status": ["Settled", "Failed"]}, 1),
+			({"settlement_status": ["Processing", "Failed"]}, 0),
+			({"clat_programme": [cand.clat_programme]}, 1),
+		):
+			_cols, rows, *_ = collection({"admission_round": [self.round.name], **filters})
+			self.assertEqual(
+				len([r for r in rows if r.application_number == cand.admit_card_number]), found, filters
+			)
 		cols, rows, *_ = collection({"admission_round": self.round.name})
 		mine = [r for r in rows if r.application_number == cand.admit_card_number]
 		self.assertEqual([(r.description, r.amount_paid) for r in mine], [("offline", cand.fee_paid_amount)])
@@ -4554,6 +4568,10 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertNotIn(paid.name, ids)
 		row = ids[unpaid.name]
 		self.assertEqual(row["total"], unpaid.net_fee_payable)
+		# several ticked values (the office app): any of them matches
+		for statuses, found in (([unpaid.status, "Fee Pending"], True), (["Allotted", "Form Sent"], False)):
+			_cols, data = execute({"admission_round": [self.round.name], "status": statuses})
+			self.assertEqual(unpaid.name in {r["student_id"] for r in data}, found, statuses)
 
 	# ------------------------------------------------------------------ stage reminders
 	def _set_rules(self, rules):
@@ -4754,6 +4772,18 @@ class TestCLATAdmission(IntegrationTestCase):
 		self.assertEqual(ov["by_status"].get("Form Submitted"), 1)
 		with self.assertRaises(frappe.ValidationError):
 			office.get_overview("No Such Round")
+		# several rounds (the Dashboard's Round filter): their candidates together, one line per round
+		second = make_round(round_title="_Test CLAT 2027 UG Second")
+		make_candidate(second.name, "900000703", rank=3)
+		both = office.get_overview(frappe.as_json([self.round.name, second.name]))
+		self.assertEqual(both["total"], 3)
+		self.assertEqual(
+			{r["name"]: r["total"] for r in both["rounds"]}, {self.round.name: 2, second.name: 1}
+		)
+		self.assertEqual(office.get_overview([second.name])["total"], 1)
+		for bad in ([self.round.name, "No Such Round"], [["in", "x"]], '["No Such Round"]'):
+			with self.assertRaises(frappe.ValidationError):
+				office.get_overview(bad)
 
 		row = next(d for d in mine.documents if d.file)
 		doc = frappe.get_doc(CANDIDATE, mine.name)
@@ -4773,6 +4803,7 @@ class TestCLATAdmission(IntegrationTestCase):
 		try:
 			self.assertTrue(office.get_boot()["verifier_scoped"])
 			self.assertEqual(office.get_overview(self.round.name)["total"], 1)  # only their own
+			self.assertEqual(office.get_overview([self.round.name, second.name])["total"], 1)
 			frappe.get_doc(CANDIDATE, mine.name).action_set_document_status(row.name, "Verified")
 			with self.assertRaises(frappe.PermissionError):
 				frappe.get_doc(CANDIDATE, other.name).action_set_document_status("x", "Verified")

@@ -7,7 +7,7 @@
 				</p>
 			</template>
 			<template #actions>
-				<RoundSelect v-model="round" aria-label="Round" class="max-sm:!w-[calc(100vw-9.5rem)] sm:!w-72" />
+				<div class="w-[calc(100vw-9.5rem)] sm:w-72"><RoundSelect v-model="picked" multiple aria-label="Round" /></div>
 				<Button icon-left="lucide-refresh-cw" label="Refresh" :loading="data.loading" @click="data.reload()" />
 			</template>
 		</PageHeader>
@@ -40,7 +40,7 @@
 						<AttentionCard class="max-xl:order-first" :by-status="d.by_status" :route-for="routeFor" />
 					</div>
 
-					<!-- every round at a glance (all rounds view only) -->
+					<!-- every round at a glance; with one round picked the page itself is that -->
 					<RoundsTable v-if="!round && d.rounds.length" :rounds="d.rounds" :stages="STAGES" :verify="VERIFY" :route-for="routeFor" />
 				</div>
 			</template>
@@ -65,14 +65,15 @@ import { money, moneyShort, moneyUnit } from "../../shared/clat/format";
 
 const VERIFY = ["Form Submitted", "Interview Scheduled"];
 
-const round = ref("");
+const picked = ref([]); // the Round filter; none: every round
+const round = computed(() => (picked.value.length === 1 ? picked.value[0] : "")); // one round: the page is about it
 const updatedAt = ref("");
 const data = useAsync(async () => {
-	const res = await officeApi.overview(round.value);
+	const res = await officeApi.overview(picked.value);
 	updatedAt.value = new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 	return res;
-}, { cacheKey: () => `overview:${round.value}` });
-watch(round, () => data.reload());
+}, { cacheKey: () => `overview:${picked.value.join("\n")}` });
+watch(picked, () => data.reload());
 
 const d = computed(() => data.data);
 const roundCount = computed(() => d.value?.rounds.length || 0);
@@ -102,8 +103,8 @@ const stages = computed(() => STAGES.map((s) => ({ ...s, count: sum(d.value.by_s
 
 // The Candidates list with the same round plus the clicked bucket (statuses and/or a field filter)
 const routeFor = (statuses, extra = {}) => {
-	const r = typeof extra === "string" ? extra : round.value;
+	const r = typeof extra === "string" ? [extra] : picked.value;
 	const fields = typeof extra === "string" ? {} : extra;
-	return { name: "candidates", query: { ...(r ? { round: r } : {}), ...(statuses.length ? { status: statuses.join(",") } : {}), ...fields } };
+	return { name: "candidates", query: { ...(r.length ? { round: r } : {}), ...(statuses.length ? { status: statuses.join(",") } : {}), ...fields } };
 };
 </script>

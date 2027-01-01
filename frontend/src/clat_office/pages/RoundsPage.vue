@@ -16,10 +16,10 @@
 						<template #prefix><span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" /></template>
 					</FormControl>
 				</template>
-				<FormControl v-model="filters.programme" type="select" label="Programme" :options="optionsFor('clat_programme', 'All programmes')" class="w-full sm:w-44" />
-				<FormControl v-model="filters.year" type="select" label="CLAT year" :options="optionsFor('clat_year', 'All years')" class="w-full sm:w-36" />
-				<FormControl v-model="filters.list" type="select" label="Allotment list" :options="optionsFor('allotment_list', 'All lists')" class="w-full sm:w-40" />
-				<FormControl v-model="filters.status" type="select" label="Status" :options="optionsFor('status', 'All statuses')" class="w-full sm:w-40" />
+				<div class="w-full sm:w-44"><MultiFilter v-model="filters.programme" label="Programme" :options="optionsFor('clat_programme')" placeholder="All programmes" /></div>
+				<div class="w-full sm:w-36"><MultiFilter v-model="filters.year" label="CLAT year" :options="optionsFor('clat_year')" placeholder="All years" /></div>
+				<div class="w-full sm:w-40"><MultiFilter v-model="filters.list" label="Allotment list" :options="optionsFor('allotment_list')" placeholder="All lists" /></div>
+				<div class="w-full sm:w-40"><MultiFilter v-model="filters.status" label="Status" :options="optionsFor('status')" placeholder="All statuses" /></div>
 				<ListFilters v-model:custom="customRows" :fields="[]" :values="{}" :custom-fields="customFields" :active="active" @clear="clear" />
 				<span class="ml-auto self-center text-sm text-ink-gray-6" aria-live="polite">{{ shown.length === allRounds.length ? `${allRounds.length} rounds` : `${shown.length} of ${allRounds.length} rounds` }}</span>
 			</FilterCard>
@@ -75,6 +75,7 @@ import { useRoute, useRouter } from "vue-router";
 import { errorMessage } from "../../shared/clat/notify";
 import DataTable from "../components/common/DataTable.vue";
 import FilterCard from "../components/common/FilterCard.vue";
+import MultiFilter from "../components/common/MultiFilter.vue";
 import BulkBar from "../components/records/BulkBar.vue";
 import ListFilters from "../components/records/ListFilters.vue";
 import { useAsync } from "../composables/useAsync";
@@ -85,7 +86,7 @@ import { recordsApi } from "../services/records";
 import { loadMeta } from "../stores/meta";
 import { can, loadBoot, session } from "../stores/session";
 import { downloadCsv } from "../utils/csv";
-import { buildCustomFilters, customFilterFields, parseCustomRows } from "../utils/listFilters";
+import { buildCustomFilters, customFilterFields, parseCustomRows, toList } from "../utils/listFilters";
 
 const COLUMNS = [
 	{ key: "name", label: "Round", primary: true, class: "max-w-[420px]" },
@@ -108,18 +109,16 @@ const allRounds = computed(() => session.boot.rounds || []);
 
 // Filters over the rounds the boot already lists (the user's permitted rounds), so no extra request.
 // Each picker offers only the values that occur; the address keeps them for Back and shared links.
-const KEYS = ["q", "programme", "year", "list", "status"];
-const fromQuery = () => Object.fromEntries(KEYS.map((k) => [k, String(route.query[k] || "")]));
-const filters = reactive(fromQuery());
 const FIELD = { programme: "clat_programme", year: "clat_year", list: "allotment_list", status: "status" };
+const filters = reactive({ q: String(route.query.q || ""), ...Object.fromEntries(Object.keys(FIELD).map((k) => [k, toList(route.query[k])])) });
 const LIST_ORDER = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Special"];
 
-function optionsFor(field, all) {
+function optionsFor(field) {
 	let values = [...new Set(allRounds.value.map((r) => r[field]).filter((v) => v !== null && v !== undefined && v !== ""))].map(String);
 	if (field === "clat_year") values.sort((a, b) => b - a);
 	else if (field === "allotment_list") values.sort((a, b) => LIST_ORDER.indexOf(a) - LIST_ORDER.indexOf(b));
 	else values.sort();
-	return [{ label: all, value: "" }, ...values.map((v) => ({ label: v, value: v }))];
+	return values.map((v) => ({ label: v, value: v }));
 }
 
 // Custom filter: any field of the round, so the server answers which rounds match
@@ -168,13 +167,14 @@ const shown = computed(() => {
 		(r) =>
 			(!q || r.name.toLowerCase().includes(q)) &&
 			(!customNames.value || customNames.value.has(r.name)) &&
-			Object.entries(FIELD).every(([key, field]) => !filters[key] || String(r[field] ?? "") === filters[key]),
+			Object.entries(FIELD).every(([key, field]) => !filters[key].length || filters[key].includes(String(r[field] ?? ""))),
 	);
 });
-const active = computed(() => Object.values(filters).some(Boolean) || customRows.value.length > 0);
+const active = computed(() => Object.values(filters).some((v) => v.length) || customRows.value.length > 0);
 
 function clear() {
-	for (const k of Object.keys(filters)) filters[k] = "";
+	filters.q = "";
+	for (const k of Object.keys(FIELD)) filters[k] = [];
 	customRows.value = [];
 }
 
@@ -183,7 +183,7 @@ watch([filters, customRows], () => {
 	selected.value = [];
 	const query = { ...route.query };
 	for (const [k, v] of Object.entries({ ...filters, cf: customRows.value.length ? JSON.stringify(customRows.value) : "" })) {
-		if (v) query[k] = v;
+		if (v.length) query[k] = v;
 		else delete query[k];
 	}
 	router.replace({ query });

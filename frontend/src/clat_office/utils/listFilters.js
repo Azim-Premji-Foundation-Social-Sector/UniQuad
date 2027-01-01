@@ -1,7 +1,7 @@
 // List filters for every office list, taken from the DocType: the fields ticked "In Standard
 // Filter" in Desk (DocType or Customize Form) are the filters here too, so a change in Desk shows
 // in the app without code. Values are kept per fieldname; "empty" means the filter is off.
-export const ANY = "__any__"; // frappe-ui Select shows a placeholder for "", so "any" needs a real value
+// Select, Link and Check filters take several values (an array): a record matches any of them.
 export const NOT_SET = "__not_set__";
 export const FILTER_TYPES = ["Select", "Link", "Check", "Data", "Date"];
 
@@ -12,27 +12,35 @@ export function filterFields(fields, skip = []) {
 	return marked.length ? marked : fields.filter((f) => ok(f) && ["Select", "Link", "Check"].includes(f.fieldtype)).slice(0, 4);
 }
 
-export const emptyValue = (f) => (f.fieldtype === "Link" ? null : ["Data", "Date"].includes(f.fieldtype) ? "" : ANY);
-export const isEmpty = (v) => v === "" || v === ANY || v === null || v === undefined;
+/** A filter value as a list: one value (an older address) or several, blanks left out. */
+export const toList = (v) => [].concat(v ?? []).filter((x) => x !== "" && x !== null && x !== undefined);
+export const isMulti = (f) => ["Select", "Link", "Check"].includes(f.fieldtype);
+export const emptyValue = (f) => (isMulti(f) ? [] : "");
+export const isEmpty = (v) => !toList(v).length;
 
-/** Select / Check choices: Any, the field's values, and Not set when the field may be left blank. */
+/** Select / Check choices: the field's values, and Not set when the field may be left blank. */
 export function selectOptions(f) {
-	const any = { label: "Any", value: ANY };
-	if (f.fieldtype === "Check") return [any, { label: "Yes", value: "Yes" }, { label: "No", value: "No" }];
+	if (f.fieldtype === "Check") return [{ label: "Yes", value: "Yes" }, { label: "No", value: "No" }];
 	const raw = String(f.options || "").split("\n");
-	return [any, ...raw.filter(Boolean).map((o) => ({ label: o, value: o })), ...(raw[0] === "" ? [{ label: "Not set", value: NOT_SET }] : [])];
+	return [...raw.filter(Boolean).map((o) => ({ label: o, value: o })), ...(raw[0] === "" ? [{ label: "Not set", value: NOT_SET }] : [])];
+}
+
+/** [fieldname, operator, value] for a field that holds any of `values`. */
+export function anyOf(fieldname, values) {
+	if (values.length === 1) return values[0] === NOT_SET ? [fieldname, "is", "not set"] : [fieldname, "=", values[0]];
+	return [fieldname, "in", values.map((v) => (v === NOT_SET ? "" : v))]; // "" also finds fields never filled
 }
 
 /** [fieldname, operator, value] for every filter that is on. */
 export function buildFieldFilters(fields, values) {
 	const out = [];
 	for (const f of fields) {
-		const v = values[f.fieldname];
-		if (isEmpty(v)) continue;
-		if (v === NOT_SET) out.push([f.fieldname, "is", "not set"]);
-		else if (f.fieldtype === "Check") out.push([f.fieldname, "=", v === "Yes" ? 1 : 0]);
-		else if (f.fieldtype === "Data") out.push([f.fieldname, "like", `%${String(v).trim()}%`]);
-		else out.push([f.fieldname, "=", v]);
+		const v = toList(values[f.fieldname]);
+		if (!v.length) continue;
+		if (f.fieldtype === "Check") v.length === 1 && out.push([f.fieldname, "=", v[0] === "Yes" ? 1 : 0]); // Yes and No: every record
+		else if (isMulti(f)) out.push(anyOf(f.fieldname, v));
+		else if (f.fieldtype === "Data") out.push([f.fieldname, "like", `%${String(v[0]).trim()}%`]);
+		else out.push([f.fieldname, "=", v[0]]);
 	}
 	return out;
 }
@@ -51,10 +59,13 @@ export function operatorsFor(f) {
 	const set = [["is_set", "is set"], ["not_set", "is not set"]];
 	if (!f) return [];
 	if (f.fieldtype === "Check") return [["=", "is"]];
-	if (f.fieldtype === "Select" || f.fieldtype === "Link") return [["=", "equals"], ["!=", "not equals"], ["like", "contains"], ...set];
+	if (f.fieldtype === "Select" || f.fieldtype === "Link") return [["=", "is one of"], ["!=", "is not one of"], ["like", "contains"], ...set];
 	if (NUMBER.has(f.fieldtype)) return [["=", "="], ["!=", "≠"], [">", ">"], ["<", "<"], [">=", "≥"], ["<=", "≤"], ...set];
 	return [["like", "contains"], ["not like", "does not contain"], ["=", "equals"], ["!=", "not equals"], ...set];
 }
+
+/** A custom row whose value is a list of ticked values (Select and Link, is / is not one of). */
+export const isListRow = (f, op) => ["Select", "Link"].includes(f?.fieldtype) && ["=", "!="].includes(op);
 
 /** A custom row as [fieldname, operator, value]; null while incomplete. */
 export function customFilterTriple(f, row) {
@@ -63,7 +74,13 @@ export function customFilterTriple(f, row) {
 	if (row.op === "not_set") return [f.fieldname, "is", "not set"];
 	const v = row.value;
 	if (f.fieldtype === "Check") return [f.fieldname, "=", v === "No" ? 0 : 1];
-	if (v === "" || v === null || v === undefined) return null;
+	if (isListRow(f, row.op)) {
+		const values = toList(v);
+		if (!values.length) return null;
+		if (row.op === "=") return anyOf(f.fieldname, values);
+		return values.length === 1 ? [f.fieldname, "!=", values[0]] : [f.fieldname, "not in", values];
+	}
+	if (isEmpty(v)) return null;
 	if (row.op === "like" || row.op === "not like") return [f.fieldname, row.op, `%${String(v).trim()}%`];
 	return [f.fieldname, row.op, v];
 }

@@ -20,7 +20,8 @@ export const SECTIONS = [
 ];
 
 const ROUND_FILTER = { fieldname: "admission_round", label: "Round", fieldtype: "Link", options: "CLAT Admission Round" };
-// Filters as in the reports' desk scripts (slcm/admission/report/*/*.js)
+// Filters as in the reports' desk scripts (slcm/admission/report/*/*.js). Select and Link filters take
+// several values here; single: true where the report works on one.
 // Office → Reports (pages/ReportsPage.vue groups them by `group`, in this order)
 export const REPORTS = [
 	{
@@ -55,7 +56,7 @@ export const REPORTS = [
 		filters: [
 			{ fieldname: "from_date", label: "From Date", fieldtype: "Date" },
 			{ fieldname: "to_date", label: "To Date", fieldtype: "Date" },
-			{ fieldname: "date_based_on", label: "Date Based On", fieldtype: "Select", options: "Payment Date\nSettlement Date", default: "Payment Date" },
+			{ fieldname: "date_based_on", label: "Date Based On", fieldtype: "Select", options: "Payment Date\nSettlement Date", default: "Payment Date", single: true },
 			{ fieldname: "clat_programme", label: "Programme", fieldtype: "Link", options: "CLAT Programme" },
 			{ fieldname: "status", label: "Payment Status", fieldtype: "Select", options: "\nPaid\nRequested\nFailed\nDraft\nCancelled" },
 			{ fieldname: "settlement_status", label: "Settlement Status", fieldtype: "Select", options: "\nSettled\nProcessing\nNot settled yet\nFailed" },
@@ -65,7 +66,7 @@ export const REPORTS = [
 		group: "Other reports",
 		name: "CLAT Interview Schedule", slug: "interview-schedule", label: "Interview Schedule", icon: "lucide-calendar-clock",
 		description: "Each interview slot with its candidates, mails sent and whether their details match the slot",
-		filters: [{ ...ROUND_FILTER, reqd: 1 }, { fieldname: "slot_date", label: "Date", fieldtype: "Date" }],
+		filters: [{ ...ROUND_FILTER, reqd: 1, single: true }, { fieldname: "slot_date", label: "Date", fieldtype: "Date" }],
 	},
 ];
 

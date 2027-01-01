@@ -14,8 +14,8 @@
 						<template #prefix><span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" /></template>
 					</FormControl>
 				</template>
-				<RoundSelect v-model="round" label="Round" class="sm:!w-64" />
-				<FormControl v-model="status" type="select" label="Status" :options="statusOptions" class="w-full sm:w-56" />
+				<div class="w-full sm:w-64"><RoundSelect v-model="rounds" multiple label="Round" /></div>
+				<div class="w-full sm:w-56"><MultiFilter v-model="statuses" label="Status" placeholder="Every status" :options="statusOptions" /></div>
 				<ListFilters v-if="meta" v-model:custom="customRows" :fields="fieldFilters" :values="fieldValues" :custom-fields="customFields" :active="activeCount > 0" :shown="3" @clear="clearFilters" />
 			</FilterCard>
 
@@ -51,9 +51,9 @@
 		</div>
 		<BulkActionDialog v-model:open="bulkOpen" :names="selected" @done="reload" />
 		<BulkMailDialog v-model:open="mailOpen" :names="selected" :labels="labels" />
-		<SlotsDialog v-model:open="slotsOpen" :names="selected" :initial-round="round" @done="reload" />
-		<DownloadDialog v-model:open="downloadOpen" :initial-round="round" />
-		<ImportAllotmentDialog v-model:open="importOpen" :round="round" choose-round @done="reload" />
+		<SlotsDialog v-model:open="slotsOpen" :names="selected" :initial-round="oneRound" @done="reload" />
+		<DownloadDialog v-model:open="downloadOpen" :initial-round="oneRound" />
+		<ImportAllotmentDialog v-model:open="importOpen" :round="oneRound" choose-round @done="reload" />
 	</div>
 </template>
 
@@ -62,10 +62,11 @@ import { Button, ErrorMessage, FormControl, toast } from "frappe-ui";
 import { errorMessage } from "../../shared/clat/notify";
 import { computed, reactive, ref, watch } from "vue";
 import ListFilters from "../components/records/ListFilters.vue";
-import { buildCustomFilters, buildFieldFilters, customFilterFields, filterFields, isEmpty, parseCustomRows } from "../utils/listFilters";
+import { anyOf, buildCustomFilters, buildFieldFilters, customFilterFields, filterFields, isEmpty, parseCustomRows, toList } from "../utils/listFilters";
 import { useRoute, useRouter } from "vue-router";
 import DataTable from "../components/common/DataTable.vue";
 import FilterCard from "../components/common/FilterCard.vue";
+import MultiFilter from "../components/common/MultiFilter.vue";
 import { fmtShort } from "../../shared/clat/format";
 import BulkActionDialog from "../components/candidates/BulkActionDialog.vue";
 import BulkMailDialog from "../components/candidates/BulkMailDialog.vue";
@@ -93,8 +94,10 @@ const COLUMNS = [
 ];
 const route = useRoute();
 const router = useRouter();
-const round = ref(route.query.round || "");
-const status = ref(route.query.status || "__all__");
+// several rounds and statuses: ?round=A&round=B; the dashboard's stage links write ?status=A,B
+const rounds = ref(toList(route.query.round));
+const statuses = ref(toList(route.query.status).flatMap((s) => s.split(",")));
+const oneRound = computed(() => (rounds.value.length === 1 ? rounds.value[0] : "")); // the dialogs work on one round
 const search = ref(route.query.q || "");
 const page = ref(1);
 const pageSize = usePageSize();
@@ -126,26 +129,21 @@ const customFields = computed(() => (meta.value ? customFilterFields(meta.value.
 const fieldValues = reactive(Object.fromEntries(Object.entries(route.query).filter(([k]) => /^[a-z_]+$/.test(k) && !["round", "status", "q", "cf"].includes(k))));
 const customRows = ref(parseCustomRows(route.query.cf));
 const activeCount = computed(() =>
-	Object.values(fieldValues).filter((v) => !isEmpty(v)).length + customRows.value.length + (round.value ? 1 : 0) + (status.value !== "__all__" ? 1 : 0) + (search.value.trim() ? 1 : 0));
+	Object.values(fieldValues).filter((v) => !isEmpty(v)).length + customRows.value.length + (rounds.value.length ? 1 : 0) + (statuses.value.length ? 1 : 0) + (search.value.trim() ? 1 : 0));
 function clearFilters() {
 	for (const k of Object.keys(fieldValues)) delete fieldValues[k];
 	customRows.value = [];
-	round.value = "";
-	status.value = "__all__";
+	rounds.value = [];
+	statuses.value = [];
 	search.value = "";
 }
 
-const statusOptions = computed(() => {
-	const list = [{ label: "Every status", value: "__all__" }, ...session.boot.statuses.map((s) => ({ label: s, value: s }))];
-	// a stage from the dashboard (several statuses) stays selectable
-	if (status.value.includes(",")) list.splice(1, 0, { label: status.value.split(",").join(" / "), value: status.value });
-	return list;
-});
+const statusOptions = computed(() => session.boot.statuses.map((s) => ({ label: s, value: s })));
 
 function filters() {
 	const f = [];
-	if (round.value) f.push(["admission_round", "=", round.value]);
-	if (status.value && status.value !== "__all__") f.push(status.value.includes(",") ? ["status", "in", status.value.split(",")] : ["status", "=", status.value]);
+	if (rounds.value.length) f.push(anyOf("admission_round", rounds.value));
+	if (statuses.value.length) f.push(anyOf("status", statuses.value));
 	// field filters wait for the meta (field types, and only fields this user can read)
 	if (meta.value) f.push(...buildFieldFilters(fieldFilters.value, fieldValues), ...buildCustomFilters(customFields.value, customRows.value));
 	const q = search.value.trim();
@@ -176,7 +174,7 @@ watch(() => route.query.q, (q) => {
 });
 
 let timer = null;
-watch([round, status, search, fieldValues, customRows], () => {
+watch([rounds, statuses, search, fieldValues, customRows], () => {
 	clearTimeout(timer);
 	timer = setTimeout(() => {
 		page.value = 1;
@@ -184,7 +182,7 @@ watch([round, status, search, fieldValues, customRows], () => {
 		const more = Object.fromEntries(Object.entries(fieldValues).map(([k, v]) => [k, isEmpty(v) ? undefined : v]));
 		router.replace({
 			query: {
-				round: round.value || undefined, status: status.value !== "__all__" ? status.value : undefined, q: search.value || undefined, ...more,
+				round: rounds.value.length ? rounds.value : undefined, status: statuses.value.length ? statuses.value : undefined, q: search.value || undefined, ...more,
 				cf: customRows.value.length ? JSON.stringify(customRows.value) : undefined,
 			},
 		});

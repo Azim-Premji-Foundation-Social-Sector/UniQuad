@@ -439,10 +439,18 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 			[ticket],
 		)
 		self.assertEqual(custom([["custom_student_id", "=", "900000771"]], tab="closed")["rows"], [])
+		# several ticked values: one of / not one of
+		mine = ["custom_student_id", "=", "900000771"]
+		self.assertEqual(custom([mine, ["status", "in", ["Open", "Replied"]]])["counts"]["all"], 1)
+		self.assertEqual(custom([mine, ["status", "not in", ["Open", "Replied"]]])["counts"]["all"], 0)
 		self.assertEqual(custom([["name", "=", other.name]])["rows"], [])  # still Helpdesk's team rule
 		for bad in (
 			[["subject`; drop table x", "=", "x"]],  # not a field
-			[["subject", "in", "x"]],  # not an allowed operator
+			[["subject", "between", "x"]],  # not an allowed operator
+			[["status", "in", "x"]],  # one of: a list of texts, neither empty nor endless
+			[["status", "in", []]],
+			[["status", "in", [["x"]]]],
+			[["status", "in", ["x"] * 101]],
 			[["subject", "is", "maybe"]],
 			[["subject", "=", True]],
 			[["subject", "="]],

@@ -9,13 +9,20 @@
 					<span v-if="!i" class="clat-label mb-1.5 block">Field</span>
 					<Combobox :model-value="r.fieldname || null" :options="fieldOptions" placeholder="Choose a field" :aria-label="`Filter ${i + 1} field`" @update:model-value="(v) => pickField(r, v)" />
 				</div>
-				<FormControl type="select" :label="i ? '' : 'Operator'" :options="ops(r)" :model-value="r.op" :disabled="!r.fieldname" @update:model-value="(v) => (r.op = v)" />
+				<FormControl type="select" :label="i ? '' : 'Operator'" :options="ops(r)" :model-value="r.op" :disabled="!r.fieldname" @update:model-value="(v) => pickOp(r, v)" />
 				<div>
 					<span v-if="!i" class="clat-label mb-1.5 block">Value</span>
 					<span v-if="!r.fieldname || ['is_set', 'not_set'].includes(r.op)" class="block h-7" />
 					<FormControl v-else-if="field(r).fieldtype === 'Check'" type="select" :options="['Yes', 'No']" :model-value="r.value || 'Yes'" @update:model-value="(v) => (r.value = v)" />
-					<FormControl v-else-if="field(r).fieldtype === 'Select' && ['=', '!='].includes(r.op)" type="select" :options="String(field(r).options || '').split('\n').filter(Boolean)" placeholder="Choose" :model-value="r.value" @update:model-value="(v) => (r.value = v)" />
-					<LinkInput v-else-if="field(r).fieldtype === 'Link' && ['=', '!='].includes(r.op)" v-model="r.value" :doctype="field(r).options" placeholder="Choose" />
+					<MultiFilter
+						v-else-if="isListRow(field(r), r.op)"
+						:doctype="field(r).fieldtype === 'Link' ? field(r).options : ''"
+						:options="field(r).fieldtype === 'Link' ? [] : selectOptions(field(r)).filter((o) => o.value !== NOT_SET)"
+						:model-value="toList(r.value)"
+						placeholder="Choose"
+						:aria-label="`Filter ${i + 1} value`"
+						@update:model-value="(v) => (r.value = v)"
+					/>
 					<FormControl v-else :type="inputType(field(r))" :model-value="r.value" placeholder="Value" @update:model-value="(v) => (r.value = v)" />
 				</div>
 				<Button variant="ghost" icon="lucide-trash-2" :aria-label="`Remove filter ${i + 1}`" @click="rows.splice(i, 1)" />
@@ -34,8 +41,8 @@
 <script setup>
 import { Button, Combobox, Dialog, FormControl } from "frappe-ui";
 import { computed, ref, watch } from "vue";
-import LinkInput from "./LinkInput.vue";
-import { customFilterTriple, operatorsFor } from "../../utils/listFilters";
+import MultiFilter from "../common/MultiFilter.vue";
+import { customFilterTriple, isListRow, NOT_SET, operatorsFor, selectOptions, toList } from "../../utils/listFilters";
 
 const props = defineProps({ fields: { type: Array, required: true } }); // customFilterFields(meta.fields)
 const open = defineModel("open", { type: Boolean, default: false });
@@ -59,6 +66,10 @@ function pickField(r, fieldname) {
 	r.fieldname = fieldname || "";
 	r.op = operatorsFor(field(r))[0]?.[0] || "";
 	r.value = field(r)?.fieldtype === "Check" ? "Yes" : "";
+}
+function pickOp(r, op) {
+	if (isListRow(field(r), op) !== isListRow(field(r), r.op)) r.value = ""; // ticked values and typed text do not mix
+	r.op = op;
 }
 function apply() {
 	// keep the complete rows only

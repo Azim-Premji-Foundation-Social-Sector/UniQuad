@@ -755,6 +755,8 @@ def _office_search(search: str) -> list[str] | None:
 # Custom filters on the office's Helpdesk page (as Desk's Filter button): any HD Ticket field the user
 # can read, these operators only. frappe.get_list applies them (parameters, permission rules).
 FILTER_OPERATORS = {"=", "!=", "like", "not like", ">", "<", ">=", "<="}
+FILTER_LIST_OPERATORS = {"in", "not in"}  # several ticked values of a Select or Link field
+MAX_FILTER_VALUES = 100
 FILTER_NO_VALUE = {
 	"Section Break",
 	"Column Break",
@@ -824,6 +826,15 @@ def _parse_custom_filters(filters) -> list[list]:
 		if op == "is":
 			if value not in ("set", "not set"):
 				frappe.throw(_("Filters are not valid."))
+		elif op in FILTER_LIST_OPERATORS:
+			if (
+				not isinstance(value, list)
+				or not 0 < len(value) <= MAX_FILTER_VALUES
+				or not all(isinstance(v, str) for v in value)
+			):
+				frappe.throw(_("Filters are not valid."))
+			out.append([field, op, [v[:140] for v in value]])
+			continue
 		elif (
 			op not in FILTER_OPERATORS or not isinstance(value, str | int | float) or isinstance(value, bool)
 		):

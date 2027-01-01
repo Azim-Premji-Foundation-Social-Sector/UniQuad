@@ -20,6 +20,15 @@ async function choose(page, combobox, option) {
 	await combobox.click();
 	await page.getByRole("option", { name: option, exact: true }).click();
 }
+// a filter's button, not the sort button of the column with the same name
+const filterBox = (page, name) => page.locator('[data-slot="trigger"]').and(page.getByRole("button", { name, exact: true }));
+// the list filters are multi-selects: open, tick each option, close
+async function tick(page, box, ...options) {
+	await box.click();
+	for (const o of options) await page.getByRole("listbox").getByRole("option", { name: o, exact: true }).click();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("listbox")).toHaveCount(0);
+}
 const subtitle = (page) => page.getByText(/candidates? match these filters/);
 
 test.describe("Office: list filters", () => {
@@ -39,14 +48,14 @@ test.describe("Office: list filters", () => {
 		const matching = (n) => `${n} candidate${n === 1 ? "" : "s"} match these filters`;
 		await expect(subtitle(page)).toHaveText(matching(all));
 		// the first standard filters in view; no More filters (other fields: Custom filter)
-		const box = (name) => page.getByRole("combobox", { name, exact: true });
+		const box = (name) => filterBox(page, name);
 		await expect(box("Programme")).toBeVisible();
 		await expect(box("Category")).toBeVisible();
 		await expect(box("Allotted Category")).toBeVisible();
 		await expect(box("University Fee")).toHaveCount(0);
 		await expect(page.getByRole("button", { name: /More filters|Fewer filters/ })).toHaveCount(0);
 
-		await choose(page, box("Category"), "OBC");
+		await tick(page, box("Category"), "OBC");
 		await expect(page).toHaveURL(/category=OBC/);
 		const obc = await serverCount(page, [["category", "=", "OBC"]]);
 		await expect(subtitle(page)).toHaveText(matching(obc));
@@ -67,6 +76,102 @@ test.describe("Office: list filters", () => {
 		await expect(subtitle(page)).toHaveText(matching(all));
 		await expect(page).not.toHaveURL(/university_fee_status/);
 		await expect(box("University Fee")).toHaveCount(0);
+		expect(problems).toEqual([]);
+	});
+
+	test("Candidates: several values in one filter, in each kind of filter", async ({ page }) => {
+		const box = (name) => filterBox(page, name);
+		const shows = async (filters) => {
+			const n = await serverCount(page, filters);
+			await expect(subtitle(page)).toHaveText(`${n} candidate${n === 1 ? "" : "s"} match these filters`);
+		};
+		await page.goto("/clat-office/candidates");
+		await expect(page.locator("tbody tr").first()).toBeVisible();
+		// Select
+		await tick(page, box("Category"), "OBC", "SC");
+		await expect(box("Category")).toHaveText("2 selected");
+		await shows([["category", "in", ["OBC", "SC"]]]);
+		// Link, searched on the server, together with the first
+		await box("Programme").click();
+		await page.getByPlaceholder("Search…").fill("LLM");
+		await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(1);
+		await page.getByRole("listbox").getByRole("option").first().click();
+		await page.keyboard.press("Escape");
+		await shows([["category", "in", ["OBC", "SC"]], ["clat_programme", "=", "LLM"]]);
+		await page.getByRole("button", { name: "Clear filters" }).click();
+
+		// Round and Status; a reload keeps both of each
+		await box("Round").click();
+		const options = page.getByRole("listbox").getByRole("option");
+		test.skip((await options.count()) < 2, "needs two rounds");
+		const names = [0, 1].map((i) => options.nth(i));
+		const rounds = [];
+		for (const o of names) {
+			rounds.push((await o.innerText()).trim().replace(/ \((Draft|Closed)\)$/, ""));
+			await o.click();
+		}
+		await page.keyboard.press("Escape");
+		await shows([["admission_round", "in", rounds]]);
+		await tick(page, box("Status"), "Form Sent", "Enrolled");
+		const both = [["admission_round", "in", rounds], ["status", "in", ["Form Sent", "Enrolled"]]];
+		await shows(both);
+		await page.reload();
+		await expect(box("Round")).toHaveText("2 selected");
+		await expect(box("Status")).toHaveText("2 selected");
+		await shows(both);
+
+		// an address from before (one value; a stage's statuses in one) still works
+		await page.goto("/clat-office/candidates?status=Form Submitted,Interview Scheduled&category=OBC");
+		await expect(box("Status")).toHaveText("2 selected");
+		await expect(box("Category")).toHaveText("OBC");
+		await shows([["status", "in", ["Form Submitted", "Interview Scheduled"]], ["category", "=", "OBC"]]);
+
+		// Select all takes the choices the search leaves, Clear takes all away
+		await box("Status").click();
+		await page.getByRole("button", { name: "Clear", exact: true }).click();
+		await page.getByPlaceholder("Search…").fill("Form S");
+		await page.getByRole("button", { name: "Select all shown" }).click();
+		await expect(box("Status")).toHaveText("2 selected"); // Form Sent, Form Submitted
+		expect(problems).toEqual([]);
+	});
+
+	test("Candidates: Not set together with a value; a custom filter is / is not one of several", async ({ page }) => {
+		const shows = async (filters) => {
+			const n = await serverCount(page, filters);
+			await expect(subtitle(page)).toHaveText(`${n} candidate${n === 1 ? "" : "s"} match these filters`);
+			return n;
+		};
+		await page.goto("/clat-office/candidates?payment_mode=Offline");
+		const offline = await shows([["payment_mode", "=", "Offline"]]);
+		await tick(page, filterBox(page, "Payment Mode"), "Not set");
+		const unset = await serverCount(page, [["payment_mode", "is", "not set"]]);
+		await expect(subtitle(page)).toHaveText(`${offline + unset} candidates match these filters`);
+
+		await page.goto("/clat-office/candidates");
+		await page.getByRole("button", { name: "Custom filter" }).click();
+		const dialog = page.getByRole("dialog", { name: "Custom filters" });
+		await dialog.getByRole("combobox", { name: "Filter 1 field" }).click();
+		await page.getByRole("option", { name: "Category", exact: true }).click();
+		await tick(page, dialog.getByRole("button", { name: "Filter 1 value" }), "OBC", "SC");
+		await dialog.getByRole("button", { name: "Apply" }).click();
+		await shows([["category", "in", ["OBC", "SC"]]]);
+		await page.getByRole("button", { name: "Custom filters (1)" }).click();
+		await choose(page, dialog.getByRole("combobox", { name: "Operator" }), "is not one of");
+		await expect(dialog.getByRole("button", { name: "Filter 1 value" })).toHaveText("2 selected");
+		await dialog.getByRole("button", { name: "Apply" }).click();
+		await shows([["category", "not in", ["OBC", "SC"]]]);
+		expect(problems).toEqual([]);
+	});
+
+	test("Reports: several values of a filter are sent to the report", async ({ page }) => {
+		await page.goto("/clat-office/reports/outstanding-fee");
+		await expect(page.getByRole("button", { name: "Run" })).toBeEnabled();
+		await tick(page, filterBox(page, "Status"), "Fee Pending", "Form Sent");
+		const [res] = await Promise.all([page.waitForResponse((r) => r.url().includes("query_report.run") && r.url().includes("Form")), page.getByRole("button", { name: "Run" }).click()]);
+		expect(JSON.parse(new URL(res.url()).searchParams.get("filters"))).toEqual({ status: ["Fee Pending", "Form Sent"] });
+		const wanted = await serverCount(page, [["status", "in", ["Fee Pending", "Form Sent"]], ["university_fee_status", "!=", "Paid"], ["total_fee", ">", 0]]);
+		const rows = (await res.json()).data.result.filter((r) => r.student_id && !r.bold);
+		expect(rows).toHaveLength(wanted);
 		expect(problems).toEqual([]);
 	});
 

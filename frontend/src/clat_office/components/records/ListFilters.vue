@@ -15,8 +15,8 @@
 import { Button, FormControl } from "frappe-ui";
 import { computed, h, ref } from "vue";
 import CustomFilterDialog from "./CustomFilterDialog.vue";
-import LinkInput from "./LinkInput.vue";
-import { emptyValue, isEmpty, selectOptions } from "../../utils/listFilters";
+import MultiFilter from "../common/MultiFilter.vue";
+import { emptyValue, isEmpty, isMulti, selectOptions, toList } from "../../utils/listFilters";
 
 const props = defineProps({
 	fields: { type: Array, required: true },
@@ -30,17 +30,16 @@ const customOpen = ref(false);
 defineEmits(["clear"]);
 const inView = computed(() => props.fields.filter((f, i) => i < props.shown || !isEmpty(props.values[f.fieldname])));
 
-// One filter, by field type
+// One filter, by field type: several values to tick, a date or a text
 const FilterInput = (p) => {
 	const f = p.field;
 	const v = p.values;
-	const val = v[f.fieldname] ?? emptyValue(f);
 	const set = (x) => (v[f.fieldname] = x);
-	if (f.fieldtype === "Link")
-		return h(LinkInput, { doctype: f.options, label: f.label, placeholder: "Any", modelValue: val, "onUpdate:modelValue": set });
-	if (f.fieldtype === "Data" || f.fieldtype === "Date")
-		return h(FormControl, { type: f.fieldtype === "Date" ? "date" : "text", label: f.label, placeholder: "Any", modelValue: val, debounce: 300, "onUpdate:modelValue": set });
-	return h(FormControl, { type: "select", label: f.label, options: selectOptions(f), modelValue: val, "onUpdate:modelValue": set });
+	if (isMulti(f)) {
+		const choices = f.fieldtype === "Link" ? { doctype: f.options } : { options: selectOptions(f) };
+		return h(MultiFilter, { ...choices, label: f.label, modelValue: toList(v[f.fieldname]), "onUpdate:modelValue": set });
+	}
+	return h(FormControl, { type: f.fieldtype === "Date" ? "date" : "text", label: f.label, placeholder: "Any", modelValue: toList(v[f.fieldname])[0] ?? emptyValue(f), debounce: 300, "onUpdate:modelValue": set });
 };
 FilterInput.props = ["field", "values"];
 </script>

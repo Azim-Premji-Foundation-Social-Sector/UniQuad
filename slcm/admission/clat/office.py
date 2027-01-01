@@ -8,6 +8,8 @@ only shape what the app shows; every list goes through frappe.get_list, so a ver
 only the candidates assigned to them (slcm.admission.clat.permissions).
 """
 
+import json
+
 import frappe
 from frappe import _
 from frappe.utils import flt
@@ -124,15 +126,28 @@ def _rounds():
 	)
 
 
+def _round_names(value) -> list[str]:
+	"""One round's name, or a (JSON) list of names; every one must exist."""
+	if isinstance(value, str) and value.startswith("["):
+		try:
+			value = json.loads(value)
+		except ValueError:
+			pass  # a name that starts with a bracket
+	names = value if isinstance(value, list) else [value] if value else []
+	for name in names:
+		if not isinstance(name, str) or not frappe.db.exists(ROUND, name):
+			frappe.throw(_("Round {0} not found.").format(name))
+	return names
+
+
 @frappe.whitelist(methods=["GET"])
-def get_overview(admission_round: str | None = None) -> dict:
-	"""Dashboard: candidates by stage, the University Fee, and one line per round."""
+def get_overview(admission_round: str | list | None = None) -> dict:
+	"""Dashboard: candidates by stage, the University Fee, and one line per round; of every round, or
+	of the one or more rounds given."""
 	_check()
 	base = {}
-	if admission_round:
-		if not isinstance(admission_round, str) or not frappe.db.exists(ROUND, admission_round):
-			frappe.throw(_("Round {0} not found.").format(admission_round))
-		base["admission_round"] = admission_round
+	if names := _round_names(admission_round):
+		base["admission_round"] = ["in", names]
 
 	by_status = frappe.get_list(
 		CANDIDATE, filters=base, fields=["status", {"COUNT": "name", "as": "count"}], group_by="status"

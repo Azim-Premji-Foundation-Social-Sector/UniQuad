@@ -2,8 +2,10 @@
 	<!-- The office lists' table: entries per page, sort by any column, tick rows (kept across pages),
 	     page buttons. It shows the rows it is given: the page loads, filters, sorts and cuts them.
 	     Phones get one card per row instead of a table that scrolls sideways. `grid` with a #card slot
-	     shows the rows as cards, three in a row, with the same ticks and page buttons. -->
-	<div class="rounded-xl border border-outline-gray-2 bg-surface-base shadow-sm">
+	     shows the rows as cards, three in a row, with the same ticks and page buttons.
+	     `embedded`: part of a card on a longer page. It has no box of its own and does not scroll
+	     inside; its headings stay at the top of the page while its rows go by. -->
+	<div :class="embedded ? 'clat-table-embedded border-t border-outline-gray-1' : 'rounded-xl border border-outline-gray-2 bg-surface-base shadow-sm'">
 		<div class="flex min-h-[3.25rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-outline-gray-1 px-4 py-2.5" :class="selected.length ? 'sticky top-0 z-20 rounded-t-xl bg-clat-accent-soft' : ''">
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 				<label v-if="(phone || grid) && selectable && rows.length" class="flex items-center gap-2 text-sm text-ink-gray-8">
@@ -61,7 +63,7 @@
 		</ul>
 
 		<!-- long pages (25 rows and more) scroll inside the box: the headings and the page buttons stay in view -->
-		<div v-else class="max-h-[70dvh] overflow-auto">
+		<div v-else :class="embedded ? '' : 'max-h-[70dvh] overflow-auto'">
 			<table class="w-full text-sm" :style="{ minWidth }" :aria-busy="loading">
 				<thead class="sticky top-0 z-10 bg-surface-gray-1 text-left text-xs">
 					<tr>
@@ -83,7 +85,7 @@
 								<component :is="rowTo ? RouterLink : 'div'" :to="rowTo?.(r)" class="block truncate font-bold text-ink-gray-9 hover:text-clat-accent" :title="text(c, r)">
 									<slot :name="`cell-${c.key}`" :row="r" :value="r[c.key]">{{ text(c, r) }}</slot>
 								</component>
-								<div v-if="c.sub?.(r)" class="truncate text-xs text-ink-gray-6">{{ c.sub(r) }}</div>
+								<slot name="sub" :row="r"><div v-if="c.sub?.(r)" class="truncate text-xs text-ink-gray-6">{{ c.sub(r) }}</div></slot>
 							</template>
 							<slot v-else :name="`cell-${c.key}`" :row="r" :value="r[c.key]">{{ text(c, r) }}</slot>
 						</td>
@@ -113,6 +115,7 @@ const props = defineProps({
 	loading: { type: Boolean, default: false },
 	selectable: { type: Boolean, default: false },
 	grid: { type: Boolean, default: false }, // cards (#card slot) instead of a table; the page cuts rows by gridSize
+	embedded: { type: Boolean, default: false }, // inside a card of a page with more on it
 	rowTo: { type: Function, default: null }, // (row) => route: the name is a link and the whole row opens it
 	rowLabel: { type: Function, default: null }, // (row) => the name read out for its checkbox
 	emptyText: { type: String, default: "Nothing here yet." },

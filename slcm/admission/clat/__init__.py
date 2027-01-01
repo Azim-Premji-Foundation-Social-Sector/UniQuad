@@ -37,6 +37,13 @@ CLOSED_STATUSES = ("Withdrawn", "Cancelled", "Rejected")
 FINAL_STATUSES = (*CLOSED_STATUSES, "Enrolled")
 
 
+def filter_values(value) -> list:
+	"""A report filter as a list: the office app sends several ticked values, Desk sends one."""
+	if isinstance(value, list | tuple):
+		return [v for v in value if v]
+	return [value] if value else []
+
+
 def consortium_locked_fields(candidate) -> list[str]:
 	"""The form fields the candidate may not edit: given by the Consortium and still filled."""
 	given = set((candidate.get("consortium_fields") or "").split())

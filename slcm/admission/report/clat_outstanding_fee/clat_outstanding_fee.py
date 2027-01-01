@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from slcm.admission.clat import CANDIDATE, CLOSED_STATUSES
+from slcm.admission.clat import CANDIDATE, CLOSED_STATUSES, filter_values
 
 COMPONENTS = (
 	("admission_fee", "Admission Fee"),
@@ -21,14 +21,10 @@ def execute(filters=None):
 		"university_fee_status": ["!=", "Paid"],
 		"total_fee": [">", 0],
 	}
-	if filters.admission_round:
-		conditions["admission_round"] = filters.admission_round
-	if filters.clat_programme:
-		conditions["clat_programme"] = filters.clat_programme
-	if filters.programme_level:  # older saved filters
-		conditions["programme_level"] = filters.programme_level
-	if filters.status:
-		conditions["status"] = filters.status
+	# programme_level: older saved filters
+	for field in ("admission_round", "clat_programme", "programme_level", "status"):
+		if values := filter_values(filters.get(field)):
+			conditions[field] = ["in", values]
 	# permission-aware: a user sees only the candidates they may read
 	rows = frappe.get_list(
 		CANDIDATE,

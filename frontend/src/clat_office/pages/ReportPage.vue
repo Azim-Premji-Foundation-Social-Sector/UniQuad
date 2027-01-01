@@ -24,7 +24,8 @@
 
 				<div v-if="report.filters.length" class="flex flex-wrap items-end gap-3 rounded-xl border border-outline-gray-2 bg-surface-base p-4 shadow-sm">
 					<div v-for="f in report.filters" :key="f.fieldname" class="w-full sm:w-56">
-						<FieldInput v-model="values[f.fieldname]" :field="f" :required="!!f.reqd" />
+						<MultiFilter v-if="multi(f)" v-model="values[f.fieldname]" :label="f.label" :doctype="f.fieldtype === 'Link' ? f.options : ''" :options="f.fieldtype === 'Link' ? [] : selectOptions(f).filter((o) => o.value !== NOT_SET)" />
+						<FieldInput v-else v-model="values[f.fieldname]" :field="f" :required="!!f.reqd" />
 					</div>
 					<Button variant="solid" icon-left="lucide-play" label="Run" :loading="loading" :disabled="!ready" @click="run" />
 				</div>
@@ -61,6 +62,7 @@ import { computed, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { errorMessage } from "../../shared/clat/notify";
 import PageHeader from "../components/layout/PageHeader.vue";
+import MultiFilter from "../components/common/MultiFilter.vue";
 import FieldInput from "../components/records/FieldInput.vue";
 import ReportTable from "../components/reports/ReportTable.vue";
 import { REPORTS, reportFor } from "../config/sections";
@@ -68,6 +70,7 @@ import { recordsApi } from "../services/records";
 import { session } from "../stores/session";
 import { downloadCsv } from "../utils/csv";
 import { display } from "../utils/fields";
+import { isEmpty, isMulti, NOT_SET, selectOptions, toList } from "../utils/listFilters";
 
 const props = defineProps({ slug: { type: String, required: true } });
 const route = useRoute();
@@ -81,7 +84,9 @@ const summary = ref([]);
 const loading = ref(false);
 const error = ref("");
 
-const missing = computed(() => (report.value?.filters || []).filter((f) => f.reqd && !values[f.fieldname]).map((f) => f.label));
+// several values to tick, unless the report works on one (config: single)
+const multi = (f) => isMulti(f) && !f.single;
+const missing = computed(() => (report.value?.filters || []).filter((f) => f.reqd && isEmpty(values[f.fieldname])).map((f) => f.label));
 const ready = computed(() => !missing.value.length);
 const show = (c, v) => display({ fieldtype: c.fieldtype }, v);
 
@@ -99,7 +104,7 @@ async function run() {
 	loading.value = true;
 	error.value = "";
 	try {
-		const filters = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== null && v !== ""));
+		const filters = Object.fromEntries(Object.entries(values).filter(([, v]) => !isEmpty(v)));
 		const res = await recordsApi.runReport(report.value.name, filters);
 		if (mine !== seq) return;
 		columns.value = (res.columns || []).map(normalizeColumn);
@@ -119,7 +124,7 @@ watch(
 	() => props.slug,
 	() => {
 		for (const k of Object.keys(values)) delete values[k];
-		for (const f of report.value?.filters || []) values[f.fieldname] = route.query[f.fieldname] || null;
+		for (const f of report.value?.filters || []) values[f.fieldname] = multi(f) ? toList(route.query[f.fieldname]) : route.query[f.fieldname] || null;
 		columns.value = [];
 		rows.value = [];
 		summary.value = [];

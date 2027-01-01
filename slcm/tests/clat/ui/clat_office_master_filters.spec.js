@@ -9,10 +9,14 @@ const { test, expect } = require("@playwright/test");
 
 const SID = process.env.CLAT_OFFICE_SID || "";
 
-// frappe-ui selects are comboboxes: open, then click the option
-async function choose(page, label, option) {
-	await page.getByRole("combobox", { name: label, exact: true }).click();
-	await page.getByRole("option", { name: option, exact: true }).click();
+// a filter's button, not the sort button of the column with the same name
+const filterBox = (page, name) => page.locator('[data-slot="trigger"]').and(page.getByRole("button", { name, exact: true }));
+// the filters are multi-selects: open, tick each option, close
+async function choose(page, label, ...options) {
+	await filterBox(page, label).click();
+	for (const o of options) await page.getByRole("listbox").getByRole("option", { name: o, exact: true }).click();
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("listbox")).toHaveCount(0);
 }
 const links = (page) => page.locator('a[href*="/clat-office/rounds/"]'); // one per round on this page
 const entries = (page, n) => expect(page.getByText(/^Showing .* entries$/)).toHaveText(n ? new RegExp(` of ${n} entries$`) : "Showing 0 entries");
@@ -61,6 +65,25 @@ test.describe("Office: Master filters", () => {
 		expect(problems).toEqual([]);
 	});
 
+	test("several values of one filter: a round with any of them, kept in the address", async ({ page }) => {
+		const programmes = [...new Set(rounds.map((r) => r.clat_programme))].filter(Boolean);
+		test.skip(programmes.length < 2, "needs rounds of two programmes");
+		await page.goto("/clat-office/rounds");
+		const box = filterBox(page, "Programme");
+		await choose(page, "Programme", programmes[0]);
+		await entries(page, rounds.filter((r) => r.clat_programme === programmes[0]).length);
+		await choose(page, "Programme", programmes[1]);
+		const want = rounds.filter((r) => programmes.slice(0, 2).includes(r.clat_programme)).length;
+		await entries(page, want);
+		await expect(box).toHaveText("2 selected");
+		await page.reload();
+		await expect(box).toHaveText("2 selected");
+		await entries(page, want);
+		await choose(page, "Programme", programmes[0]); // a second click unticks it
+		await entries(page, rounds.filter((r) => r.clat_programme === programmes[1]).length);
+		expect(problems).toEqual([]);
+	});
+
 	test("search matches part of the round name; no match says so", async ({ page }) => {
 		test.skip(rounds.length < 2, "needs two rounds");
 		const name = rounds[0].name;
@@ -86,8 +109,9 @@ test.describe("Office: Master filters", () => {
 		const dialog = page.getByRole("dialog", { name: "Custom filters" });
 		await dialog.getByRole("combobox", { name: "Filter 1 field" }).click();
 		await page.getByRole("option", { name: "Status", exact: true }).click();
-		await dialog.getByRole("combobox").last().click();
+		await dialog.getByRole("button", { name: "Filter 1 value" }).click();
 		await page.getByRole("option", { name: "Active", exact: true }).click();
+		await page.keyboard.press("Escape"); // closes the choices, not the dialog
 		await dialog.getByRole("button", { name: "Apply" }).click();
 		await expect(page.getByRole("button", { name: "Custom filters (1)" })).toBeVisible();
 		await expect(page).toHaveURL(/cf=/);
