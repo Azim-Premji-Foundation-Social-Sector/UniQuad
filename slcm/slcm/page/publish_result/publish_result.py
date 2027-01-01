@@ -291,6 +291,23 @@ def toggle_publish(exam_plan, student, publish):
 	user    = frappe.session.user
 	now     = now_datetime()
 
+	_set_publish(exam_plan, student, publish, user, now)
+	# the toggle saves at once so the page's next stats call sees it (unchanged behaviour)
+	frappe.db.commit()  # nosemgrep
+
+	full_name = frappe.db.get_value("User", user, "full_name") or user
+	if publish:
+		return {"published_by_name": full_name, "published_on": str(now),
+		        "unpublished_by_name": None,    "unpublished_on": None}
+	else:
+		return {"published_by_name": None, "published_on": None,
+		        "unpublished_by_name": full_name, "unpublished_on": str(now)}
+
+
+def _set_publish(exam_plan, student, publish, user, now):
+	"""Set one student's publish status: update the existing Student Result Publish
+	row in place (its stored SGPA/CGPA stay as they are), or create the row, which
+	calculates SGPA/CGPA on insert. The caller commits."""
 	existing = frappe.db.get_value(
 		"Student Result Publish",
 		{"exam_plan": exam_plan, "student": student},
@@ -319,15 +336,81 @@ def toggle_publish(exam_plan, student, publish):
 		})
 		doc.insert(ignore_permissions=True)
 
-	frappe.db.commit()
 
-	full_name = frappe.db.get_value("User", user, "full_name") or user
-	if publish:
-		return {"published_by_name": full_name, "published_on": str(now),
-		        "unpublished_by_name": None,    "unpublished_on": None}
-	else:
-		return {"published_by_name": None, "published_on": None,
-		        "unpublished_by_name": full_name, "unpublished_on": str(now)}
+@frappe.whitelist(methods=["POST"])
+def publish_all(exam_plan: str, publish: int, search: str = "", status_filter: str = "all",
+                inst_programmes: str = "", inst_batches: str = "", course: str = "", programme: str = "") -> dict:
+	"""Publish or unpublish every student matching the Publish Results filters (all
+	pages, not only the one on screen) in a background job. Students already in the
+	requested state are left untouched, so their publish date does not change."""
+	_check_access()
+	if not exam_plan:
+		frappe.throw(_("Select an Exam Plan first."))
+
+	publish = 1 if int(publish) else 0
+	params, extra_cond = _build_publish_where(
+		exam_plan, search, status_filter, inst_programmes, inst_batches, course, programme
+	)
+	# extra_cond holds only %(…)s placeholders from _build_publish_where; values go in params
+	students = frappe.db.sql(  # nosemgrep
+		f"""
+		SELECT scm.student
+		FROM `tabStudent Course Marks` scm
+		INNER JOIN `tabStudent Master` sm ON sm.name = scm.student
+		LEFT JOIN `tabStudent Result Publish` srp
+			ON srp.exam_plan = %(exam_plan)s AND srp.student = sm.name
+		WHERE scm.exam_plan = %(exam_plan)s
+		{extra_cond}
+		AND COALESCE(srp.is_published, 0) != %(publish)s
+		GROUP BY scm.student
+		""",
+		{**params, "publish": publish},
+		pluck="student",
+	)
+	if not students:
+		return {"queued": 0}
+
+	job = frappe.enqueue(
+		"slcm.slcm.page.publish_result.publish_result._publish_all_job",
+		queue="long",
+		timeout=3600,
+		job_id=f"publish_all::{exam_plan}",
+		deduplicate=True,
+		exam_plan=exam_plan,
+		students=students,
+		publish=publish,
+		user=frappe.session.user,
+	)
+	if not job:
+		frappe.throw(_("Publish All is already running for this exam plan. Please wait for it to finish."))
+	return {"queued": len(students)}
+
+
+def _publish_all_job(exam_plan, students, publish, user):
+	"""Background job for publish_all: commit in batches and tell the user's open
+	Publish Results page when it is done."""
+	now = now_datetime()
+	done = 0
+	errors = []
+	for i, student in enumerate(students, 1):
+		frappe.db.savepoint("publish_all_student")
+		try:
+			_set_publish(exam_plan, student, publish, user, now)
+			done += 1
+		except Exception:
+			frappe.db.rollback(save_point="publish_all_student")
+			frappe.log_error(title=f"Publish All failed for {student} ({exam_plan})")
+			errors.append(student)
+		if i % 200 == 0:
+			# background bulk job: commit per batch so a late failure keeps earlier rows
+			frappe.db.commit()  # nosemgrep
+	# background bulk job: commit the final partial batch
+	frappe.db.commit()  # nosemgrep
+	frappe.publish_realtime(
+		"publish_result_bulk_done",
+		{"exam_plan": exam_plan, "publish": publish, "done": done, "failed": len(errors)},
+		user=user,
+	)
 
 
 @frappe.whitelist()

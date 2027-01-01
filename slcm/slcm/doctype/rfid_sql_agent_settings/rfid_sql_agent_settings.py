@@ -14,6 +14,12 @@ class RFIDSQLAgentSettings(Document):
 	def validate(self):
 		self._validate_student_map()
 
+	def on_update(self):
+		from slcm.slcm.rfid_sql_agent.connection import REACHABLE_CACHE_KEY
+
+		# Server Host or Port may have changed: check again on the next ask.
+		frappe.cache.delete_value(REACHABLE_CACHE_KEY)
+
 	def _validate_student_map(self):
 		"""Student Map table/column names are put into SQL, so only plain identifiers are allowed."""
 		for field in ("map_source_table", "map_code_column"):

@@ -397,6 +397,8 @@ def _card_list_info():
 def get_dashboard_summary(feed_limit=500):
     """Agent health, today's swipes, terminals, setup gaps and the live feed
     for the RFID SQL Agent Dashboard page."""
+    from slcm.slcm.rfid_sql_agent.connection import can_reach_sql_server
+
     frappe.only_for("System Manager")
 
     cfg = frappe.get_single("RFID SQL Agent Settings")
@@ -463,6 +465,7 @@ def get_dashboard_summary(feed_limit=500):
         "source":              f"{cfg.db_server or '?'}/{cfg.db_database or '?'}.{cfg.db_table or '?'}",
         "remote_push":         bool(cfg.enable_remote_push),
         "remote_site_url":     cfg.remote_site_url if cfg.enable_remote_push else None,
+        "sql_reachable":       can_reach_sql_server(),
         "server_now":          now_datetime(),
         "stats":               stats,
         "outcomes":            outcomes,

@@ -70,6 +70,29 @@ def unreachable_reason():
         return f"{server}:{cfg.db_port or 1433} did not answer within {TCP_TIMEOUT} seconds ({e})"
 
 
+REACHABLE_CACHE_KEY = "rfid_sql_agent_reachable"
+
+
+def can_reach_sql_server():
+    """True when this server can open the SQL Server port. Cached so screens that ask on every load
+    do not each wait out the TCP timeout: an unreachable answer (a cloud-hosted site, where the campus
+    RFID Sync Agent pushes the swipes) for an hour, a reachable one for ten minutes. Saving
+    RFID SQL Agent Settings clears it."""
+    cached = frappe.cache.get_value(REACHABLE_CACHE_KEY)
+    if cached is not None:
+        return bool(cached)
+    reachable = unreachable_reason() is None
+    frappe.cache.set_value(REACHABLE_CACHE_KEY, int(reachable), expires_in_sec=600 if reachable else 3600)
+    return reachable
+
+
+@frappe.whitelist()
+def is_reachable():
+    """For the settings form: whether to offer Run Now, which pulls through this server."""
+    frappe.only_for("System Manager")
+    return can_reach_sql_server()
+
+
 def get_connection(query_timeout=None):
     """
     Return an open pyodbc connection to the SQL Server configured in

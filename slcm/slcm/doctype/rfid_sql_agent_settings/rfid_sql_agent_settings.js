@@ -21,20 +21,25 @@ frappe.ui.form.on("RFID SQL Agent Settings", {
 			});
 		});
 
-		frm.add_custom_button(__("Run Now"), () => {
-			frappe.call({
-				method: RSA_API + "poller.poll_now",
-				freeze: true,
-				freeze_message: __("Polling..."),
-				callback(r) {
-					if (!r.message) return;
-					frappe.msgprint({
-						message: r.message.message,
-						indicator: r.message.success ? "green" : "red",
-						title: r.message.success ? __("Done") : __("Failed"),
-					});
-					frm.reload_doc();
-				},
+		// Run Now pulls through this server, so only offer it where the SQL Server answers
+		// (not on a cloud-hosted site, where the campus RFID Sync Agent pushes the swipes).
+		frappe.xcall(RSA_API + "connection.is_reachable").then((reachable) => {
+			if (!reachable) return;
+			frm.add_custom_button(__("Run Now"), () => {
+				frappe.call({
+					method: RSA_API + "poller.poll_now",
+					freeze: true,
+					freeze_message: __("Polling..."),
+					callback(r) {
+						if (!r.message) return;
+						frappe.msgprint({
+							message: r.message.message,
+							indicator: r.message.success ? "green" : "red",
+							title: r.message.success ? __("Done") : __("Failed"),
+						});
+						frm.reload_doc();
+					},
+				});
 			});
 		});
 
