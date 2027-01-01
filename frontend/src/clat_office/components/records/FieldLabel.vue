@@ -1,5 +1,5 @@
 <template>
-	<div class="mb-1.5 text-xs text-ink-gray-5">
+	<div class="mb-1.5 clat-label">
 		{{ field.label }}<span v-if="required" class="text-ink-red-4" aria-hidden="true"> *</span>
 	</div>
 </template>

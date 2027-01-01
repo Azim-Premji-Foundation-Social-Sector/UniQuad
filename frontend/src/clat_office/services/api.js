@@ -1,5 +1,6 @@
 // Transport helpers for the staff app (signed-in desk users). Only files in services/ import this.
 // Frappe v2 API: /api/v2/method/<path>, /api/v2/document/<doctype>/<name>[/method/<method>].
+import { forgetAll } from "./cache";
 
 async function request(url, { method = "GET", params, body, form } = {}) {
 	const headers = { Accept: "application/json", "X-Frappe-CSRF-Token": window.csrf_token || "" };
@@ -17,6 +18,8 @@ async function request(url, { method = "GET", params, body, form } = {}) {
 		throw Object.assign(new Error("We couldn't reach the server. Check your internet connection."), { network: true });
 	}
 	const json = await res.json().catch(() => ({}));
+	// something was written: lists kept from before it are out of date (the link search is a POST that only reads)
+	if (method !== "GET" && !url.endsWith("search.search_link")) forgetAll();
 	if (!res.ok) throw toError(json, res.status);
 	return json;
 }

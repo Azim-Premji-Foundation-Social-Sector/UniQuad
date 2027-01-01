@@ -1,7 +1,7 @@
 <template>
 	<!-- One field of a record, chosen by its Frappe fieldtype. Values are never rendered as HTML. -->
 	<div v-if="readOnly && !isList" class="min-w-0">
-		<div class="mb-1 text-xs text-ink-gray-5">{{ field.label }}</div>
+		<div class="mb-1 clat-label">{{ field.label }}</div>
 		<div class="whitespace-pre-wrap break-words text-p-sm text-ink-gray-8">
 			<template v-if="isFile && fileHref"><a :href="fileHref" target="_blank" rel="noopener noreferrer" class="text-ink-blue-3 hover:underline">{{ fileName }}</a></template>
 			<template v-else>{{ shown }}</template>

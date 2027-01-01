@@ -2,7 +2,7 @@
 // "In Standard Filter" fields, as Desk does, and has a Custom filter on any field.
 //
 // Run with CLAT_OFFICE_SID of an office user who can read candidates (e.g. Administrator).
-// Read-only: it only filters lists.
+// It changes nothing: it filters lists, and the Helpdesk edit / delete calls are canned.
 const { test, expect } = require("@playwright/test");
 
 const SID = process.env.CLAT_OFFICE_SID || "";
@@ -129,12 +129,55 @@ test.describe("Office: list filters", () => {
 		await dialog.getByRole("button", { name: "Apply" }).click();
 		await expect(page.getByRole("button", { name: "Custom filters (1)" })).toBeVisible();
 		await expect(page.getByText(`of ${expected.counts.all}`, { exact: false })).toBeVisible();
-		const ids = await page.locator("tbody tr td:first-child").allInnerTexts();
+		const ids = await page.locator('tbody tr a[href^="/helpdesk/tickets/"]:not([title])').allInnerTexts();
 		expect(ids.map((t) => t.trim().replace(/^#/, ""))).toEqual(expected.rows.map((r) => String(r.name)));
 
 		await page.getByRole("button", { name: "Clear filters" }).click();
 		await expect(page.getByRole("button", { name: "Custom filter", exact: true })).toBeVisible();
 		await expect(page.getByText(`of ${any.counts.all}`, { exact: false })).toBeVisible();
+		expect(problems).toEqual([]);
+	});
+
+	test("Helpdesk: tick tickets, edit a field, delete (writes are canned)", async ({ page }) => {
+		const sent = [];
+		for (const m of ["office_update_tickets", "office_delete_tickets"]) {
+			await page.route(`**/slcm.admission.clat.helpdesk.${m}`, async (route) => {
+				const body = route.request().postDataJSON();
+				sent.push([m, body]);
+				await route.fulfill({ json: { data: { done: body.names, failed: [] } } });
+			});
+		}
+		await page.goto("/clat-office/helpdesk?tab=all");
+		const boxes = page.getByRole("checkbox", { name: /^Select ticket/ });
+		await expect(page.locator("tbody tr").first()).toBeVisible();
+		await page.waitForLoadState("networkidle");
+		test.skip(!(await boxes.count()), "needs at least one CLAT ticket and a CLAT admin");
+		const total = await boxes.count();
+
+		await page.getByRole("checkbox", { name: "Select all on this page" }).check();
+		await expect(page.getByText(`${total} selected`)).toBeVisible();
+		await page.getByRole("button", { name: "Clear selection" }).click();
+		await expect(page.getByText(/\d+ selected/)).toHaveCount(0);
+
+		await boxes.first().check();
+		if (process.env.CLAT_SHOT) await page.screenshot({ path: `${process.env.CLAT_SHOT}/helpdesk_selected.png` });
+		await page.getByRole("button", { name: "Edit field" }).click();
+		const dialog = page.getByRole("dialog", { name: "Edit 1 selected" });
+		await choose(page, dialog.getByRole("combobox", { name: "Field to change" }), "Priority");
+		await choose(page, dialog.getByRole("combobox", { name: "Priority" }), "High");
+		if (process.env.CLAT_SHOT) await page.screenshot({ path: `${process.env.CLAT_SHOT}/helpdesk_edit.png` });
+		await dialog.getByRole("button", { name: "Update 1" }).click();
+		await expect(page.getByText(/\d+ selected/)).toHaveCount(0);
+
+		await boxes.first().check();
+		await page.getByRole("button", { name: "Delete", exact: true }).click();
+		expect(sent).toHaveLength(1); // nothing is deleted before the confirmation
+		await page.getByRole("button", { name: "Delete 1" }).click();
+		await expect(page.getByText(/\d+ selected/)).toHaveCount(0);
+
+		expect(sent.map(([m]) => m)).toEqual(["office_update_tickets", "office_delete_tickets"]);
+		expect(sent[0][1]).toMatchObject({ fieldname: "priority", value: "High" });
+		expect(sent[1][1].names).toHaveLength(1);
 		expect(problems).toEqual([]);
 	});
 });

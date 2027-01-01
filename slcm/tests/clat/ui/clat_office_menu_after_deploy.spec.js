@@ -15,6 +15,8 @@ test.describe("Office: menu switching without a refresh", () => {
 	});
 
 	test("a page file deleted by a deploy: the menu still opens the page", async ({ page }) => {
+		// without the idle-time loading of the other pages, which would have fetched the file already
+		await page.addInitScript(() => (window.requestIdleCallback = () => 0));
 		await page.goto("/clat-office/candidates");
 		await expect(page.getByRole("heading", { name: "Candidates" }).first()).toBeVisible();
 		// as after a deploy: the old lazily loaded files are gone until the page is loaded again

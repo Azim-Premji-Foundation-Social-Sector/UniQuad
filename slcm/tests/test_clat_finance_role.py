@@ -1,6 +1,6 @@
 # Copyright (c) 2026, TFSS and contributors
 # For license information, please see license.txt
-"""CLAT Finance: the role, its access, where it lands after sign-in and the CLAT Office desk tile.
+"""CLAT Finance: the role, its access, where it lands after sign-in and the way from the desk to the office.
 
 bench --site slcm.local run-tests --module slcm.tests.test_clat_finance_role
 """
@@ -9,10 +9,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import frappe
+from frappe.boot import get_module_sidebars
 from frappe.tests import IntegrationTestCase
 
-from slcm.admission.clat.desk_tile import TILE, add_desk_tile, can_open_office
+from slcm.admission.clat.desk_tile import SIDEBAR, TILE, add_office_entry, can_open_office
 from slcm.admission.clat.permissions import CLAT_FINANCE_ROLE, VERIFIER_ROLE, is_verifier_scoped
+from slcm.permissions import has_slcm_app_permission
 from slcm.utils.login_page import staff_home
 from slcm.www import clat_office
 
@@ -96,7 +98,7 @@ class TestCLATFinanceRole(IntegrationTestCase):
 		# with a CLAT role fixed in code it is still CLAT-only work
 		both = make_user("clat-finance-verifier@example.com", [CLAT_FINANCE_ROLE, VERIFIER_ROLE])
 		self.assertEqual(staff_home(both), "/clat-office")
-		# with other desk work (all fees): the desk, where the CLAT Office tile is
+		# with other desk work (all fees): the desk; the office opens from the CLAT Admission sidebar
 		mixed = make_user("clat-finance-mixed@example.com", [CLAT_FINANCE_ROLE, FINO])
 		self.assertEqual(staff_home(mixed), "/desk")
 		self.assertEqual(staff_home(make_user("fino-only@example.com", [FINO])), "/desk")
@@ -112,36 +114,63 @@ class TestCLATFinanceRole(IntegrationTestCase):
 		self.assertEqual(staff_home(only), "/clat-office")
 
 
-class TestCLATOfficeDeskTile(IntegrationTestCase):
+class TestCLATOfficeDeskEntry(IntegrationTestCase):
+	"""The office opens from the CLAT Admission sidebar; the apps-screen tile is only for office
+	users who cannot reach that sidebar."""
+
 	def tearDown(self):
 		frappe.set_user("Administrator")
 
 	def boot_as(self, user, studio_apps=None):
+		"""The real sidebars of `user`, then the boot hook (twice: it must not double anything)."""
 		frappe.set_user(user)
-		boot = frappe._dict(studio_apps=list(studio_apps or []))
-		add_desk_tile(boot)
+		boot = frappe._dict(studio_apps=list(studio_apps or []), module_sidebars=get_module_sidebars())
+		add_office_entry(boot)
+		add_office_entry(boot)
+		return boot
+
+	def links(self, boot):
+		items = (boot.module_sidebars.get(SIDEBAR) or {}).get("items", [])
+		return [i for i in items if i.get("url") == "/clat-office"]
+
+	def tiles(self, boot):
 		return [a for a in boot.studio_apps if a.get("route") == TILE["route"]]
 
-	def test_tile_for_users_who_may_open_the_office(self):
-		tiles = self.boot_as(make_user("clat-tile-mixed@example.com", [CLAT_FINANCE_ROLE, FINO]))
-		self.assertEqual(len(tiles), 1)
-		self.assertEqual(tiles[0]["app_title"], "CLAT Office")
-		self.assertTrue(tiles[0]["favicon"].endswith("clat_office.svg"))
+	def test_hook_is_registered(self):
+		self.assertIn("slcm.admission.clat.desk_tile.add_office_entry", frappe.get_hooks("boot_session"))
 
-	def test_no_tile_without_read_on_candidates(self):
-		user = make_user("clat-tile-none@example.com", ["Desk User"])
+	def test_slcm_users_get_the_sidebar_link_and_no_tile(self):
+		user = make_user("clat-tile-mixed@example.com", [CLAT_FINANCE_ROLE, FINO])
+		for who in (user, "Administrator"):
+			boot = self.boot_as(who)
+			self.assertEqual(len(self.links(boot)), 1, who)
+			self.assertEqual(self.links(boot)[0]["label"], "Open CLAT Office")
+			# the sidebar still opens on a desk page
+			self.assertNotEqual(boot.module_sidebars[SIDEBAR]["items"][0].get("link_type"), "URL")
+			self.assertEqual(self.tiles(boot), [], who)
+
+	def test_no_link_or_tile_without_read_on_candidates(self):
+		user = make_user("clat-tile-none@example.com", ["AAD Staff"])
 		self.assertFalse(can_open_office(user))
-		self.assertEqual(self.boot_as(user), [])
+		boot = self.boot_as(user)
+		self.assertIn(SIDEBAR, boot.module_sidebars)  # sees the sidebar, not the office
+		self.assertEqual(self.links(boot), [])
+		self.assertEqual(self.tiles(boot), [])
 		self.assertFalse(can_open_office("Guest"))
 
-	def test_existing_studio_apps_kept_and_tile_not_doubled(self):
-		user = make_user("clat-tile-dup@example.com", [CLAT_FINANCE_ROLE])
+	def test_tile_kept_for_office_users_without_the_slcm_tile(self):
+		user = make_user("clat-tile-manager@example.com", ["Admission Manager"])
+		self.assertFalse(has_slcm_app_permission(user))
 		other = {"name": "x", "app_title": "X", "route": "x", "favicon": None}
-		frappe.set_user(user)
-		boot = frappe._dict(studio_apps=[other])
-		add_desk_tile(boot)
-		add_desk_tile(boot)
+		boot = self.boot_as(user, [other])
 		self.assertEqual([a["route"] for a in boot.studio_apps], ["x", "clat-office"])
+		self.assertEqual(len(self.links(boot)), 1)
+
+	def test_tile_kept_when_the_sidebar_is_not_visible(self):
+		frappe.set_user(make_user("clat-tile-blocked@example.com", [CLAT_FINANCE_ROLE, FINO]))
+		boot = frappe._dict(studio_apps=[], module_sidebars={})
+		add_office_entry(boot)
+		self.assertEqual(len(self.tiles(boot)), 1)
 
 
 class TestCLATOfficeServedAtRoot(IntegrationTestCase):

@@ -73,6 +73,9 @@ which v16.61 no longer reads.
   SLCM Payment Request and Email Template keep their own homes (Fees Management, Email).
 - Known Frappe limit: a Desk "Edit sidebar" customization is one layer per module, so editing it
   from the CLAT sidebar reads the Admission sidebar's rows. Change the CLAT sidebar in its JSON.
+- Its **Open CLAT Office** link (`/clat-office`) is not in the JSON: `slcm/admission/clat/desk_tile.py`
+  adds it to the boot for users who may open the office (2027-01-01). It replaces the CLAT Office tile
+  on the apps screen, see "From the desk to the office" in `spec/admission/clat_admission.md`.
 - Patch `slcm.patches.v2_0.add_clat_sidebar_to_saved_docks` adds the entry after Admission on
   every saved SLCM dock layer (site or user), the same way as the area patch below.
 - The desktop-grid icon `slcm/desktop_icon/clat_admission.json` (Admission folder) is an External

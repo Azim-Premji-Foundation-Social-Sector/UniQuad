@@ -71,7 +71,7 @@ const data = useAsync(async () => {
 	const res = await officeApi.overview(round.value);
 	updatedAt.value = new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 	return res;
-});
+}, { cacheKey: () => `overview:${round.value}` });
 watch(round, () => data.reload());
 
 const d = computed(() => data.data);

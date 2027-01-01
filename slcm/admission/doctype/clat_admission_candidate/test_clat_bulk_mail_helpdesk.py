@@ -473,6 +473,121 @@ class TestCLATBulkMailAndHelpdesk(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			helpdesk.office_ticket_filter_fields()
 
+	def test_office_edits_and_deletes_ticked_tickets(self):
+		"""Office → Helpdesk: a CLAT Admin edits and deletes ticked CLAT tickets, never another team's or a
+		non-CLAT one; a Helpdesk agent who is only a document verifier may do neither."""
+		from slcm.admission.doctype.clat_admission_candidate.test_clat_admission_candidate import _user
+
+		admin, verifier = "clat-office-hd-manage@example.com", "clat-office-hd-verifier@example.com"
+		_drop_agents(admin, verifier)
+		self.addCleanup(_drop_agents, admin, verifier)
+		self.addCleanup(_drop_other_team_tickets)
+		saved = {
+			f: frappe.db.get_single_value("HD Settings", f)
+			for f in ("restrict_tickets_by_agent_group", "do_not_restrict_tickets_without_an_agent_group")
+		}
+		self.addCleanup(lambda: [frappe.db.set_single_value("HD Settings", f, v) for f, v in saved.items()])
+		frappe.db.set_single_value("HD Settings", "restrict_tickets_by_agent_group", 1)
+		frappe.db.set_single_value("HD Settings", "do_not_restrict_tickets_without_an_agent_group", 0)
+		_user(admin, "CLAT Admin")
+		_user(verifier, "CLAT Document Verifier")
+		frappe.get_doc("User", verifier).add_roles("Agent")
+		frappe.get_doc(
+			{"doctype": "HD Agent", "user": verifier, "agent_name": "CLAT Verifier", "is_active": 1}
+		).insert(ignore_permissions=True)
+		helpdesk.ensure_clat_admin_agent(admin)
+
+		c = make_candidate(self.round.name, admit="900000772")
+		first, second = self._raise(c), self._raise(c)
+		if not frappe.db.exists("HD Team", "_Test Other Team"):
+			frappe.get_doc({"doctype": "HD Team", "team_name": "_Test Other Team"}).insert()
+
+		def ticket(**kw):
+			return (
+				frappe.get_doc(
+					{
+						"doctype": "HD Ticket",
+						"subject": "Not for the CLAT office",
+						"description": "Hello",
+						"raised_by": "someone-else@example.com",
+						**kw,
+					}
+				)
+				.insert(ignore_permissions=True)
+				.name
+			)
+
+		other_team = ticket(ticket_type=helpdesk.TICKET_TYPE, agent_group="_Test Other Team")
+		other_type = frappe.db.get_value("HD Ticket Type", {"name": ["!=", helpdesk.TICKET_TYPE]}, "name")
+		not_clat = ticket(ticket_type=other_type, agent_group="_Test Other Team")
+
+		# a verifier has Helpdesk's own delete right as an agent, but is not a CLAT admin
+		frappe.set_user(verifier)
+		self.assertTrue(frappe.has_permission("HD Ticket", "delete"))
+		self.assertEqual(helpdesk.office_ticket_actions()["can"], {"bulk_edit": False, "delete": False})
+		with self.assertRaises(frappe.PermissionError):
+			helpdesk.office_delete_tickets([first])
+		with self.assertRaises(frappe.PermissionError):
+			helpdesk.office_update_tickets([first], "priority", "High")
+		frappe.set_user(NO_ROLE_USER)
+		with self.assertRaises(frappe.PermissionError):
+			helpdesk.office_ticket_actions()
+
+		frappe.set_user(admin)
+		actions = helpdesk.office_ticket_actions()
+		self.assertEqual(actions["can"], {"bulk_edit": True, "delete": True})
+		self.assertEqual(
+			[f["fieldname"] for f in actions["fields"]],
+			["status", "priority", "agent_group", "custom_type_of_issue"],
+		)
+		# the page sends numbers or text; another team's ticket fails on its own
+		res = helpdesk.office_update_tickets(
+			json.dumps([int(first), str(second), int(other_team)]), "priority", "High"
+		)
+		self.assertEqual(res["done"], [str(first), str(second)])
+		self.assertEqual([f["name"] for f in res["failed"]], [str(other_team)])
+		self.assertEqual(frappe.db.get_value("HD Ticket", first, "priority"), "High")
+		helpdesk.office_update_tickets([first], "custom_type_of_issue", "Documents")
+		self.assertEqual(
+			frappe.db.get_value("HD Ticket", first, "custom_type_of_issue"), "CLAT Admission-Documents"
+		)
+		# Helpdesk's rule stays: no closing without a reply
+		res = helpdesk.office_update_tickets([first], "status", "Closed")
+		self.assertEqual(res["done"], [])
+		self.assertIn("Reply is mandatory", res["failed"][0]["error"])
+		for field, value in (
+			("raised_by", "x@example.com"),
+			("priority", "Nope"),
+			("agent_group", "_Test Other Team"),
+		):
+			with self.assertRaises(frappe.ValidationError, msg=field):
+				helpdesk.office_update_tickets([first], field, value)
+
+		res = helpdesk.office_delete_tickets([first, other_team])
+		self.assertEqual(res["done"], [str(first)])
+		self.assertFalse(frappe.db.exists("HD Ticket", first))
+		self.assertTrue(frappe.db.exists("HD Ticket", other_team))
+		self.assertTrue(frappe.db.exists("HD Ticket", second))
+		# even Administrator deletes only CLAT tickets here
+		frappe.set_user("Administrator")
+		self.assertEqual(helpdesk.office_delete_tickets([not_clat])["done"], [])
+		self.assertTrue(frappe.db.exists("HD Ticket", not_clat))
+
+	def test_bulk_failure_after_a_commit_is_listed(self):
+		"""A mail sent at once commits, which drops the savepoint: the failure is still reported."""
+		from unittest.mock import patch
+
+		from slcm.admission.clat.office import _each
+
+		def fn(_name):
+			raise frappe.ValidationError("Could not send")
+
+		gone = frappe.db.OperationalError(1305, "SAVEPOINT clat_office_bulk does not exist")
+		with patch.object(frappe.db, "rollback", side_effect=[gone, None]) as rollback:
+			res = _each(["1"], fn)
+		self.assertEqual(res, {"done": [], "failed": [{"name": "1", "error": "Could not send"}]})
+		self.assertEqual(rollback.call_count, 2)
+
 	def test_clat_admin_sees_every_clat_ticket(self):
 		"""A CLAT Admin becomes a Helpdesk agent in the CLAT Admission Team: they see every CLAT ticket and
 		its attachments (not another team's tickets), and assign tickets to agents, but are kept out of the

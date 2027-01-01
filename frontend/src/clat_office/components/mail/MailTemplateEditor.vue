@@ -20,12 +20,12 @@
 				<div class="space-y-3">
 					<FormControl v-model="doc.enabled" type="checkbox" label="Enabled" :disabled="!canWrite" />
 					<div>
-						<div class="mb-1 text-xs text-ink-gray-5">Subject</div>
+						<div class="mb-1 clat-label">Subject</div>
 						<input ref="subjectEl" v-model="doc.subject" :readonly="!canWrite" class="w-full rounded-4 border border-outline-gray-2 bg-surface-gray-2 px-2 py-1.5 text-base" @focus="target = 'subject'" />
 					</div>
 					<div>
 						<div class="mb-1 flex flex-wrap items-end justify-between gap-2">
-							<div class="text-xs text-ink-gray-5">Mail text</div>
+							<div class="clat-label">Mail text</div>
 							<FormControl v-if="canWrite" type="select" :model-value="''" :options="insertOptions" placeholder="Insert field…" class="w-64" @update:model-value="insert" />
 						</div>
 						<CodeArea ref="bodyArea" v-model="doc.response_html" :readonly="!canWrite" @focus="target = 'body'" />

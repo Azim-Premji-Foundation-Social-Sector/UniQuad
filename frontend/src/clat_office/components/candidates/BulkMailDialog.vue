@@ -18,12 +18,12 @@
 				<ErrorMessage v-if="options.error" :message="options.error" />
 				<FormControl v-model="template" type="select" label="Mail template" :options="templateOptions" :disabled="sending" />
 				<div>
-					<div class="mb-1 text-xs text-ink-gray-5">Subject</div>
+					<div class="mb-1 clat-label">Subject</div>
 					<input ref="subjectEl" v-model="subject" :readonly="sending" maxlength="300" class="w-full rounded-4 border border-outline-gray-2 bg-surface-gray-2 px-2 py-1.5 text-base" aria-label="Subject" @focus="target = 'subject'" />
 				</div>
 				<div>
 					<div class="mb-1 flex items-end justify-between gap-2">
-						<div class="text-xs text-ink-gray-5">Mail text</div>
+						<div class="clat-label">Mail text</div>
 						<!-- adds at the cursor of the subject or the mail text, whichever was clicked last -->
 						<div class="w-56 shrink-0">
 							<FormControl type="select" :model-value="''" :options="insertOptions" placeholder="Insert field…" :disabled="sending" @update:model-value="insert" />

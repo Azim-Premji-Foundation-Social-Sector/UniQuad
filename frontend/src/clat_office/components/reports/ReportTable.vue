@@ -49,27 +49,16 @@
 			</table>
 		</div>
 
-		<div class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-gray-1 px-4 py-3 text-sm text-ink-gray-6">
-			<p>
-				<template v-if="filtered.length">Showing {{ start + 1 }} to {{ Math.min(start + size, filtered.length) }} of {{ filtered.length }} entries</template>
-				<template v-else>Showing 0 entries</template>
-				<template v-if="search && filtered.length !== body.length"> (filtered from {{ body.length }})</template>
-			</p>
-			<nav v-if="pages > 1" class="flex items-center gap-1" aria-label="Pages">
-				<Button size="sm" label="Previous" :disabled="page === 1" @click="page--" />
-				<template v-for="(p, i) in pageButtons" :key="i">
-					<span v-if="p === GAP" class="px-1 text-ink-gray-4">…</span>
-					<Button v-else size="sm" :variant="p === page ? 'solid' : 'subtle'" :label="String(p)" :aria-current="p === page ? 'page' : undefined" @click="page = p" />
-				</template>
-				<Button size="sm" label="Next" :disabled="page === pages" @click="page++" />
-			</nav>
-		</div>
+		<TablePager v-model:page="page" :total="filtered.length" :page-size="pageSize">
+			<template v-if="search && filtered.length !== body.length"> (filtered from {{ body.length }})</template>
+		</TablePager>
 	</div>
 </template>
 
 <script setup>
-import { Button, FormControl } from "frappe-ui";
+import { FormControl } from "frappe-ui";
 import { computed, ref, watch } from "vue";
+import TablePager from "../common/TablePager.vue";
 
 const props = defineProps({
 	columns: { type: Array, required: true }, // [{ fieldname, label, fieldtype, options }]
@@ -78,7 +67,6 @@ const props = defineProps({
 const emit = defineEmits(["update:visible"]);
 
 const ALL = 0;
-const GAP = "gap";
 const PAGE_SIZES = [10, 25, 50, 100, ALL];
 const NUM = ["Int", "Float", "Currency", "Percent"];
 const numeric = (c) => NUM.includes(c.fieldtype);
@@ -113,21 +101,8 @@ const filtered = computed(() => {
 	return list;
 });
 const size = computed(() => pageSize.value || filtered.value.length || 1);
-const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / size.value)));
 const start = computed(() => (page.value - 1) * size.value);
 const pageRows = computed(() => filtered.value.slice(start.value, start.value + size.value));
-// 1 … 4 5 6 … 12
-const pageButtons = computed(() => {
-	const n = pages.value;
-	const p = page.value;
-	if (n <= 7) return Array.from({ length: n }, (_, i) => i + 1);
-	const out = [1];
-	if (p > 3) out.push(GAP);
-	for (let i = Math.max(2, p - 1); i <= Math.min(n - 1, p + 1); i++) out.push(i);
-	if (p < n - 2) out.push(GAP);
-	out.push(n);
-	return out;
-});
 
 function sortBy(key) {
 	if (sortKey.value === key) sortAsc.value = !sortAsc.value;
@@ -138,7 +113,6 @@ function sortBy(key) {
 }
 
 watch([search, pageSize, () => props.rows], () => (page.value = 1));
-watch(pages, (n) => page.value > n && (page.value = n));
 // what Export CSV should write: the searched and sorted rows (all pages) and the Total
 watch([filtered, pinned], () => emit("update:visible", [...filtered.value, ...pinned.value]), { immediate: true });
 </script>

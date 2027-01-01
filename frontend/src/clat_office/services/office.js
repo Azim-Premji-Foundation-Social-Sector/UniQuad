@@ -25,6 +25,11 @@ export const officeApi = {
 	// filters: Custom filter rows as [field, operator, value] (checked on the server)
 	tickets: (tab, search, start, filters) =>
 		callMethod("slcm.admission.clat.helpdesk.office_tickets", { tab, search: search || undefined, start: start || 0, filters: filters?.length ? JSON.stringify(filters) : undefined }),
+	// ticked tickets: what the user may do, edit one field, delete (CLAT admins; checked again on the server)
+	ticketActions: () => callMethod("slcm.admission.clat.helpdesk.office_ticket_actions"),
+	updateTickets: (names, fieldname, value) =>
+		callMethod("slcm.admission.clat.helpdesk.office_update_tickets", { names, fieldname, value: value || "" }, { post: true }),
+	deleteTickets: (names) => callMethod("slcm.admission.clat.helpdesk.office_delete_tickets", { names }, { post: true }),
 	ticketFilterFields: () => callMethod("slcm.admission.clat.helpdesk.office_ticket_filter_fields"),
 	logout: () => callMethod("logout", {}, { post: true }),
 	overview: (round) => callMethod(OFFICE + "get_overview", { admission_round: round || undefined }),

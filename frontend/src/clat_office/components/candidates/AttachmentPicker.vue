@@ -3,7 +3,7 @@
 	     parent gets the list of { file_url, name, size }. The server checks the limits again. -->
 	<div>
 		<div class="mb-1 flex flex-wrap items-center justify-between gap-2">
-			<div class="text-xs text-ink-gray-5">Attachments <span class="text-ink-gray-4">(up to {{ maxFiles }} files, {{ maxMb }} MB in all)</span></div>
+			<div class="clat-label">Attachments <span class="text-ink-gray-4">(up to {{ maxFiles }} files, {{ maxMb }} MB in all)</span></div>
 			<input ref="input" type="file" multiple class="hidden" @change="picked" />
 			<Button size="sm" icon-left="lucide-paperclip" label="Attach files" :loading="uploading" :disabled="disabled || files.length >= maxFiles" @click="input.click()" />
 		</div>

@@ -3,7 +3,7 @@
 	     Inline tables (INLINE below, e.g. the CLAT fee structure) are edited in the cells themselves. -->
 	<div class="min-w-0">
 		<div class="mb-1.5 flex items-center justify-between gap-2">
-			<div class="text-xs text-ink-gray-5">{{ field.label }} <span class="tabular-nums">({{ rows.length }})</span></div>
+			<div class="clat-label">{{ field.label }} <span class="tabular-nums">({{ rows.length }})</span></div>
 			<Button v-if="!readOnly" size="sm" icon-left="lucide-plus" label="Add row" @click="add" />
 		</div>
 		<div class="relative overflow-x-auto rounded-4 border border-outline-gray-2">

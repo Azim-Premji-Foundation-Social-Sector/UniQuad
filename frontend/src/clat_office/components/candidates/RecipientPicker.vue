@@ -4,7 +4,7 @@
 	<div class="space-y-2">
 		<div class="flex flex-wrap items-end gap-2">
 			<div ref="box" class="relative min-w-[16rem] flex-1">
-				<div class="mb-1 text-xs text-ink-gray-5">To</div>
+				<div class="mb-1 clat-label">To</div>
 				<input
 					v-model="q"
 					:disabled="disabled || full"

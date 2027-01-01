@@ -1,7 +1,7 @@
 <template>
 	<!-- Table MultiSelect: a child table whose rows each hold one Link value (e.g. verifiers) -->
 	<div class="min-w-0">
-		<div class="mb-1.5 text-xs text-ink-gray-5">{{ field.label }}</div>
+		<div class="mb-1.5 clat-label">{{ field.label }}</div>
 		<div class="flex flex-wrap gap-1.5">
 			<span v-for="(row, i) in rows" :key="row[linkField] + i" class="inline-flex items-center gap-1 rounded-full bg-surface-gray-2 py-0.5 pl-2.5 pr-1 text-sm text-ink-gray-8">
 				{{ row[linkField] }}

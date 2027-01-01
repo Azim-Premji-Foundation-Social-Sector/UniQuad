@@ -4,6 +4,7 @@
 import { callMethod, deleteDoc, docMethod, getCount, getDoc, getList, insertDoc, updateDoc, uploadFile } from "./api";
 
 const OFFICE = "slcm.admission.clat.office.";
+const searching = new Map(); // link searches on their way
 
 export const recordsApi = {
 	offlinePaymentAction: (name, method, params) => docMethod("CLAT Offline Payment", name, method, params),
@@ -33,7 +34,15 @@ export const recordsApi = {
 	/** [{ value, description }] for a Link field (permission-aware on the server). */
 	// POST: an empty search (opening the dropdown) must still send txt="" (a GET query string drops it,
 	// and search_link needs txt)
-	searchLink: (doctype, txt) => callMethod("frappe.desk.search.search_link", { doctype, txt: txt || "", page_length: 20 }, { post: true }),
+	searchLink: (doctype, txt) => {
+		// the same search from several boxes at once (Settings has many on one page) is one request
+		const key = `${doctype}\n${txt || ""}`;
+		if (!searching.has(key)) {
+			const call = callMethod("frappe.desk.search.search_link", { doctype, txt: txt || "", page_length: 20 }, { post: true });
+			searching.set(key, call.finally(() => searching.delete(key)));
+		}
+		return searching.get(key);
+	},
 	/** { columns, result } of a query report (the server checks report permission). */
 	runReport: (name, filters) => callMethod("frappe.desk.query_report.run", { report_name: name, filters }),
 	importAllotment: async (round, file, updateExisting) =>

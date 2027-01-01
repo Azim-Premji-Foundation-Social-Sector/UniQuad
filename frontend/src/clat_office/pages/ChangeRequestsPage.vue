@@ -35,7 +35,7 @@
 							<Badge v-if="r.status !== 'Pending'" :theme="r.status === 'Approved' ? 'green' : 'red'" :label="r.status" />
 							<template v-else>
 								<Button theme="red" variant="subtle" icon-left="lucide-x" label="Reject" @click="ask(r, 'Rejected')" />
-								<Button variant="solid" icon-left="lucide-check" label="Approve" @click="ask(r, 'Approved')" />
+								<Button variant="solid" theme="green" icon-left="lucide-check" label="Approve" @click="ask(r, 'Approved')" />
 							</template>
 						</div>
 					</div>
@@ -49,7 +49,7 @@
 			:message="dialogMessage"
 			:fields="[{ name: 'note', label: decision === 'Approved' ? 'Note to the candidate (optional)' : 'Reason (shown to the candidate)', type: 'textarea', rows: 3, required: decision === 'Rejected' }]"
 			:confirm-label="decision === 'Approved' ? 'Approve' : 'Reject'"
-			:theme="decision === 'Approved' ? 'gray' : 'red'"
+			:theme="decision === 'Approved' ? 'green' : 'red'"
 			:submit="decide"
 		/>
 	</div>
@@ -66,7 +66,7 @@ import { officeApi } from "../services/office";
 import { fmtDT } from "../../shared/clat/format";
 
 const status = ref("Pending");
-const list = useAsync(() => officeApi.fieldChangeRequests(status.value));
+const list = useAsync(() => officeApi.fieldChangeRequests(status.value), { cacheKey: () => `changes:${status.value}` });
 watch(status, () => list.reload());
 
 const tabs = computed(() => [

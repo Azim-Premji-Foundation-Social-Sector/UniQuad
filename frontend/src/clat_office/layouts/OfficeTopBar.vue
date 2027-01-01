@@ -1,6 +1,6 @@
 <template>
 	<!-- Maroon bar across the top (as Pathways): menu (phones), logo + name, candidate search, user menu -->
-	<header class="relative flex h-12 shrink-0 items-center gap-2 bg-clat-accent px-2 text-clat-on-accent shadow-sm sm:gap-4 sm:px-4">
+	<header class="clat-office-topbar relative flex min-h-12 shrink-0 items-center gap-2 bg-clat-accent px-2 text-clat-on-accent shadow-sm sm:gap-4 sm:px-4">
 		<button type="button" class="flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-white/10 md:hidden" aria-label="Open menu" @click="emit('menu')">
 			<span class="lucide-menu size-5" aria-hidden="true" />
 		</button>

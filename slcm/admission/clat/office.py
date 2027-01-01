@@ -281,7 +281,11 @@ def _each(names, fn) -> dict:
 			fn(name)
 			done.append(name)
 		except Exception as e:
-			frappe.db.rollback(save_point="clat_office_bulk")
+			try:
+				frappe.db.rollback(save_point="clat_office_bulk")
+			except frappe.db.OperationalError:
+				# fn committed (e.g. a mail sent at once), so the savepoint is gone: undo what came after
+				frappe.db.rollback()
 			msg = frappe.utils.strip_html_tags(str(e)) or _("Not allowed.")
 			failed.append({"name": name, "error": msg})
 		frappe.clear_messages()

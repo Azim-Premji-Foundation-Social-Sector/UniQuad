@@ -14,6 +14,8 @@
 						class="relative flex h-10 w-full items-center rounded-lg text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-clat-accent/40"
 						:class="[expanded ? 'gap-3 px-3' : 'justify-center', isActive(item) ? 'bg-clat-accent-soft font-semibold text-clat-accent' : 'text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9']"
 						@click="emit('navigate')"
+						@pointerenter="warm(item)"
+						@focus="warm(item)"
 					>
 						<span v-if="isActive(item)" class="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-clat-accent" aria-hidden="true" />
 						<span :class="[item.icon, 'size-[18px] shrink-0']" aria-hidden="true" />
@@ -43,12 +45,16 @@ import { Tooltip } from "frappe-ui";
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { REPORTS, SECTIONS } from "../config/sections";
+import { nav } from "../router";
+import { loadMeta } from "../stores/meta";
 import { session } from "../stores/session";
 
 defineProps({ collapsible: { type: Boolean, default: false } });
 const emit = defineEmits(["navigate"]);
 const expanded = defineModel("expanded", { type: Boolean, default: true });
-const route = useRoute();
+const current = useRoute();
+// the clicked item is marked at once, before its page has loaded
+const route = computed(() => nav.to || current);
 
 // Only the areas the user may read (office.get_boot → records / reports); the server checks again.
 const items = computed(() => {
@@ -65,8 +71,14 @@ const items = computed(() => {
 });
 
 function isActive(item) {
-	if (item.match) return item.match.includes(route.name);
-	if (item.route) return route.name === item.route.name;
-	return ["records", "record"].includes(route.name) && route.params.recordKey === item.key;
+	const { name, params } = route.value;
+	if (item.match) return item.match.includes(name);
+	if (item.route) return name === item.route.name;
+	return ["records", "record"].includes(name) && params.recordKey === item.key;
+}
+
+// Pointing at a list fetches its columns, so the click only waits for the rows (kept in stores/meta)
+function warm(item) {
+	if (item.to.name === "records") loadMeta(item.key).catch(() => {}); // the page shows the error
 }
 </script>

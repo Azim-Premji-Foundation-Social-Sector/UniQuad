@@ -477,7 +477,7 @@ link they signed in from still wins.
 | Roles | After sign-in |
 |---|---|
 | CLAT Finance only, or with another CLAT office role | `/clat-office` |
-| CLAT Finance + slcm_FINO Officer (all fees) | `/desk` (CLAT Office tile there) |
+| CLAT Finance + slcm_FINO Officer (all fees) | `/desk` (office: SLCM → CLAT Admission → Open CLAT Office) |
 | slcm_FINO Officer only | `/desk` |
 | CLAT Finance with its Home Page cleared, or no read on candidates | `/desk` |
 
@@ -485,11 +485,15 @@ Frappe also uses a Role's Home Page for `/` and in its own sign-in response. So 
 such a role opens `/`, the office page sends them where sign-in would: `/clat-office`, or `/desk` for
 mixed roles (`www/clat_office.py`). The office app only runs under `/clat-office`.
 
-**CLAT Office tile (2026-12-22):** the desk's apps screen (`/desk`) and its app switcher show a
-**CLAT Office** tile to every user who may read CLAT Admission Candidate (`clat/desk_tile.py`,
-`boot_session` hook). `add_to_apps_screen` gives SLCM one tile (the SLCM desk), so the office tile is
-added to the boot the way Frappe lists a Studio App. Staff who mix CLAT work with other desk work open
-the office from here.
+**From the desk to the office (2027-01-01):** the **CLAT Admission** sidebar inside SLCM has an
+**Open CLAT Office** link, second in the list, which opens `/clat-office` in a new tab. It shows to
+every user who may read CLAT Admission Candidate (`clat/desk_tile.py`, `boot_session` hook). It is
+added to the boot, not to the sidebar JSON, because Frappe shows a URL row to everyone who can see the
+sidebar.
+
+The separate **CLAT Office** tile on the apps screen (`/desk`, 2026-12-22) is gone for these users.
+It stays only for office users who cannot reach the sidebar from there: those without the SLCM tile
+(Admission Manager only, CLAT Document Verifier only, …) or without the CLAT Admission sidebar.
 
 **CLAT Finance (2026-12-22):** the CLAT part of slcm_FINO Officer's job, for finance staff who work
 only on CLAT. It has the same DocPerms as slcm_FINO Officer on CLAT Admission Candidate (read / write,
@@ -679,7 +683,7 @@ link-only portal before). The mails link to this login page; the link alone open
    table, and `apply_defaults()` fails there otherwise (`test_subjects_fit_a_fresh_site`).
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
    new scheduler job is picked up. (CLAT Finance, 2026-12-22: migrate creates the role and its
-   permissions; restart so the new `boot_session` hook shows the CLAT Office tile.)
+   permissions; restart so the new `boot_session` hook loads.)
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),
    and the FAQ / fee links (the financial aid links are kept for the office but not shown on the portal). Review the templates and the document list.
 4. Razorpay Settings must already be configured, as they are for the existing admission payments.
@@ -877,8 +881,18 @@ Office (`/clat-office`) → **Helpdesk** (`/clat-office/helpdesk`, in Setup just
   Waiting on candidate (Helpdesk *Replied*), Resolved, Closed (the status Closed) and All, with counts;
   search by ID, subject, candidate name, admit card or email; ID, subject (topic · team), candidate
   (link to the candidate page), status, assignees, last updated; 50 a page. The tab stays in the URL.
-- **Replying** stays in the Helpdesk app (editor, assignment, SLA, canned replies): the ID / subject and
-  **Open Helpdesk** open `/helpdesk/tickets/<ticket>` in a new tab.
+- **Replying** stays in the Helpdesk app (editor, assignment, SLA, canned replies): a click anywhere on a
+  ticket's row opens `/helpdesk/tickets/<ticket>` in a new tab (since 2027-01-01; before, only the ID and
+  subject). The candidate's name still opens the candidate and the tick box only ticks. **Open Helpdesk**
+  opens the Helpdesk ticket list. Test: the Helpdesk case in `clat_office_lists.spec.js`.
+- **Edit and delete (2026-12-31), CLAT admins only:** tick tickets (or all on the page) → **Edit field**
+  (Status, Priority, Team, Topic) or **Delete** (asks first; permanent). It needs delete permission on
+  CLAT Admission Candidate plus Helpdesk's write / delete on each ticket: Helpdesk alone gives every
+  agent delete, so verifiers and finance staff who are agents get no tick boxes. Only CLAT tickets, at
+  most 200 at a time; Team offers the CLAT teams. Each ticket is saved as in the Helpdesk app (a reply
+  is needed before closing; closing may mail the candidate the feedback request, per HD Settings), and
+  the ones that fail are listed with the reason. Endpoints: `helpdesk.office_ticket_actions` (GET),
+  `office_update_tickets`, `office_delete_tickets` (POST); page: `BulkBar.vue` with its `api` prop.
 - Code: `helpdesk.office_tickets` (GET), `frontend/src/clat_office/pages/HelpdeskPage.vue`, menu in
   `config/sections.js`.
 
@@ -886,7 +900,8 @@ Office (`/clat-office`) → **Helpdesk** (`/clat-office/helpdesk`, in Setup just
 
 - `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_bulk_mail_helpdesk`
   (`test_office_helpdesk_page`: menu and list for an agent CLAT Admin, a non-agent CLAT Admin and an
-  agent outside the CLAT office; another team's ticket hidden; search; tabs)
+  agent outside the CLAT office; another team's ticket hidden; search; tabs;
+  `test_office_edits_and_deletes_ticked_tickets`: admin, verifier agent, no role, other teams' tickets)
 - Browser: `cd slcm/tests/clat/ui && CLAT_OFFICE_SID=<sid> CLAT_PORTAL_TOKEN=<token> npx playwright test`
   (9 tests: list filters, raise, reply, close with and without a rating; writes are canned, nothing
   is sent). Token: `slcm.tests.clat.session.make_portal_token`.
@@ -1688,20 +1703,23 @@ Horizontal Category, PwD Candidate, Karnataka Student.
 
 ## Master page filters (2026-12-28)
 
-The Master page (`/clat-office/rounds`, the round cards) has a filter card above the cards, styled
-like the other office lists, so the office can find a round among many test and live rounds:
+The Master page (`/clat-office/rounds`) has a filter card above the rounds, styled like the other
+office lists, so the office can find a round among many test and live rounds. The rounds are a table
+since 2026-12-31 (they were cards), see *Office lists: one table, select, maroon buttons* below:
 
 - **Search**: part of the round name (e.g. `12281608`, `LLM`).
 - **Programme**, **CLAT year**, **Allotment list** (First … Special, in list order), **Status**
   (Draft / Active / Closed). Each offers only the values the rounds have; years newest first.
 - A count (`17 of 41 rounds`), **Clear filters**, and "No rounds match these filters." when none match.
-- The filters stay in the address (`?q=&programme=LLM&year=2027&list=First&status=Active`), so Back from
-  a round and shared links keep them.
-- No extra request: it filters the rounds the office boot already sends (the user's permitted rounds,
+- **Custom filter** (2026-12-31): any round field, as on the other lists. The server answers which
+  rounds match (permission-aware list); if that call fails no round is shown, with the error.
+- The filters stay in the address (`?q=&programme=LLM&year=2027&list=First&status=Active&cf=`), so Back
+  from a round and shared links keep them.
+- No extra request (except for a custom filter): it filters the rounds the office boot already sends (the user's permitted rounds,
   newest 200, `office._rounds`), which now include `allotment_list`.
 - Code: `frontend/src/clat_office/pages/RoundsPage.vue`, `slcm/admission/clat/office.py` (`_rounds`).
-- Test: Playwright `slcm/tests/clat/ui/clat_office_master_filters.spec.js` (pickers narrow the cards,
-  address kept over a reload, Clear filters, search and no-match message).
+- Test: Playwright `slcm/tests/clat/ui/clat_office_master_filters.spec.js` (pickers narrow the table,
+  address kept over a reload, Clear filters, search and no-match message, Custom filter, paging and sort, grid view).
 - Deployment: `bench build --app slcm`, restart (no migrate).
 
 ## Office app Dashboard redesign (2026-12-29)
@@ -1808,6 +1826,21 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   `test_document_wording_preview`, `test_prefill_receipt_remarks_patch`; browser
   `clat_settings_wording.spec.js`.
 
+## Office Fees tab: the same fee table as the portal (2026-12-31)
+
+- The candidate's Fees tab shows the University Fee in Finance's layout (*Particulars*, *Amount* for the
+  working, *Amount*), with the same rows and amounts as the portal's Fee page: see the next sections. Both
+  pages build it with `frontend/src/shared/clat/feeRows.js` and `FeeTable.vue`. Only the words for "no
+  Housing Fee" differ: staff also see *Not eligible (Bengaluru resident)*.
+- Unchanged: the Payment table beside it (below it on screens under 1280 px), rows only for fields the user
+  can read, and *Edit fee by hand*. While editing, the full Tuition fee and the two CLAT fees are typed in the
+  inner column; Tuition after deductions, Total Fee payable and Net Fee payable follow as you type.
+- **Offline payments** (*Receipts and fee structure*): the candidate's bank transfers are a highlighted list:
+  amount, UTR, date, bank, receipt number, status, *E-Receipt*. The amount and *Open* go to the transfer's own
+  record; one awaiting approval is on amber with *Check*.
+- **Tests:** browser `clat_office_fee_table.spec.js` (amounts, typing, Discard, offline payment links, same
+  table as the portal, restricted user).
+
 ## Fee documents: always one page (2026-12-31)
 
 - The Electronic Fee Receipt, Fee Receipt and Fee Structure PDFs are always **one page**. A document that
@@ -1833,8 +1866,8 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
   payable**. Once something is paid: *Less: Amount Paid* / *Received by bank transfer* and *Balance
   Payable*, as before. Deductions stay in brackets. The digits of a column end on the same
   line, with or without a closing bracket.
-- Layout only (`clat_portal/components/fee/UniversityFeeTable.vue`): amounts and the API are unchanged. The
-  office's Fees tab keeps its own table.
+- Layout only (`clat_portal/components/fee/UniversityFeeTable.vue`, rows in `shared/clat/feeRows.js`): amounts and the API are unchanged. The
+  office's Fees tab uses the same table (see above).
 - **Tests:** browser `clat_fee_documents_offline.spec.js` (every row and cell, paid, part paid, aid).
 
 ## Fee Structure and Fee Receipt: date, aid, footer, payment amounts (2026-12-31)
@@ -1949,3 +1982,53 @@ Deployment: `bench build --app slcm`, restart. No migrate or patch needed.
 Deployment: `bench migrate` (CLAT Offline Payment fields, CLAT Electronic Fee Receipt print format,
 remarks prefill patch),
 `bench build --app slcm`, restart.
+
+## Office lists: one table, select, maroon buttons (2026-12-31)
+
+Candidates, Master and every record list (Offline Payments, Payments, Programmes, Undertakings, Mail
+Templates, Reminder Log) use one table, `components/common/DataTable.vue`:
+
+- **Pages instead of scrolling.** *Show 10 / 25 / 50 / 100 entries* (10 by default, one choice for all
+  lists, remembered in the browser), *Showing 1 to 10 of 41 entries* and page buttons (also under the
+  reports: `TablePager.vue`). From 25 rows the table scrolls inside its box; headings and page buttons
+  stay in view.
+- **Sort** by any column heading. Rows that tie are ordered by ID, so no row shows on two pages.
+- **Select.** A tick box on every row and *Select all on this page*; ticks are kept across pages and
+  cleared when a filter changes. What ticked rows offer follows the user's permissions:
+  - *Export selected* (export permission): `<list>-selected.csv`;
+  - *Edit field* / *Delete* as before. Offline Payments still can't be edited or deleted in bulk;
+  - Offline Payments: **Approve or reject** opens Payment Approval with those transfers ticked
+    (`?tick=`, removed from the address at once). Nothing is decided on the list: Payment Approval shows
+    what each transfer does to the fee. Transfers already decided are ignored.
+  A list where the user can do none of these has no tick boxes.
+- **Master** is a table (Round, Programme, CLAT year, Allotment list, Status, Candidates, Admitted). Its
+  *List view* button is gone: the table does what that page did. `/clat-office/records/rounds` still opens.
+  A **Table / Grid** switch (top right, remembered in the browser) shows the rounds as cards instead, three
+  in a row, 12 / 24 / 48 / 96 a page, with the same filters, ticks and order. Phones always show cards, so
+  the switch is not there.
+- **Maroon buttons.** Every grey button follows the brand colour (Settings → Appearance, NLSIU maroon by
+  default): main action solid, the others maroon on pale maroon. Two colours mean the same everywhere:
+  **green approves** (Approve, Approve in bulk, Approve from Excel, Approve or reject, Accept, Verify, Mark
+  Provisionally Accepted, and the button in their dialogs) and **red refuses or removes** (Reject, Return for
+  correction, Delete). A disabled button is grey. Ticked rows are pale maroon on every list, Payment
+  Approval too. **Bold** field titles, table headings and the name column.
+  Code: `office.css`.
+- **Phones:** one card per row instead of a wide table, filters behind a *Filters* button, 40px controls,
+  no zoom or tap flash, bars clear of the notch and home indicator.
+
+**Menu switching.**
+
+- *Bug fixed:* going from one record list to another (Programmes → Undertakings → Mail Templates →
+  Reminder Log) changed the heading but kept the first list's rows until a refresh. These menus share one
+  route and the page was reused; `App.vue` now keys the page by `recordKey` too.
+- The other pages' files load while the browser is idle (`router/index.js` `preloadPages`), the clicked
+  item is marked at once and a thin bar shows if the page takes a moment.
+- A list opened before shows its last rows at once while it loads again (`services/cache.js`: in memory
+  only, emptied by every save, action or delete).
+- Link boxes fetch their options when first used, not all on opening the page.
+- Measured with 250 ms delay at 3 Mbit/s: first click on Candidates 1.4 s → 0.15 s to the page; a list
+  opened before shows its rows in about 0.1 s (was 0.3 to 0.9 s).
+
+Tests: `slcm/tests/clat/ui/clat_office_lists.spec.js` (each menu shows its own rows, item marked at once,
+rows at once on return, ticks across pages and export, ticked transfers on Payment Approval, colours and
+bold titles, phone cards). Deployment: `bench build --app slcm`, restart (no migrate).
