@@ -44,7 +44,7 @@
 					</thead>
 					<tbody>
 						<tr v-if="!list.data && !list.error"><td :colspan="canSelect ? 7 : 6" class="p-3"><Skeleton class="h-24 w-full" /></td></tr>
-						<tr v-for="r in rows" :key="r.name" class="border-t border-outline-gray-1" :class="isTicked(r) ? 'bg-clat-accent-soft' : 'hover:bg-surface-gray-1'">
+						<tr v-for="r in rows" :key="r.name" class="cursor-pointer border-t border-outline-gray-1" :class="isTicked(r) ? 'bg-clat-accent-soft' : 'hover:bg-surface-gray-1'" @click="openTicket($event, r)">
 							<td v-if="canSelect" class="p-0"><label class="flex cursor-pointer items-center px-4 py-2.5"><input v-model="selected" type="checkbox" :value="r.name" :aria-label="`Select ticket ${r.name}`" /></label></td>
 							<td class="px-3 py-2.5 text-ink-gray-6">
 								<a :href="ticketUrl(r)" target="_blank" rel="noopener" class="hover:underline">{{ r.name }}</a>
@@ -161,4 +161,10 @@ function page(step) {
 	list.reload();
 }
 const ticketUrl = (r) => `${HELPDESK}/${encodeURIComponent(r.name)}`;
+// a click anywhere on the row opens the ticket in a new tab, as its links do; the row's own links and
+// tick box keep their click, and selecting text does not open it
+function openTicket(e, r) {
+	if (e.target.closest("a, button, input, label") || window.getSelection()?.toString()) return;
+	window.open(ticketUrl(r), "_blank", "noopener");
+}
 </script>

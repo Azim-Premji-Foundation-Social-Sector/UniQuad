@@ -106,6 +106,28 @@ test.describe("Office: lists", () => {
 		await expect(page).toHaveURL(/offline-approval$/); // the ticks are not kept in the address
 	});
 
+	test("Helpdesk: a click anywhere on the row opens the ticket, not on its tick box or the candidate", async ({ page, context }) => {
+		await context.route(/\/helpdesk\/tickets\//, (r) => r.fulfill({ contentType: "text/html", body: "ticket" })); // the address is enough
+		await page.goto("/clat-office/helpdesk?tab=all");
+		const row = page.locator("tbody tr").filter({ has: page.locator('a[href^="/helpdesk/tickets/"]') }).filter({ has: page.locator('a[href*="/candidates/"]') }).first();
+		await expect(page.locator("tbody tr").first()).toContainText(/\w/);
+		test.skip(!(await row.count()), "needs a ticket from a candidate");
+		const ticket = await row.locator('a[href^="/helpdesk/tickets/"]').first().getAttribute("href");
+
+		for (const td of [row.locator("td").nth(-3), row.locator("td").last()]) { // Status, Last updated
+			const [tab] = await Promise.all([context.waitForEvent("page", { timeout: 5000 }), td.click({ position: { x: 4, y: 4 } })]);
+			await expect(tab).toHaveURL(new RegExp(`${ticket}$`));
+			await tab.close();
+		}
+		await expect(page).toHaveURL(/clat-office\/helpdesk/); // the list stays open
+
+		await row.locator("input[type=checkbox]").click();
+		await expect(page.getByText("1 selected", { exact: true })).toBeVisible();
+		await row.locator('a[href*="/candidates/"]').click();
+		await expect(page).toHaveURL(/clat-office\/candidates\//);
+		expect(context.pages()).toHaveLength(1); // neither opened the ticket
+	});
+
 	test("buttons in the brand colour, field titles in bold", async ({ page }) => {
 		await page.goto("/clat-office/records/offline-payments");
 		const button = page.getByRole("button", { name: "Custom filter" });

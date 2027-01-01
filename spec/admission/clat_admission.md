@@ -877,8 +877,10 @@ Office (`/clat-office`) → **Helpdesk** (`/clat-office/helpdesk`, in Setup just
   Waiting on candidate (Helpdesk *Replied*), Resolved, Closed (the status Closed) and All, with counts;
   search by ID, subject, candidate name, admit card or email; ID, subject (topic · team), candidate
   (link to the candidate page), status, assignees, last updated; 50 a page. The tab stays in the URL.
-- **Replying** stays in the Helpdesk app (editor, assignment, SLA, canned replies): the ID / subject and
-  **Open Helpdesk** open `/helpdesk/tickets/<ticket>` in a new tab.
+- **Replying** stays in the Helpdesk app (editor, assignment, SLA, canned replies): a click anywhere on a
+  ticket's row opens `/helpdesk/tickets/<ticket>` in a new tab (since 2027-01-01; before, only the ID and
+  subject). The candidate's name still opens the candidate and the tick box only ticks. **Open Helpdesk**
+  opens the Helpdesk ticket list. Test: the Helpdesk case in `clat_office_lists.spec.js`.
 - **Edit and delete (2026-12-31), CLAT admins only:** tick tickets (or all on the page) → **Edit field**
   (Status, Priority, Team, Topic) or **Delete** (asks first; permanent). It needs delete permission on
   CLAT Admission Candidate plus Helpdesk's write / delete on each ticket: Helpdesk alone gives every
