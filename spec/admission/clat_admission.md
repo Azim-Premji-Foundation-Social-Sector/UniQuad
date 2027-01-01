@@ -477,7 +477,7 @@ link they signed in from still wins.
 | Roles | After sign-in |
 |---|---|
 | CLAT Finance only, or with another CLAT office role | `/clat-office` |
-| CLAT Finance + slcm_FINO Officer (all fees) | `/desk` (CLAT Office tile there) |
+| CLAT Finance + slcm_FINO Officer (all fees) | `/desk` (office: SLCM → CLAT Admission → Open CLAT Office) |
 | slcm_FINO Officer only | `/desk` |
 | CLAT Finance with its Home Page cleared, or no read on candidates | `/desk` |
 
@@ -485,11 +485,15 @@ Frappe also uses a Role's Home Page for `/` and in its own sign-in response. So 
 such a role opens `/`, the office page sends them where sign-in would: `/clat-office`, or `/desk` for
 mixed roles (`www/clat_office.py`). The office app only runs under `/clat-office`.
 
-**CLAT Office tile (2026-12-22):** the desk's apps screen (`/desk`) and its app switcher show a
-**CLAT Office** tile to every user who may read CLAT Admission Candidate (`clat/desk_tile.py`,
-`boot_session` hook). `add_to_apps_screen` gives SLCM one tile (the SLCM desk), so the office tile is
-added to the boot the way Frappe lists a Studio App. Staff who mix CLAT work with other desk work open
-the office from here.
+**From the desk to the office (2027-01-01):** the **CLAT Admission** sidebar inside SLCM has an
+**Open CLAT Office** link, second in the list, which opens `/clat-office` in a new tab. It shows to
+every user who may read CLAT Admission Candidate (`clat/desk_tile.py`, `boot_session` hook). It is
+added to the boot, not to the sidebar JSON, because Frappe shows a URL row to everyone who can see the
+sidebar.
+
+The separate **CLAT Office** tile on the apps screen (`/desk`, 2026-12-22) is gone for these users.
+It stays only for office users who cannot reach the sidebar from there: those without the SLCM tile
+(Admission Manager only, CLAT Document Verifier only, …) or without the CLAT Admission sidebar.
 
 **CLAT Finance (2026-12-22):** the CLAT part of slcm_FINO Officer's job, for finance staff who work
 only on CLAT. It has the same DocPerms as slcm_FINO Officer on CLAT Admission Candidate (read / write,
@@ -679,7 +683,7 @@ link-only portal before). The mails link to this login page; the link alone open
    table, and `apply_defaults()` fails there otherwise (`test_subjects_fit_a_fresh_site`).
 2. No `bench build` is needed (no bundled assets). Restart bench / workers after deploy so the
    new scheduler job is picked up. (CLAT Finance, 2026-12-22: migrate creates the role and its
-   permissions; restart so the new `boot_session` hook shows the CLAT Office tile.)
+   permissions; restart so the new `boot_session` hook loads.)
 3. In **CLAT Admission Settings**, set *Send Mails From*, *Portal Base URL* (the public site URL),
    and the FAQ / fee links (the financial aid links are kept for the office but not shown on the portal). Review the templates and the document list.
 4. Razorpay Settings must already be configured, as they are for the existing admission payments.

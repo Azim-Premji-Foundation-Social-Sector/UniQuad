@@ -467,8 +467,9 @@ fixtures = [
 boot_session = [
     # AAD / AAD Staff see only the desktop icons granted to their roles (Academics)
     "slcm.slcm.utils.academics_desktop.filter_boot_icons",
-    # CLAT Office tile on the apps screen for users who may open /clat-office
-    "slcm.admission.clat.desk_tile.add_desk_tile",
+    # "Open CLAT Office" in the CLAT Admission sidebar for users who may open /clat-office
+    # (a tile on the apps screen only for those who cannot reach that sidebar)
+    "slcm.admission.clat.desk_tile.add_office_entry",
 ]
 
 doc_events = {
