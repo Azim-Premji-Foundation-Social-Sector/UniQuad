@@ -879,6 +879,14 @@ Office (`/clat-office`) → **Helpdesk** (`/clat-office/helpdesk`, in Setup just
   (link to the candidate page), status, assignees, last updated; 50 a page. The tab stays in the URL.
 - **Replying** stays in the Helpdesk app (editor, assignment, SLA, canned replies): the ID / subject and
   **Open Helpdesk** open `/helpdesk/tickets/<ticket>` in a new tab.
+- **Edit and delete (2026-12-31), CLAT admins only:** tick tickets (or all on the page) → **Edit field**
+  (Status, Priority, Team, Topic) or **Delete** (asks first; permanent). It needs delete permission on
+  CLAT Admission Candidate plus Helpdesk's write / delete on each ticket: Helpdesk alone gives every
+  agent delete, so verifiers and finance staff who are agents get no tick boxes. Only CLAT tickets, at
+  most 200 at a time; Team offers the CLAT teams. Each ticket is saved as in the Helpdesk app (a reply
+  is needed before closing; closing may mail the candidate the feedback request, per HD Settings), and
+  the ones that fail are listed with the reason. Endpoints: `helpdesk.office_ticket_actions` (GET),
+  `office_update_tickets`, `office_delete_tickets` (POST); page: `BulkBar.vue` with its `api` prop.
 - Code: `helpdesk.office_tickets` (GET), `frontend/src/clat_office/pages/HelpdeskPage.vue`, menu in
   `config/sections.js`.
 
@@ -886,7 +894,8 @@ Office (`/clat-office`) → **Helpdesk** (`/clat-office/helpdesk`, in Setup just
 
 - `bench --site <site> run-tests --module slcm.admission.doctype.clat_admission_candidate.test_clat_bulk_mail_helpdesk`
   (`test_office_helpdesk_page`: menu and list for an agent CLAT Admin, a non-agent CLAT Admin and an
-  agent outside the CLAT office; another team's ticket hidden; search; tabs)
+  agent outside the CLAT office; another team's ticket hidden; search; tabs;
+  `test_office_edits_and_deletes_ticked_tickets`: admin, verifier agent, no role, other teams' tickets)
 - Browser: `cd slcm/tests/clat/ui && CLAT_OFFICE_SID=<sid> CLAT_PORTAL_TOKEN=<token> npx playwright test`
   (9 tests: list filters, raise, reply, close with and without a rating; writes are canned, nothing
   is sent). Token: `slcm.tests.clat.session.make_portal_token`.

@@ -1,7 +1,8 @@
 <template>
 	<!-- /clat-office/helpdesk: the CLAT tickets candidates raise on the portal (HD Tickets of the CLAT Admission
 	     ticket type). The list comes through frappe.get_list, so Helpdesk's own rules decide which tickets
-	     a user sees (an agent: their teams'). Replies, assignment and SLA stay in the Helpdesk app. -->
+	     a user sees (an agent: their teams'). Replies, assignment and SLA stay in the Helpdesk app.
+	     CLAT admins can tick tickets to edit a field or delete them. -->
 	<div>
 		<PageHeader title="Helpdesk" subtitle="Candidates' questions from the CLAT portal. Open a ticket to reply in the Helpdesk app.">
 			<template #actions>
@@ -22,9 +23,17 @@
 
 			<ErrorMessage v-if="list.error" :message="list.error" />
 			<div class="overflow-x-auto rounded-xl border border-outline-gray-2 bg-surface-base shadow-sm">
+				<div v-if="selected.length" class="sticky left-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-outline-gray-1 bg-clat-accent-soft px-4 py-2.5">
+					<div class="flex items-center gap-4">
+						<span class="text-sm font-bold text-clat-accent" aria-live="polite">{{ selected.length }} selected</span>
+						<Button variant="ghost" label="Clear selection" @click="selected = []" />
+					</div>
+					<BulkBar :api="bulkApi" :meta="actions" :names="selected" @done="afterBulk" />
+				</div>
 				<table class="w-full min-w-[760px] text-sm">
 					<thead class="bg-surface-gray-1 text-left text-xs text-ink-gray-5">
 						<tr>
+							<th v-if="canSelect" class="w-10 px-4 py-2.5"><input type="checkbox" :checked="allTicked" :indeterminate="!allTicked && rows.some(isTicked)" :disabled="!rows.length" aria-label="Select all on this page" @change="tickAll" /></th>
 							<th scope="col" class="w-20 px-3 py-2.5 font-normal">ID</th>
 							<th scope="col" class="px-3 py-2.5 font-normal">Subject</th>
 							<th scope="col" class="px-3 py-2.5 font-normal">Candidate</th>
@@ -34,8 +43,9 @@
 						</tr>
 					</thead>
 					<tbody>
-						<tr v-if="!list.data && !list.error"><td colspan="6" class="p-3"><Skeleton class="h-24 w-full" /></td></tr>
-						<tr v-for="r in rows" :key="r.name" class="border-t border-outline-gray-1 hover:bg-surface-gray-1">
+						<tr v-if="!list.data && !list.error"><td :colspan="canSelect ? 7 : 6" class="p-3"><Skeleton class="h-24 w-full" /></td></tr>
+						<tr v-for="r in rows" :key="r.name" class="border-t border-outline-gray-1" :class="isTicked(r) ? 'bg-clat-accent-soft' : 'hover:bg-surface-gray-1'">
+							<td v-if="canSelect" class="p-0"><label class="flex cursor-pointer items-center px-4 py-2.5"><input v-model="selected" type="checkbox" :value="r.name" :aria-label="`Select ticket ${r.name}`" /></label></td>
 							<td class="px-3 py-2.5 text-ink-gray-6">
 								<a :href="ticketUrl(r)" target="_blank" rel="noopener" class="hover:underline">{{ r.name }}</a>
 							</td>
@@ -53,7 +63,7 @@
 							<td class="whitespace-nowrap px-3 py-2.5 text-right text-xs text-ink-gray-5" :title="fmtDT(r.updated)">{{ timeAgo(r.updated) }}</td>
 						</tr>
 						<tr v-if="list.data && !rows.length">
-							<td colspan="6" class="px-3 py-12 text-center text-p-sm text-ink-gray-4">{{ search || customRows.length ? "No tickets match these filters." : EMPTY[tab] }}</td>
+							<td :colspan="canSelect ? 7 : 6" class="px-3 py-12 text-center text-p-sm text-ink-gray-4">{{ search || customRows.length ? "No tickets match these filters." : EMPTY[tab] }}</td>
 						</tr>
 					</tbody>
 				</table>
@@ -75,6 +85,7 @@ import { Badge, Button, ErrorMessage, FormControl, Skeleton } from "frappe-ui";
 import { computed, ref, watch } from "vue";
 import UnderlineTabs from "../components/common/UnderlineTabs.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
+import BulkBar from "../components/records/BulkBar.vue";
 import CustomFilterDialog from "../components/records/CustomFilterDialog.vue";
 import { buildCustomFilters } from "../utils/listFilters";
 import { useAsync } from "../composables/useAsync";
@@ -110,6 +121,24 @@ function clearFilters() {
 }
 const rows = computed(() => list.data?.rows || []);
 
+// ticked tickets, kept across pages; what may be done with them comes from the server
+const selected = ref([]);
+const actions = ref({ can: {}, fields: [] });
+officeApi.ticketActions().then((a) => a && (actions.value = a)).catch(() => {}); // no tick boxes then
+const canSelect = computed(() => !!(actions.value.can.bulk_edit || actions.value.can.delete));
+const bulkApi = { update: officeApi.updateTickets, remove: officeApi.deleteTickets };
+const isTicked = (r) => selected.value.includes(r.name);
+const allTicked = computed(() => rows.value.length > 0 && rows.value.every(isTicked));
+function tickAll() {
+	const names = rows.value.map((r) => r.name);
+	selected.value = allTicked.value ? selected.value.filter((n) => !names.includes(n)) : [...new Set([...selected.value, ...names])];
+}
+function afterBulk() {
+	selected.value = [];
+	start.value = 0; // the page may have emptied
+	list.reload();
+}
+
 const tabs = computed(() => {
 	const c = list.data?.counts || {};
 	return [
@@ -123,6 +152,7 @@ const tabs = computed(() => {
 
 // a new tab or search starts at the first page
 watch([tab, search, customRows], () => {
+	selected.value = [];
 	start.value = 0;
 	list.reload();
 });

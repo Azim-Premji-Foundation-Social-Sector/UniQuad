@@ -922,6 +922,118 @@ def office_tickets(
 	}
 
 
+# ---------------------------------------------------------------------- office: edit / delete ticked tickets
+
+
+def _can_manage(ptype: str) -> bool:
+	"""CLAT admins only: Helpdesk gives every agent write and delete on tickets, so the office also asks
+	for delete permission on CLAT candidates, which verifiers, finance and officers do not have."""
+	return bool(
+		can_see_tickets()
+		and frappe.has_permission(CANDIDATE, "delete")
+		and frappe.has_permission("HD Ticket", ptype)
+	)
+
+
+def _edit_options() -> dict[str, dict]:
+	"""The ticket fields the office may set in bulk: {fieldname: {label, options: {shown: stored}}}."""
+	fields = {
+		"status": (
+			"Status",
+			frappe.get_all("HD Ticket Status", {"enabled": 1}, pluck="name", order_by="name"),
+		),
+		"priority": (
+			"Priority",
+			frappe.get_all("HD Ticket Priority", {"disabled": 0}, pluck="name", order_by="integer_value"),
+		),
+		"agent_group": (
+			"Team",
+			frappe.get_all(
+				"HD Team", {"name": ["in", clat_teams()], "disabled": 0}, pluck="name", order_by="name"
+			),
+		),
+	}
+	out = {f: {"label": _(label), "options": {v: v for v in values}} for f, (label, values) in fields.items()}
+	if frappe.db.exists("DocType", "HD Ticket Type Of Issue"):
+		issues = frappe.get_all(
+			"HD Ticket Type Of Issue",
+			{"ticket_type": TICKET_TYPE, "enabled": 1},
+			["name", "issue_name"],
+			order_by="issue_name",
+		)
+		out["custom_type_of_issue"] = {"label": _("Topic"), "options": {i.issue_name: i.name for i in issues}}
+	return out
+
+
+@frappe.whitelist(methods=["GET"])
+def office_ticket_actions() -> dict:
+	"""What the user may do with ticked tickets, in the shape the office's bulk bar takes."""
+	frappe.has_permission(CANDIDATE, "read", throw=True)  # the CLAT office, as office._check
+	can = {"bulk_edit": _can_manage("write"), "delete": _can_manage("delete")}
+	fields = _edit_options() if can["bulk_edit"] else {}
+	return {
+		"can": can,
+		"fields": [
+			{
+				"fieldname": name,
+				"label": f["label"],
+				"fieldtype": "Select",
+				"options": "\n".join(["", *f["options"]]),
+			}
+			for name, f in fields.items()
+		],
+	}
+
+
+def _office_ticket(name: str, ptype: str):
+	"""A CLAT ticket the user may change; the office never reaches the other teams' Helpdesk tickets."""
+	doc = frappe.get_doc("HD Ticket", name) if name.isdigit() else None
+	if not doc or not (doc.ticket_type == TICKET_TYPE or doc.get(LINK_FIELD)):
+		frappe.throw(_(TICKET_NOT_FOUND), frappe.DoesNotExistError)
+	doc.check_permission(ptype)
+	return doc
+
+
+def _ticked(names) -> list[str]:
+	from slcm.admission.clat.office import _names
+
+	names = frappe.parse_json(names) if isinstance(names, str) else names
+	# ticket IDs are numbers
+	return _names([str(n) for n in names] if isinstance(names, list) else names)
+
+
+@frappe.whitelist(methods=["POST"])
+def office_delete_tickets(names: str | list) -> dict:
+	"""Delete the ticked CLAT tickets; Helpdesk's delete permission is checked on each."""
+	from slcm.admission.clat.office import _each
+
+	if not _can_manage("delete"):
+		frappe.throw(_("You do not have permission to delete tickets."), frappe.PermissionError)
+	return _each(_ticked(names), lambda n: _office_ticket(n, "delete").delete())
+
+
+@frappe.whitelist(methods=["POST"])
+def office_update_tickets(names: str | list, fieldname: str, value: str) -> dict:
+	"""Set status, priority, team or topic on the ticked CLAT tickets. Each is saved as in the Helpdesk
+	app, with its rules (e.g. a ticket needs a reply before it is closed), activity log and mails."""
+	from slcm.admission.clat.office import _each
+
+	if not _can_manage("write"):
+		frappe.throw(_("You do not have permission to edit tickets."), frappe.PermissionError)
+	field = _edit_options().get(fieldname)
+	if not field:
+		frappe.throw(_("This field can't be changed in bulk."))
+	if value not in field["options"]:
+		frappe.throw(_("Choose a {0} from the list.").format(field["label"]))
+
+	def apply(name):
+		doc = _office_ticket(name, "write")
+		doc.set(fieldname, field["options"][value])
+		doc.save()
+
+	return _each(_ticked(names), apply)
+
+
 def _assigned(value) -> list[str]:
 	try:
 		users = frappe.parse_json(value) if value else []

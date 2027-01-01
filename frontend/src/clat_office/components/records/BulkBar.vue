@@ -37,11 +37,15 @@ import { recordsApi } from "../../services/records";
 import FieldInput from "./FieldInput.vue";
 
 const props = defineProps({
-	recordKey: { type: String, required: true },
+	recordKey: { type: String, default: "" }, // an office.RECORDS key; not needed with `api`
+	api: { type: Object, default: null }, // { update(names, fieldname, value), remove(names) } for other lists
 	meta: { type: Object, required: true },
 	names: { type: Array, required: true }, // selected record names
 });
 const emit = defineEmits(["done"]);
+
+const update = (...args) => (props.api ? props.api.update(...args) : recordsApi.bulkUpdate(props.recordKey, ...args));
+const remove = (names) => (props.api ? props.api.remove(names) : recordsApi.bulkDelete(props.recordKey, names));
 
 const NOT_BULK = new Set(["Section Break", "Column Break", "Tab Break", "HTML", "Button", "Table", "Table MultiSelect", "Attach", "Attach Image", "Code", "Text Editor"]);
 const editable = computed(() => props.meta.fields.filter((f) => f.fieldname && !f.read_only && !f.hidden && !NOT_BULK.has(f.fieldtype)));
@@ -74,7 +78,7 @@ async function applyEdit() {
 	busy.value = true;
 	error.value = "";
 	try {
-		const res = await recordsApi.bulkUpdate(props.recordKey, props.names, fieldname.value, value.value);
+		const res = await update(props.names, fieldname.value, value.value);
 		editOpen.value = false;
 		finish(`Updated ${field.value.label}`, res);
 	} catch (err) {
@@ -89,7 +93,7 @@ function askDelete() {
 		title: `Delete ${props.names.length} selected?`,
 		message: "The selected records will be deleted. This can't be undone. Records that can't be deleted (for example ones other records depend on) are listed afterwards.",
 		confirmLabel: `Delete ${props.names.length}`,
-		onConfirm: async () => finish("Deleted", await recordsApi.bulkDelete(props.recordKey, props.names)),
+		onConfirm: async () => finish("Deleted", await remove(props.names)),
 	});
 }
 </script>
